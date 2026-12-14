@@ -14,6 +14,8 @@ import {
   Clock,
   Crown,
   ChevronRight,
+  Sparkles,
+  Trophy,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 import { RpgFrameCorners } from './RpgDecorations';
@@ -26,6 +28,7 @@ interface HamburgerMenuDrawerProps {
   onStartTimer: () => void;
   onOpenWordbook: () => void;
   onOpenQuiz: () => void;
+  onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenHistory: () => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
@@ -47,6 +50,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onStartTimer,
   onOpenWordbook,
   onOpenQuiz,
+  onOpenLeaderboard,
   onOpenDashboard,
   onOpenHistory,
   onOpenSettings,
@@ -85,11 +89,6 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       highlight: true,
     },
     {
-      label: '範囲・秒数',
-      icon: Clock,
-      onClick: () => navigate(() => onOpenSettings('range')),
-    },
-    {
       label: '単語図鑑',
       icon: BookOpen,
       onClick: () => navigate(onOpenWordbook),
@@ -98,6 +97,11 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       label: 'クエスト',
       icon: Gamepad2,
       onClick: () => navigate(onOpenQuiz),
+    },
+    {
+      label: 'ランキング',
+      icon: Trophy,
+      onClick: () => navigate(onOpenLeaderboard),
     },
     {
       label: '統計グラフ',

@@ -17,6 +17,7 @@ import { AdminModal } from './components/AdminModal';
 import { DashboardModal } from './components/DashboardModal';
 import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import {
   getWordOverrides,
@@ -112,6 +113,7 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
 
   // Version counter bumped whenever user marks/unmarks a word as memorized
   const [masteryVersion, setMasteryVersion] = useState(0);
@@ -354,6 +356,7 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onStart={handleStart}
           onOpenQuiz={() => handleOpenQuiz()}
+          onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={() => setIsHistoryOpen(true)}
           onOpenDashboard={() => setIsDashboardOpen(true)}
@@ -490,6 +493,13 @@ export default function App() {
           setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
         }}
         onMasteryChanged={bumpMasteryVersion}
+      />
+      {/* Leaderboard Modal */}
+      <LeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+        words={masterWords}
+        theme={theme}
       />
     </div>
   );

@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ScrollText,
+  Trophy,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort } from '../utils/history';
@@ -41,6 +42,7 @@ interface HomeScreenProps {
   onToggleTheme: () => void;
   onStart: () => void;
   onOpenQuiz: () => void;
+  onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
@@ -62,6 +64,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onToggleTheme,
   onStart,
   onOpenQuiz,
+  onOpenLeaderboard,
   onOpenDashboard,
   onOpenSettings,
   onOpenHistory,
@@ -107,16 +110,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       onClick: onOpenQuiz,
     },
     {
-      roman: 'IV. ORACLE',
+      roman: 'IV. RANK',
+      label: 'ランキング',
+      icon: Trophy,
+      onClick: onOpenLeaderboard,
+    },
+    {
+      roman: 'V. ORACLE',
       label: '統計',
       icon: BarChart3,
       onClick: onOpenDashboard,
-    },
-    {
-      roman: 'V. ARCHIVE',
-      label: '履歴',
-      icon: History,
-      onClick: onOpenHistory,
     },
     {
       roman: 'VI. SANCTUM',
@@ -480,6 +483,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onStartTimer={onStart}
         onOpenWordbook={onOpenWordbook}
         onOpenQuiz={onOpenQuiz}
+        onOpenLeaderboard={onOpenLeaderboard}
         onOpenDashboard={onOpenDashboard}
         onOpenHistory={onOpenHistory}
         onOpenSettings={onOpenSettings}
