@@ -28,6 +28,8 @@ export type ScreenDisplayMode = 'word_and_timer' | 'timer_only';
  */
 export type MeaningTimingMode = 'immediate' | 'after_delay' | 'last_seconds' | 'manual';
 
+export type WordbookViewMode = 'detailed' | 'standard' | 'list';
+
 export interface TimerSettings {
   /** 1単語あたりの秒数 (5 - 20秒、管理者解除時は0.5 - 60秒) */
   intervalSeconds: number;
@@ -39,7 +41,7 @@ export interface TimerSettings {
   rangeEnd: number;
   /** 表示モード: 単語＋タイマー or タイマーのみ（番号のみ） */
   displayMode: ScreenDisplayMode;
-  /** テーマ: light (高視認性デイライト) / dark (夜間モード) */
+  /** テーマ: light (ウォームライト) / dark (エスプレッソダーク) */
   theme?: ThemeMode;
   /** タイムアップ時アラート音 */
   soundEnabled: boolean;
@@ -63,6 +65,8 @@ export interface TimerSettings {
   loop: boolean;
   /** 未暗記の単語のみ出題・再生 */
   onlyUnmemorized?: boolean;
+  /** アルファベット舞い落ちる演出の有効/無効 */
+  fallingAlphabetEnabled?: boolean;
   /** 自作CSVのテキスト（任意） */
   customCsvText?: string;
   customCsvName?: string;

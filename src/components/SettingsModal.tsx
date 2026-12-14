@@ -18,7 +18,7 @@ import {
   Timer,
   Hand,
   Filter,
-  Sliders,
+  Sparkles,
 } from 'lucide-react';
 import { TimerSettings, ThemeMode } from '../types';
 import { playAlertSound } from '../utils/audio';
@@ -182,11 +182,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-[#23170B]/70">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-xs">
-              <Sliders className="w-4 h-4" />
-            </div>
-            <h2 className="font-editorial text-base font-bold tracking-wide text-[#231709] dark:text-white">
-              LEAP タイマー詳細設定
+            <img
+              src="/assets/aistudio/IMG_0087_b7c922d3.png"
+              alt="Leapest ロゴ"
+              className="w-8 h-8 rounded-full object-cover shadow-xs border border-amber-300/70"
+            />
+            <h2 className="text-base font-extrabold tracking-wide text-[#231709] dark:text-white">
+              Leapest 詳細設定
             </h2>
           </div>
           <button
@@ -269,6 +271,31 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </button>
                 </div>
+              </div>
+
+              {/* Falling Alphabet Animation Toggle */}
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-[#231709] dark:text-white">
+                      アルファベット舞い落ちる演出
+                    </div>
+                    <div className="text-xs text-[#6E563B] dark:text-amber-200/70">
+                      画面背景に英字一文字一文字が優しく舞い落ちるアニメーションを表示
+                    </div>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={localSettings.fallingAlphabetEnabled !== false}
+                  onChange={e =>
+                    setLocalSettings(prev => ({ ...prev, fallingAlphabetEnabled: e.target.checked }))
+                  }
+                  className="w-5 h-5 rounded accent-orange-500 cursor-pointer shrink-0"
+                />
               </div>
 
               <div>

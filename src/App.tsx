@@ -15,6 +15,7 @@ import { HistoryModal } from './components/HistoryModal';
 import { AdminModal } from './components/AdminModal';
 import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
+import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import {
   getWordOverrides,
   saveWordOverride,
@@ -46,6 +47,7 @@ const DEFAULT_SETTINGS: TimerSettings = {
   shuffle: false,
   loop: false,
   onlyUnmemorized: false,
+  fallingAlphabetEnabled: true,
 };
 
 export default function App() {
@@ -88,6 +90,7 @@ export default function App() {
           displayMode: parsed.displayMode || 'timer_only',
           showExamples: parsed.showExamples !== false,
           onlyUnmemorized: !!parsed.onlyUnmemorized,
+          fallingAlphabetEnabled: parsed.fallingAlphabetEnabled !== false,
         };
       }
     } catch (e) {
@@ -334,7 +337,8 @@ export default function App() {
   ]);
 
   return (
-    <div className="min-h-screen font-sans antialiased">
+    <div className="min-h-screen font-sans antialiased relative">
+      <FallingAlphabetOverlay enabled={settings.fallingAlphabetEnabled !== false} />
       {view === 'home' && (
         <HomeScreen
           settings={settings}

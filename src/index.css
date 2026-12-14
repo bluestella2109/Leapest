@@ -3,7 +3,7 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     background-color: #FFFBF2;
     color: #231709;
     transition: background-color 0.25s ease, color 0.25s ease;
@@ -15,8 +15,10 @@
   }
 }
 
+/* Gothic Display Heading & English Word Typography (Zero Serif) */
 .font-editorial {
-  font-family: 'Playfair Display', 'Noto Sans JP', serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .font-mono-tech {
@@ -45,7 +47,7 @@
     radial-gradient(ellipse 85% 45% at 50% 100%, rgba(180, 83, 9, 0.10), transparent 65%);
 }
 
-/* Backwards-compatible alias for any callers */
+/* Backwards-compatible alias */
 .luxury-canvas-bg {
   background-color: #FFFBF2;
   background-image:
@@ -97,7 +99,7 @@
   transform: rotateY(180deg);
 }
 
-/* Keyframe Animations (Compositor-Friendly transform / opacity) */
+/* Keyframe Animations */
 @keyframes sunDrift {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -106,6 +108,27 @@
   50% {
     transform: translate3d(18px, -12px, 0) scale(1.06);
     opacity: 0.95;
+  }
+}
+
+@keyframes alphabetFall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(var(--rot-start, -12deg));
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--alpha-peak, 0.32);
+  }
+  50% {
+    transform: translate3d(var(--sway-x, 28px), 48vh, 0) rotate(var(--rot-mid, 14deg));
+    opacity: var(--alpha-peak, 0.32);
+  }
+  88% {
+    opacity: var(--alpha-peak, 0.28);
+  }
+  100% {
+    transform: translate3d(calc(var(--sway-x, 28px) * -0.5), 112vh, 0) rotate(var(--rot-end, 36deg));
+    opacity: 0;
   }
 }
 
@@ -152,23 +175,13 @@
   80% { transform: translate3d(3px, 0, 0); }
 }
 
-@keyframes pulseRingWarm {
-  0% {
-    transform: scale(0.97);
-    opacity: 0.75;
-  }
-  70% {
-    transform: scale(1.03);
-    opacity: 0;
-  }
-  100% {
-    transform: scale(1.03);
-    opacity: 0;
-  }
-}
-
 .animate-sun-drift {
   animation: sunDrift 11s ease-in-out infinite;
+}
+
+.animate-alphabet-fall {
+  animation: alphabetFall var(--fall-dur, 14s) linear var(--fall-delay, 0s) infinite;
+  will-change: transform, opacity;
 }
 
 .animate-card-enter {
@@ -187,11 +200,7 @@
   animation: shakeGentle 0.35s ease-in-out;
 }
 
-.animate-pulse-warm {
-  animation: pulseRingWarm 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
-/* Custom sleek scrollbars with warm amber touch */
+/* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

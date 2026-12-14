@@ -1,13 +1,16 @@
 import React from 'react';
-import { Volume2, Eye } from 'lucide-react';
+import { Volume2, Eye, Lightbulb, FileText, Tag } from 'lucide-react';
 import { WordItem } from '../types';
 import { parseWordEntries, RichBoldText } from '../utils/wordFormat';
+import { getWordInsights } from '../utils/wordInsights';
 import { speakWord } from '../utils/audio';
 
 interface WordEntriesCardProps {
   item: Pick<WordItem, 'id' | 'word' | 'meaning' | 'example' | 'exampleJp'>;
   showMeaning?: boolean;
   showExamples?: boolean;
+  showInsights?: boolean;
+  customNote?: string;
   isHidden?: boolean;
   onReveal?: () => void;
   compact?: boolean;
@@ -17,11 +20,17 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
   item,
   showMeaning = true,
   showExamples = true,
+  showInsights = false,
+  customNote,
   isHidden = false,
   onReveal,
   compact = false,
 }) => {
   const entries = React.useMemo(() => parseWordEntries(item), [item]);
+  const insights = React.useMemo(
+    () => (showInsights ? getWordInsights(item as WordItem) : null),
+    [item, showInsights]
+  );
 
   if (isHidden) {
     return (
@@ -115,6 +124,43 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
           )}
         </div>
       ))}
+
+      {/* Memory Tip, Topic, Grammar/Usage Notes */}
+      {showInsights && insights && (
+        <div className="rounded-2xl border border-amber-300/75 dark:border-amber-800/60 bg-gradient-to-br from-amber-50/90 to-orange-50/70 dark:from-[#261A0D] dark:to-[#1F140A] p-3.5 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-orange-700 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1">
+              <Tag className="w-3.5 h-3.5" />
+              <span>トピック: {insights.topic}</span>
+            </span>
+            <span className="text-amber-400 dark:text-amber-700">·</span>
+            <span className="text-[#6E563B] dark:text-amber-200/75">{insights.levelLabel}</span>
+          </div>
+
+          <div className="flex items-start gap-2 text-[#3B2810] dark:text-amber-100/90 leading-relaxed">
+            <Lightbulb className="w-3.5 h-3.5 text-orange-500 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-orange-800 dark:text-amber-300 mr-1">覚え方:</span>
+              <span>{insights.memoryTip}</span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-[#5C4321] dark:text-amber-200/80 leading-relaxed">
+            <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-amber-900 dark:text-amber-200 mr-1">備考・語法:</span>
+              <span>{insights.grammarNote}</span>
+            </div>
+          </div>
+
+          {customNote && (
+            <div className="pt-1.5 border-t border-amber-200/70 dark:border-amber-800/50 text-[#473114] dark:text-amber-100 font-medium">
+              <span className="font-bold text-orange-700 dark:text-amber-300 mr-1">マイメモ:</span>
+              <span>{customNote}</span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

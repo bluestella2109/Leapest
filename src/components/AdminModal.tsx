@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   X,
-  Shield,
   KeyRound,
   Database,
   Sliders,
@@ -226,12 +225,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/80 dark:bg-[#23170B]/80">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 text-white flex items-center justify-center font-bold shadow-md">
-              <Shield className="w-5 h-5" />
-            </div>
+            <img
+              src="/assets/aistudio/IMG_0087_b7c922d3.png"
+              alt="Leapest ロゴ"
+              className="w-9 h-9 rounded-full object-cover shadow-md border border-amber-300/70"
+            />
             <div>
-              <h2 className="font-editorial text-base sm:text-lg font-bold text-[#231709] dark:text-white tracking-tight">
-                管理者コンソール
+              <h2 className="text-base sm:text-lg font-extrabold text-[#231709] dark:text-white tracking-tight">
+                Leapest 管理者コンソール
               </h2>
               <p className="text-xs text-[#6E563B] dark:text-amber-200/70">
                 単語マスタ編集 · CSV整合性デバッグ · 学習データ操作 · システム設定

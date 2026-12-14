@@ -359,18 +359,30 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const sessionProgressPct = Math.round(((currentIndex + (phase === 'finished' ? 1 : 0)) / totalWords) * 100);
 
   return (
-    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col justify-between transition-colors duration-200">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col justify-between transition-colors duration-200 relative z-10">
       {/* Top Bar */}
       <header className="border-b border-amber-200/80 dark:border-amber-900/50 bg-[#FFFBF2]/90 dark:bg-[#160F08]/90 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={handleExitWithSave}
-            className="px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 dark:hover:bg-amber-900/40 text-xs font-bold text-[#473114] dark:text-amber-100 flex items-center gap-1.5 transition cursor-pointer"
-          >
-            <Home className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
-            <span>終了して戻る</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExitWithSave}
+              className="px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 dark:hover:bg-amber-900/40 text-xs font-bold text-[#473114] dark:text-amber-100 flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Home className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
+              <span>終了して戻る</span>
+            </button>
+            <div className="hidden sm:flex items-center gap-2">
+              <img
+                src="/assets/aistudio/IMG_0087_b7c922d3.png"
+                alt="Leapest ロゴ"
+                className="w-7 h-7 rounded-full object-cover border border-amber-300/70"
+              />
+              <span className="text-sm font-extrabold tracking-tight text-[#231709] dark:text-white">
+                Leapest
+              </span>
+            </div>
+          </div>
 
           <div className="flex items-center gap-3 text-xs font-mono font-bold text-[#5C4321] dark:text-amber-200">
             <span>
@@ -597,6 +609,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                     item={currentWord}
                     showMeaning={true}
                     showExamples={settings.showExamples !== false}
+                    showInsights={true}
                     isHidden={!isMeaningRevealed}
                     onReveal={() => setManualReveal(true)}
                   />

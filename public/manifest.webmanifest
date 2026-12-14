@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Leapest",
+  "short_name": "Leapest",
+  "description": "Leapest - 必修英単語2300 タイマー＆英語学習スタジオ",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#F59E0B",
+  "background_color": "#FFFBF2",
+  "icons": [
+    {
+      "src": "/assets/aistudio/IMG_0087_b7c922d3.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/aistudio/IMG_0087_b7c922d3.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

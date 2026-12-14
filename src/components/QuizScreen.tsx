@@ -709,7 +709,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   ];
 
   return (
-    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col transition-colors duration-200">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col transition-colors duration-200 relative z-10">
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-amber-200/80 dark:border-amber-900/50 bg-[#FFFBF2]/92 dark:bg-[#160F08]/92 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
@@ -722,11 +722,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm">
-                <Gamepad2 className="w-4 h-4" />
-              </div>
-              <h1 className="font-editorial text-lg font-bold tracking-tight text-[#231709] dark:text-white whitespace-nowrap">
-                LEAP English Game Arena
+              <img
+                src="/assets/aistudio/IMG_0087_b7c922d3.png"
+                alt="Leapest ロゴ"
+                className="w-9 h-9 rounded-full object-cover shadow-sm border border-amber-300/70"
+              />
+              <h1 className="text-lg font-extrabold tracking-tight text-[#231709] dark:text-white whitespace-nowrap">
+                Leapest Game Arena
               </h1>
             </div>
           </div>
@@ -1010,7 +1012,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </div>
 
                 <div className="my-auto py-2">
-                  <WordEntriesCard item={currentQuestion.target} showExamples={true} compact={true} />
+                  <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
                 </div>
 
                 <div className="text-center text-[11px] text-[#7A6144] dark:text-amber-300/70">
@@ -1503,7 +1505,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </button>
                 </div>
 
-                <WordEntriesCard item={currentQuestion.target} showExamples={true} compact={true} />
+                <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
               </div>
             )}
           </div>
@@ -1643,7 +1645,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         </button>
                       </div>
                     </div>
-                    <WordEntriesCard item={mw} showExamples={true} compact={true} />
+                    <WordEntriesCard item={mw} showExamples={true} showInsights={true} compact={true} />
                   </div>
                 ))}
               </div>

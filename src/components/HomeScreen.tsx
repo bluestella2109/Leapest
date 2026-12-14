@@ -21,12 +21,16 @@ import {
   Filter,
   Award,
   Bell,
+  Lightbulb,
+  Tag,
+  FileText,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, LEAP_PARTS, ThemeMode } from '../types';
 import { getUserProfile, formatDurationShort, getLearnerRankInfo } from '../utils/history';
 import { getSystemNotice } from '../utils/admin';
 import { getMasteredWords, toggleWordMastered } from '../utils/wordbook';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
+import { getWordInsights } from '../utils/wordInsights';
 import { speakWord } from '../utils/audio';
 
 interface HomeScreenProps {
@@ -111,6 +115,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return entries.find(e => e.exampleEn) || entries[0] || null;
   }, [spotlightWord]);
 
+  const spotlightInsights = useMemo(
+    () => (spotlightWord ? getWordInsights(spotlightWord) : null),
+    [spotlightWord]
+  );
+
   const handleToggleSpotlightMastery = () => {
     if (!spotlightWord) return;
     toggleWordMastered(spotlightWord.id);
@@ -119,7 +128,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col justify-between relative overflow-x-hidden transition-colors duration-300">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col justify-between relative z-10 overflow-x-hidden transition-colors duration-300">
       {/* Warm atmospheric sunlit accents */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
         <div className="animate-sun-drift absolute -top-28 -left-24 w-[480px] h-[480px] rounded-full bg-amber-300/25 dark:bg-amber-500/10 blur-3xl" />
@@ -131,15 +140,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           {/* Zone 1: Brand Wordmark */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-white flex items-center justify-center font-extrabold text-xs tracking-tight shadow-md shadow-amber-500/25">
-              LP
-            </div>
+            <img
+              src="/assets/aistudio/IMG_0087_b7c922d3.png"
+              alt="Leapest ロゴ"
+              className="w-9 h-9 rounded-full object-cover shadow-md border border-amber-300/70"
+            />
             <div className="flex items-baseline gap-2 whitespace-nowrap">
-              <span className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-[#231709] dark:text-[#FEF7E6]">
-                LEAP VocaStudio
+              <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#231709] dark:text-[#FEF7E6]">
+                Leapest
               </span>
-              <span className="hidden md:inline text-[11px] font-semibold tracking-wider uppercase text-orange-600/80 dark:text-amber-400/80">
-                English Mastery
+              <span className="hidden md:inline text-[11px] font-semibold tracking-wider uppercase text-orange-600/85 dark:text-amber-400/85">
+                LEAP English Studio
               </span>
             </div>
           </div>
@@ -551,6 +562,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         <RichBoldText text={spotlightEntry.exampleJp} />
                       </p>
                     )}
+                  </div>
+                )}
+
+                {spotlightInsights && (
+                  <div className="p-3 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/70 dark:from-[#261A0D] dark:to-[#1F140A] border border-amber-200/80 dark:border-amber-800/50 space-y-1.5 text-[11px]">
+                    <div className="flex items-center gap-1.5 font-bold text-orange-700 dark:text-amber-300">
+                      <Tag className="w-3 h-3" />
+                      <span>{spotlightInsights.topic}</span>
+                    </div>
+                    <div className="flex items-start gap-1.5 text-[#3B2810] dark:text-amber-100/90 leading-snug">
+                      <Lightbulb className="w-3.5 h-3.5 text-orange-500 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="mr-1">覚え方:</strong>
+                        {spotlightInsights.memoryTip}
+                      </span>
+                    </div>
+                    <div className="flex items-start gap-1.5 text-[#6E563B] dark:text-amber-200/75 leading-snug">
+                      <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="mr-1">備考:</strong>
+                        {spotlightInsights.grammarNote}
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
