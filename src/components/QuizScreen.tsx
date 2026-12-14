@@ -1190,9 +1190,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       {/* STAGE 2A: 3D FLASHCARD MODE */}
       {stage === 'playing' && mode === 'flashcard' && currentQuestion && (
-        <main className="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col justify-between gap-3.5 sm:gap-5">
+        <main className="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
           {/* HUD */}
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
             <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
               Card {currentIdx + 1} / {questions.length}
             </span>
@@ -1209,85 +1209,109 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          {/* 3D Flip Card */}
-          <div
-            className="perspective-1200 w-full cursor-pointer"
-            onClick={() => setIsCardFlipped(f => !f)}
-          >
+          {/* 3D Flip Card (Vertically Centered) */}
+          <div className="flex-1 flex flex-col justify-center">
             <div
-              className={`relative w-full min-h-[300px] sm:min-h-[360px] preserve-3d transition-transform duration-500 ease-out ${
-                isCardFlipped ? 'rotate-y-180' : ''
-              }`}
+              className="perspective-1200 w-full cursor-pointer"
+              onClick={() => setIsCardFlipped(f => !f)}
             >
-              {/* Card Front */}
-              <div className="absolute inset-0 backface-hidden bg-white dark:bg-[#1B142B] border-2 border-purple-300/90 dark:border-purple-700/70 rounded-3xl p-5 sm:p-7 shadow-xl flex flex-col justify-between overflow-hidden">
-                <RpgFrameCorners />
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                  <RpgArcaneRing className="opacity-30 scale-75" />
-                </div>
+              <div
+                className={`relative grid w-full min-h-[320px] sm:min-h-[370px] preserve-3d transition-transform duration-500 ease-out ${
+                  isCardFlipped ? 'rotate-y-180' : ''
+                }`}
+              >
+                {/* Card Front */}
+                <div
+                  style={{
+                    transform: 'rotateY(0deg)',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
+                  }}
+                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 border-purple-300/90 dark:border-purple-700/70 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                    isCardFlipped ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  <div className="relative w-full h-full min-h-[320px] sm:min-h-[370px] rounded-3xl p-5 sm:p-7 flex flex-col justify-between overflow-hidden">
+                    <RpgFrameCorners />
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <RpgArcaneRing className="opacity-30 scale-75" />
+                    </div>
 
-                <div className="relative z-10 flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400">
-                    No. {currentQuestion.target.id}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      speakWord(currentQuestion.target.word);
-                    }}
-                    className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                </div>
+                    <div className="relative z-10 flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400">
+                        No. {currentQuestion.target.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          speakWord(currentQuestion.target.word);
+                        }}
+                        className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
-                <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
-                  <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-500 dark:text-purple-400">
-                    ENGLISH WORD
+                    <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
+                      <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-500 dark:text-purple-400">
+                        ENGLISH WORD
+                      </div>
+                      <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
+                        <RichBoldText text={currentQuestion.target.word} />
+                      </h2>
+                    </div>
+
+                    <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#6D5B8A] dark:text-purple-300/70">
+                      タップして意味・例文を確認
+                    </div>
                   </div>
-                  <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
-                    <RichBoldText text={currentQuestion.target.word} />
-                  </h2>
                 </div>
 
-                <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#6D5B8A] dark:text-purple-300/70">
-                  タップして意味・例文を確認
-                </div>
-              </div>
+                {/* Card Back */}
+                <div
+                  style={{
+                    transform: 'rotateY(180deg)',
+                    backfaceVisibility: 'hidden',
+                    WebkitBackfaceVisibility: 'hidden',
+                  }}
+                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 border-purple-400 dark:border-purple-500 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                    isCardFlipped ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="relative w-full h-full rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3">
+                    <RpgFrameCorners />
+                    <div className="relative z-10 flex items-center justify-between pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
+                      <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
+                        {stripWordMarkup(currentQuestion.target.word)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          speakWord(currentQuestion.target.word);
+                        }}
+                        className="p-1.5 rounded-xl bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer shrink-0"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+                    </div>
 
-              {/* Card Back */}
-              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white dark:bg-[#1B142B] border-2 border-purple-400 dark:border-purple-500 rounded-3xl p-4 sm:p-6 shadow-xl flex flex-col justify-between overflow-y-auto">
-                <RpgFrameCorners />
-                <div className="relative z-10 flex items-center justify-between pb-2 border-b border-purple-100 dark:border-purple-900/40">
-                  <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
-                    {stripWordMarkup(currentQuestion.target.word)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      speakWord(currentQuestion.target.word);
-                    }}
-                    className="p-1.5 rounded-xl bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer shrink-0"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                </div>
+                    <div className="relative z-10 my-auto py-1 max-h-[55vh] overflow-y-auto">
+                      <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
+                    </div>
 
-                <div className="relative z-10 my-auto py-2">
-                  <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
-                </div>
-
-                <div className="relative z-10 text-center text-[11px] text-[#6D5B8A] dark:text-purple-300/70">
-                  タップで表面に戻る
+                    <div className="relative z-10 text-center text-[11px] text-[#6D5B8A] dark:text-purple-300/70 shrink-0">
+                      タップで表面に戻る
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Verdict Buttons */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => handleFlashcardVerdict(false)}
@@ -1310,8 +1334,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       {/* STAGE 2B: SPEED PAIR MATCH MODE */}
       {stage === 'playing' && mode === 'match' && currentMatchRound && (
-        <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
+        <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
             <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
               Round {matchRoundIdx + 1}/{matchRounds.length} ({matchedIds.size}/{currentMatchRound.items.length})
             </span>
@@ -1328,121 +1352,127 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          <div className="text-center text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/80">
-            英単語と意味をタップしてペアを揃えてください
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-            {/* Left: English Words */}
-            <div className="space-y-2">
-              {currentMatchRound.leftWords.map(w => {
-                const isDone = matchedIds.has(w.id);
-                const isSelected = selectedLeftId === w.id;
-                const isWrong = wrongFlashPair?.left === w.id;
-                return (
-                  <button
-                    key={`l-${w.id}`}
-                    disabled={isDone}
-                    onClick={() => handleSelectLeftTile(w.id)}
-                    className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
-                      isDone
-                        ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
-                        : isWrong
-                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
-                        : isSelected
-                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                        : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
-                    }`}
-                  >
-                    <span className="font-editorial text-base sm:text-lg font-bold truncate">
-                      {stripWordMarkup(w.word)}
-                    </span>
-                    <span className="font-mono text-[11px] opacity-70 shrink-0 ml-2">No.{w.id}</span>
-                  </button>
-                );
-              })}
+          <div className="flex-1 flex flex-col justify-center space-y-3 sm:space-y-4">
+            <div className="text-center text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+              英単語と意味をタップしてペアを揃えてください
             </div>
 
-            {/* Right: Japanese Meanings */}
-            <div className="space-y-2">
-              {currentMatchRound.rightMeanings.map(w => {
-                const isDone = matchedIds.has(w.id);
-                const isSelected = selectedRightId === w.id;
-                const isWrong = wrongFlashPair?.right === w.id;
-                return (
-                  <button
-                    key={`r-${w.id}`}
-                    disabled={isDone}
-                    onClick={() => handleSelectRightTile(w.id)}
-                    className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
-                      isDone
-                        ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
-                        : isWrong
-                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
-                        : isSelected
-                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                        : 'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100'
-                    }`}
-                  >
-                    <span className="text-xs sm:text-sm font-semibold leading-snug line-clamp-2">
-                      {pickPrimaryMeaningDisplay(w)}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+              {/* Left: English Words */}
+              <div className="space-y-2">
+                {currentMatchRound.leftWords.map(w => {
+                  const isDone = matchedIds.has(w.id);
+                  const isSelected = selectedLeftId === w.id;
+                  const isWrong = wrongFlashPair?.left === w.id;
+                  return (
+                    <button
+                      key={`l-${w.id}`}
+                      disabled={isDone}
+                      onClick={() => handleSelectLeftTile(w.id)}
+                      className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                        isDone
+                          ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                          : isWrong
+                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                          : isSelected
+                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md scale-[1.01]'
+                          : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
+                      }`}
+                    >
+                      <span className="font-editorial text-base sm:text-lg font-bold truncate">
+                        {stripWordMarkup(w.word)}
+                      </span>
+                      <span className="font-mono text-[11px] opacity-70 shrink-0 ml-2">No.{w.id}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Right: Japanese Meanings */}
+              <div className="space-y-2">
+                {currentMatchRound.rightMeanings.map(w => {
+                  const isDone = matchedIds.has(w.id);
+                  const isSelected = selectedRightId === w.id;
+                  const isWrong = wrongFlashPair?.right === w.id;
+                  return (
+                    <button
+                      key={`r-${w.id}`}
+                      disabled={isDone}
+                      onClick={() => handleSelectRightTile(w.id)}
+                      className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
+                        isDone
+                          ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                          : isWrong
+                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                          : isSelected
+                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md scale-[1.01]'
+                          : 'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100'
+                      }`}
+                    >
+                      <span className="text-xs sm:text-sm font-semibold leading-snug line-clamp-2">
+                        {pickPrimaryMeaningDisplay(w)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </main>
       )}
 
-      {/* STAGE 2C: STANDARD + SCRAMBLE + LISTENING + SPELLING MODES */}
+      {/* STAGE 2C: STANDARD + SCRAMBLE + SENTENCE ORDER + LISTENING + SPELLING MODES */}
       {stage === 'playing' && mode !== 'flashcard' && mode !== 'match' && currentQuestion && (
-        <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 flex flex-col justify-between gap-3.5 sm:gap-5">
-          {/* HUD Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
-                Q {currentIdx + 1} / {questions.length}
-              </span>
-              {mode === 'survival' && (
-                <div className="flex items-center gap-1">
-                  {[0, 1, 2].map(i => (
-                    <Heart
-                      key={i}
-                      className={`w-4 h-4 transition ${
-                        i < lives ? 'text-rose-500 fill-rose-500' : 'text-purple-200 dark:text-purple-900'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-4">
-              {combo > 1 && (
-                <span className="flex items-center gap-1 text-xs font-extrabold text-purple-600 dark:text-purple-300 animate-pop-spring">
-                  <Flame className="w-4 h-4" />
-                  <span>{combo} COMBO</span>
+        <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-3.5 sm:gap-4">
+          {/* Top HUD + Progress grouped cleanly */}
+          <div className="space-y-2.5 sm:space-y-3 shrink-0">
+            {/* HUD Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
+              <div className="flex items-center gap-3 sm:gap-4">
+                <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+                  Q {currentIdx + 1} / {questions.length}
                 </span>
-              )}
-              <span className="font-mono text-base font-extrabold text-purple-700 dark:text-purple-300">
-                {score.toLocaleString()} <span className="text-xs font-normal opacity-75">pt</span>
-              </span>
+                {mode === 'survival' && (
+                  <div className="flex items-center gap-1">
+                    {[0, 1, 2].map(i => (
+                      <Heart
+                        key={i}
+                        className={`w-4 h-4 transition ${
+                          i < lives ? 'text-rose-500 fill-rose-500' : 'text-purple-200 dark:text-purple-900'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-4">
+                {combo > 1 && (
+                  <span className="flex items-center gap-1 text-xs font-extrabold text-purple-600 dark:text-purple-300 animate-pop-spring">
+                    <Flame className="w-4 h-4" />
+                    <span>{combo} COMBO</span>
+                  </span>
+                )}
+                <span className="font-mono text-base font-extrabold text-purple-700 dark:text-purple-300">
+                  {score.toLocaleString()} <span className="text-xs font-normal opacity-75">pt</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="w-full h-2 bg-purple-100 dark:bg-purple-950/70 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500 transition-all duration-300"
+                style={{
+                  width: `${((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100}%`,
+                }}
+              />
             </div>
           </div>
 
-          {/* Progress Bar */}
-          <div className="w-full h-2 bg-purple-100 dark:bg-purple-950/70 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500 transition-all duration-300"
-              style={{
-                width: `${((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100}%`,
-              }}
-            />
-          </div>
-
-          {/* Prompt Card */}
-          <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B] border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter">
+          {/* Prompt Card Centered Vertically */}
+          <div className="flex-1 flex flex-col justify-center py-1">
+            <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B] border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter">
             <RpgFrameCorners />
 
             <div className="relative z-10 flex items-center justify-between">
@@ -1957,6 +1987,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
               </div>
             )}
+            </div>
           </div>
         </main>
       )}
