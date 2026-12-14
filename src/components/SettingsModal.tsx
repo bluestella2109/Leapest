@@ -178,9 +178,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#241738]/60 dark:bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-3xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70 shrink-0">
           <div className="flex items-center gap-2.5">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
@@ -200,35 +200,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/40 dark:bg-[#1E1533] px-6 pt-2 gap-1 overflow-x-auto">
-          {[
-            { id: 'display', label: '表示・外観', icon: Tv },
-            { id: 'time', label: '時間設定', icon: Clock },
-            { id: 'range', label: '単語範囲', icon: BookOpen },
-            { id: 'audio', label: 'サウンド', icon: Volume2 },
-          ].map(tab => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? 'border-purple-500 text-purple-700 dark:text-purple-300 bg-white dark:bg-[#2D1F4B] rounded-t-xl'
-                    : 'border-transparent text-[#5D4B7A] dark:text-purple-200/65 hover:text-[#241738] dark:hover:text-purple-100'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Split Body: Left Tab Sidebar + Right Content Pane */}
+        <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+          {/* Left Tab Navigation */}
+          <nav
+            aria-label="設定カテゴリー"
+            className="shrink-0 w-[124px] sm:w-48 md:w-52 border-r border-purple-200/80 dark:border-purple-900/50 bg-purple-50/55 dark:bg-[#1E1533] p-2 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
+          >
+            {[
+              { id: 'display', label: '表示・外観', icon: Tv },
+              { id: 'time', label: '時間設定', icon: Clock },
+              { id: 'range', label: '単語範囲', icon: BookOpen },
+              { id: 'audio', label: 'サウンド', icon: Volume2 },
+            ].map(tab => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  className={`flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl border transition whitespace-nowrap text-left w-full cursor-pointer ${
+                    isActive
+                      ? 'bg-white dark:bg-[#2D1F4B] border-purple-300 dark:border-purple-600/70 text-purple-700 dark:text-purple-200 shadow-xs'
+                      : 'border-transparent text-[#5D4B7A] dark:text-purple-200/65 hover:text-[#241738] dark:hover:text-purple-100 hover:bg-white/60 dark:hover:bg-[#271B42]/60'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Right Scrollable Settings Content */}
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6">
           {/* TAB 1: 表示・外観設定 */}
           {activeTab === 'display' && (
             <div className="space-y-5">
@@ -819,10 +825,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
           )}
+          </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70 shrink-0">
           <div className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
             モード:{' '}
             <span className="text-[#241738] dark:text-white font-semibold">

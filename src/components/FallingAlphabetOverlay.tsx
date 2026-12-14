@@ -34,7 +34,7 @@ const PARTICLES: LetterParticle[] = Array.from({ length: 30 }, (_, i) => {
     rotStart: -22 + ((i * 11) % 35),
     rotMid: i % 2 === 0 ? 18 : -16,
     rotEnd: i % 2 === 0 ? 45 : -40,
-    alphaPeak: 0.18 + (i % 4) * 0.05,
+    alphaPeak: 0.22 + (i % 4) * 0.05,
     variant: (i % 3) as 0 | 1 | 2,
   };
 });
@@ -45,7 +45,7 @@ export const FallingAlphabetOverlay: React.FC<FallingAlphabetOverlayProps> = ({ 
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none overflow-hidden z-[1] select-none"
+      className="fixed inset-0 pointer-events-none overflow-hidden z-[100] select-none"
     >
       {PARTICLES.map(p => (
         <span
