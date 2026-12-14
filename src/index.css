@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff') format('woff'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff') format('woff'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-editorial {
+  font-family: 'Playfair Display', 'Noto Sans JP', serif;
+}
+
+.font-7seg {
+  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-timer {
+  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Digital 7-segment LED glow effects (balanced for Light & Dark readability) */
+.digital-glow-ink {
+  text-shadow: 0 2px 12px rgba(15, 23, 42, 0.14);
+}
+
+.dark .digital-glow-ink {
+  text-shadow: 0 0 14px rgba(248, 250, 252, 0.45), 0 0 32px rgba(251, 191, 36, 0.18);
+}
+
+.digital-glow-white {
+  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
+}
+
+.dark .digital-glow-white {
+  text-shadow: 0 0 12px rgba(255, 255, 255, 0.48), 0 0 28px rgba(255, 255, 255, 0.2);
+}
+
+.digital-glow-amber {
+  text-shadow: 0 0 10px rgba(217, 119, 6, 0.32);
+}
+
+.dark .digital-glow-amber {
+  text-shadow: 0 0 12px rgba(251, 191, 36, 0.6), 0 0 26px rgba(245, 158, 11, 0.28);
+}
+
+.digital-glow-red {
+  text-shadow: 0 0 10px rgba(220, 38, 38, 0.35);
+}
+
+.dark .digital-glow-red {
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.65), 0 0 26px rgba(220, 38, 38, 0.32);
+}
+
+/* Luxury chronograph surface texture */
+.luxury-canvas-bg {
+  background-image:
+    radial-gradient(at 15% 10%, rgba(217, 119, 6, 0.08) 0px, transparent 48%),
+    radial-gradient(at 85% 15%, rgba(30, 58, 138, 0.07) 0px, transparent 45%),
+    radial-gradient(at 50% 95%, rgba(217, 119, 6, 0.05) 0px, transparent 50%);
+}
+
+.dark .luxury-canvas-bg {
+  background-image:
+    radial-gradient(at 15% 10%, rgba(245, 158, 11, 0.11) 0px, transparent 48%),
+    radial-gradient(at 85% 15%, rgba(59, 130, 246, 0.11) 0px, transparent 48%),
+    radial-gradient(at 50% 95%, rgba(245, 158, 11, 0.06) 0px, transparent 50%);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(71, 85, 105, 0.65);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}

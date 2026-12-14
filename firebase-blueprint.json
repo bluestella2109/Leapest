@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII study ranking entry synchronized across learners in real time.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this ranking entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Public display nickname shown on the leaderboard.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "totalStudySeconds": {
+          "type": "integer",
+          "description": "Cumulative study duration in seconds."
+        },
+        "todayStudySeconds": {
+          "type": "integer",
+          "description": "Study duration in seconds recorded for the current day."
+        },
+        "wordsLearned": {
+          "type": "integer",
+          "description": "Total vocabulary words practiced or mastered."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive study days count."
+        },
+        "quizBestScore": {
+          "type": "integer",
+          "description": "Highest quiz mode score achieved."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current learner presence status.",
+          "enum": ["studying", "online", "offline"]
+        },
+        "badge": {
+          "type": "string",
+          "description": "Short achievement label displayed alongside nickname.",
+          "maxLength": 40
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "Local YYYY-MM-DD date of the latest study update.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "nickname",
+        "totalStudySeconds",
+        "todayStudySeconds",
+        "wordsLearned",
+        "streakDays",
+        "quizBestScore",
+        "status",
+        "badge",
+        "lastStudyDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "grantedBy": {
+          "type": "string",
+          "description": "UID of the administrator who granted this role.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["grantedBy", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "SystemConfig",
+      "description": "Global application announcement banner managed by administrators.",
+      "type": "object",
+      "properties": {
+        "notice": {
+          "type": "string",
+          "description": "Announcement banner text shown to all users.",
+          "maxLength": 200
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the administrator who updated the banner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when config was updated."
+        }
+      },
+      "required": ["notice", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Real-time shared leaderboard entries keyed by owner UID."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator privilege registry."
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemConfig" },
+      "description": "Global admin announcement settings."
+    }
+  }
+}

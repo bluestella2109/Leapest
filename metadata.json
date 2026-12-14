@@ -1,0 +1,6 @@
+{
+  "name": "VocaTimer - 英単語帳タイマー",
+  "description": "1単語5〜20秒の間隔設定と1秒クールタイムでリズムよく学習できる英単語帳タイマー。LEAP全2300単語収録、リアルタイムCSV読み込み・パート/範囲指定・1/100秒表示対応。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
