@@ -1,0 +1,850 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  ArrowLeft,
+  Play,
+  Clock,
+  BookOpen,
+  Volume2,
+  Eye,
+  Filter,
+  Shuffle,
+  RotateCw,
+  Rocket,
+  Hourglass,
+  Timer,
+  Hand,
+  Sun,
+  Moon,
+  AlertTriangle,
+  ArrowRightLeft,
+  Settings,
+  Sparkles,
+} from 'lucide-react';
+import { TimerSettings, WordItem, ThemeMode, LEAP_PARTS } from '../types';
+import { getMasteredWords } from '../utils/wordbook';
+import { playAlertSound } from '../utils/audio';
+import { RpgFrameCorners, RpgSigilDivider } from './RpgDecorations';
+
+interface TimerSetupScreenProps {
+  words: WordItem[];
+  settings: TimerSettings;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  onBack: () => void;
+  onOpenAdvancedSettings: () => void;
+  onStartTimer: (updatedSettings: TimerSettings) => void;
+}
+
+export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
+  words,
+  settings,
+  theme,
+  onToggleTheme,
+  onBack,
+  onOpenAdvancedSettings,
+  onStartTimer,
+}) => {
+  const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
+  const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
+  const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
+
+  useEffect(() => {
+    setLocalSettings({ ...settings });
+    setRangeStartInput(String(settings.rangeStart));
+    setRangeEndInput(String(settings.rangeEnd));
+  }, [settings]);
+
+  const totalAvailableWords = words.length;
+  const minSec = localSettings.unrestrictedTimeRange ? 0.5 : 5;
+  const maxSec = localSettings.unrestrictedTimeRange ? 60 : 20;
+
+  const masteredSet = useMemo(() => getMasteredWords(), [words]);
+
+  const rangeValidation = useMemo(() => {
+    const rawStart = rangeStartInput.trim();
+    const rawEnd = rangeEndInput.trim();
+    if (!rawStart || !rawEnd) {
+      return { isValid: false, error: '開始番号と終了番号の両方を入力してください。' };
+    }
+    const start = Number(rawStart);
+    const end = Number(rawEnd);
+    if (!Number.isInteger(start) || !Number.isInteger(end)) {
+      return { isValid: false, error: '番号は半角の整数で入力してください。' };
+    }
+    if (start < 1) {
+      return {
+        isValid: false,
+        error: `開始番号（${start}）は 1 以上を指定してください。`,
+        startNum: start,
+        endNum: end,
+        canClamp: true,
+      };
+    }
+    if (end > totalAvailableWords) {
+      return {
+        isValid: false,
+        error: `終了番号（${end}）は最大単語数（${totalAvailableWords}）以下にしてください。`,
+        startNum: start,
+        endNum: end,
+        canClamp: true,
+      };
+    }
+    if (start > end) {
+      return {
+        isValid: false,
+        error: `開始番号（No.${start}）が終了番号（No.${end}）を超えています。`,
+        startNum: start,
+        endNum: end,
+        canSwap: true,
+      };
+    }
+    return { isValid: true, error: null, startNum: start, endNum: end };
+  }, [rangeStartInput, rangeEndInput, totalAvailableWords]);
+
+  const { rangeTotalCount, unmemorizedCount, matchedCount } = useMemo(() => {
+    if (!rangeValidation.isValid || !rangeValidation.startNum || !rangeValidation.endNum) {
+      return { rangeTotalCount: 0, unmemorizedCount: 0, matchedCount: 0 };
+    }
+    const startIdx = Math.max(0, rangeValidation.startNum - 1);
+    const endIdx = Math.min(words.length, rangeValidation.endNum);
+    const slice = words.slice(startIdx, endIdx);
+    const unmemCount = slice.filter(w => !masteredSet.has(w.id)).length;
+    return {
+      rangeTotalCount: slice.length,
+      unmemorizedCount: unmemCount,
+      matchedCount: localSettings.onlyUnmemorized ? unmemCount : slice.length,
+    };
+  }, [rangeValidation, words, masteredSet, localSettings.onlyUnmemorized]);
+
+  const totalEstimatedSec =
+    matchedCount * (localSettings.intervalSeconds + localSettings.cooldownSeconds);
+  const estMin = Math.floor(totalEstimatedSec / 60);
+  const estSec = Math.round(totalEstimatedSec % 60);
+
+  const handleTimeChange = (seconds: number) => {
+    const clamped = Math.max(minSec, Math.min(maxSec, Math.round(seconds * 2) / 2));
+    setLocalSettings(prev => ({ ...prev, intervalSeconds: clamped }));
+  };
+
+  const handleCooldownChange = (seconds: number) => {
+    const clamped = Math.max(0.5, Math.min(3.0, Math.round(seconds * 10) / 10));
+    setLocalSettings(prev => ({ ...prev, cooldownSeconds: clamped }));
+  };
+
+  const applyQuickRange = (start: number, end: number) => {
+    const safeEnd = Math.min(totalAvailableWords, end);
+    setRangeStartInput(String(start));
+    setRangeEndInput(String(safeEnd));
+    setLocalSettings(prev => ({ ...prev, rangeStart: start, rangeEnd: safeEnd }));
+  };
+
+  const handleConfirmStart = () => {
+    if (!rangeValidation.isValid || !rangeValidation.startNum || !rangeValidation.endNum) return;
+    if (matchedCount === 0) return;
+
+    onStartTimer({
+      ...localSettings,
+      rangeStart: rangeValidation.startNum,
+      rangeEnd: rangeValidation.endNum,
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onBack();
+      } else if (e.key === 'Enter') {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+        if (rangeValidation.isValid && matchedCount > 0) {
+          e.preventDefault();
+          handleConfirmStart();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
+  return (
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col relative z-10 overflow-x-hidden transition-colors duration-200">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/40 dark:border-[#C9A45C]/25 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
+        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              aria-label="ホームへ戻る"
+              title="ホームへ戻る"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <img
+              src="/assets/aistudio/IMG_0088_76d3f81d.png"
+              alt="Leapest ロゴ"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-sm border border-[#C9A45C]/70 shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#241738] dark:text-white truncate">
+                タイマー学習の準備
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAdvancedSettings}
+              className="px-2.5 sm:px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              title="詳細設定を開く"
+            >
+              <Settings className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+              <span className="hidden sm:inline">詳細設定</span>
+            </button>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] text-purple-600 dark:text-purple-300 transition cursor-pointer"
+              title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-6 pb-10">
+        {/* Intro Heading */}
+        <div className="text-center space-y-1.5 max-w-2xl mx-auto animate-card-enter">
+          <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
+            TIMER SESSION SETUP
+          </p>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#241738] dark:text-white">
+            学習ペースと出題範囲を設定して開始
+          </h2>
+        </div>
+
+        <RpgSigilDivider label="CONFIGURE SESSION" />
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+          {/* Left Column: Range + Speed + Display + Audio */}
+          <div className="lg:col-span-8 space-y-4 sm:space-y-5">
+            {/* 1. 出題範囲・フィルタ */}
+            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+              <RpgFrameCorners />
+              <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                    1. 出題範囲（No.）とフィルタ
+                  </h3>
+                </div>
+                <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300">
+                  対象 {matchedCount}語 / 範囲内 {rangeTotalCount}語
+                </span>
+              </div>
+
+              {/* Part Presets */}
+              <div className="relative z-10 grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2">
+                {[
+                  ...LEAP_PARTS.map(p => ({
+                    label: p.shortName,
+                    sub: `${p.start}-${p.end}`,
+                    s: p.start,
+                    e: p.end,
+                  })),
+                  { label: '全単語', sub: `1-${totalAvailableWords}`, s: 1, e: totalAvailableWords },
+                ].map(p => {
+                  const isActive =
+                    Number(rangeStartInput) === p.s &&
+                    Number(rangeEndInput) === Math.min(totalAvailableWords, p.e);
+                  return (
+                    <button
+                      key={p.label}
+                      type="button"
+                      onClick={() => applyQuickRange(p.s, p.e)}
+                      className={`px-2 py-2 rounded-xl text-left border transition cursor-pointer ${
+                        isActive
+                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-xs'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold truncate">{p.label}</div>
+                      <div
+                        className={`text-[10px] font-mono truncate ${
+                          isActive
+                            ? 'text-purple-200 dark:text-[#2D1F4B]'
+                            : 'text-[#6D5B8A] dark:text-purple-300/75'
+                        }`}
+                      >
+                        {p.sub}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Custom Start / End Inputs */}
+              <div className="relative z-10 grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+                    開始番号 (1〜{totalAvailableWords})
+                  </label>
+                  <div
+                    className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#23193A] border rounded-xl px-3 py-2 ${
+                      !rangeValidation.isValid
+                        ? 'border-rose-500 ring-1 ring-rose-500/40'
+                        : 'border-purple-200 dark:border-purple-700'
+                    }`}
+                  >
+                    <span className="text-xs font-mono text-purple-600 dark:text-purple-400">No.</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={rangeStartInput}
+                      onChange={e => {
+                        setRangeStartInput(e.target.value);
+                        const parsed = parseInt(e.target.value, 10);
+                        if (!isNaN(parsed)) {
+                          setLocalSettings(prev => ({ ...prev, rangeStart: parsed }));
+                        }
+                      }}
+                      className="w-full min-w-0 bg-transparent text-[#241738] dark:text-white font-mono font-bold text-base outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+                    終了番号 (1〜{totalAvailableWords})
+                  </label>
+                  <div
+                    className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#23193A] border rounded-xl px-3 py-2 ${
+                      !rangeValidation.isValid
+                        ? 'border-rose-500 ring-1 ring-rose-500/40'
+                        : 'border-purple-200 dark:border-purple-700'
+                    }`}
+                  >
+                    <span className="text-xs font-mono text-purple-600 dark:text-purple-400">No.</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={rangeEndInput}
+                      onChange={e => {
+                        setRangeEndInput(e.target.value);
+                        const parsed = parseInt(e.target.value, 10);
+                        if (!isNaN(parsed)) {
+                          setLocalSettings(prev => ({ ...prev, rangeEnd: parsed }));
+                        }
+                      }}
+                      className="w-full min-w-0 bg-transparent text-[#241738] dark:text-white font-mono font-bold text-base outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {!rangeValidation.isValid && (
+                <div className="relative z-10 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span className="truncate">{rangeValidation.error}</span>
+                  </div>
+                  {rangeValidation.canSwap && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const s = rangeEndInput;
+                        const e = rangeStartInput;
+                        setRangeStartInput(s);
+                        setRangeEndInput(e);
+                        setLocalSettings(prev => ({
+                          ...prev,
+                          rangeStart: parseInt(s, 10) || 1,
+                          rangeEnd: parseInt(e, 10) || totalAvailableWords,
+                        }));
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <ArrowRightLeft className="w-3 h-3" />
+                      <span>入替</span>
+                    </button>
+                  )}
+                  {rangeValidation.canClamp && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const s = Math.max(1, Math.min(totalAvailableWords, Number(rangeStartInput) || 1));
+                        const e = Math.max(s, Math.min(totalAvailableWords, Number(rangeEndInput) || totalAvailableWords));
+                        applyQuickRange(s, e);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      自動補正
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Toggles */}
+              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">未暗記のみ</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        残り {unmemorizedCount}語
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={!!localSettings.onlyUnmemorized}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, onlyUnmemorized: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Shuffle className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">シャッフル</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        ランダム順に出題
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={localSettings.shuffle}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, shuffle: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <RotateCw className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">ループ再生</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        終了後先頭へ戻る
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={localSettings.loop}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, loop: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* 2. ペース・時間設定 */}
+            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                      2. 1単語の秒数 & クールタイム
+                    </h3>
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-1 bg-[#2D1F4B] dark:bg-[#120D1D] px-3.5 py-1.5 rounded-xl border border-purple-700/60">
+                  <span className="font-7seg text-2xl font-bold italic text-purple-200">
+                    {localSettings.intervalSeconds.toFixed(1)}
+                  </span>
+                  <span className="text-xs font-medium text-purple-200/80">秒</span>
+                </div>
+              </div>
+
+              <input
+                type="range"
+                min={minSec}
+                max={maxSec}
+                step="0.5"
+                value={localSettings.intervalSeconds}
+                onChange={e => handleTimeChange(parseFloat(e.target.value))}
+                className="w-full h-2 bg-purple-200 dark:bg-purple-900 rounded-lg appearance-none cursor-pointer accent-purple-500"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {[5, 7, 10, 12, 15, 20].map(sec => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => handleTimeChange(sec)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                        localSettings.intervalSeconds === sec
+                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-xs'
+                          : 'bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      {sec}秒
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/80 mr-1">
+                    間隔:
+                  </span>
+                  {[0.5, 1.0, 1.5, 2.0].map(cd => (
+                    <button
+                      key={cd}
+                      type="button"
+                      onClick={() => handleCooldownChange(cd)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
+                        localSettings.cooldownSeconds === cd
+                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29]'
+                          : 'bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-[#5D4B7A] dark:text-purple-200'
+                      }`}
+                    >
+                      {cd.toFixed(1)}s
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 3. 表示モード & サウンド */}
+            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+              <div className="flex items-center gap-2">
+                <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                  <Eye className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                  3. 画面表示・音声設定
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLocalSettings(prev => ({ ...prev, displayMode: 'word_and_timer' }))
+                  }
+                  className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
+                    localSettings.displayMode === 'word_and_timer'
+                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
+                  }`}
+                >
+                  <Eye className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-bold">単語＋意味・例文＋タイマー</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        localSettings.displayMode === 'word_and_timer'
+                          ? 'text-purple-100'
+                          : 'text-[#6D5B8A] dark:text-purple-300/75'
+                      }`}
+                    >
+                      画面の英単語・訳・例文を見ながら学習
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLocalSettings(prev => ({ ...prev, displayMode: 'timer_only' }))
+                  }
+                  className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
+                    localSettings.displayMode === 'timer_only'
+                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
+                  }`}
+                >
+                  <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-bold">タイマーのみ（番号表示）</div>
+                    <div
+                      className={`text-[11px] mt-0.5 ${
+                        localSettings.displayMode === 'timer_only'
+                          ? 'text-purple-100'
+                          : 'text-[#6D5B8A] dark:text-purple-300/75'
+                      }`}
+                    >
+                      紙のLEAP単語帳を使うペースメーカー向け
+                    </div>
+                  </div>
+                </button>
+              </div>
+
+              {localSettings.displayMode === 'word_and_timer' && (
+                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
+                      <span className="text-xs font-bold">意味を表示</span>
+                      <input
+                        type="checkbox"
+                        checked={localSettings.showMeaning}
+                        onChange={e =>
+                          setLocalSettings(prev => ({ ...prev, showMeaning: e.target.checked }))
+                        }
+                        className="w-4 h-4 accent-purple-500 cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
+                      <span className="text-xs font-bold">例文を表示</span>
+                      <input
+                        type="checkbox"
+                        checked={localSettings.showExamples !== false}
+                        onChange={e =>
+                          setLocalSettings(prev => ({ ...prev, showExamples: e.target.checked }))
+                        }
+                        className="w-4 h-4 accent-purple-500 cursor-pointer"
+                      />
+                    </label>
+                  </div>
+
+                  {localSettings.showMeaning && (
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                        意味の表示タイミング
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        {[
+                          { id: 'immediate', Icon: Rocket, label: '最初から' },
+                          { id: 'after_delay', Icon: Hourglass, label: 'X秒後に表示' },
+                          { id: 'last_seconds', Icon: Timer, label: '残りX秒で表示' },
+                          { id: 'manual', Icon: Hand, label: '手動タップ' },
+                        ].map(opt => {
+                          const Icon = opt.Icon;
+                          const active = (localSettings.meaningTimingMode || 'immediate') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setLocalSettings(prev => ({
+                                  ...prev,
+                                  meaningTimingMode: opt.id as TimerSettings['meaningTimingMode'],
+                                }))
+                              }
+                              className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                active
+                                  ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
+                                  : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5 shrink-0" />
+                              <span className="truncate">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {(localSettings.meaningTimingMode === 'after_delay' ||
+                        localSettings.meaningTimingMode === 'last_seconds') && (
+                        <div className="bg-white dark:bg-[#1B142B] px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/50 flex items-center gap-3">
+                          <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200 shrink-0">
+                            {localSettings.meaningTimingMode === 'after_delay'
+                              ? '遅延:'
+                              : '残り:'}{' '}
+                            {(localSettings.meaningDelaySeconds || 2).toFixed(1)}秒
+                          </span>
+                          <input
+                            type="range"
+                            min="0.5"
+                            max={Math.max(1, localSettings.intervalSeconds - 0.5)}
+                            step="0.5"
+                            value={localSettings.meaningDelaySeconds || 2}
+                            onChange={e =>
+                              setLocalSettings(prev => ({
+                                ...prev,
+                                meaningDelaySeconds: parseFloat(e.target.value),
+                              }))
+                            }
+                            className="flex-1 h-1.5 bg-purple-200 dark:bg-purple-900 rounded-lg appearance-none cursor-pointer accent-purple-500"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Audio Quick Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Volume2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">アラート音</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        タイムアップ時に通知
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={localSettings.soundEnabled}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, soundEnabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">英語音声読み上げ</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        表示時に発音を自動再生
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={localSettings.speechEnabled}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, speechEnabled: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
+                  />
+                </label>
+              </div>
+
+              {localSettings.soundEnabled && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/80 mr-1">
+                    音色:
+                  </span>
+                  {(
+                    [
+                      { id: 'chime', label: 'チャイム' },
+                      { id: 'whistle', label: '笛' },
+                      { id: 'bell', label: 'ベル' },
+                      { id: 'marimba', label: 'マリンバ' },
+                      { id: 'beep', label: '電子音' },
+                      { id: 'ping', label: 'ピン' },
+                    ] as const
+                  ).map(({ id, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setLocalSettings(prev => ({ ...prev, soundType: id }));
+                        playAlertSound(id, localSettings.soundVolume);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                        localSettings.soundType === id
+                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500'
+                          : 'bg-purple-50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Right Column: Sticky Summary + Launch CTA */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+            <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/40 rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
+              <RpgFrameCorners />
+
+              <div className="relative z-10 space-y-1">
+                <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
+                  SESSION SUMMARY
+                </div>
+                <h3 className="text-lg font-extrabold text-[#241738] dark:text-white">
+                  今回の学習プラン
+                </h3>
+              </div>
+
+              <div className="relative z-10 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">出題範囲</span>
+                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                    {rangeValidation.isValid
+                      ? `No.${rangeValidation.startNum} 〜 ${rangeValidation.endNum}`
+                      : '未確定'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">対象単語数</span>
+                  <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300 text-sm">
+                    {matchedCount} 語
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">1語あたり / 間隔</span>
+                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                    {localSettings.intervalSeconds.toFixed(1)}s / {localSettings.cooldownSeconds.toFixed(1)}s
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">表示モード</span>
+                  <span className="font-bold text-[#241738] dark:text-white">
+                    {localSettings.displayMode === 'timer_only'
+                      ? 'タイマーのみ'
+                      : '単語＋意味・例文'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">推定合計時間</span>
+                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                    約 {estMin}分 {estSec}秒
+                  </span>
+                </div>
+              </div>
+
+              {rangeValidation.isValid && matchedCount === 0 && (
+                <div className="relative z-10 p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2 text-xs">
+                  <p className="font-bold text-[#241738] dark:text-white">
+                    この範囲の単語はすべて暗記済みです
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLocalSettings(prev => ({ ...prev, onlyUnmemorized: false }))
+                    }
+                    className="w-full py-2 rounded-xl bg-purple-600 text-white font-bold text-xs cursor-pointer"
+                  >
+                    未暗記フィルターを解除する
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={!rangeValidation.isValid || matchedCount === 0}
+                onClick={handleConfirmStart}
+                className="relative z-10 w-full py-4 rounded-2xl bg-gradient-to-r from-[#2D1F4B] via-[#3E2A66] to-[#2D1F4B] dark:from-[#E4C988] dark:to-[#C9A45C] text-white dark:text-[#160D28] disabled:opacity-40 font-extrabold text-sm sm:text-base shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>この設定でタイマーを開始</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+};

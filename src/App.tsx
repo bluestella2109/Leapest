@@ -9,6 +9,7 @@ import {
   getStoredRawCsvText,
 } from './utils/googleSheets';
 import { HomeScreen } from './components/HomeScreen';
+import { TimerSetupScreen } from './components/TimerSetupScreen';
 import { TimerScreen } from './components/TimerScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
@@ -100,7 +101,7 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'timer' | 'wordbook' | 'quiz'>('home');
+  const [view, setView] = useState<'home' | 'timer_setup' | 'timer' | 'wordbook' | 'quiz'>('home');
   const [quizRange, setQuizRange] = useState<{
     start: number;
     end: number;
@@ -168,7 +169,7 @@ export default function App() {
       rangeEnd: end,
       onlyUnmemorized: onlyUnmem !== undefined ? onlyUnmem : prev.onlyUnmemorized,
     }));
-    setView('timer');
+    setView('timer_setup');
   }, []);
 
   const handleOpenQuiz = useCallback((start?: number, end?: number, onlyUnmem?: boolean) => {
@@ -260,7 +261,7 @@ export default function App() {
   ]);
 
   const handleStart = useCallback(() => {
-    setView('timer');
+    setView('timer_setup');
   }, []);
 
   const handleExit = useCallback(() => {
@@ -366,6 +367,21 @@ export default function App() {
           isSyncingSheet={isSyncingSheet}
           lastSyncedTime={lastSyncedTime}
           onSyncSheet={() => handleSyncSheet(true)}
+        />
+      )}
+
+      {view === 'timer_setup' && (
+        <TimerSetupScreen
+          words={masterWords}
+          settings={settings}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onBack={handleExit}
+          onOpenAdvancedSettings={() => handleOpenSettings('display')}
+          onStartTimer={newSettings => {
+            setSettings(newSettings);
+            setView('timer');
+          }}
         />
       )}
 

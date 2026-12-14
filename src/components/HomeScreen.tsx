@@ -10,7 +10,6 @@ import {
   Sun,
   Moon,
   Menu,
-  ArrowRight,
   Clock,
   Compass,
   Crown,
@@ -19,12 +18,9 @@ import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from '../types'
 import { getUserProfile, getLearnerRankInfo } from '../utils/history';
 import { getSystemNotice } from '../utils/admin';
 import { getMasteredWords } from '../utils/wordbook';
-import { RpgFrameCorners, RpgSigilDivider } from './RpgDecorations';
+import { RpgFrameCorners } from './RpgDecorations';
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
 import academyPainting from '../assets/paintings/school_of_athens.jpg';
-import portraitPainting from '../assets/paintings/mona_lisa.jpg';
-import starryPainting from '../assets/paintings/starry_night.jpg';
-import pearlPainting from '../assets/paintings/pearl_earring.jpg';
 
 interface HomeScreenProps {
   settings: TimerSettings;
@@ -72,51 +68,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const profile = useMemo(() => getUserProfile(), [words, masteredIds.size]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
   const noticeText = getSystemNotice();
-
-  const galleryExhibits = [
-    {
-      id: 'mona',
-      artwork: portraitPainting,
-      objectPosition: 'object-top',
-      exhibitNo: 'GALLERY II',
-      title: '『モナ・リザ』（c. 1503–1519）',
-      subtitle: 'レオナルド・ダ・ヴィンチ · ルーヴル美術館',
-      featureTitle: '単語図鑑 ＆ 覚え方アーカイブ',
-      description:
-        '全2,300語の英単語について、丸付き番号ごとの意味・例文・語源の覚え方・トピック・備考を全画面ウィンドウでじっくり学べます。',
-      primaryLabel: '単語図鑑を開く',
-      primaryIcon: BookOpen,
-      onPrimary: onOpenWordbook,
-    },
-    {
-      id: 'starry',
-      artwork: starryPainting,
-      objectPosition: 'object-center',
-      exhibitNo: 'GALLERY III',
-      title: '『ローヌ川の星月夜』（1888）',
-      subtitle: 'フィンセント・ファン・ゴッホ · オルセー美術館',
-      featureTitle: '冒険クエスト ＆ 9種の試練',
-      description:
-        '4択クイズ、例文空欄補充、スペル試練、神経衰弱、スピード連打、発音リスニングなど9種類のゲームで語彙力を試します。',
-      primaryLabel: 'クエストへ出陣',
-      primaryIcon: Gamepad2,
-      onPrimary: onOpenQuiz,
-    },
-    {
-      id: 'pearl',
-      artwork: pearlPainting,
-      objectPosition: 'object-top',
-      exhibitNo: 'GALLERY IV',
-      title: '『真珠の耳飾りの少女』（c. 1665）',
-      subtitle: 'ヨハネス・フェルメール · マウリッツハイス美術館',
-      featureTitle: '冒険統計 ＆ 精密ペースメーカー',
-      description:
-        '暗記済み単語の推移グラフや28日間の学習カレンダーで成長を可視化。タイマー秒数や出題範囲も思いのままに設計できます。',
-      primaryLabel: '統計ダッシュボード',
-      primaryIcon: BarChart3,
-      onPrimary: onOpenDashboard,
-    },
-  ];
 
   const quickIcons = [
     {
@@ -212,95 +163,78 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       )}
 
-      {/* Main Western Palace Guide & Icon Launcher */}
-      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-9 space-y-6 sm:space-y-9">
-        {/* Hero Salon: Site Introduction + Classical School of Athens Painting + Icon Dock */}
-        <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/40 bg-white/92 dark:bg-[#181128]/95 p-4 sm:p-8 lg:p-10 shadow-2xl shadow-purple-950/10 dark:shadow-black/60 overflow-hidden">
+      {/* Main Western Palace Guide & Cover Artwork */}
+      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-7">
+        {/* Hero Salon Card with School of Athens Cover Image */}
+        <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/40 bg-white/95 dark:bg-[#181128]/95 shadow-2xl shadow-purple-950/10 dark:shadow-black/60 overflow-hidden">
           <RpgFrameCorners />
 
-          <div className="hidden sm:block pointer-events-none absolute inset-3 rounded-[1.45rem] border border-[#C9A45C]/30 dark:border-[#C9A45C]/20" />
-
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 items-stretch">
-            {/* Left: Site Guide & Action Gateways */}
-            <div className="lg:col-span-6 flex flex-col justify-between gap-4 sm:gap-6 py-0.5">
-              <div className="space-y-3 sm:space-y-4">
-                <div className="flex items-center gap-2 text-[11px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
-                  <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span>LEAPEST GRAND SALON · 必修英単語2300</span>
+          {/* Cover Image: Raphael's School of Athens (Only Painting Asset) */}
+          <figure className="relative w-full h-56 sm:h-80 lg:h-[380px] bg-gradient-to-br from-[#2A1F3D] via-[#1F1532] to-[#120C1F] overflow-hidden border-b-2 border-[#C9A45C]/60">
+            <img
+              src={academyPainting}
+              alt="ラファエロ・サンティ『アテネの学堂』（1509–1511）"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#160D28]/90 via-[#160D28]/35 to-transparent" />
+            <figcaption className="absolute inset-x-0 bottom-0 p-4 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-white">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] text-[#E4C988]">
+                  <Crown className="w-3.5 h-3.5 shrink-0" />
+                  <span>Leapest Grand Salon · 必修英単語 2300</span>
                 </div>
-
-                <h1 className="text-2xl sm:text-4xl lg:text-[2.6rem] font-extrabold tracking-tight text-[#241738] dark:text-white leading-[1.22] text-balance">
-                  西洋の宮殿と名画に抱かれる、
-                  <span className="text-purple-700 dark:text-purple-300">優雅なる語彙の旅。</span>
+                <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug text-balance">
+                  西洋の宮殿と名画に抱かれる、優雅なる語彙の旅。
                 </h1>
-
-                <p className="text-xs sm:text-base text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
-                  <strong>Leapest（リーペスト）</strong>は、高校必修英単語2,300語を精密タイマー、単語図鑑、9種類の冒険クエスト、統計グラフで制覇する総合学習サロンです。
-                </p>
-
-                {/* Quiet unboxed status metadata */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium text-[#5D4B7A] dark:text-purple-200/80">
-                  <span className="font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
-                    Lv.{rankInfo.level} {rankInfo.title}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    全 <strong className="font-mono text-[#241738] dark:text-white">{words.length.toLocaleString()}語</strong>
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    暗記済 <strong className="font-mono text-emerald-700 dark:text-emerald-400">{masteredIds.size}語</strong>
-                  </span>
-                </div>
               </div>
+              <div className="text-[11px] sm:text-xs font-medium text-[#F4E6C8]/90 shrink-0">
+                『アテネの学堂』ラファエロ（1509–1511）
+              </div>
+            </figcaption>
+          </figure>
 
-              {/* Clean Hero CTA + Compact 6-Icon Dock */}
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <button
-                    type="button"
-                    onClick={onStart}
-                    className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-base shadow-lg shadow-purple-600/25 border border-[#E4C988]/40 flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
-                    <span>タイマー学習</span>
-                  </button>
+          {/* Salon Guide, Quiet Metadata & Primary Action Buttons */}
+          <div className="relative z-10 p-4 sm:p-7 lg:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2.5 max-w-2xl">
+              <p className="text-xs sm:text-base text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
+                <strong>Leapest（リーペスト）</strong>は、高校必修英単語2,300語を精密タイマー、単語図鑑、多彩なクエスト、統計グラフで効率よく習得する英語学習サロンです。
+              </p>
 
-                  <button
-                    type="button"
-                    onClick={onOpenQuiz}
-                    className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-95 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-base shadow-lg border border-[#C9A45C]/55 flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                    <span>クエスト</span>
-                  </button>
-                </div>
+              {/* Quiet unboxed status metadata */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium text-[#5D4B7A] dark:text-purple-200/80">
+                <span className="font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                  Lv.{rankInfo.level} {rankInfo.title}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  全 <strong className="font-mono tabular-nums text-[#241738] dark:text-white">{words.length.toLocaleString()}語</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  暗記済 <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{masteredIds.size}語</strong>
+                </span>
               </div>
             </div>
 
-            {/* Right: Ornate Museum Frame featuring Raphael's School of Athens */}
-            <div className="lg:col-span-6 flex flex-col">
-              <figure className="h-full flex flex-col justify-between rounded-2xl p-2.5 sm:p-4 bg-gradient-to-br from-[#EFE6D2] via-[#E3D2B0] to-[#C9A45C]/55 dark:from-[#2A1F3D] dark:via-[#231935] dark:to-[#3E2F4C] border-2 border-[#C9A45C]/80 shadow-xl">
-                <div className="relative flex-1 aspect-[16/10] sm:aspect-auto sm:min-h-[300px] rounded-xl overflow-hidden bg-[#201633] border border-[#8C6D32]/60 shadow-inner">
-                  <img
-                    src={academyPainting}
-                    alt="ラファエロ・サンティ『アテネの学堂』（1509–1511）"
-                    className="w-full h-full object-cover"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-                </div>
-                <figcaption className="pt-2.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 text-[#2C1E10] dark:text-[#F4E6C8]">
-                  <div>
-                    <div className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#785923] dark:text-[#E4C988]">
-                      GALLERY I · HIGH RENAISSANCE
-                    </div>
-                    <div className="text-xs sm:text-sm font-extrabold">
-                      『アテネの学堂』（ラファエロ・サンティ, 1509–1511）
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-medium opacity-80">ヴァチカン美術館</span>
-                </figcaption>
-              </figure>
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:w-[400px] shrink-0">
+              <button
+                type="button"
+                onClick={onStart}
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-purple-600/25 border border-[#E4C988]/40 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              >
+                <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
+                <span>タイマー学習</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenQuiz}
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-95 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-sm shadow-lg border border-[#C9A45C]/55 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+              >
+                <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+                <span>クエスト</span>
+              </button>
             </div>
           </div>
         </section>
@@ -342,75 +276,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Icon className="w-5 h-5" />
                   </div>
-                  <span className="text-[11px] sm:text-xs font-extrabold tracking-tight">
+                  <span className="text-[11px] sm:text-xs font-extrabold tracking-tight whitespace-nowrap">
                     {item.label}
                   </span>
                 </button>
               );
             })}
           </div>
-        </section>
-
-        {/* Classical Gallery Divider */}
-        <RpgSigilDivider label="GALERIE DES CHEFS-D'ŒUVRE · 名画と機能" />
-
-        {/* Famous Western Paintings Exhibition */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
-          {galleryExhibits.map((ex, idx) => {
-            const Icon = ex.primaryIcon;
-            return (
-              <article
-                key={ex.id}
-                className="relative animate-card-enter flex flex-col justify-between rounded-2xl sm:rounded-3xl border border-[#C9A45C]/55 dark:border-[#C9A45C]/35 bg-white/95 dark:bg-[#1B142B]/95 p-3.5 sm:p-5 shadow-xl shadow-purple-950/10 dark:shadow-black/50 overflow-hidden"
-                style={{ animationDelay: `${idx * 80}ms` }}
-              >
-                <RpgFrameCorners />
-
-                <div className="relative z-10 space-y-3 sm:space-y-4">
-                  {/* Double-beveled Museum Oil Painting Frame */}
-                  <figure className="rounded-2xl p-2 bg-gradient-to-br from-[#F3EAD5] via-[#DFC99B] to-[#C29C4E]/60 dark:from-[#2B2040] dark:via-[#221936] dark:to-[#3A2C4A] border border-[#C9A45C]/75 shadow-md">
-                    <div className="aspect-[4/3] w-full rounded-xl overflow-hidden bg-[#1D1330] border border-[#8C6D32]/50">
-                      <img
-                        src={ex.artwork}
-                        alt={ex.title}
-                        className={`w-full h-full object-cover ${ex.objectPosition} transition-transform duration-500 hover:scale-103`}
-                      />
-                    </div>
-                    <figcaption className="pt-2 px-1 space-y-0.5 text-[#2C1E10] dark:text-[#F4E6C8]">
-                      <div className="text-[10px] font-mono font-bold uppercase tracking-[0.16em] text-[#785923] dark:text-[#E4C988]">
-                        {ex.exhibitNo}
-                      </div>
-                      <div className="text-xs sm:text-sm font-extrabold leading-snug">{ex.title}</div>
-                      <div className="text-[11px] opacity-80">{ex.subtitle}</div>
-                    </figcaption>
-                  </figure>
-
-                  {/* Site Feature Guide */}
-                  <div className="space-y-1 px-0.5">
-                    <h2 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
-                      {ex.featureTitle}
-                    </h2>
-                    <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed line-clamp-3">
-                      {ex.description}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Gateway CTA Button */}
-                <div className="relative z-10 pt-3.5 sm:pt-4">
-                  <button
-                    type="button"
-                    onClick={ex.onPrimary}
-                    className="w-full py-3 px-4 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 text-white text-xs sm:text-sm font-extrabold shadow-md border border-[#E4C988]/30 flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{ex.primaryLabel}</span>
-                    <ArrowRight className="w-4 h-4 opacity-85" />
-                  </button>
-                </div>
-              </article>
-            );
-          })}
         </section>
       </main>
 

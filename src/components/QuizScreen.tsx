@@ -26,6 +26,8 @@ import {
   Filter,
   Delete,
   BarChart3,
+  ListOrdered,
+  Undo2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode } from '../types';
@@ -51,6 +53,7 @@ export type QuizMode =
   | 'flashcard'
   | 'match'
   | 'scramble'
+  | 'sentence_order'
   | 'listening'
   | 'en_to_jp'
   | 'jp_to_en'
@@ -58,13 +61,24 @@ export type QuizMode =
   | 'spelling'
   | 'survival';
 
+const CHOICE_BASED_MODES: QuizMode[] = [
+  'en_to_jp',
+  'jp_to_en',
+  'example_fill',
+  'listening',
+  'survival',
+];
+
 interface QuizQuestion {
   target: WordItem;
   options: WordItem[];
+  isNoneCorrect: boolean;
   blankedSentence?: string;
   exampleSentenceEn?: string;
   jpHint?: string;
   primaryMeaning: string;
+  orderedWords?: string[];
+  sentencePunctuation?: string;
 }
 
 interface MatchPairRound {
@@ -103,6 +117,34 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
+function extractExampleSentencePuzzle(
+  rawExampleEn?: string | null
+): { tokens: string[]; punctuation: string; cleanSentence: string } | null {
+  if (!rawExampleEn) return null;
+  let cleaned = stripWordMarkup(rawExampleEn)
+    .replace(/◇.*$/, '')
+    .replace(/\(≒[^)]*\)/g, '')
+    .replace(/\(=[^)]*\)/g, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/〈[^〉]*〉/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!cleaned) return null;
+
+  const punctMatch = cleaned.match(/([.?!]+)$/);
+  const punctuation = punctMatch ? punctMatch[1] : '';
+  const body = punctuation ? cleaned.slice(0, -punctuation.length).trim() : cleaned;
+
+  const tokens = body
+    .split(/\s+/)
+    .map(t => t.trim())
+    .filter(Boolean);
+
+  if (tokens.length < 3) return null;
+  return { tokens, punctuation, cleanSentence: cleaned };
+}
+
 function buildQuestionList(
   pool: WordItem[],
   allWords: WordItem[],
@@ -120,6 +162,34 @@ function buildQuestionList(
     if (withEx.length >= 4) {
       candidates = withEx;
     }
+  } else if (mode === 'sentence_order') {
+    const withLongEx = shuffledPool.filter(w => {
+      const entries = parseWordEntries(w);
+      return entries.some(e => {
+        const parsed = extractExampleSentencePuzzle(e.exampleEn);
+        return parsed && parsed.tokens.length >= 4;
+      });
+    });
+    if (withLongEx.length >= 1) {
+      candidates = withLongEx;
+    } else {
+      const withAnyEx = shuffledPool.filter(w =>
+        parseWordEntries(w).some(e => extractExampleSentencePuzzle(e.exampleEn) !== null)
+      );
+      if (withAnyEx.length >= 1) {
+        candidates = withAnyEx;
+      } else {
+        const fallbackAll = shuffleArray(allWords).filter(w =>
+          parseWordEntries(w).some(e => {
+            const parsed = extractExampleSentencePuzzle(e.exampleEn);
+            return parsed && parsed.tokens.length >= 4;
+          })
+        );
+        if (fallbackAll.length >= 1) {
+          candidates = fallbackAll;
+        }
+      }
+    }
   } else if (mode === 'scramble') {
     const singleWords = shuffledPool.filter(w => {
       const clean = stripWordMarkup(w.word).trim();
@@ -134,13 +204,51 @@ function buildQuestionList(
     mode === 'survival' ? Math.min(candidates.length, 60) : Math.min(candidates.length, count);
   const selected = candidates.slice(0, limit);
 
-  return selected.map(target => {
+  const isChoiceMode = CHOICE_BASED_MODES.includes(mode);
+  const noneIndices = new Set<number>();
+  if (isChoiceMode && selected.length > 0) {
+    const targetNoneCount =
+      selected.length >= 3
+        ? Math.max(1, Math.round(selected.length * 0.28))
+        : selected.length === 2
+        ? 1
+        : Math.random() < 0.3
+        ? 1
+        : 0;
+    const shuffledIndices = shuffleArray(selected.map((_, idx) => idx));
+    for (let i = 0; i < Math.min(targetNoneCount, shuffledIndices.length); i++) {
+      noneIndices.add(shuffledIndices[i]);
+    }
+  }
+
+  const getOptionDisplayKey = (item: WordItem) =>
+    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
+      ? pickPrimaryMeaningDisplay(item)
+      : stripWordMarkup(item.word).toLowerCase();
+
+  return selected.map((target, qIdx) => {
+    const isNoneCorrect = isChoiceMode && noneIndices.has(qIdx);
+    const neededDistractors = isNoneCorrect ? 4 : 3;
     const distractors: WordItem[] = [];
     const usedIds = new Set<number>([target.id]);
+    const usedLabels = new Set<string>([getOptionDisplayKey(target)]);
     const distractorSource = allWords.length >= 10 ? allWords : pool;
 
     let guard = 0;
-    while (distractors.length < 3 && guard < 200) {
+    while (distractors.length < neededDistractors && guard < 400) {
+      guard++;
+      const candidate = distractorSource[Math.floor(Math.random() * distractorSource.length)];
+      if (!candidate || usedIds.has(candidate.id)) continue;
+      const labelKey = getOptionDisplayKey(candidate);
+      if (usedLabels.has(labelKey)) continue;
+      usedIds.add(candidate.id);
+      usedLabels.add(labelKey);
+      distractors.push(candidate);
+    }
+
+    // Fallback pass if strict label uniqueness left fewer than neededDistractors
+    guard = 0;
+    while (distractors.length < neededDistractors && guard < 200) {
       guard++;
       const candidate = distractorSource[Math.floor(Math.random() * distractorSource.length)];
       if (candidate && !usedIds.has(candidate.id)) {
@@ -149,9 +257,30 @@ function buildQuestionList(
       }
     }
 
-    const options = shuffleArray([target, ...distractors]);
+    const options = isNoneCorrect
+      ? shuffleArray(distractors)
+      : shuffleArray([target, ...distractors]);
+
     const entries = parseWordEntries(target);
-    const entryWithEx = entries.find(e => e.exampleEn) || entries[0];
+    let entryWithEx = entries.find(e => e.exampleEn) || entries[0];
+    let orderedWords: string[] | undefined;
+    let sentencePunctuation: string | undefined;
+
+    if (mode === 'sentence_order') {
+      const orderableEntries = entries
+        .map(entry => ({ entry, puzzle: extractExampleSentencePuzzle(entry.exampleEn) }))
+        .filter((x): x is { entry: (typeof entries)[number]; puzzle: NonNullable<ReturnType<typeof extractExampleSentencePuzzle>> } => x.puzzle !== null);
+
+      const bestOrderable =
+        orderableEntries.find(x => x.puzzle.tokens.length >= 4) || orderableEntries[0];
+
+      if (bestOrderable) {
+        entryWithEx = bestOrderable.entry;
+        orderedWords = bestOrderable.puzzle.tokens;
+        sentencePunctuation = bestOrderable.puzzle.punctuation;
+      }
+    }
+
     const blankedSentence = entryWithEx?.exampleEn
       ? buildBlankedExample(entryWithEx.exampleEn, target.word)
       : undefined;
@@ -163,10 +292,13 @@ function buildQuestionList(
     return {
       target,
       options,
+      isNoneCorrect,
       blankedSentence,
       exampleSentenceEn,
       jpHint,
       primaryMeaning: pickPrimaryMeaningDisplay(target),
+      orderedWords,
+      sentencePunctuation,
     };
   });
 }
@@ -190,6 +322,11 @@ function buildMatchRounds(pool: WordItem[], targetCount: number): MatchPairRound
 interface ScrambleTile {
   uid: number;
   char: string;
+}
+
+interface SentenceWordTile {
+  uid: number;
+  word: string;
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
@@ -229,8 +366,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [missedWords, setMissedWords] = useState<WordItem[]>([]);
 
-  // 4-choice / Spelling states
-  const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
+  // 5-choice ('NONE' or option id string) / Spelling states
+  const [selectedChoiceKey, setSelectedChoiceKey] = useState<string | null>(null);
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
@@ -242,6 +379,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [scrambleBank, setScrambleBank] = useState<ScrambleTile[]>([]);
   const [scrambleChosen, setScrambleChosen] = useState<ScrambleTile[]>([]);
   const [scrambleSubmitted, setScrambleSubmitted] = useState(false);
+
+  // Example Sentence Word-Ordering states
+  const [sentenceBank, setSentenceBank] = useState<SentenceWordTile[]>([]);
+  const [sentenceChosen, setSentenceChosen] = useState<SentenceWordTile[]>([]);
+  const [sentenceSubmitted, setSentenceSubmitted] = useState(false);
 
   // Speed Pair Match states
   const [matchRounds, setMatchRounds] = useState<MatchPairRound[]>([]);
@@ -306,6 +448,26 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(null);
   }, []);
 
+  const setupSentenceOrderForQuestion = useCallback((orderedTokens?: string[]) => {
+    const tokens = orderedTokens && orderedTokens.length > 0 ? orderedTokens : [];
+    const tiles: SentenceWordTile[] = tokens.map((word, idx) => ({
+      uid: idx,
+      word,
+    }));
+    let shuffled = shuffleArray(tiles);
+    if (tiles.length > 1) {
+      const targetStr = tokens.join(' ');
+      for (let attempt = 0; attempt < 8; attempt++) {
+        if (shuffled.map(t => t.word).join(' ') !== targetStr) break;
+        shuffled = shuffleArray(tiles);
+      }
+    }
+    setSentenceBank(shuffled);
+    setSentenceChosen([]);
+    setSentenceSubmitted(false);
+    setIsCorrectAnswer(null);
+  }, []);
+
   const startQuiz = (customPool?: WordItem[]) => {
     const pool = customPool && customPool.length > 0 ? customPool : activePool;
     if (pool.length === 0) return;
@@ -317,9 +479,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setLives(3);
     setCorrectCount(0);
     setMissedWords([]);
-    setSelectedOptionId(null);
+    setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setSentenceChosen([]);
+    setSentenceBank([]);
+    setSentenceSubmitted(false);
     setIsCorrectAnswer(null);
     setIsCardFlipped(false);
     quizStartTimeRef.current = Date.now();
@@ -344,6 +509,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (list[0]) {
       if (mode === 'scramble') {
         setupScrambleForWord(list[0].target.word);
+      } else if (mode === 'sentence_order') {
+        setupSentenceOrderForQuestion(list[0].orderedWords);
       } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening' || mode === 'flashcard') {
         speakWord(list[0].target.word);
       }
@@ -382,12 +549,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     [onQuizComplete, settings.soundVolume]
   );
 
-  // Handlers for 4-choice modes
-  const handleAnswerMultipleChoice = (chosen: WordItem) => {
-    if (!currentQuestion || selectedOptionId !== null) return;
-    setSelectedOptionId(chosen.id);
+  // Handlers for 5-choice modes ('NONE' or option.id)
+  const handleAnswerMultipleChoice = (choiceKey: string) => {
+    if (!currentQuestion || selectedChoiceKey !== null) return;
+    setSelectedChoiceKey(choiceKey);
 
-    const isRight = chosen.id === currentQuestion.target.id;
+    const isRight = currentQuestion.isNoneCorrect
+      ? choiceKey === 'NONE'
+      : choiceKey === String(currentQuestion.target.id);
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
@@ -472,6 +641,55 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCombo(0);
       setMissedWords(prev => [...prev, currentQuestion.target]);
       playQuizSound('wrong', settings.soundVolume);
+    }
+  };
+
+  // Example Sentence Word-Ordering actions
+  const handlePickSentenceTile = (tile: SentenceWordTile) => {
+    if (sentenceSubmitted) return;
+    setSentenceBank(prev => prev.filter(t => t.uid !== tile.uid));
+    setSentenceChosen(prev => [...prev, tile]);
+  };
+
+  const handleUnpickSentenceTile = (tile: SentenceWordTile) => {
+    if (sentenceSubmitted) return;
+    setSentenceChosen(prev => prev.filter(t => t.uid !== tile.uid));
+    setSentenceBank(prev => [...prev, tile]);
+  };
+
+  const handleUndoSentenceTile = () => {
+    if (sentenceSubmitted || sentenceChosen.length === 0) return;
+    const last = sentenceChosen[sentenceChosen.length - 1];
+    setSentenceChosen(prev => prev.slice(0, -1));
+    setSentenceBank(prev => [...prev, last]);
+  };
+
+  const handleCheckSentenceOrder = () => {
+    if (!currentQuestion || sentenceSubmitted) return;
+    setSentenceSubmitted(true);
+
+    const expectedWords = currentQuestion.orderedWords || [];
+    const expected = expectedWords.join(' ');
+    const actual = sentenceChosen.map(t => t.word).join(' ');
+    const isRight = actual === expected && expectedWords.length > 0;
+    setIsCorrectAnswer(isRight);
+
+    const fullSentence = `${expected}${currentQuestion.sentencePunctuation || ''}`;
+
+    if (isRight) {
+      const nextCombo = combo + 1;
+      const earned = 160 + nextCombo * 25;
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(prev => prev + earned);
+      setCorrectCount(prev => prev + 1);
+      playQuizSound('correct', settings.soundVolume);
+      if (fullSentence) speakWord(fullSentence);
+    } else {
+      setCombo(0);
+      setMissedWords(prev => [...prev, currentQuestion.target]);
+      playQuizSound('wrong', settings.soundVolume);
+      if (fullSentence) speakWord(fullSentence);
     }
   };
 
@@ -598,20 +816,34 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
     const nextIdx = currentIdx + 1;
     setCurrentIdx(nextIdx);
-    setSelectedOptionId(null);
+    setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setSentenceChosen([]);
+    setSentenceBank([]);
+    setSentenceSubmitted(false);
     setIsCorrectAnswer(null);
 
     const nextQ = questions[nextIdx];
     if (nextQ) {
       if (mode === 'scramble') {
         setupScrambleForWord(nextQ.target.word);
+      } else if (mode === 'sentence_order') {
+        setupSentenceOrderForQuestion(nextQ.orderedWords);
       } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening') {
         speakWord(nextQ.target.word);
       }
     }
-  }, [mode, lives, finishQuiz, score, currentIdx, questions, setupScrambleForWord]);
+  }, [
+    mode,
+    lives,
+    finishQuiz,
+    score,
+    currentIdx,
+    questions,
+    setupScrambleForWord,
+    setupSentenceOrderForQuestion,
+  ]);
 
   // Flashcard keyboard shortcuts
   useEffect(() => {
@@ -644,7 +876,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   };
 
   const hasAnsweredCurrent =
-    selectedOptionId !== null || spellingSubmitted || scrambleSubmitted;
+    selectedChoiceKey !== null ||
+    spellingSubmitted ||
+    scrambleSubmitted ||
+    sentenceSubmitted;
 
   const gameModes = [
     {
@@ -669,30 +904,37 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       badge: 'スペル力',
     },
     {
+      id: 'sentence_order' as QuizMode,
+      title: '例文ワード並び替え',
+      desc: '例文を単語ごとに分解し、正しい語順にすべての単語を並べ替えます。',
+      icon: ListOrdered,
+      badge: '語順パズル',
+    },
+    {
       id: 'listening' as QuizMode,
-      title: 'リスニング・チャレンジ',
-      desc: '英語の発音と例文音声を聴き取って正しい意味を当てる耳トレモード。',
+      title: 'リスニング（5択）',
+      desc: '英語音声を聴いて意味を当てる耳トレ。「この中にはない」問題も出題。',
       icon: Headphones,
       badge: 'リスニング',
     },
     {
       id: 'en_to_jp' as QuizMode,
-      title: '英単語 → 意味（4択）',
-      desc: '英単語を見て正しい日本語の意味を素早く選ぶ定番モード。',
+      title: '英単語 → 意味（5択）',
+      desc: '正しい日本語の意味を選択。選択肢に答えがない問題も見抜こう。',
       icon: Target,
       badge: '定番',
     },
     {
       id: 'jp_to_en' as QuizMode,
-      title: '意味 → 英単語（4択）',
-      desc: '日本語の意味から対応する英単語を逆引きで当てます。',
+      title: '意味 → 英単語（5択）',
+      desc: '意味から対応する英単語を逆引き。「この中にはない」も含む5択勝負。',
       icon: BookOpen,
       badge: '逆引き',
     },
     {
       id: 'example_fill' as QuizMode,
-      title: '例文穴埋め（4択）',
-      desc: '実際の例文の空欄に入る英単語を文脈と和訳から推測します。',
+      title: '例文穴埋め（5択）',
+      desc: '文脈から空欄に入る英単語を推測。「この中にはない」判定にも対応。',
       icon: Sparkles,
       badge: '文脈力',
     },
@@ -706,7 +948,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     {
       id: 'survival' as QuizMode,
       title: '3ライフ・サバイバル',
-      desc: 'ライフ3つで何問連続正解できるか挑むエンドレスモード。',
+      desc: 'ライフ3つで挑む5択エンドレス。答えが選択肢にない問題も登場。',
       icon: Flame,
       badge: '白熱',
     },
@@ -768,13 +1010,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-7">
           <div className="text-center space-y-1.5 sm:space-y-2 max-w-2xl mx-auto animate-card-enter">
             <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-purple-600 dark:text-purple-400">
-              9 ENGAGING RPG QUESTS
+              10 ENGAGING RPG QUESTS
             </p>
             <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white">
               遊びながら完全定着する英語クエスト
             </h2>
             <p className="hidden sm:block text-sm text-[#5D4B7A] dark:text-purple-200/75">
-              3Dフラッシュカード、ペアマッチ、単語スクランブル、リスニングなど9つの試練で経験値を稼ぎ、楽しくマスターしましょう。
+              3Dフラッシュカード、例文ワード並び替え、「この中にはない」入り5択など10種類の試練で楽しくマスターしましょう。
             </p>
           </div>
 
@@ -1331,6 +1573,40 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </>
               )}
 
+              {mode === 'sentence_order' && (
+                <>
+                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                    日本語訳に合うように、下の単語を正しい順番にすべて並べてください
+                  </div>
+                  <div className="text-base sm:text-xl font-bold text-[#241738] dark:text-white bg-purple-50/75 dark:bg-[#23193A] p-3.5 sm:p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50 leading-relaxed">
+                    {currentQuestion.jpHint || currentQuestion.primaryMeaning}
+                  </div>
+                  <div className="text-xs text-[#5D4B7A] dark:text-purple-300/80 flex items-center justify-center gap-2 flex-wrap">
+                    <span>
+                      キーワード:{' '}
+                      <strong className="text-purple-700 dark:text-purple-300">
+                        {stripWordMarkup(currentQuestion.target.word)}
+                      </strong>{' '}
+                      （{currentQuestion.primaryMeaning}）
+                    </span>
+                    {currentQuestion.orderedWords && currentQuestion.orderedWords.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          speakWord(
+                            `${currentQuestion.orderedWords!.join(' ')}${currentQuestion.sentencePunctuation || ''}`
+                          )
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#251B3D] text-[11px] font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>音声ヒント</span>
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
               {(mode === 'spelling' || mode === 'scramble') && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
@@ -1349,6 +1625,91 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </>
               )}
             </div>
+
+            {/* Example Sentence Word-Ordering Builder UI */}
+            {mode === 'sentence_order' && (
+              <div className="relative z-10 space-y-4">
+                {/* Answer Sentence Slots */}
+                <div className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2">
+                  {sentenceChosen.length === 0 ? (
+                    <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
+                      下の単語タイルをタップして英文を組み立ててください（全{sentenceBank.length}語）
+                    </span>
+                  ) : (
+                    <>
+                      {sentenceChosen.map(tile => (
+                        <button
+                          key={tile.uid}
+                          type="button"
+                          disabled={sentenceSubmitted}
+                          onClick={() => handleUnpickSentenceTile(tile)}
+                          className={`px-3 py-2 rounded-xl font-sans text-sm sm:text-base font-bold shadow-sm transition cursor-pointer animate-pop-spring ${
+                            sentenceSubmitted
+                              ? isCorrectAnswer
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-rose-600 text-white'
+                              : 'bg-gradient-to-br from-purple-500 to-violet-600 text-white hover:opacity-90'
+                          }`}
+                        >
+                          {tile.word}
+                        </button>
+                      ))}
+                      {currentQuestion.sentencePunctuation && (
+                        <span className="font-mono text-lg font-extrabold text-[#4B386B] dark:text-purple-200 pl-0.5">
+                          {currentQuestion.sentencePunctuation}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* Word Bank */}
+                {!sentenceSubmitted && (
+                  <>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {sentenceBank.map(tile => (
+                        <button
+                          key={tile.uid}
+                          type="button"
+                          onClick={() => handlePickSentenceTile(tile)}
+                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#241738] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
+                        >
+                          {tile.word}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={sentenceChosen.length === 0}
+                        onClick={handleUndoSentenceTile}
+                        className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 disabled:opacity-40 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Undo2 className="w-4 h-4" />
+                        <span>1つ戻す</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setupSentenceOrderForQuestion(currentQuestion.orderedWords)}
+                        className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Delete className="w-4 h-4" />
+                        <span>リセット</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sentenceBank.length > 0 || (currentQuestion.orderedWords || []).length === 0}
+                        onClick={handleCheckSentenceOrder}
+                        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
+                      >
+                        解答チェック
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             {/* Scramble Builder UI */}
             {mode === 'scramble' && (
@@ -1443,7 +1804,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </form>
             )}
 
-            {/* Multiple Choice 4 Options */}
+            {/* Multiple Choice 5 Options (4 candidates + この中にはない) */}
             {(mode === 'en_to_jp' ||
               mode === 'jp_to_en' ||
               mode === 'example_fill' ||
@@ -1451,8 +1812,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               mode === 'survival') && (
               <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, idx) => {
-                  const isTarget = opt.id === currentQuestion.target.id;
-                  const isChosen = opt.id === selectedOptionId;
+                  const isTarget = !currentQuestion.isNoneCorrect && opt.id === currentQuestion.target.id;
+                  const isChosen = selectedChoiceKey === String(opt.id);
                   const label =
                     mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
                       ? pickPrimaryMeaningDisplay(opt)
@@ -1478,7 +1839,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <button
                       key={opt.id}
                       disabled={hasAnsweredCurrent}
-                      onClick={() => handleAnswerMultipleChoice(opt)}
+                      onClick={() => handleAnswerMultipleChoice(String(opt.id))}
                       className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-start gap-2.5 sm:gap-3 cursor-pointer ${btnStyle}`}
                     >
                       <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
@@ -1488,6 +1849,41 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </button>
                   );
                 })}
+
+                {/* 5th Option: この中にはない */}
+                {(() => {
+                  const isNoneTarget = currentQuestion.isNoneCorrect;
+                  const isNoneChosen = selectedChoiceKey === 'NONE';
+                  let noneStyle =
+                    'bg-purple-100/50 dark:bg-[#271C42] border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#3D2B5A] dark:text-purple-100';
+
+                  if (hasAnsweredCurrent) {
+                    if (isNoneTarget) {
+                      noneStyle =
+                        'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/35';
+                    } else if (isNoneChosen) {
+                      noneStyle =
+                        'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200 animate-shake-gentle';
+                    } else {
+                      noneStyle =
+                        'bg-purple-50/30 dark:bg-[#19122A]/40 border-purple-200/40 dark:border-purple-900/30 opacity-55';
+                    }
+                  }
+
+                  return (
+                    <button
+                      type="button"
+                      disabled={hasAnsweredCurrent}
+                      onClick={() => handleAnswerMultipleChoice('NONE')}
+                      className={`sm:col-span-2 p-3 sm:p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer ${noneStyle}`}
+                    >
+                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 text-purple-700 dark:text-purple-300">
+                        5
+                      </span>
+                      <span className="text-xs sm:text-sm font-bold">この中にはない</span>
+                    </button>
+                  );
+                })()}
               </div>
             )}
 
@@ -1501,17 +1897,46 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold text-xs sm:text-sm min-w-0">
+                  <div className="flex items-center gap-2 font-bold text-xs sm:text-sm min-w-0 flex-1">
                     {isCorrectAnswer ? (
                       <>
                         <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>正解！</span>
+                        <span>
+                          正解！
+                          {currentQuestion.isNoneCorrect && (
+                            <span className="font-normal ml-1.5 text-xs">
+                              （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
+                            </span>
+                          )}
+                        </span>
                       </>
                     ) : (
                       <>
                         <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
-                        <span className="truncate">
-                          正解は <strong className="underline">{stripWordMarkup(currentQuestion.target.word)}</strong>
+                        <span className="break-words">
+                          {mode === 'sentence_order' && currentQuestion.orderedWords ? (
+                            <>
+                              正解:{' '}
+                              <strong className="underline">
+                                {currentQuestion.orderedWords.join(' ')}
+                                {currentQuestion.sentencePunctuation || ''}
+                              </strong>
+                            </>
+                          ) : currentQuestion.isNoneCorrect ? (
+                            <>
+                              正解は <strong className="underline">「この中にはない」</strong>
+                              （本来の答え: {stripWordMarkup(currentQuestion.target.word)} /{' '}
+                              {currentQuestion.primaryMeaning}）
+                            </>
+                          ) : (
+                            <>
+                              正解は{' '}
+                              <strong className="underline">
+                                {stripWordMarkup(currentQuestion.target.word)}
+                              </strong>{' '}
+                              （{currentQuestion.primaryMeaning}）
+                            </>
+                          )}
                         </span>
                       </>
                     )}
