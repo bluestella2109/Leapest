@@ -185,27 +185,27 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
     hoveredIdx !== null && series[hoveredIdx] ? series[hoveredIdx] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1B112B]/65 dark:bg-black/85 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1B112B]/65 dark:bg-black/85 backdrop-blur-md">
       <div className="relative w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 sm:px-7 py-4 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-7 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80 backdrop-blur-sm gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
               alt="Leapest ロゴ"
-              className="w-10 h-10 rounded-full object-cover shadow-md border-2 border-purple-300 dark:border-purple-600"
+              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-purple-300 dark:border-purple-600 shrink-0"
             />
-            <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight flex items-center gap-2">
-                <span>Leapest 冒険統計ダッシュボード</span>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight truncate">
+                Leapest 統計ダッシュボード
               </h2>
-              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+              <p className="hidden sm:block text-xs text-[#5D4B7A] dark:text-purple-200/75">
                 暗記済み単語の推移・学習日数カレンダー・Part攻略進捗・RPG実績
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="hidden sm:inline-flex p-1 rounded-xl bg-purple-100/80 dark:bg-[#271C3F] border border-purple-200 dark:border-purple-800/60">
               {([14, 30] as const).map(d => (
                 <button
@@ -228,7 +228,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
@@ -237,7 +237,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
           {/* Mobile Range Switcher */}
           <div className="sm:hidden flex justify-end">
             <div className="inline-flex p-1 rounded-xl bg-purple-100/80 dark:bg-[#271C3F] border border-purple-200 dark:border-purple-800/60">
@@ -262,7 +262,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           </div>
 
           {/* 4 Hero RPG KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-800/50 rounded-2xl p-4 shadow-xs space-y-1.5">
               <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/75 font-semibold">
                 <span>暗記済み単語</span>
@@ -716,14 +716,14 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80">
-          <div className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
-            暗記チェックやタイマー・ゲームの結果がリアルタイムでグラフに反映されます
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80">
+          <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/75 truncate">
+            学習結果がリアルタイムで反映されます
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 text-white text-xs font-bold transition shadow cursor-pointer"
+            className="px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 text-white text-xs font-bold transition shadow cursor-pointer shrink-0"
           >
             閉じる
           </button>

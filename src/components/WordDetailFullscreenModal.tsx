@@ -111,15 +111,16 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
     >
       {/* Fullscreen Top Bar */}
       <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-2 sm:gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-15 flex items-center justify-between gap-1.5 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-              <span>単語帳へ戻る</span>
+              <span className="hidden sm:inline">単語帳へ戻る</span>
+              <span className="sm:hidden">戻る</span>
             </button>
 
             <div className="hidden md:flex items-center gap-2 min-w-0">
@@ -143,25 +144,25 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           </div>
 
           {/* Center Prev/Next Navigation */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               disabled={!prevWord}
               onClick={() => prevWord && onSelectWordId(prevWord.id)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
               title="前の単語 (←)"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">前へ</span>
             </button>
-            <span className="px-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80 tabular-nums">
-              {currentIdx >= 0 ? `${currentIdx + 1} / ${wordsList.length}` : `No.${word.id}`}
+            <span className="px-1 sm:px-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80 tabular-nums">
+              {currentIdx >= 0 ? `${currentIdx + 1}/${wordsList.length}` : `No.${word.id}`}
             </span>
             <button
               type="button"
               disabled={!nextWord}
               onClick={() => nextWord && onSelectWordId(nextWord.id)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
               title="次の単語 (→)"
             >
               <span className="hidden sm:inline">次へ</span>
@@ -170,7 +171,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           </div>
 
           {/* Right Quick Actions */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => speakWord(word.word)}
@@ -194,7 +195,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             <button
               type="button"
               onClick={() => onToggleMastered(word.id)}
-              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              className={`p-2 sm:px-3 sm:py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 isMastered
                   ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-xs'
                   : 'bg-white dark:bg-[#1E1533] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40'
@@ -207,7 +208,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
@@ -217,18 +218,18 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       </header>
 
       {/* Main Fullscreen Content Area */}
-      <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
-        <div className="max-w-7xl mx-auto space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7">
+        <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
           {/* Hero Word Banner */}
-          <section className="relative rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-6 sm:p-8 shadow-xl overflow-hidden">
+          <section className="relative rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-8 shadow-xl overflow-hidden">
             <RpgFrameCorners />
             <div className="pointer-events-none absolute -right-10 -top-10 opacity-30 dark:opacity-25">
               <RpgArcaneRing />
             </div>
 
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-              <div className="space-y-2.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
+              <div className="space-y-2 sm:space-y-2.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300">
                     No. {word.id}
                   </span>
@@ -248,7 +249,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   )}
                 </div>
 
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#241738] dark:text-white break-words">
+                <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#241738] dark:text-white break-words">
                   <RichBoldText
                     text={word.word}
                     boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
@@ -460,28 +461,28 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
 
       {/* Bottom Sticky Navigation Bar */}
       <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
             ← / →: 前後の単語 · R: 発音 · K: 暗記切替 · Esc: 単語帳に戻る
           </div>
-          <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto">
+          <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
             <button
               type="button"
               disabled={!prevWord}
               onClick={() => prevWord && onSelectWordId(prevWord.id)}
-              className="flex-1 md:flex-none px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{prevWord ? `前の単語 (${stripWordMarkup(prevWord.word)})` : '先頭です'}</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="truncate">{prevWord ? `前: ${stripWordMarkup(prevWord.word)}` : '先頭です'}</span>
             </button>
             <button
               type="button"
               disabled={!nextWord}
               onClick={() => nextWord && onSelectWordId(nextWord.id)}
-              className="flex-1 md:flex-none px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
             >
-              <span>{nextWord ? `次の単語 (${stripWordMarkup(nextWord.word)})` : '最後です'}</span>
-              <ArrowRight className="w-4 h-4" />
+              <span className="truncate">{nextWord ? `次: ${stripWordMarkup(nextWord.word)}` : '最後です'}</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
             </button>
           </div>
         </div>

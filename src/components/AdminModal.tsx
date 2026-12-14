@@ -220,21 +220,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md">
       <div className="w-full max-w-4xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80">
-          <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80 gap-2">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
               alt="Leapest ロゴ"
-              className="w-9 h-9 rounded-full object-cover shadow-md border border-purple-300/70"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-md border border-purple-300/70 shrink-0"
             />
-            <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight">
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight truncate">
                 Leapest 管理者コンソール
               </h2>
-              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70">
+              <p className="hidden sm:block text-xs text-[#5D4B7A] dark:text-purple-200/70">
                 単語マスタ編集 · CSV整合性デバッグ · 学習データ操作 · システム設定
               </p>
             </div>
@@ -268,7 +268,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
         {/* Password Gate (Strictly ZERO hints or plaintext password!) */}
         {!isAuthenticated ? (
-          <div className="p-8 sm:p-12 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-6">
+          <div className="p-5 sm:p-12 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-5 sm:space-y-6">
             <div className="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800 flex items-center justify-center text-purple-600 dark:text-purple-400 shadow-inner">
               <KeyRound className="w-8 h-8" />
             </div>
@@ -309,17 +309,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         ) : (
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Admin Tabs */}
-            <div className="flex border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/40 dark:bg-[#1E1533] px-6 gap-2 pt-2 overflow-x-auto">
+            <div className="flex border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/40 dark:bg-[#1E1533] px-3 sm:px-6 gap-1 sm:gap-2 pt-2 overflow-x-auto">
               {[
-                { id: 'debug', label: 'データ構造デバッグ', icon: Cpu },
-                { id: 'words', label: `単語マスタ管理 (${masterWords.length}語)`, icon: Database },
-                { id: 'analytics', label: 'ローカルデータ操作', icon: BarChart3 },
-                { id: 'system', label: '制限解除・システム設定', icon: Sliders },
+                { id: 'debug', label: 'データデバッグ', icon: Cpu },
+                { id: 'words', label: `単語 (${masterWords.length})`, icon: Database },
+                { id: 'analytics', label: 'データ操作', icon: BarChart3 },
+                { id: 'system', label: 'システム設定', icon: Sliders },
               ].map(tab => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-xs font-bold transition border-b-2 shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-t-xl text-[11px] sm:text-xs font-bold transition border-b-2 shrink-0 cursor-pointer ${
                     activeTab === tab.id
                       ? 'text-purple-700 dark:text-purple-300 border-purple-500 bg-white dark:bg-[#2D1F4B]'
                       : 'text-[#5D4B7A] dark:text-purple-200/65 border-transparent hover:text-[#241738] dark:hover:text-white'
@@ -348,7 +348,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
             {/* Tab 1: Local Study & Mastery Data Tools */}
             {activeTab === 'analytics' && (
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
                     <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">マスタ単語総数</span>
@@ -432,7 +432,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
             {/* Tab 2: Word Master Editor */}
             {activeTab === 'words' && (
-              <div className="flex-1 flex flex-col overflow-hidden p-6 space-y-4">
+              <div className="flex-1 flex flex-col overflow-hidden p-3.5 sm:p-6 space-y-3.5 sm:space-y-4">
                 <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -606,7 +606,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
             {/* Tab 3: System Tweaks */}
             {activeTab === 'system' && (
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
                 <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 flex items-center justify-between">
                   <div>
                     <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
@@ -703,7 +703,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
           <div className="text-xs text-[#5D4B7A] dark:text-purple-300/75 font-mono">
             {isAuthenticated ? '管理者認証済み' : '未認証'}
           </div>

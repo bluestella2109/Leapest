@@ -79,39 +79,33 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
   const primaryDestinations = [
     {
-      label: '精密タイマー学習を開始',
-      desc: '1/100秒ペースメーカーで集中暗記',
+      label: 'タイマー',
       icon: Play,
       onClick: () => navigate(onStartTimer),
       highlight: true,
     },
     {
-      label: 'タイマー秒数・出題範囲の設定',
-      desc: 'Part別範囲・表示モード・未暗記フィルター',
+      label: '範囲・秒数',
       icon: Clock,
       onClick: () => navigate(() => onOpenSettings('range')),
     },
     {
-      label: '単語図鑑（全2,300語）',
-      desc: '全画面詳細・覚え方・例文・マイメモ',
+      label: '単語図鑑',
       icon: BookOpen,
       onClick: () => navigate(onOpenWordbook),
     },
     {
-      label: '冒険クエスト & ゲーム（9種）',
-      desc: '4択・スペル・神経衰弱・リスニング試練',
+      label: 'クエスト',
       icon: Gamepad2,
       onClick: () => navigate(onOpenQuiz),
     },
     {
-      label: '冒険統計ダッシュボード',
-      desc: '暗記数推移グラフ・学習スタンプカレンダー',
+      label: '統計グラフ',
       icon: BarChart3,
       onClick: () => navigate(onOpenDashboard),
     },
     {
-      label: '学習履歴・RPGステータス',
-      desc: '累計学習時間・最高記録・セッションログ',
+      label: '学習履歴',
       icon: History,
       onClick: () => navigate(onOpenHistory),
     },
@@ -127,12 +121,12 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+        className="relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-card-enter"
       >
         <RpgFrameCorners />
 
         {/* Drawer Header */}
-        <div className="relative z-10 flex items-center justify-between px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/85 dark:bg-[#1B1330]/90">
+        <div className="relative z-10 flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/85 dark:bg-[#1B1330]/90">
           <div className="flex items-center gap-2.5">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
@@ -144,7 +138,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 Leapest メニュー
               </div>
               <div className="text-[10px] font-mono tracking-wider text-[#8C6D32] dark:text-[#E4C988]">
-                SALON & QUEST DIRECTORY
+                SALON DIRECTORY
               </div>
             </div>
           </div>
@@ -160,39 +154,37 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
         </div>
 
         {/* Drawer Body */}
-        <div className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+        <div className="relative z-10 flex-1 overflow-y-auto p-4 space-y-5">
           {/* Adventurer Summary Card */}
-          <div className="rounded-2xl border border-[#C9A45C]/45 bg-gradient-to-br from-white via-purple-50/70 to-violet-100/50 dark:from-[#1E1535] dark:via-[#24193E] dark:to-[#19112C] p-4 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-gradient-to-br from-[#C9A45C] to-[#9E7B34] text-white">
-                  <Crown className="w-4 h-4" />
+          <div className="rounded-2xl border border-[#C9A45C]/45 bg-gradient-to-br from-white via-purple-50/70 to-violet-100/50 dark:from-[#1E1535] dark:via-[#24193E] dark:to-[#19112C] p-3.5 shadow-sm flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-gradient-to-br from-[#C9A45C] to-[#9E7B34] text-white">
+                <Crown className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-extrabold text-[#241738] dark:text-white">
+                  {rankTitle}
                 </div>
-                <div>
-                  <div className="text-xs font-extrabold text-[#241738] dark:text-white">
-                    {rankTitle}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#7C602B] dark:text-[#E4C988]">
-                    Lv.{level} · {xp.toLocaleString()} XP
-                  </div>
+                <div className="text-[11px] font-mono text-[#7C602B] dark:text-[#E4C988]">
+                  Lv.{level} · {xp.toLocaleString()} XP
                 </div>
               </div>
-              <div className="text-right font-mono">
-                <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
-                  {masteredCount} / {totalWordsCount}
-                </div>
-                <div className="text-[10px] text-[#5D4B7A] dark:text-purple-300/70">暗記済み</div>
+            </div>
+            <div className="text-right font-mono">
+              <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+                {masteredCount} / {totalWordsCount}
               </div>
+              <div className="text-[10px] text-[#5D4B7A] dark:text-purple-300/70">暗記済み</div>
             </div>
           </div>
 
-          {/* Primary Features & Quests */}
-          <div className="space-y-2">
-            <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988] px-1">
-              機能・クエスト一覧
+          {/* Icon-Driven Primary Features Grid */}
+          <div className="space-y-2.5">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988] px-0.5">
+              機能・クエスト
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-3 gap-2">
               {primaryDestinations.map(item => {
                 const Icon = item.icon;
                 return (
@@ -200,108 +192,84 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                     key={item.label}
                     type="button"
                     onClick={item.onClick}
-                    className={`w-full p-3 rounded-2xl border text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                    className={`p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition cursor-pointer ${
                       item.highlight
-                        ? 'bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 border-[#D6B46C]/60 text-white shadow-md hover:opacity-95'
-                        : 'bg-white/95 dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-[#C9A45C] dark:hover:border-[#C9A45C]/70 text-[#241738] dark:text-white'
+                        ? 'bg-gradient-to-br from-purple-600 via-violet-600 to-indigo-600 border-[#D6B46C]/60 text-white shadow-md hover:opacity-95'
+                        : 'bg-white/95 dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`p-2 rounded-xl shrink-0 ${
-                          item.highlight
-                            ? 'bg-white/15 text-white'
-                            : 'bg-purple-50 dark:bg-[#271C42] text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/50'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs sm:text-sm font-extrabold truncate">
-                          {item.label}
-                        </div>
-                        <div
-                          className={`text-[11px] truncate ${
-                            item.highlight
-                              ? 'text-purple-100'
-                              : 'text-[#5D4B7A] dark:text-purple-200/70'
-                          }`}
-                        >
-                          {item.desc}
-                        </div>
-                      </div>
-                    </div>
-                    <ChevronRight
-                      className={`w-4 h-4 shrink-0 ${
-                        item.highlight ? 'text-white/80' : 'text-purple-400 dark:text-purple-500'
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                        item.highlight
+                          ? 'bg-white/15 text-white'
+                          : 'bg-purple-50 dark:bg-[#271C42] text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/50'
                       }`}
-                    />
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <span className="text-[11px] font-extrabold leading-tight">
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* System & Admin Tools */}
-          <div className="space-y-2 pt-2 border-t border-purple-200/70 dark:border-purple-900/50">
-            <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#6D5B8A] dark:text-purple-300/70 px-1">
-              設定・同期・管理
+          {/* Compact System & Admin Icon Row */}
+          <div className="space-y-2.5 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#6D5B8A] dark:text-purple-300/70 px-0.5">
+              システム・管理
             </div>
 
-            <button
-              type="button"
-              onClick={() => navigate(() => onOpenSettings('display'))}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/80 dark:bg-[#1E1535] hover:border-purple-400 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
-                <Settings className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                <span>表示・音声・タイマー詳細設定</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-purple-400" />
-            </button>
-
-            {onSyncSheet && (
+            <div className="grid grid-cols-4 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  onSyncSheet();
-                }}
-                disabled={isSyncingSheet}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/80 dark:bg-[#1E1535] hover:border-purple-400 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center justify-between transition cursor-pointer"
+                onClick={() => navigate(() => onOpenSettings('display'))}
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                title="詳細設定"
               >
-                <span className="flex items-center gap-2.5">
-                  <RefreshCw className={`w-4 h-4 text-purple-600 dark:text-purple-400 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                  <span>スプレッドシート最新データ同期</span>
-                </span>
+                <Settings className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <span>設定</span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/80 dark:bg-[#1E1535] hover:border-purple-400 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
+              {onSyncSheet && (
+                <button
+                  type="button"
+                  onClick={onSyncSheet}
+                  disabled={isSyncingSheet}
+                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  title="スプレッドシート同期"
+                >
+                  <RefreshCw className={`w-4 h-4 text-purple-600 dark:text-purple-400 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                  <span>同期</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                title="テーマ切替"
+              >
                 {theme === 'light' ? (
                   <Moon className="w-4 h-4 text-purple-600" />
                 ) : (
                   <Sun className="w-4 h-4 text-purple-300" />
                 )}
-                <span>{theme === 'light' ? '濃紫テーマ（ダーク）へ切替' : '淡紫テーマ（ライト）へ切替'}</span>
-              </span>
-            </button>
+                <span>{theme === 'light' ? '濃紫' : '淡紫'}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => navigate(onOpenAdmin)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/80 dark:bg-[#1E1535] hover:border-purple-400 text-xs font-bold text-[#5D4B7A] dark:text-purple-200 flex items-center justify-between transition cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate(onOpenAdmin)}
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 transition cursor-pointer"
+                title="管理者コンソール"
+              >
                 <Shield className="w-4 h-4 text-purple-500 dark:text-purple-400" />
-                <span>管理者コンソール</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-purple-400" />
-            </button>
+                <span>管理</span>
+              </button>
+            </div>
           </div>
         </div>
       </aside>

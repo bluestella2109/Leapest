@@ -370,15 +370,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     <div className="h-dvh max-h-dvh overflow-hidden warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
       {/* Compact Top Bar */}
       <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="max-w-6xl mx-auto px-2.5 sm:px-5 h-12 sm:h-14 flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={handleExitWithSave}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer"
+              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[11px] sm:text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1 sm:gap-1.5 transition cursor-pointer"
             >
               <Home className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-              <span>終了して戻る</span>
+              <span className="hidden sm:inline">終了して戻る</span>
+              <span className="sm:hidden">戻る</span>
             </button>
             <div className="hidden sm:flex items-center gap-2">
               <img
@@ -392,15 +393,15 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 text-xs font-mono font-bold text-[#4B386B] dark:text-purple-200 tabular-nums">
-            <span className="inline-flex items-center gap-1">
-              <Swords className="w-3.5 h-3.5 text-purple-500" />
+          <div className="flex items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs font-mono font-bold text-[#4B386B] dark:text-purple-200 tabular-nums min-w-0 truncate">
+            <span className="inline-flex items-center gap-1 truncate">
+              <Swords className="w-3.5 h-3.5 text-purple-500 shrink-0" />
               <span>
-                Stage {currentIndex + 1} / {totalWords}
+                {currentIndex + 1}/{totalWords}
               </span>
             </span>
             <span className="text-purple-300 dark:text-purple-700">·</span>
-            <span>{formatDurationHuman(sessionElapsedSec)}</span>
+            <span className="shrink-0">{formatDurationHuman(sessionElapsedSec)}</span>
             {settings.onlyUnmemorized && (
               <>
                 <span className="text-purple-300 dark:text-purple-700 hidden md:inline">·</span>
@@ -409,7 +410,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsSoundMuted(m => !m)}
@@ -725,7 +726,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleMasteredCurrent}
-                  className={`flex-1 py-2.5 lg:py-3 rounded-2xl border-2 text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`flex-1 py-2.5 lg:py-3 rounded-2xl border-2 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                     isCurrentMastered
                       ? 'bg-emerald-600 border-emerald-600 text-white'
                       : 'bg-white dark:bg-[#251B3D] border-purple-400 dark:border-purple-600 text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40'
@@ -733,13 +734,13 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 >
                   {isCurrentMastered ? (
                     <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>暗記済み（タップで解除）</span>
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>暗記済み（解除）</span>
                     </>
                   ) : (
                     <>
-                      <Circle className="w-4 h-4" />
-                      <span>「暗記済み」にする (K)</span>
+                      <Circle className="w-4 h-4 shrink-0" />
+                      <span>暗記済みにする</span>
                     </>
                   )}
                 </button>
