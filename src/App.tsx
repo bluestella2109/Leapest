@@ -13,6 +13,7 @@ import { TimerScreen } from './components/TimerScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
 import { AdminModal } from './components/AdminModal';
+import { DashboardModal } from './components/DashboardModal';
 import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
@@ -108,6 +109,7 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'display' | 'time' | 'range' | 'audio'>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   // Version counter bumped whenever user marks/unmarks a word as memorized
@@ -299,7 +301,7 @@ export default function App() {
 
   // Keyboard shortcuts on home screen
   useEffect(() => {
-    const isAnyModalOpen = isSettingsOpen || isHistoryOpen || isAdminOpen;
+    const isAnyModalOpen = isSettingsOpen || isHistoryOpen || isDashboardOpen || isAdminOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -318,6 +320,9 @@ export default function App() {
       } else if (e.code === 'KeyH') {
         e.preventDefault();
         setIsHistoryOpen(true);
+      } else if (e.code === 'KeyD') {
+        e.preventDefault();
+        setIsDashboardOpen(true);
       } else if (e.code === 'KeyA') {
         e.preventDefault();
         setIsAdminOpen(true);
@@ -330,6 +335,7 @@ export default function App() {
     view,
     isSettingsOpen,
     isHistoryOpen,
+    isDashboardOpen,
     isAdminOpen,
     handleStart,
     handleOpenQuiz,
@@ -349,6 +355,7 @@ export default function App() {
           onOpenQuiz={() => handleOpenQuiz()}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={() => setIsHistoryOpen(true)}
+          onOpenDashboard={() => setIsDashboardOpen(true)}
           onOpenWordbook={() => setView('wordbook')}
           onOpenAdmin={() => setIsAdminOpen(true)}
           onQuickIntervalChange={handleQuickIntervalChange}
@@ -374,6 +381,7 @@ export default function App() {
             setView('home');
           }}
           onOpenHistory={() => setIsHistoryOpen(true)}
+          onOpenDashboard={() => setIsDashboardOpen(true)}
           onMasteryChanged={bumpMasteryVersion}
         />
       )}
@@ -387,6 +395,7 @@ export default function App() {
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
           onStartQuizWithWords={handleOpenQuiz}
+          onOpenDashboard={() => setIsDashboardOpen(true)}
           onMasteryChanged={bumpMasteryVersion}
           isSyncingSheet={isSyncingSheet}
           onSyncSheet={() => handleSyncSheet(true)}
@@ -400,6 +409,7 @@ export default function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onBackToHome={() => setView('home')}
+          onOpenDashboard={() => setIsDashboardOpen(true)}
           onQuizComplete={bumpMasteryVersion}
           onMasteryChanged={bumpMasteryVersion}
           initialRangeStart={quizRange?.start}
@@ -410,7 +420,7 @@ export default function App() {
 
       {/* Sync Feedback Toast */}
       {syncFeedback && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#2B1C0B] dark:bg-[#24180C] border border-amber-400/70 text-amber-100 text-xs px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#2D1F4B] dark:bg-[#23193A] border border-purple-400/70 text-purple-50 text-xs px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="font-medium">{syncFeedback}</span>
         </div>
@@ -432,6 +442,16 @@ export default function App() {
       <HistoryModal
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
+        onOpenDashboard={() => setIsDashboardOpen(true)}
+      />
+
+      {/* Analytics & Mastery Dashboard Modal */}
+      <DashboardModal
+        isOpen={isDashboardOpen}
+        onClose={() => setIsDashboardOpen(false)}
+        words={masterWords}
+        onOpenWordbook={() => setView('wordbook')}
+        onOpenQuiz={() => handleOpenQuiz()}
       />
 
       {/* Admin Modal */}

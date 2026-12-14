@@ -1,0 +1,491 @@
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  ArrowLeft,
+  ArrowRight,
+  Volume2,
+  Star,
+  CheckCircle2,
+  Circle,
+  Lightbulb,
+  Tag,
+  FileText,
+  BookOpen,
+  PenLine,
+  Save,
+  Sparkles,
+} from 'lucide-react';
+import { WordItem, getLeapPart } from '../types';
+import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
+import { getWordInsights } from '../utils/wordInsights';
+import { speakWord } from '../utils/audio';
+import { RpgFrameCorners, RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
+
+interface WordDetailFullscreenModalProps {
+  word: WordItem | null;
+  wordsList: WordItem[];
+  isMastered: boolean;
+  isBookmarked: boolean;
+  customNote?: string;
+  onClose: () => void;
+  onSelectWordId: (id: number) => void;
+  onToggleMastered: (id: number) => void;
+  onToggleBookmark: (id: number) => void;
+  onSaveNote: (id: number, note: string) => void;
+}
+
+export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps> = ({
+  word,
+  wordsList,
+  isMastered,
+  isBookmarked,
+  customNote,
+  onClose,
+  onSelectWordId,
+  onToggleMastered,
+  onToggleBookmark,
+  onSaveNote,
+}) => {
+  const [noteInput, setNoteInput] = useState(customNote || '');
+  const [noteSavedFlash, setNoteSavedFlash] = useState(false);
+
+  useEffect(() => {
+    setNoteInput(customNote || '');
+    setNoteSavedFlash(false);
+  }, [word?.id, customNote]);
+
+  const currentIdx = word ? wordsList.findIndex(w => w.id === word.id) : -1;
+  const prevWord = currentIdx > 0 ? wordsList[currentIdx - 1] : null;
+  const nextWord = currentIdx >= 0 && currentIdx < wordsList.length - 1 ? wordsList[currentIdx + 1] : null;
+
+  useEffect(() => {
+    if (!word) return;
+    const handleKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT')) {
+        if (e.key === 'Escape') {
+          target.blur();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'ArrowLeft' && prevWord) {
+        e.preventDefault();
+        onSelectWordId(prevWord.id);
+      } else if (e.key === 'ArrowRight' && nextWord) {
+        e.preventDefault();
+        onSelectWordId(nextWord.id);
+      } else if (e.code === 'KeyR') {
+        e.preventDefault();
+        speakWord(word.word);
+      } else if (e.code === 'KeyK') {
+        e.preventDefault();
+        onToggleMastered(word.id);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [word, prevWord, nextWord, onClose, onSelectWordId, onToggleMastered]);
+
+  if (!word) return null;
+
+  const entries = parseWordEntries(word);
+  const insights = getWordInsights(word);
+  const partDef = getLeapPart(word.id);
+
+  const handleSave = () => {
+    onSaveNote(word.id, noteInput);
+    setNoteSavedFlash(true);
+    setTimeout(() => setNoteSavedFlash(false), 1800);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-card-enter"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${stripWordMarkup(word.word)} の詳細`}
+    >
+      {/* Fullscreen Top Bar */}
+      <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              <span>単語帳へ戻る</span>
+            </button>
+
+            <div className="hidden md:flex items-center gap-2 min-w-0">
+              <img
+                src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                alt="Leapest ロゴ"
+                className="w-7 h-7 rounded-full object-cover border border-purple-300/80 dark:border-purple-600/70 shrink-0"
+              />
+              <span className="font-mono text-xs font-extrabold text-purple-700 dark:text-purple-300 whitespace-nowrap">
+                No. {word.id}
+              </span>
+              {partDef && (
+                <>
+                  <span className="text-purple-300 dark:text-purple-700">·</span>
+                  <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                    {partDef.shortName}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Center Prev/Next Navigation */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={!prevWord}
+              onClick={() => prevWord && onSelectWordId(prevWord.id)}
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+              title="前の単語 (←)"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">前へ</span>
+            </button>
+            <span className="px-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80 tabular-nums">
+              {currentIdx >= 0 ? `${currentIdx + 1} / ${wordsList.length}` : `No.${word.id}`}
+            </span>
+            <button
+              type="button"
+              disabled={!nextWord}
+              onClick={() => nextWord && onSelectWordId(nextWord.id)}
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+              title="次の単語 (→)"
+            >
+              <span className="hidden sm:inline">次へ</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Right Quick Actions */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => speakWord(word.word)}
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer"
+              title="英語を発音 (R)"
+            >
+              <Volume2 className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleBookmark(word.id)}
+              className={`p-2 rounded-xl border transition cursor-pointer ${
+                isBookmarked
+                  ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
+                  : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-400 dark:text-purple-500'
+              }`}
+              title="要復習スター"
+            >
+              <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleMastered(word.id)}
+              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                isMastered
+                  ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-[#1E1533] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+              }`}
+              title="暗記済み / 未暗記を切替 (K)"
+            >
+              {isMastered ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+              <span className="hidden sm:inline">{isMastered ? '暗記済み' : '未暗記'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              aria-label="閉じる"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Fullscreen Content Area */}
+      <main className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+        <div className="max-w-7xl mx-auto space-y-6">
+          {/* Hero Word Banner */}
+          <section className="relative rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-6 sm:p-8 shadow-xl overflow-hidden">
+            <RpgFrameCorners />
+            <div className="pointer-events-none absolute -right-10 -top-10 opacity-30 dark:opacity-25">
+              <RpgArcaneRing />
+            </div>
+
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
+              <div className="space-y-2.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300">
+                    No. {word.id}
+                  </span>
+                  <span className="text-purple-300 dark:text-purple-700">·</span>
+                  <span className="inline-flex items-center gap-1 font-bold text-[#4B386B] dark:text-purple-200">
+                    <Tag className="w-3.5 h-3.5 text-purple-500" />
+                    <span>{insights.topic}</span>
+                  </span>
+                  <span className="text-purple-300 dark:text-purple-700">·</span>
+                  <span className="font-mono text-[#6D5B8A] dark:text-purple-300/75">
+                    {insights.levelLabel}
+                  </span>
+                  {word.isCustomEdited && (
+                    <span className="text-purple-700 dark:text-purple-300 font-bold">
+                      · 管理者編集済
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[#241738] dark:text-white break-words">
+                  <RichBoldText
+                    text={word.word}
+                    boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
+                  />
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => speakWord(word.word)}
+                  className="px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>発音を聞く (R)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleMastered(word.id)}
+                  className={`px-4 py-3 rounded-2xl border-2 text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer ${
+                    isMastered
+                      ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-sm'
+                      : 'bg-purple-50 dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-200 hover:border-purple-500'
+                  }`}
+                >
+                  {isMastered ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                  <span>{isMastered ? '暗記済み（解除）' : '暗記済みにする (K)'}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <RpgSigilDivider label="MEANING · EXAMPLES · GRIMOIRE INSIGHTS" />
+
+          {/* Two-Column Fullscreen Detail Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left: Meanings & Matching Example Sentences */}
+            <section className="lg:col-span-7 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-7 shadow-lg space-y-4">
+              <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                    意味・対応例文まとめ
+                  </h2>
+                </div>
+                <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/75">
+                  全 {entries.length} 意味
+                </span>
+              </div>
+
+              <div className="space-y-4">
+                {entries.map(entry => (
+                  <div
+                    key={entry.index}
+                    className="rounded-2xl border border-purple-200/80 dark:border-purple-900/50 bg-purple-50/60 dark:bg-[#23193A]/85 p-4 sm:p-5 space-y-3"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      {entry.posTag && (
+                        <span className="shrink-0 text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-950/90 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/70 mt-0.5">
+                          {entry.posTag}
+                        </span>
+                      )}
+                      {entry.circledNum && (
+                        <span className="shrink-0 text-base font-extrabold text-purple-600 dark:text-purple-400">
+                          {entry.circledNum}
+                        </span>
+                      )}
+                      <div className="text-base sm:text-lg font-bold text-[#241738] dark:text-[#F7F3FF] leading-relaxed">
+                        <RichBoldText
+                          text={entry.meaningText}
+                          boldClassName="font-extrabold text-purple-900 dark:text-purple-200 bg-purple-200/75 dark:bg-purple-500/25 px-1 rounded"
+                        />
+                      </div>
+                    </div>
+
+                    {(entry.exampleEn || entry.exampleJp) && (
+                      <div className="pt-3 border-t border-purple-200/70 dark:border-purple-900/50 space-y-2">
+                        {entry.exampleEn && (
+                          <div className="flex items-start justify-between gap-3">
+                            <p className="text-sm sm:text-base text-[#362552] dark:text-purple-100 leading-relaxed font-semibold">
+                              {entry.circledNum && (
+                                <span className="text-purple-600 dark:text-purple-400 font-bold mr-1.5">
+                                  {entry.circledNum}
+                                </span>
+                              )}
+                              <RichBoldText
+                                text={entry.exampleEn}
+                                boldClassName="font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2"
+                              />
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => speakWord(entry.exampleEn || '')}
+                              className="shrink-0 p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                              title="例文を発音"
+                            >
+                              <Volume2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                        {entry.exampleJp && (
+                          <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed pl-0.5">
+                            {entry.circledNum && (
+                              <span className="text-purple-700/80 dark:text-purple-400/80 font-semibold mr-1.5">
+                                {entry.circledNum}
+                              </span>
+                            )}
+                            <RichBoldText
+                              text={entry.exampleJp}
+                              boldClassName="font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100/90 dark:bg-purple-500/20 px-0.5 rounded"
+                            />
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Right: Memory Tip, Topic, Grammar Notes, Personal Note */}
+            <aside className="lg:col-span-5 space-y-5">
+              {/* Memory Tip & Grammar Insights */}
+              <div className="relative bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4 overflow-hidden">
+                <RpgFrameCorners />
+                <div className="relative z-10 flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                  <Sparkles className="w-5 h-5 text-violet-600 dark:text-purple-400" />
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                    覚え方・トピック・備考
+                  </h2>
+                </div>
+
+                <div className="relative z-10 space-y-4">
+                  {/* Topic & Level */}
+                  <div className="rounded-2xl bg-purple-50/75 dark:bg-[#23193A] border border-purple-200/75 dark:border-purple-900/50 p-4 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                      <Tag className="w-3.5 h-3.5" />
+                      <span>トピック・分類</span>
+                    </div>
+                    <div className="text-sm font-extrabold text-[#241738] dark:text-white">
+                      {insights.topic}
+                    </div>
+                    <div className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+                      {insights.levelLabel}
+                    </div>
+                  </div>
+
+                  {/* Memory Tip */}
+                  <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-violet-50/80 dark:from-[#261B3E] dark:to-[#1E1533] border border-purple-200 dark:border-purple-800/60 p-4 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-purple-300">
+                      <Lightbulb className="w-4 h-4" />
+                      <span>覚え方・語源攻略</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#241738] dark:text-purple-100 leading-relaxed font-medium">
+                      {insights.memoryTip}
+                    </p>
+                  </div>
+
+                  {/* Grammar & Notes */}
+                  <div className="rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/75 dark:border-purple-900/50 p-4 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-purple-800 dark:text-purple-200">
+                      <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                      <span>備考・語法ポイント</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/85 leading-relaxed">
+                      {insights.grammarNote}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Editable Personal Study Memo */}
+              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <PenLine className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                      自分用マイメモ（語呂合わせ・試験メモ）
+                    </h3>
+                  </div>
+                  {noteSavedFlash && (
+                    <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                      保存しました
+                    </span>
+                  )}
+                </div>
+                <textarea
+                  rows={3}
+                  value={noteInput}
+                  onChange={e => setNoteInput(e.target.value)}
+                  placeholder="自分だけの覚え方・関連語・模試で間違えたポイントを記録..."
+                  className="w-full rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 p-3 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none resize-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>マイメモを保存</span>
+                  </button>
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </main>
+
+      {/* Bottom Sticky Navigation Bar */}
+      <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
+            ← / →: 前後の単語 · R: 発音 · K: 暗記切替 · Esc: 単語帳に戻る
+          </div>
+          <div className="flex items-center justify-between md:justify-end gap-2.5 w-full md:w-auto">
+            <button
+              type="button"
+              disabled={!prevWord}
+              onClick={() => prevWord && onSelectWordId(prevWord.id)}
+              className="flex-1 md:flex-none px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{prevWord ? `前の単語 (${stripWordMarkup(prevWord.word)})` : '先頭です'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={!nextWord}
+              onClick={() => nextWord && onSelectWordId(nextWord.id)}
+              className="flex-1 md:flex-none px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+            >
+              <span>{nextWord ? `次の単語 (${stripWordMarkup(nextWord.word)})` : '最後です'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

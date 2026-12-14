@@ -1,4 +1,5 @@
-import { LearningSessionRecord, UserLearningProfile, ScreenDisplayMode } from '../types';
+import { LearningSessionRecord, UserLearningProfile, ScreenDisplayMode, WordItem, LEAP_PARTS } from '../types';
+import { getDailyNewMasteredMap, syncTodayMasterySnapshot } from './wordbook';
 
 const SESSIONS_STORAGE_KEY = 'vocatimer_sessions_history_v1';
 const PROFILE_STORAGE_KEY = 'vocatimer_user_profile_v1';
@@ -62,13 +63,13 @@ export interface LearnerRankInfo {
 
 export function getLearnerRankInfo(xp = 0): LearnerRankInfo {
   const tiers = [
-    { minXp: 0, title: 'Starter' },
-    { minXp: 150, title: 'Explorer' },
-    { minXp: 450, title: 'Challenger' },
-    { minXp: 1000, title: 'Scholar' },
-    { minXp: 2000, title: 'Orator' },
-    { minXp: 3500, title: 'Fluent' },
-    { minXp: 6000, title: 'Lexicon Master' },
+    { minXp: 0, title: 'Apprentice (見習い単語士)' },
+    { minXp: 150, title: 'Wanderer (言葉の旅人)' },
+    { minXp: 450, title: 'Arcane Ranger (英知の狩人)' },
+    { minXp: 1000, title: 'Spellweaver (語彙魔導士)' },
+    { minXp: 2000, title: 'Paladin (聖典の騎士)' },
+    { minXp: 3500, title: 'Archmage (大賢者)' },
+    { minXp: 6000, title: 'Grandmaster (単語王)' },
   ];
 
   let levelIdx = 0;
@@ -366,3 +367,180 @@ export function clearAllStoredSessions(): void {
     console.warn(e);
   }
 }
+
+export interface DashboardDayPoint {
+  dateKey: string;
+  shortDate: string;
+  dayOfWeek: string;
+  cumulativeMastered: number;
+  newlyMastered: number;
+  durationMinutes: number;
+  wordsPracticed: number;
+  hasActivity: boolean;
+  isToday: boolean;
+}
+
+export interface StudyDaysStats {
+  totalStudyDays: number;
+  thisWeekStudyDays: number;
+  thisMonthStudyDays: number;
+  longestStreakDays: number;
+  todayActive: boolean;
+}
+
+export function getStudyDaysStats(
+  sessions: LearningSessionRecord[],
+  dailyNewMastered: Record<string, number>
+): StudyDaysStats {
+  const activeDatesSet = new Set<string>();
+  for (const s of sessions) {
+    activeDatesSet.add(s.dateKey);
+  }
+  for (const [dateKey, count] of Object.entries(dailyNewMastered)) {
+    if (count > 0) activeDatesSet.add(dateKey);
+  }
+
+  const todayKey = getTodayKey();
+  const currentMonthPrefix = todayKey.slice(0, 7);
+
+  let thisMonthStudyDays = 0;
+  for (const d of activeDatesSet) {
+    if (d.startsWith(currentMonthPrefix)) thisMonthStudyDays++;
+  }
+
+  // Last 7 days active count
+  let thisWeekStudyDays = 0;
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - i);
+    const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    if (activeDatesSet.has(key)) thisWeekStudyDays++;
+  }
+
+  // Longest streak calculation across sorted dates
+  const sortedDates = Array.from(activeDatesSet).sort();
+  let longestStreakDays = 0;
+  let curRun = 0;
+  let prevTime: number | null = null;
+
+  for (const dKey of sortedDates) {
+    const [y, m, d] = dKey.split('-').map(Number);
+    const t = new Date(y, m - 1, d).getTime();
+    if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) {
+      curRun++;
+    } else {
+      curRun = 1;
+    }
+    if (curRun > longestStreakDays) longestStreakDays = curRun;
+    prevTime = t;
+  }
+
+  return {
+    totalStudyDays: activeDatesSet.size,
+    thisWeekStudyDays,
+    thisMonthStudyDays,
+    longestStreakDays,
+    todayActive: activeDatesSet.has(todayKey),
+  };
+}
+
+export function getDashboardProgressionSeries(
+  sessions: LearningSessionRecord[],
+  daysCount: number,
+  currentMasteredTotal: number
+): DashboardDayPoint[] {
+  const snapshots = syncTodayMasterySnapshot();
+  const dailyNew = getDailyNewMasteredMap();
+  const todayKey = getTodayKey();
+  const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+
+  const keys: Array<{ dateKey: string; shortDate: string; dayOfWeek: string }> = [];
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const key = `${y}-${m}-${day}`;
+    keys.push({
+      dateKey: key,
+      shortDate: `${Number(m)}/${Number(day)}`,
+      dayOfWeek: daysOfWeek[d.getDay()],
+    });
+  }
+
+  // Forward-fill cumulative mastered from snapshots or estimate back if earlier snapshots don't exist
+  const firstKey = keys[0]?.dateKey;
+  let carryMastered = 0;
+  const earlierKeys = Object.keys(snapshots)
+    .filter(k => k < firstKey)
+    .sort();
+  if (earlierKeys.length > 0) {
+    carryMastered = snapshots[earlierKeys[earlierKeys.length - 1]] || 0;
+  }
+
+  // Group sessions by date
+  const sessionMap = new Map<string, { durationSec: number; words: number }>();
+  for (const s of sessions) {
+    const prev = sessionMap.get(s.dateKey) || { durationSec: 0, words: 0 };
+    sessionMap.set(s.dateKey, {
+      durationSec: prev.durationSec + s.durationSeconds,
+      words: prev.words + s.wordsCount,
+    });
+  }
+
+  return keys.map(k => {
+    const snapVal = snapshots[k.dateKey];
+    if (snapVal !== undefined) {
+      carryMastered = snapVal;
+    } else if (k.dateKey === todayKey) {
+      carryMastered = currentMasteredTotal;
+    }
+    const newly = dailyNew[k.dateKey] || 0;
+    const sess = sessionMap.get(k.dateKey);
+    const durationMinutes = sess ? Math.round((sess.durationSec / 60) * 10) / 10 : 0;
+    const wordsPracticed = sess ? sess.words : 0;
+
+    return {
+      dateKey: k.dateKey,
+      shortDate: k.shortDate,
+      dayOfWeek: k.dayOfWeek,
+      cumulativeMastered: k.dateKey === todayKey ? currentMasteredTotal : carryMastered,
+      newlyMastered: newly,
+      durationMinutes,
+      wordsPracticed,
+      hasActivity: durationMinutes > 0 || wordsPracticed > 0 || newly > 0,
+      isToday: k.dateKey === todayKey,
+    };
+  });
+}
+
+export interface PartMasteryStat {
+  id: string;
+  shortName: string;
+  rangeLabel: string;
+  total: number;
+  mastered: number;
+  percent: number;
+}
+
+export function getMasteryRateByPart(
+  words: WordItem[],
+  masteredIds: Set<number>
+): PartMasteryStat[] {
+  return LEAP_PARTS.map(part => {
+    const partWords = words.filter(w => w.id >= part.start && w.id <= part.end);
+    const total = partWords.length;
+    const mastered = partWords.filter(w => masteredIds.has(w.id)).length;
+    const percent = total > 0 ? Math.round((mastered / total) * 100) : 0;
+    return {
+      id: part.id,
+      shortName: part.shortName,
+      rangeLabel: `${part.start}〜${part.end}`,
+      total,
+      mastered,
+      percent,
+    };
+  });
+}
+

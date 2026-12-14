@@ -3,21 +3,21 @@
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background-color: #FFFBF2;
-    color: #231709;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #FAF7FF;
+    color: #241738;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   .dark body {
-    background-color: #120C06;
-    color: #FEF7E6;
+    background-color: #120D1D;
+    color: #F7F3FF;
   }
 }
 
 /* Gothic Display Heading & English Word Typography (Zero Serif) */
 .font-editorial {
-  font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
   letter-spacing: -0.02em;
 }
 
@@ -30,55 +30,55 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm Yellow-Orange Canvas Atmospheres */
-.warm-canvas-bg {
-  background-color: #FFFBF2;
-  background-image:
-    radial-gradient(ellipse 85% 55% at 12% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
-    radial-gradient(ellipse 70% 50% at 90% 8%, rgba(249, 115, 22, 0.14), transparent 60%),
-    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(245, 158, 11, 0.10), transparent 65%);
-}
-
-.dark .warm-canvas-bg {
-  background-color: #120C06;
-  background-image:
-    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(245, 158, 11, 0.16), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(234, 88, 12, 0.12), transparent 58%),
-    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(180, 83, 9, 0.10), transparent 65%);
-}
-
-/* Backwards-compatible alias */
+/* Pale Purple / Lavender Arcane Canvas Atmospheres */
+.warm-canvas-bg,
 .luxury-canvas-bg {
-  background-color: #FFFBF2;
+  background-color: #FAF7FF;
   background-image:
-    radial-gradient(ellipse 85% 55% at 12% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
-    radial-gradient(ellipse 70% 50% at 90% 8%, rgba(249, 115, 22, 0.14), transparent 60%),
-    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(245, 158, 11, 0.10), transparent 65%);
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(196, 181, 253, 0.34), transparent 64%),
+    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(216, 180, 254, 0.28), transparent 60%),
+    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(167, 139, 250, 0.16), transparent 65%);
 }
 
+.dark .warm-canvas-bg,
 .dark .luxury-canvas-bg {
-  background-color: #120C06;
+  background-color: #120D1D;
   background-image:
-    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(245, 158, 11, 0.16), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(234, 88, 12, 0.12), transparent 58%),
-    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(180, 83, 9, 0.10), transparent 65%);
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(139, 92, 246, 0.22), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(168, 85, 247, 0.17), transparent 58%),
+    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(109, 40, 217, 0.15), transparent 65%);
 }
 
-/* Warm Chronograph Glow */
+/* RPG Faint Arcane Grid Backdrop */
+.rpg-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.dark .rpg-grid-backdrop {
+  background-image:
+    linear-gradient(to right, rgba(196, 181, 253, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(196, 181, 253, 0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Pale Violet / Amethyst Chronograph Glow */
 .digital-glow-amber {
-  text-shadow: 0 2px 14px rgba(245, 158, 11, 0.35), 0 0 24px rgba(249, 115, 22, 0.18);
+  text-shadow: 0 2px 14px rgba(139, 92, 246, 0.32), 0 0 24px rgba(168, 85, 247, 0.18);
 }
 
 .dark .digital-glow-amber {
-  text-shadow: 0 0 22px rgba(251, 191, 36, 0.55), 0 0 42px rgba(249, 115, 22, 0.25);
+  text-shadow: 0 0 22px rgba(196, 181, 253, 0.58), 0 0 42px rgba(139, 92, 246, 0.32);
 }
 
 .digital-glow-orange {
-  text-shadow: 0 2px 14px rgba(234, 88, 12, 0.38);
+  text-shadow: 0 2px 14px rgba(192, 132, 252, 0.42);
 }
 
 .dark .digital-glow-orange {
-  text-shadow: 0 0 22px rgba(251, 146, 60, 0.65), 0 0 40px rgba(234, 88, 12, 0.30);
+  text-shadow: 0 0 22px rgba(216, 180, 254, 0.65), 0 0 40px rgba(168, 85, 247, 0.32);
 }
 
 /* 3D Flashcard Flip Helpers */
@@ -167,6 +167,34 @@
   }
 }
 
+@keyframes rpgRuneSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes xpFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.88);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(0, -18px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -26px, 0) scale(0.95);
+  }
+}
+
 @keyframes shakeGentle {
   0%, 100% { transform: translate3d(0, 0, 0); }
   20% { transform: translate3d(-5px, 0, 0); }
@@ -196,6 +224,14 @@
   animation: floatSlow 4.5s ease-in-out infinite;
 }
 
+.animate-rune-spin {
+  animation: rpgRuneSpin 48s linear infinite;
+}
+
+.animate-xp-float {
+  animation: xpFloatUp 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 .animate-shake-gentle {
   animation: shakeGentle 0.35s ease-in-out;
 }
@@ -211,20 +247,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(217, 119, 6, 0.25);
+  background: rgba(139, 92, 246, 0.25);
   border-radius: 3px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(251, 191, 36, 0.25);
+  background: rgba(196, 181, 253, 0.25);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(217, 119, 6, 0.45);
+  background: rgba(139, 92, 246, 0.45);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 191, 36, 0.45);
+  background: rgba(196, 181, 253, 0.45);
 }
 
 @media (prefers-reduced-motion: reduce) {

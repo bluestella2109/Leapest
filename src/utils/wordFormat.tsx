@@ -118,7 +118,7 @@ export const RichBoldText: React.FC<{
   className?: string;
 }> = ({
   text,
-  boldClassName = 'font-extrabold text-amber-700 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-500/15 px-0.5 rounded',
+  boldClassName = 'font-extrabold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-500/20 px-0.5 rounded',
   className,
 }) => {
   const clean = text.replace(/\\/g, '');
