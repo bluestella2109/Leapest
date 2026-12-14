@@ -19,6 +19,7 @@ import { WordItem, LEAP_PARTS, getLeapPart } from '../types';
 import { WordOverrideMap } from '../utils/admin';
 import { GOOGLE_SHEET_CSV_URL, parseCsv } from '../utils/csv';
 import { speakWord } from '../utils/audio';
+import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 
 interface AdminDebugPanelProps {
@@ -476,8 +477,13 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               </div>
 
               <div className="p-4 rounded-2xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800/50 space-y-2">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">
-                  アプリ画面プレビュー（\分割・太字・例文対応）
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">
+                    アプリ画面プレビュー（\分割・太字・例文対応）
+                  </span>
+                  <span className="font-ipa text-xs font-medium text-purple-700 dark:text-purple-300">
+                    {getWordPhonetic(currentAppWord)}
+                  </span>
                 </div>
                 <WordEntriesCard item={currentAppWord} showExamples={true} compact={true} />
               </div>

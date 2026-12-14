@@ -1,5 +1,6 @@
 import { WordItem } from '../types';
 import { LEAP_CSV } from '../data/leapCsv';
+import { getWordPhonetic } from './phonetics';
 
 export const GOOGLE_SHEET_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vQtTuMVPAi4Is5ysLsvhyLtokBTNqNfhVwT5p79hLd8uyUARNjQ6SOpYre0bVkTXdCWlgbBbgA0VwWj/pub?output=csv';
@@ -68,10 +69,12 @@ export function parseCsv(csvText: string): WordItem[] {
     }
 
     if (word && word !== 'word' && word !== '英単語' && word !== '単語') {
+      const phonetic = getWordPhonetic(word);
       items.push({
         id,
         word,
         meaning: meaning || '（意味なし）',
+        ...(phonetic ? { phonetic } : {}),
         ...(example ? { example } : {}),
         ...(exampleJp ? { exampleJp } : {}),
         rawCsvLine: rawLine,

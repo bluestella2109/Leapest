@@ -18,6 +18,7 @@ import {
 import { WordItem, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
+import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
 import { RpgFrameCorners, RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
@@ -255,6 +256,9 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                     boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                   />
                 </h1>
+                <div className="font-ipa text-base sm:text-xl font-medium text-purple-700/90 dark:text-purple-300/90 tracking-wide">
+                  {getWordPhonetic(word)}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 shrink-0">

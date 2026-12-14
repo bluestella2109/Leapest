@@ -33,6 +33,7 @@ import {
 } from '../utils/wordbook';
 import { RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
+import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { RpgFrameCorners, RpgArcaneRing } from './RpgDecorations';
 
@@ -647,6 +648,9 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                     />
                   </h2>
+                  <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
+                    {getWordPhonetic(currentWord)}
+                  </div>
                 </div>
 
                 {settings.showMeaning && (

@@ -221,9 +221,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-4xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80 gap-2">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80 gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
@@ -307,30 +307,40 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             </form>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            {/* Admin Tabs */}
-            <div className="flex border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/40 dark:bg-[#1E1533] px-3 sm:px-6 gap-1 sm:gap-2 pt-2 overflow-x-auto">
+          <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
+            {/* Left Vertical Admin Tabs */}
+            <nav
+              aria-label="管理者カテゴリー"
+              className="shrink-0 w-[104px] sm:w-48 md:w-56 border-r border-purple-200/80 dark:border-purple-900/50 bg-purple-50/55 dark:bg-[#1E1533] p-1.5 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
+            >
               {[
                 { id: 'debug', label: 'データデバッグ', icon: Cpu },
                 { id: 'words', label: `単語 (${masterWords.length})`, icon: Database },
                 { id: 'analytics', label: 'データ操作', icon: BarChart3 },
                 { id: 'system', label: 'システム設定', icon: Sliders },
-              ].map(tab => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-t-xl text-[11px] sm:text-xs font-bold transition border-b-2 shrink-0 cursor-pointer ${
-                    activeTab === tab.id
-                      ? 'text-purple-700 dark:text-purple-300 border-purple-500 bg-white dark:bg-[#2D1F4B]'
-                      : 'text-[#5D4B7A] dark:text-purple-200/65 border-transparent hover:text-[#241738] dark:hover:text-white'
-                  }`}
-                >
-                  <tab.icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              ))}
-            </div>
+              ].map(tab => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                    className={`flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl border transition text-left w-full cursor-pointer ${
+                      isActive
+                        ? 'bg-white dark:bg-[#2D1F4B] border-purple-300 dark:border-purple-600/70 text-purple-700 dark:text-purple-200 shadow-xs'
+                        : 'border-transparent text-[#5D4B7A] dark:text-purple-200/65 hover:text-[#241738] dark:hover:text-purple-100 hover:bg-white/60 dark:hover:bg-[#271B42]/60'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span className="leading-tight break-words min-w-0">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
 
+            {/* Right Active Tab Content */}
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
             {/* Tab 0: Debug Inspector */}
             {activeTab === 'debug' && (
               <AdminDebugPanel
@@ -699,11 +709,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </div>
               </div>
             )}
+            </div>
           </div>
         )}
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
           <div className="text-xs text-[#5D4B7A] dark:text-purple-300/75 font-mono">
             {isAuthenticated ? '管理者認証済み' : '未認証'}
           </div>

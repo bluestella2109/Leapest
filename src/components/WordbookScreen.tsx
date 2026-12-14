@@ -36,6 +36,7 @@ import {
 import { speakWord } from '../utils/audio';
 import { RichBoldText, parseWordEntries, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights, getUserWordNotes, saveUserWordNote } from '../utils/wordInsights';
+import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 import { RpgFrameCorners } from './RpgDecorations';
@@ -540,17 +541,22 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         {w.id}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            setSelectedDetailWordId(w.id);
-                          }}
-                          title="タップして全画面で詳細を表示"
-                          className="text-left font-extrabold text-sm sm:text-base text-[#241738] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate block max-w-full cursor-pointer"
-                        >
-                          <RichBoldText text={w.word} />
-                        </button>
+                        <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation();
+                              setSelectedDetailWordId(w.id);
+                            }}
+                            title="タップして全画面で詳細を表示"
+                            className="text-left font-extrabold text-sm sm:text-base text-[#241738] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate max-w-full cursor-pointer"
+                          >
+                            <RichBoldText text={w.word} />
+                          </button>
+                          <span className="font-ipa text-[11px] font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
+                            {getWordPhonetic(w)}
+                          </span>
+                        </div>
                         <div className="hidden sm:flex items-center gap-1 text-[10px] font-medium text-[#6D5B8A] dark:text-purple-300/70 truncate">
                           <Tag className="w-2.5 h-2.5 text-purple-500 shrink-0" />
                           <span className="truncate">{insights.topic}</span>
@@ -693,16 +699,21 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         )}
                       </div>
 
-                      <h2
-                        onClick={() => setSelectedDetailWordId(w.id)}
-                        title="タップして全画面で詳細を表示"
-                        className="text-2xl sm:text-4xl font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block"
-                      >
-                        <RichBoldText
-                          text={w.word}
-                          boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
-                        />
-                      </h2>
+                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h2
+                          onClick={() => setSelectedDetailWordId(w.id)}
+                          title="タップして全画面で詳細を表示"
+                          className="text-2xl sm:text-4xl font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block"
+                        >
+                          <RichBoldText
+                            text={w.word}
+                            boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
+                          />
+                        </h2>
+                        <span className="font-ipa text-sm sm:text-base font-medium text-purple-700/90 dark:text-purple-300/90">
+                          {getWordPhonetic(w)}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -858,6 +869,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-2"
                         />
                       </h2>
+                      <div className="font-ipa text-[11px] sm:text-xs font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
+                        {getWordPhonetic(w)}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>

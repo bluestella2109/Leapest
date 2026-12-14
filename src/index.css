@@ -30,6 +30,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-ipa {
+  font-family: 'Noto Sans', 'Charis SIL', 'DejaVu Sans', 'Lucida Sans Unicode', 'Segoe UI', sans-serif;
+  font-variant-ligatures: none;
+  letter-spacing: 0.015em;
+}
+
 /* Pale Purple / Lavender Arcane Canvas Atmospheres */
 .warm-canvas-bg,
 .luxury-canvas-bg {

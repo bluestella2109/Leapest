@@ -47,6 +47,7 @@ import {
   setWordMastered,
 } from '../utils/wordbook';
 import { WordEntriesCard } from './WordEntriesCard';
+import { getWordPhonetic } from '../utils/phonetics';
 import { RpgFrameCorners, RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 export type QuizMode =
@@ -1260,6 +1261,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
                         <RichBoldText text={currentQuestion.target.word} />
                       </h2>
+                      <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
+                        {getWordPhonetic(currentQuestion.target)}
+                      </div>
                     </div>
 
                     <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#6D5B8A] dark:text-purple-300/70">
@@ -1281,10 +1285,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   <div className="relative w-full h-full rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3">
                     <RpgFrameCorners />
-                    <div className="relative z-10 flex items-center justify-between pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
-                      <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
-                        {stripWordMarkup(currentQuestion.target.word)}
-                      </span>
+                    <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
+                      <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                        <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
+                          {stripWordMarkup(currentQuestion.target.word)}
+                        </span>
+                        <span className="font-ipa text-xs sm:text-sm font-medium text-purple-600/90 dark:text-purple-300/90 truncate">
+                          {getWordPhonetic(currentQuestion.target)}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={e => {
@@ -1357,9 +1366,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               英単語と意味をタップしてペアを揃えてください
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-              {/* Left: English Words */}
-              <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4 items-stretch">
+              {/* Left Column: English Words (Always Left on Mobile & Desktop) */}
+              <div className="min-w-0 space-y-2">
+                <div className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 px-1">
+                  ENGLISH
+                </div>
                 {currentMatchRound.leftWords.map(w => {
                   const isDone = matchedIds.has(w.id);
                   const isSelected = selectedLeftId === w.id;
@@ -1369,7 +1381,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       key={`l-${w.id}`}
                       disabled={isDone}
                       onClick={() => handleSelectLeftTile(w.id)}
-                      className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                      className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center justify-between gap-1.5 cursor-pointer ${
                         isDone
                           ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
                           : isWrong
@@ -1379,17 +1391,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
                       }`}
                     >
-                      <span className="font-editorial text-base sm:text-lg font-bold truncate">
-                        {stripWordMarkup(w.word)}
+                      <div className="min-w-0 flex-1">
+                        <span className="font-editorial text-xs sm:text-lg font-bold block truncate">
+                          {stripWordMarkup(w.word)}
+                        </span>
+                        <span
+                          className={`font-ipa text-[10px] sm:text-xs block truncate ${
+                            isSelected ? 'text-purple-100/90' : 'text-purple-600/85 dark:text-purple-300/80'
+                          }`}
+                        >
+                          {getWordPhonetic(w)}
+                        </span>
+                      </div>
+                      <span className="hidden sm:inline font-mono text-[11px] opacity-70 shrink-0 ml-1">
+                        No.{w.id}
                       </span>
-                      <span className="font-mono text-[11px] opacity-70 shrink-0 ml-2">No.{w.id}</span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* Right: Japanese Meanings */}
-              <div className="space-y-2">
+              {/* Right Column: Japanese Meanings (Always Right on Mobile & Desktop) */}
+              <div className="min-w-0 space-y-2">
+                <div className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 px-1">
+                  MEANING
+                </div>
                 {currentMatchRound.rightMeanings.map(w => {
                   const isDone = matchedIds.has(w.id);
                   const isSelected = selectedRightId === w.id;
@@ -1399,7 +1425,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       key={`r-${w.id}`}
                       disabled={isDone}
                       onClick={() => handleSelectRightTile(w.id)}
-                      className={`w-full p-3 sm:p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
+                      className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center cursor-pointer ${
                         isDone
                           ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
                           : isWrong
@@ -1409,7 +1435,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           : 'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100'
                       }`}
                     >
-                      <span className="text-xs sm:text-sm font-semibold leading-snug line-clamp-2">
+                      <span className="text-[11px] sm:text-sm font-semibold leading-snug line-clamp-3">
                         {pickPrimaryMeaningDisplay(w)}
                       </span>
                     </button>
@@ -1545,6 +1571,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       boldClassName="font-extrabold underline decoration-purple-400 decoration-2 underline-offset-4"
                     />
                   </h2>
+                  <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
+                    {getWordPhonetic(currentQuestion.target)}
+                  </div>
                 </>
               )}
 
@@ -1875,7 +1904,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
                         {idx + 1}
                       </span>
-                      <span className="text-xs sm:text-base font-semibold leading-snug">{label}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="text-xs sm:text-base font-semibold leading-snug block">
+                          {label}
+                        </span>
+                        {(mode === 'jp_to_en' || mode === 'example_fill') && (
+                          <span className="font-ipa text-[11px] text-purple-700/80 dark:text-purple-300/80 font-normal block mt-0.5">
+                            {getWordPhonetic(opt)}
+                          </span>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
@@ -1984,6 +2022,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </button>
                 </div>
 
+                <div className="flex items-baseline gap-2.5 flex-wrap px-1">
+                  <span className="font-editorial text-lg font-extrabold text-[#241738] dark:text-white">
+                    {stripWordMarkup(currentQuestion.target.word)}
+                  </span>
+                  <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
+                    {getWordPhonetic(currentQuestion.target)}
+                  </span>
+                </div>
+
                 <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
               </div>
             )}
@@ -2087,12 +2134,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-4 space-y-2 shadow-sm"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-baseline gap-2 flex-wrap min-w-0">
                         <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
                           No.{mw.id}
                         </span>
                         <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
                           <RichBoldText text={mw.word} />
+                        </span>
+                        <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
+                          {getWordPhonetic(mw)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">

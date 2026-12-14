@@ -13,12 +13,24 @@ import {
   Clock,
   Compass,
   Crown,
+  Sparkles,
+  Flame,
+  Star,
+  CheckCircle2,
+  ChevronRight,
+  ScrollText,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from '../types';
-import { getUserProfile, getLearnerRankInfo } from '../utils/history';
+import { getUserProfile, getLearnerRankInfo, formatDurationShort } from '../utils/history';
 import { getSystemNotice } from '../utils/admin';
-import { getMasteredWords } from '../utils/wordbook';
-import { RpgFrameCorners } from './RpgDecorations';
+import { getMasteredWords, getWordBookmarks } from '../utils/wordbook';
+import {
+  RpgPalaceFrame,
+  RpgClassicalDivider,
+  RpgHeraldicCrest,
+  RpgPalaceColumns,
+  RpgArcaneRing,
+} from './RpgDecorations';
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
 import academyPainting from '../assets/paintings/school_of_athens.jpg';
 
@@ -60,43 +72,54 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
+  const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
 
   useEffect(() => {
     setMasteredIds(getMasteredWords());
+    setBookmarkIds(getWordBookmarks());
   }, [words]);
 
   const profile = useMemo(() => getUserProfile(), [words, masteredIds.size]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
   const noticeText = getSystemNotice();
 
+  const masteryPct = words.length > 0 ? Math.round((masteredIds.size / words.length) * 100) : 0;
+  const xpToNext = Math.max(0, rankInfo.nextLevelXp - (profile.xp || 0));
+
   const quickIcons = [
     {
+      roman: 'I. CHRONO',
       label: 'タイマー',
       icon: Play,
       onClick: onStart,
       accent: true,
     },
     {
+      roman: 'II. CODEX',
       label: '単語図鑑',
       icon: BookOpen,
       onClick: onOpenWordbook,
     },
     {
+      roman: 'III. QUEST',
       label: 'クエスト',
       icon: Gamepad2,
       onClick: onOpenQuiz,
     },
     {
+      roman: 'IV. ORACLE',
       label: '統計',
       icon: BarChart3,
       onClick: onOpenDashboard,
     },
     {
+      roman: 'V. ARCHIVE',
       label: '履歴',
       icon: History,
       onClick: onOpenHistory,
     },
     {
+      roman: 'VI. SANCTUM',
       label: '設定',
       icon: Settings,
       onClick: () => onOpenSettings('time'),
@@ -105,34 +128,64 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col justify-between relative z-10 overflow-x-hidden transition-colors duration-300">
-      {/* Subtle Pale Amethyst & Champagne Glow Backdrop */}
+      {/* Classical Fluted Columns along Desktop Palace Margins */}
+      <RpgPalaceColumns />
+
+      {/* Subtle Pale Amethyst & Champagne Gold Palace Glow Backdrop */}
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="animate-sun-drift absolute -top-28 -left-24 w-[420px] sm:w-[520px] h-[420px] sm:h-[520px] rounded-full bg-purple-300/30 dark:bg-purple-600/15 blur-3xl" />
+        <div className="animate-sun-drift absolute -top-28 -left-24 w-[420px] sm:w-[540px] h-[420px] sm:h-[540px] rounded-full bg-purple-300/30 dark:bg-purple-600/18 blur-3xl" />
         <div
-          className="animate-sun-drift absolute top-40 -right-28 w-[360px] sm:w-[460px] h-[360px] sm:h-[460px] rounded-full bg-[#E4C988]/20 dark:bg-[#C9A45C]/10 blur-3xl"
+          className="animate-sun-drift absolute top-36 -right-28 w-[360px] sm:w-[480px] h-[360px] sm:h-[480px] rounded-full bg-[#E4C988]/28 dark:bg-[#C9A45C]/12 blur-3xl"
           style={{ animationDelay: '3s' }}
+        />
+        <div
+          className="animate-sun-drift absolute bottom-0 left-1/3 w-[380px] h-[320px] rounded-full bg-violet-300/20 dark:bg-purple-800/15 blur-3xl"
+          style={{ animationDelay: '6s' }}
         />
       </div>
 
-      {/* Minimal Royal Top Bar: Brand + Theme + Hamburger Menu Button */}
-      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/40 dark:border-[#C9A45C]/25 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <img
-              src="/assets/aistudio/IMG_0088_76d3f81d.png"
-              alt="Leapest ロゴ"
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-[#C9A45C]/75"
-            />
-            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#241738] dark:text-[#F7F3FF] whitespace-nowrap">
-              Leapest
-            </span>
+      {/* Ornate Royal Top Bar: Brand Crest + Rank Chip + Theme + Hamburger Menu Button */}
+      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/55 dark:border-[#C9A45C]/30 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md shadow-xs">
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="relative shrink-0">
+              <img
+                src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                alt="Leapest ロゴ"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-[#C9A45C]/85"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#241738] dark:text-[#F7F3FF] whitespace-nowrap">
+                  Leapest
+                </span>
+                <span className="hidden md:inline text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988]">
+                  · ROYAL ACADEMY
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={onOpenDashboard}
+              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1E1533] hover:border-[#C9A45C] text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+              title="ステータス・統計を開く"
+            >
+              <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
+              <span className="font-mono">Lv.{rankInfo.level}</span>
+              <span className="text-[#C9A45C]">|</span>
+              <span className="font-mono text-purple-700 dark:text-purple-300">
+                {(profile.xp || 0).toLocaleString()} XP
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={onToggleTheme}
-              className="p-2 sm:p-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-[#C9A45C] transition cursor-pointer"
+              className="p-2 sm:p-2.5 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-[#C9A45C] transition cursor-pointer"
               title={theme === 'light' ? '濃紫テーマに切替' : '淡紫テーマに切替'}
               aria-label="テーマ切替"
             >
@@ -142,7 +195,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={() => setIsMenuOpen(true)}
-              className="p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-gradient-to-r from-[#2D1F4B] to-[#3B2863] dark:from-[#271B42] dark:to-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm hover:opacity-95 transition cursor-pointer"
+              className="p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/75 bg-gradient-to-r from-[#2D1F4B] to-[#3B2863] dark:from-[#271B42] dark:to-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm hover:opacity-95 transition cursor-pointer"
               aria-label="メニューを開く"
               aria-expanded={isMenuOpen}
             >
@@ -155,8 +208,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* Optional Admin Notice */}
       {noticeText && (
-        <div className="relative z-10 max-w-7xl mx-auto w-full px-3.5 sm:px-6 pt-3 sm:pt-4">
-          <div className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-purple-100 to-violet-100 dark:from-purple-950/70 dark:to-violet-950/70 border border-[#C9A45C]/50 text-xs font-semibold text-purple-950 dark:text-purple-100 flex items-center justify-center gap-2 shadow-xs">
+        <div className="relative z-10 max-w-6xl mx-auto w-full px-3.5 sm:px-6 pt-3 sm:pt-4">
+          <div className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-100 via-[#FAF3E3] to-violet-100 dark:from-purple-950/70 dark:via-[#261B3B] dark:to-violet-950/70 border border-[#C9A45C]/60 text-xs font-semibold text-purple-950 dark:text-purple-100 flex items-center justify-center gap-2 shadow-xs">
             <Bell className="w-3.5 h-3.5 text-[#A88438] dark:text-[#E4C988] shrink-0" />
             <span className="truncate">{noticeText}</span>
           </div>
@@ -164,96 +217,209 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       )}
 
       {/* Main Western Palace Guide & Cover Artwork */}
-      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-7">
-        {/* Hero Salon Card with School of Athens Cover Image */}
-        <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/40 bg-white/95 dark:bg-[#181128]/95 shadow-2xl shadow-purple-950/10 dark:shadow-black/60 overflow-hidden">
-          <RpgFrameCorners />
+      <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-6">
+        <RpgClassicalDivider label="IMPERIUM VERBORUM · GRAND SALON" />
 
-          {/* Cover Image: Raphael's School of Athens (Only Painting Asset) */}
-          <figure className="relative w-full h-56 sm:h-80 lg:h-[380px] bg-gradient-to-br from-[#2A1F3D] via-[#1F1532] to-[#120C1F] overflow-hidden border-b-2 border-[#C9A45C]/60">
-            <img
-              src={academyPainting}
-              alt="ラファエロ・サンティ『アテネの学堂』（1509–1511）"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#160D28]/90 via-[#160D28]/35 to-transparent" />
-            <figcaption className="absolute inset-x-0 bottom-0 p-4 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-white">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] text-[#E4C988]">
-                  <Crown className="w-3.5 h-3.5 shrink-0" />
-                  <span>Leapest Grand Salon · 必修英単語 2300</span>
+        {/* Hero Salon Card with School of Athens Cover Image inside Gilded Museum Frame */}
+        <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/75 dark:border-[#C9A45C]/45 bg-white/95 dark:bg-[#181128]/95 shadow-2xl shadow-purple-950/15 dark:shadow-black/65 overflow-hidden">
+          <RpgPalaceFrame />
+
+          {/* Gilded Renaissance Picture Matte Framing around School of Athens */}
+          <div className="p-2.5 sm:p-4 bg-gradient-to-br from-[#F4E6C8]/55 via-[#FAF7FF] to-[#EDE2FB]/65 dark:from-[#2C1F42] dark:via-[#19112A] dark:to-[#241838] border-b-2 border-[#C9A45C]/65">
+            <figure className="relative w-full h-56 sm:h-80 lg:h-[380px] rounded-2xl sm:rounded-[1.35rem] bg-[#160D28] overflow-hidden border-2 border-[#C9A45C]/80 shadow-inner">
+              <img
+                src={academyPainting}
+                alt="ラファエロ・サンティ『アテネの学堂』（1509–1511）"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#140B24]/92 via-[#140B24]/30 to-transparent" />
+              <div className="pointer-events-none absolute inset-2 rounded-xl border border-[#F4E6C8]/25" />
+
+              {/* Top Engraved Brass Plaque Badge */}
+              <div className="absolute top-3 left-3 sm:top-4 sm:left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#160D28]/78 backdrop-blur-sm border border-[#E4C988]/60 text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.16em] text-[#F4E6C8]">
+                <Crown className="w-3.5 h-3.5 text-[#E4C988] shrink-0" />
+                <span>Leapest Grand Salon</span>
+              </div>
+
+              <figcaption className="absolute inset-x-0 bottom-0 p-4 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-2 text-white">
+                <div className="space-y-1">
+                  <div className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#E4C988]">
+                    SCHOLA ATHENIENSIS · 必修英単語 2300
+                  </div>
+                  <h1 className="text-lg sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug text-balance">
+                    西洋の宮殿と名画に抱かれる、優雅なる語彙の旅。
+                  </h1>
                 </div>
-                <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug text-balance">
-                  西洋の宮殿と名画に抱かれる、優雅なる語彙の旅。
-                </h1>
-              </div>
-              <div className="text-[11px] sm:text-xs font-medium text-[#F4E6C8]/90 shrink-0">
-                『アテネの学堂』ラファエロ（1509–1511）
-              </div>
-            </figcaption>
-          </figure>
+                <div className="px-2.5 py-1 rounded-lg bg-[#160D28]/70 border border-[#E4C988]/40 text-[10px] sm:text-xs font-medium text-[#F4E6C8] shrink-0 self-start sm:self-end">
+                  『アテネの学堂』ラファエロ（1509–1511）
+                </div>
+              </figcaption>
+            </figure>
+          </div>
 
-          {/* Salon Guide, Quiet Metadata & Primary Action Buttons */}
-          <div className="relative z-10 p-4 sm:p-7 lg:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-            <div className="space-y-2.5 max-w-2xl">
-              <p className="text-xs sm:text-base text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
-                <strong>Leapest（リーペスト）</strong>は、高校必修英単語2,300語を精密タイマー、単語図鑑、多彩なクエスト、統計グラフで効率よく習得する英語学習サロンです。
-              </p>
-
-              {/* Quiet unboxed status metadata */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-medium text-[#5D4B7A] dark:text-purple-200/80">
-                <span className="font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
-                  Lv.{rankInfo.level} {rankInfo.title}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  全 <strong className="font-mono tabular-nums text-[#241738] dark:text-white">{words.length.toLocaleString()}語</strong>
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>
-                  暗記済 <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">{masteredIds.size}語</strong>
-                </span>
-              </div>
+          {/* Salon Guide & Primary Action Buttons */}
+          <div className="relative z-10 p-4 sm:p-7 lg:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-5 overflow-hidden">
+            <div className="pointer-events-none absolute -left-16 -bottom-16 opacity-35 dark:opacity-25">
+              <RpgArcaneRing className="scale-90" />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:w-[400px] shrink-0">
+            <div className="relative z-10 space-y-2.5 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+                <ScrollText className="w-3.5 h-3.5" />
+                <span>ROYAL ACADEMY GUIDE</span>
+              </div>
+              <p className="text-xs sm:text-base text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
+                <strong>Leapest（リーペスト）</strong>は、発音記号・覚え方・対応例文を備えた2,300語の英単語を、精密タイマーと10種のRPGクエストで楽しく完全習得する西洋学習宮殿です。
+              </p>
+            </div>
+
+            <div className="relative z-10 grid grid-cols-2 gap-2.5 sm:gap-3 lg:w-[410px] shrink-0">
               <button
                 type="button"
                 onClick={onStart}
-                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-purple-600/25 border border-[#E4C988]/40 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-purple-600/25 border-2 border-[#E4C988]/65 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
-                <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0" />
+                <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0 text-[#F4E6C8]" />
                 <span>タイマー学習</span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenQuiz}
-                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-95 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-sm shadow-lg border border-[#C9A45C]/55 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-[#2D1F4B] to-[#432C70] dark:from-purple-400 dark:to-violet-300 hover:opacity-95 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-sm shadow-lg border-2 border-[#C9A45C]/70 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
-                <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                <span>クエスト</span>
+                <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#E4C988] dark:text-[#2D1F4B]" />
+                <span>クエスト挑戦</span>
               </button>
             </div>
           </div>
         </section>
 
-        {/* Icon-Centric Quick Launcher Dock */}
-        <section className="relative rounded-2xl sm:rounded-3xl border border-[#C9A45C]/45 dark:border-[#C9A45C]/30 bg-white/92 dark:bg-[#1B142B]/92 p-3.5 sm:p-5 shadow-md space-y-3 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 px-1">
-            <div className="flex items-center gap-1.5">
-              <Compass className="w-4 h-4 text-[#A88438] dark:text-[#E4C988]" />
+        <RpgClassicalDivider label="ADVENTURER CHRONICLE · 冒険者の紋章" />
+
+        {/* Heraldic RPG Status & Palace Chronicle Panel */}
+        <section
+          onClick={onOpenDashboard}
+          role="button"
+          tabIndex={0}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenDashboard();
+            }
+          }}
+          className="relative group rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 bg-gradient-to-br from-white via-[#FAF7FF] to-[#F5ECFF] dark:from-[#1B142B] dark:via-[#1E1533] dark:to-[#24193D] p-4 sm:p-6 shadow-xl hover:border-[#C9A45C] transition cursor-pointer overflow-hidden"
+        >
+          <RpgPalaceFrame />
+
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
+            {/* Left: Heraldic Shield Crest + Rank + Gilded XP Bar */}
+            <div className="flex items-center gap-3.5 sm:gap-5 min-w-0 flex-1">
+              <RpgHeraldicCrest level={rankInfo.level} />
+
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+                      PALACE RANK & EXPERIENCE
+                    </div>
+                    <h2 className="text-base sm:text-xl font-extrabold text-[#241738] dark:text-white truncate">
+                      {rankInfo.title}
+                    </h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 dark:text-purple-300 group-hover:translate-x-0.5 transition">
+                    <span>統計詳細</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </span>
+                </div>
+
+                {/* Gilded XP Progress Gauge */}
+                <div className="space-y-1">
+                  <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] border border-[#C9A45C]/45 overflow-hidden p-0.5">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] via-purple-500 to-violet-600 transition-all duration-500"
+                      style={{ width: `${Math.max(4, rankInfo.progressPct)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#5D4B7A] dark:text-purple-200/75">
+                    <span>{(profile.xp || 0).toLocaleString()} XP</span>
+                    <span>次のランクまであと {xpToNext.toLocaleString()} XP</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: 4 Ornamental Palace Stat Medallions */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0 lg:w-[480px]">
+              <div className="rounded-xl sm:rounded-2xl bg-white/85 dark:bg-[#161024]/85 border border-[#C9A45C]/45 p-2.5 sm:p-3 text-center space-y-0.5">
+                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>暗記達成</span>
+                </div>
+                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                  {masteredIds.size}
+                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-0.5">
+                    ({masteryPct}%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl sm:rounded-2xl bg-white/85 dark:bg-[#161024]/85 border border-[#C9A45C]/45 p-2.5 sm:p-3 text-center space-y-0.5">
+                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                  <Flame className="w-3 h-3" />
+                  <span>連続学習</span>
+                </div>
+                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                  {profile.streakDays}
+                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-0.5">日</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl sm:rounded-2xl bg-white/85 dark:bg-[#161024]/85 border border-[#C9A45C]/45 p-2.5 sm:p-3 text-center space-y-0.5">
+                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                  <Clock className="w-3 h-3" />
+                  <span>累計時間</span>
+                </div>
+                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                  {formatDurationShort(profile.totalStudySeconds)}
+                </div>
+              </div>
+
+              <div className="rounded-xl sm:rounded-2xl bg-white/85 dark:bg-[#161024]/85 border border-[#C9A45C]/45 p-2.5 sm:p-3 text-center space-y-0.5">
+                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-violet-700 dark:text-purple-300">
+                  <Star className="w-3 h-3" />
+                  <span>要復習</span>
+                </div>
+                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                  {bookmarkIds.size}
+                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-0.5">語</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <RpgClassicalDivider label="PALACE PORTALS · 宮殿ポータル" />
+
+        {/* Icon-Centric Quick Launcher Dock inside Ornate Frame */}
+        <section className="relative rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/35 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-6 shadow-xl space-y-3.5 overflow-hidden">
+          <RpgPalaceFrame />
+
+          <div className="relative z-10 flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <Compass className="w-4 h-4 text-[#B89042] dark:text-[#E4C988]" />
               <h2 className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white">
                 クイックアクセス
               </h2>
             </div>
-            <span className="text-[10px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/70">
-              アイコンから各機能へ移動
+            <span className="text-[10px] sm:text-xs font-mono text-[#8C6D32] dark:text-[#E4C988]/85 flex items-center gap-1">
+              <Sparkles className="w-3 h-3" />
+              <span>各部屋へワープ</span>
             </span>
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
+          <div className="relative z-10 grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-3">
             {quickIcons.map(item => {
               const Icon = item.icon;
               return (
@@ -261,17 +427,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   key={item.label}
                   type="button"
                   onClick={item.onClick}
-                  className={`group p-3 sm:p-3.5 rounded-2xl border flex flex-col items-center justify-center gap-2 transition cursor-pointer ${
+                  className={`group relative p-3 sm:p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer overflow-hidden ${
                     item.accent
-                      ? 'bg-gradient-to-br from-purple-600 to-violet-600 border-[#E4C988]/50 text-white shadow-sm hover:opacity-95'
-                      : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
+                      ? 'bg-gradient-to-br from-purple-600 via-violet-600 to-indigo-600 border-[#E4C988]/80 text-white shadow-md hover:-translate-y-0.5'
+                      : 'bg-gradient-to-b from-purple-50/80 to-white dark:from-[#251B3E] dark:to-[#1B142B] border-[#C9A45C]/45 dark:border-[#C9A45C]/30 hover:border-[#C9A45C] hover:-translate-y-0.5 text-[#241738] dark:text-white shadow-xs'
                   }`}
                 >
+                  <span
+                    className={`text-[9px] font-mono font-bold tracking-widest ${
+                      item.accent ? 'text-[#F4E6C8]' : 'text-[#8C6D32] dark:text-[#E4C988]/85'
+                    }`}
+                  >
+                    {item.roman}
+                  </span>
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${
                       item.accent
-                        ? 'bg-white/18 text-white'
-                        : 'bg-white dark:bg-[#181128] text-purple-700 dark:text-purple-300 border border-[#C9A45C]/35 shadow-2xs'
+                        ? 'bg-white/18 text-white border border-[#F4E6C8]/40'
+                        : 'bg-white dark:bg-[#161024] text-purple-700 dark:text-purple-300 border border-[#C9A45C]/45 shadow-2xs'
                     }`}
                   >
                     <Icon className="w-5 h-5" />
@@ -286,12 +459,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 pb-5 pt-2 flex flex-col sm:flex-row items-center justify-between gap-1.5 text-[11px] text-[#6D5B8A] dark:text-purple-300/65 text-center sm:text-left">
-        <span>Leapest — 必修英単語2300 西洋学習サロン</span>
+      {/* Ornate Classical Motto Footer */}
+      <footer className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 pb-6 pt-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#6D5B8A] dark:text-purple-300/75 text-center sm:text-left">
+        <span className="inline-flex items-center gap-1.5 font-medium">
+          <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
+          <span>Leapest — Scientia potentia est · 知識は力なり</span>
+        </span>
         <span className="inline-flex items-center gap-1.5 font-mono">
-          <Clock className="w-3.5 h-3.5 text-[#A88438] dark:text-[#E4C988]" />
-          <span>右上のメニューから全機能を開けます</span>
+          <Clock className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
+          <span>右上のメニューから管理・統計を含む全機能を開けます</span>
         </span>
       </footer>
 
