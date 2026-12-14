@@ -37,10 +37,17 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
       <button
         type="button"
         onClick={onReveal}
-        className="w-full py-4 px-3 rounded-2xl bg-purple-50 dark:bg-purple-950/50 border border-purple-300 dark:border-purple-700/80 text-purple-800 dark:text-purple-200 text-xs font-bold flex items-center justify-center gap-2 hover:bg-purple-100 dark:hover:bg-purple-950/80 transition cursor-pointer shadow-xs"
+        className="relative w-full py-4 px-4 rounded-2xl red-sheet-film text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 overflow-hidden transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-md group animate-red-sheet-enter"
+        title="タップして赤シートをスライドして意味を表示"
       >
-        <Eye className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-        <span>タップして意味・訳を表示 (Vキー)</span>
+        <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+        <div className="relative z-10 flex items-center gap-2">
+          <Eye className="w-4 h-4 transition-transform group-hover:scale-110" />
+          <span>赤シートで隠蔽中 — タップしてスライド (Vキー)</span>
+        </div>
+        <div className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-mono tracking-wider border border-white/30 hidden sm:block">
+          PEEK
+        </div>
       </button>
     );
   }

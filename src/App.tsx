@@ -19,6 +19,7 @@ import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
+import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import {
   getWordOverrides,
   saveWordOverride,
@@ -119,6 +120,12 @@ export default function App() {
   const [masteryVersion, setMasteryVersion] = useState(0);
   const bumpMasteryVersion = useCallback(() => {
     setMasteryVersion(v => v + 1);
+    autoSyncLeaderboardToSheet();
+  }, []);
+
+  // Background auto-sync of stats to Google Sheets on start
+  useEffect(() => {
+    autoSyncLeaderboardToSheet();
   }, []);
 
   // Per-word overrides

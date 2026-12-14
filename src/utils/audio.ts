@@ -286,3 +286,70 @@ export function speakWord(text: string, onEnd?: () => void) {
     onEnd?.();
   }
 }
+
+/**
+ * Play authentic smooth slide sound effect for red sheet reveal / cover
+ */
+export function playRedSheetSlideSound(isRevealing: boolean, volume = 0.5) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+  master.connect(ctx.destination);
+
+  const osc = ctx.createOscillator();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+
+  osc.type = isRevealing ? 'sine' : 'triangle';
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(isRevealing ? 420 : 320, now);
+  filter.frequency.exponentialRampToValueAtTime(isRevealing ? 780 : 220, now + 0.16);
+
+  osc.frequency.setValueAtTime(isRevealing ? 340 : 520, now);
+  osc.frequency.exponentialRampToValueAtTime(isRevealing ? 640 : 260, now + 0.17);
+
+  gain.gain.setValueAtTime(0.01, now);
+  gain.gain.linearRampToValueAtTime(0.22, now + 0.025);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(master);
+
+  osc.start(now);
+  osc.stop(now + 0.19);
+}
+
+/**
+ * Play mode switcher sound effect
+ */
+export function playSheetModeSound(volume = 0.4) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+  master.connect(ctx.destination);
+
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(587.33, now); // D5
+  osc.frequency.exponentialRampToValueAtTime(880, now + 0.08); // A5
+
+  gain.gain.setValueAtTime(0.01, now);
+  gain.gain.linearRampToValueAtTime(0.2, now + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+  osc.connect(gain);
+  gain.connect(master);
+
+  osc.start(now);
+  osc.stop(now + 0.13);
+}
+

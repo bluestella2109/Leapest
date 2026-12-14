@@ -244,6 +244,51 @@
   animation: shakeGentle 0.35s ease-in-out;
 }
 
+/* Authentic Japanese Red Sheet Overlay (赤シート) */
+.red-sheet-film {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.90) 0%, rgba(220, 38, 38, 0.94) 50%, rgba(185, 28, 28, 0.96) 100%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.3), inset 0 1px 1.5px rgba(255, 255, 255, 0.4);
+  border: 1px solid rgba(254, 202, 202, 0.45);
+}
+
+.dark .red-sheet-film {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.92) 0%, rgba(190, 18, 60, 0.96) 50%, rgba(136, 19, 55, 0.98) 100%);
+  box-shadow: 0 4px 14px rgba(225, 29, 72, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+}
+
+.red-sheet-sheen {
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.24) 38%, transparent 56%);
+}
+
+@keyframes redSheetSlideIn {
+  0% {
+    transform: translateY(-8px) scale(0.97);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes redSheetPeel {
+  0% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(102%);
+    opacity: 0;
+  }
+}
+
+.animate-red-sheet-enter {
+  animation: redSheetSlideIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

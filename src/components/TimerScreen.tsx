@@ -25,6 +25,7 @@ import confetti from 'canvas-confetti';
 import { WordItem, TimerSettings, TimerPhase, ThemeMode } from '../types';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { recordLearningSession, formatDurationHuman, awardLearningXp } from '../utils/history';
+import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import {
   getMasteredWords,
   toggleWordMastered,
@@ -113,6 +114,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       });
       setSessionSaved(true);
       onSessionRecorded?.();
+      autoSyncLeaderboardToSheet();
     },
     [sessionSaved, sessionWordsDone, settings.rangeStart, settings.rangeEnd, settings.displayMode, onSessionRecorded]
   );

@@ -40,6 +40,7 @@ import {
 } from '../utils/wordFormat';
 import { playQuizSound, speakWord } from '../utils/audio';
 import { recordQuizResult, getUserProfile, awardLearningXp } from '../utils/history';
+import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import {
   getWordBookmarks,
   toggleWordBookmark,
@@ -595,6 +596,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       });
       setBestScore(updated.quizBestScore || 0);
       onQuizComplete();
+      autoSyncLeaderboardToSheet();
       setStage('result');
 
       playQuizSound('fanfare', settings.soundVolume);

@@ -47,7 +47,8 @@ import {
   bulkSetWordsMastered,
   bulkAddWordBookmarks,
 } from '../utils/wordbook';
-import { speakWord } from '../utils/audio';
+import { speakWord, playRedSheetSlideSound, playSheetModeSound } from '../utils/audio';
+import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import { generateCsvString } from '../utils/csv';
 import { RichBoldText, parseWordEntries, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights, getUserWordNotes, saveUserWordNote } from '../utils/wordInsights';
@@ -150,12 +151,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   };
 
   const handleChangeConcealMode = (mode: ConcealMode) => {
+    playSheetModeSound();
     setConcealMode(mode);
     setPeekIds(new Set());
   };
 
   const togglePeek = (id: number) => {
     setPeekIds(prev => {
+      const willPeek = !prev.has(id);
+      playRedSheetSlideSound(willPeek);
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -364,6 +368,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     const changed = bulkSetWordsMastered(ids, targetMastered);
     setMastered(new Set(getMasteredWords()));
     onMasteryChanged();
+    autoSyncLeaderboardToSheet();
     showToast(
       changed > 0
         ? `${changed}語を${targetMastered ? '暗記済' : '未暗記'}に更新しました`
@@ -628,7 +633,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               {concealMode !== 'none' && peekIds.size > 0 && (
                 <button
                   type="button"
-                  onClick={() => setPeekIds(new Set())}
+                  onClick={() => {
+                    playRedSheetSlideSound(false);
+                    setPeekIds(new Set());
+                  }}
                   className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                 >
                   すべて隠す
@@ -1034,10 +1042,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               e.stopPropagation();
                               togglePeek(w.id);
                             }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold cursor-pointer"
+                            className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl red-sheet-film text-white text-xs font-bold cursor-pointer shadow-xs overflow-hidden animate-red-sheet-enter hover:scale-[1.02] active:scale-[0.98] transition"
+                            title="赤シートをスライドして英単語を表示"
                           >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>タップして英単語を表示</span>
+                            <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                            <Eye className="w-3.5 h-3.5 relative z-10" />
+                            <span className="relative z-10">赤シート: 英単語</span>
                           </button>
                         ) : (
                           <>
@@ -1077,10 +1087,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             e.stopPropagation();
                             togglePeek(w.id);
                           }}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold cursor-pointer"
+                          className="relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl red-sheet-film text-white text-xs font-bold cursor-pointer shadow-xs overflow-hidden animate-red-sheet-enter hover:scale-[1.02] active:scale-[0.98] transition"
+                          title="赤シートをスライドして意味を表示"
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>タップして意味を表示</span>
+                          <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                          <Eye className="w-3.5 h-3.5 relative z-10" />
+                          <span className="relative z-10">赤シート: 意味</span>
                         </button>
                       ) : (
                         <>
@@ -1226,10 +1238,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => togglePeek(w.id)}
-                          className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-bold cursor-pointer"
+                          className="relative mt-1 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl red-sheet-film text-white text-xs sm:text-sm font-bold cursor-pointer shadow-md overflow-hidden animate-red-sheet-enter hover:scale-[1.02] active:scale-[0.98] transition"
+                          title="赤シートをスライドして英単語・発音記号を表示"
                         >
-                          <Eye className="w-4 h-4" />
-                          <span>タップして英単語・発音記号を表示</span>
+                          <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                          <Eye className="w-4 h-4 relative z-10" />
+                          <span className="relative z-10">赤シートで英単語を隠蔽中 (タップでスライド)</span>
                         </button>
                       ) : (
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -1414,9 +1428,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         )}
                       </div>
                       {hideWord ? (
-                        <div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold">
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>タップして英単語</span>
+                        <div className="relative mt-1.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl red-sheet-film text-white text-xs font-bold shadow-xs overflow-hidden animate-red-sheet-enter">
+                          <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                          <Eye className="w-3.5 h-3.5 relative z-10" />
+                          <span className="relative z-10">赤シート: 英単語</span>
                         </div>
                       ) : (
                         <>
@@ -1477,9 +1492,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   {/* Concise Meanings Only (Respects Red-Sheet Meaning Conceal) */}
                   <div className="space-y-1 pt-1 border-t border-purple-100/90 dark:border-purple-900/40">
                     {hideMeaning ? (
-                      <div className="py-1.5 px-2.5 rounded-xl bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center justify-center gap-1.5">
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>タップして意味を表示</span>
+                      <div className="relative py-2.5 px-3 rounded-xl red-sheet-film text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs overflow-hidden animate-red-sheet-enter">
+                        <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                        <Eye className="w-3.5 h-3.5 relative z-10" />
+                        <span className="relative z-10">赤シートで意味を隠蔽中 (タップでスライド)</span>
                       </div>
                     ) : (
                       <>

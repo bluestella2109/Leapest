@@ -24,6 +24,7 @@ import {
   Download,
   Edit2,
   Copy,
+  Flame,
 } from 'lucide-react';
 import { WordItem, TimerSettings } from '../types';
 import {
@@ -362,13 +363,30 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       showFeedback('エクスポート対象のデータがありません');
       return;
     }
-    const headers = ['順位', 'ユーザー名', '週間学習秒数', '週間学習時間', '習得語数', '更新日時'];
+    const headers = [
+      '順位',
+      'ユーザー名',
+      '称号・レベル',
+      '週間学習秒数',
+      '週間学習時間',
+      '習得語数',
+      '連続学習日数',
+      '本日学習秒数',
+      'クエスト最高点',
+      '累計XP',
+      '更新日時',
+    ];
     const rows = rankingEntries.map((r, i) => [
       i + 1,
       `"${r.username.replace(/"/g, '""')}"`,
+      `"${(r.rankTitle || (r.level ? `Lv.${r.level}` : '')).replace(/"/g, '""')}"`,
       r.weeklyStudySeconds,
       `"${Math.floor(r.weeklyStudySeconds / 3600)}時間${Math.floor((r.weeklyStudySeconds % 3600) / 60)}分"`,
       r.masteredCount,
+      r.streakDays || 0,
+      r.todayStudySeconds || 0,
+      r.quizBestScore || 0,
+      r.xp || 0,
       `"${r.updatedAt}"`,
     ]);
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
@@ -768,10 +786,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <div className="border border-purple-200 dark:border-purple-800/60 rounded-2xl overflow-hidden bg-white dark:bg-[#1E1533] shadow-xs">
                   <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 uppercase tracking-wider">
                     <div className="col-span-1 text-center">順位</div>
-                    <div className="col-span-3">ユーザー名</div>
-                    <div className="col-span-3 text-right">週間学習時間</div>
+                    <div className="col-span-3">プレイヤー・称号</div>
+                    <div className="col-span-2 text-right">週間時間</div>
                     <div className="col-span-2 text-right">習得語数</div>
-                    <div className="col-span-3 text-right">操作</div>
+                    <div className="col-span-1 text-center">連続</div>
+                    <div className="col-span-1 text-right">最高点</div>
+                    <div className="col-span-1 text-right">XP</div>
+                    <div className="col-span-1 text-right">操作</div>
                   </div>
 
                   <div className="divide-y divide-purple-100 dark:divide-purple-900/50 max-h-80 overflow-y-auto">
@@ -787,31 +808,55 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <div className="col-span-1 text-center font-mono font-bold text-[#5D4B7A] dark:text-purple-400">
                               {rankNum}
                             </div>
-                            <div className="col-span-3 font-bold text-[#241738] dark:text-white truncate">
-                              {r.username}
+                            <div className="col-span-3 min-w-0 pr-1">
+                              <div className="font-bold text-[#241738] dark:text-white truncate">
+                                {r.username}
+                              </div>
+                              <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 truncate">
+                                {r.rankTitle || (r.level ? `Lv.${r.level}` : '-')}
+                              </div>
                             </div>
-                            <div className="col-span-3 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold truncate">
-                              {Math.floor(r.weeklyStudySeconds / 3600)}時間 {Math.floor((r.weeklyStudySeconds % 3600) / 60)}分
+                            <div className="col-span-2 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold truncate">
+                              <div>{Math.floor(r.weeklyStudySeconds / 3600)}h {Math.floor((r.weeklyStudySeconds % 3600) / 60)}m</div>
+                              {r.todayStudySeconds !== undefined && r.todayStudySeconds > 0 && (
+                                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
+                                  本日:{Math.floor(r.todayStudySeconds / 60)}m
+                                </div>
+                              )}
                             </div>
-                            <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold">
+                            <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold truncate">
                               {r.masteredCount} 語
                             </div>
-                            <div className="col-span-3 flex items-center justify-end gap-1.5">
+                            <div className="col-span-1 text-center font-mono text-amber-600 dark:text-amber-400 font-bold text-[11px]">
+                              {r.streakDays ? (
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Flame className="w-2.5 h-2.5 text-amber-500" />
+                                  <span>{r.streakDays}</span>
+                                </span>
+                              ) : '-'}
+                            </div>
+                            <div className="col-span-1 text-right font-mono text-violet-700 dark:text-purple-300 font-bold text-[11px]">
+                              {r.quizBestScore ? `${r.quizBestScore}点` : '-'}
+                            </div>
+                            <div className="col-span-1 text-right font-mono text-yellow-600 dark:text-yellow-400 font-bold text-[11px]">
+                              {r.xp ? `${r.xp}` : '-'}
+                            </div>
+                            <div className="col-span-1 flex items-center justify-end gap-1">
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditUserModal(r)}
-                                className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 transition cursor-pointer"
+                                className="p-1 rounded-lg border border-purple-200 dark:border-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 transition cursor-pointer"
                                 title="スコア修正"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3 h-3" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteRankingUser(r.username)}
-                                className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition cursor-pointer"
+                                className="p-1 rounded-lg border border-rose-200 dark:border-rose-900 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition cursor-pointer"
                                 title="このプレイヤーを削除"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
                           </div>
