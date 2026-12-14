@@ -224,10 +224,10 @@ export function injectSampleLearningData(): void {
   const profile = getUserProfile();
   const updatedProfile = {
     ...profile,
-    nickname: profile.nickname || 'LEAP特進生',
     totalStudySeconds: profile.totalStudySeconds + totalDuration,
     todayStudySeconds: profile.todayStudySeconds + todayDuration,
     totalWordsLearned: profile.totalWordsLearned + totalWords,
+    xp: (profile.xp || 0) + 450,
     streakDays: 5,
     lastActiveTimestamp: now,
     lastStudyDate: getTodayKey(),

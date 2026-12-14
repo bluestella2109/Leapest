@@ -12,7 +12,13 @@ import {
   AlertCircle,
   ArrowRightLeft,
   Sun,
-  Moon
+  Moon,
+  Rocket,
+  Hourglass,
+  Timer,
+  Hand,
+  Filter,
+  Sliders,
 } from 'lucide-react';
 import { TimerSettings, ThemeMode } from '../types';
 import { playAlertSound } from '../utils/audio';
@@ -118,7 +124,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     if (start > end) {
       return {
         isValid: false,
-        error: `【範囲の矛盾】開始番号（No. ${start}）が終了番号（No. ${end}）より大きくなっています。開始番号は終了番号以下にしてください。`,
+        error: `開始番号（No. ${start}）が終了番号（No. ${end}）より大きくなっています。開始番号は終了番号以下にしてください。`,
         startNum: start,
         endNum: end,
         canSwap: true,
@@ -171,19 +177,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#231709]/60 dark:bg-black/80 backdrop-blur-md">
+      <div className="relative w-full max-w-xl bg-[#FFFDF8] dark:bg-[#181008] border border-amber-200 dark:border-amber-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-[#23170B]/70">
           <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
-            <h2 className="font-editorial text-base font-bold tracking-wide text-slate-900 dark:text-white">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-xs">
+              <Sliders className="w-4 h-4" />
+            </div>
+            <h2 className="font-editorial text-base font-bold tracking-wide text-[#231709] dark:text-white">
               LEAP タイマー詳細設定
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-xl text-[#6E563B] hover:text-[#231709] dark:text-amber-300/70 dark:hover:text-white hover:bg-amber-100 dark:hover:bg-amber-900/40 transition cursor-pointer"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
@@ -191,7 +199,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20 px-6 pt-2 gap-1 overflow-x-auto">
+        <div className="flex border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/40 dark:bg-[#1F140A] px-6 pt-2 gap-1 overflow-x-auto">
           {[
             { id: 'display', label: '表示・外観', icon: Tv },
             { id: 'time', label: '時間設定', icon: Clock },
@@ -204,10 +212,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition whitespace-nowrap cursor-pointer ${
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'border-amber-500 text-slate-900 dark:text-white bg-white dark:bg-slate-900/70 rounded-t-lg'
-                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'border-orange-500 text-orange-700 dark:text-amber-300 bg-white dark:bg-[#2A1C0E] rounded-t-xl'
+                    : 'border-transparent text-[#6E563B] dark:text-amber-200/65 hover:text-[#231709] dark:hover:text-amber-100'
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -224,23 +232,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="space-y-5">
               {/* Theme Switcher */}
               <div className="space-y-2">
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">画面テーマ（視認性設定）</h3>
+                <h3 className="font-bold text-[#231709] dark:text-white text-sm">画面テーマ（暖色視認性設定）</h3>
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => onChangeTheme('light')}
                     className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 transition cursor-pointer ${
                       theme === 'light'
-                        ? 'bg-amber-50 border-amber-500 text-slate-900 shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                        ? 'bg-amber-50 border-orange-500 text-[#231709] shadow-sm'
+                        : 'bg-white dark:bg-[#24180C] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
                     }`}
                   >
-                    <div className="p-2 rounded-xl bg-amber-500 text-white">
+                    <div className="p-2 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white">
                       <Sun className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold">ライト（高視認性）</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">日中でもクッキリ読める</div>
+                      <div className="text-xs font-bold">ウォームライト</div>
+                      <div className="text-[10px] text-[#6E563B] dark:text-amber-200/65">明るくクッキリ読める</div>
                     </div>
                   </button>
                   <button
@@ -248,24 +256,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     onClick={() => onChangeTheme('dark')}
                     className={`p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 transition cursor-pointer ${
                       theme === 'dark'
-                        ? 'bg-slate-900 border-amber-400 text-white shadow-sm'
-                        : 'bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                        ? 'bg-[#261A0E] border-amber-400 text-white shadow-sm'
+                        : 'bg-white dark:bg-[#24180C] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
                     }`}
                   >
-                    <div className="p-2 rounded-xl bg-slate-800 text-amber-300">
+                    <div className="p-2 rounded-xl bg-[#140D06] text-amber-300 border border-amber-700/60">
                       <Moon className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold">ダーク（夜間）</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">落ち着いた濃色背景</div>
+                      <div className="text-xs font-bold">エスプレッソダーク</div>
+                      <div className="text-[10px] text-[#6E563B] dark:text-amber-200/65">暖色系の濃色背景</div>
                     </div>
                   </button>
                 </div>
               </div>
 
               <div>
-                <h3 className="font-bold text-slate-900 dark:text-white text-sm">画面の表示モード選択</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <h3 className="font-bold text-[#231709] dark:text-white text-sm">画面の表示モード選択</h3>
+                <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-1">
                   画面に英単語・意味・例文を表示するか、紙のLEAP単語帳を見ながらタイマーと番号のみで進めるかを選べます。
                 </p>
               </div>
@@ -275,15 +283,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setLocalSettings(prev => ({ ...prev, displayMode: 'timer_only' }))}
                   className={`text-left p-4 rounded-2xl border-2 transition flex items-start gap-3.5 cursor-pointer ${
                     localSettings.displayMode === 'timer_only'
-                      ? 'bg-slate-900 dark:bg-amber-400/15 border-slate-900 dark:border-amber-400 text-white dark:text-white'
-                      : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-orange-500 text-white shadow-md'
+                      : 'bg-amber-50/50 dark:bg-[#24180C] border-amber-200 dark:border-amber-800/50 hover:border-orange-400'
                   }`}
                 >
                   <div
                     className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
                       localSettings.displayMode === 'timer_only'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'bg-white dark:bg-slate-800 text-slate-500'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white dark:bg-[#1B1209] text-orange-600 dark:text-amber-400'
                     }`}
                   >
                     <Clock className="w-5 h-5" />
@@ -292,7 +300,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="font-bold text-sm">タイマーのみ表示（単語番号のみ）</div>
                     <p
                       className={`text-xs mt-1 ${
-                        localSettings.displayMode === 'timer_only' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
+                        localSettings.displayMode === 'timer_only' ? 'text-amber-50' : 'text-[#6E563B] dark:text-amber-200/70'
                       }`}
                     >
                       手元の紙のLEAP単語帳を開いてペースメーカーとして学習する時に最適です。
@@ -304,15 +312,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setLocalSettings(prev => ({ ...prev, displayMode: 'word_and_timer' }))}
                   className={`text-left p-4 rounded-2xl border-2 transition flex items-start gap-3.5 cursor-pointer ${
                     localSettings.displayMode === 'word_and_timer'
-                      ? 'bg-slate-900 dark:bg-amber-400/15 border-slate-900 dark:border-amber-400 text-white dark:text-white'
-                      : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                      ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-orange-500 text-white shadow-md'
+                      : 'bg-amber-50/50 dark:bg-[#24180C] border-amber-200 dark:border-amber-800/50 hover:border-orange-400'
                   }`}
                 >
                   <div
                     className={`p-2.5 rounded-xl shrink-0 mt-0.5 ${
                       localSettings.displayMode === 'word_and_timer'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'bg-white dark:bg-slate-800 text-slate-500'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-white dark:bg-[#1B1209] text-orange-600 dark:text-amber-400'
                     }`}
                   >
                     <Eye className="w-5 h-5" />
@@ -321,7 +329,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <div className="font-bold text-sm">単語をともなって表示（単語＋意味・例文＋タイマー）</div>
                     <p
                       className={`text-xs mt-1 ${
-                        localSettings.displayMode === 'word_and_timer' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'
+                        localSettings.displayMode === 'word_and_timer' ? 'text-amber-50' : 'text-[#6E563B] dark:text-amber-200/70'
                       }`}
                     >
                       画面上に英単語・番号分けされた意味・対応例文をすべて表示します。
@@ -331,48 +339,49 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {localSettings.displayMode === 'word_and_timer' && (
-                <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-amber-200/70 dark:border-amber-900/50">
                     <div>
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">日本語訳（意味）の表示</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">英単語と一緒に意味を表示する</div>
+                      <div className="text-sm font-semibold text-[#231709] dark:text-white">日本語訳（意味）の表示</div>
+                      <div className="text-xs text-[#6E563B] dark:text-amber-200/70">英単語と一緒に意味を表示する</div>
                     </div>
                     <input
                       type="checkbox"
                       checked={localSettings.showMeaning}
                       onChange={e => setLocalSettings(prev => ({ ...prev, showMeaning: e.target.checked }))}
-                      className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                      className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                     />
                   </div>
 
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between pb-3 border-b border-amber-200/70 dark:border-amber-900/50">
                     <div>
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">例文と日本語訳の表示</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        それぞれの意味番号（①②③）に対応した例文・訳を表示
+                      <div className="text-sm font-semibold text-[#231709] dark:text-white">例文と日本語訳の表示</div>
+                      <div className="text-xs text-[#6E563B] dark:text-amber-200/70">
+                        それぞれの意味番号に対応した例文・訳を表示
                       </div>
                     </div>
                     <input
                       type="checkbox"
                       checked={localSettings.showExamples !== false}
                       onChange={e => setLocalSettings(prev => ({ ...prev, showExamples: e.target.checked }))}
-                      className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                      className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                     />
                   </div>
 
                   {localSettings.showMeaning && (
                     <div className="space-y-3">
-                      <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                      <div className="text-sm font-semibold text-[#231709] dark:text-white">
                         意味を表示するタイミング
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {[
-                          { id: 'immediate', icon: '🚀', title: '最初から表示 (0秒)', desc: '単語が出た瞬間に意味も表示' },
-                          { id: 'after_delay', icon: '⏳', title: '開始 X秒後に表示', desc: '思い出す時間を設けて自動表示' },
-                          { id: 'last_seconds', icon: '⏱️', title: '残り X秒で表示', desc: 'タイムアップ直前の答え合わせ' },
-                          { id: 'manual', icon: '👆', title: 'タップ / キーで表示', desc: 'クリック/Vキーでめくる' },
+                          { id: 'immediate', Icon: Rocket, title: '最初から表示 (0秒)', desc: '単語が出た瞬間に意味も表示' },
+                          { id: 'after_delay', Icon: Hourglass, title: '開始 X秒後に表示', desc: '思い出す時間を設けて自動表示' },
+                          { id: 'last_seconds', Icon: Timer, title: '残り X秒で表示', desc: 'タイムアップ直前の答え合わせ' },
+                          { id: 'manual', Icon: Hand, title: 'タップ / キーで表示', desc: 'クリック/Vキーでめくる' },
                         ].map(opt => {
+                          const Icon = opt.Icon;
                           const active = (localSettings.meaningTimingMode || 'immediate') === opt.id;
                           return (
                             <button
@@ -386,14 +395,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               }
                               className={`p-3 rounded-xl border text-left transition flex items-start gap-2.5 cursor-pointer ${
                                 active
-                                  ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400'
-                                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-orange-500 shadow-sm'
+                                  : 'bg-white dark:bg-[#1B1209] border-amber-200 dark:border-amber-800/50 text-[#473114] dark:text-amber-200'
                               }`}
                             >
-                              <span className="text-lg">{opt.icon}</span>
+                              <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-white' : 'text-orange-600 dark:text-amber-400'}`} />
                               <div>
                                 <div className="text-xs font-bold">{opt.title}</div>
-                                <div className={`text-[11px] ${active ? 'text-slate-300 dark:text-slate-800' : 'text-slate-500'}`}>
+                                <div className={`text-[11px] ${active ? 'text-amber-50' : 'text-[#6E563B] dark:text-amber-200/70'}`}>
                                   {opt.desc}
                                 </div>
                               </div>
@@ -404,14 +413,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                       {(localSettings.meaningTimingMode === 'after_delay' ||
                         localSettings.meaningTimingMode === 'last_seconds') && (
-                        <div className="bg-white dark:bg-slate-950 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2 mt-2">
+                        <div className="bg-white dark:bg-[#1B1209] p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/50 space-y-2 mt-2">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">
+                            <span className="text-[#473114] dark:text-amber-200 font-medium">
                               {localSettings.meaningTimingMode === 'after_delay'
                                 ? '表示までの遅延秒数:'
                                 : '答え合わせ開始の残り秒数:'}
                             </span>
-                            <span className="font-mono font-bold text-sm text-slate-900 dark:text-white">
+                            <span className="font-mono font-bold text-sm text-[#231709] dark:text-white">
                               {(localSettings.meaningDelaySeconds || 2).toFixed(1)} 秒
                             </span>
                           </div>
@@ -424,7 +433,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             onChange={e =>
                               setLocalSettings(prev => ({ ...prev, meaningDelaySeconds: parseFloat(e.target.value) }))
                             }
-                            className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                            className="w-full h-2 bg-amber-200 dark:bg-amber-900 rounded-lg appearance-none cursor-pointer accent-orange-500"
                           />
                         </div>
                       )}
@@ -438,19 +447,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 2: 時間設定 */}
           {activeTab === 'time' && (
             <div className="space-y-6">
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white text-sm">1単語あたりの秒数</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <h3 className="font-semibold text-[#231709] dark:text-white text-sm">1単語あたりの秒数</h3>
+                    <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-0.5">
                       {minSec}秒から{maxSec}秒の間隔で設定
                     </p>
                   </div>
-                  <div className="flex items-baseline gap-1 bg-slate-900 dark:bg-slate-950 px-4 py-2 rounded-xl border border-slate-700">
-                    <span className="font-7seg text-3xl font-bold italic text-white">
+                  <div className="flex items-baseline gap-1 bg-[#2B1C0B] dark:bg-[#120C06] px-4 py-2 rounded-xl border border-amber-700/60">
+                    <span className="font-7seg text-3xl font-bold italic text-amber-300">
                       {localSettings.intervalSeconds.toFixed(1)}
                     </span>
-                    <span className="text-sm font-medium text-slate-400">秒</span>
+                    <span className="text-sm font-medium text-amber-200/80">秒</span>
                   </div>
                 </div>
 
@@ -461,7 +470,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   step="0.5"
                   value={localSettings.intervalSeconds}
                   onChange={e => handleTimeChange(parseFloat(e.target.value))}
-                  className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                  className="w-full h-2 bg-amber-200 dark:bg-amber-900 rounded-lg appearance-none cursor-pointer accent-orange-500"
                 />
 
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -471,8 +480,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => handleTimeChange(sec)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         localSettings.intervalSeconds === sec
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
-                          : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+                          : 'bg-white dark:bg-[#1B1209] border border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
                       }`}
                     >
                       {sec}秒
@@ -481,19 +490,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white text-sm">単語切り替えクールタイム</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <h3 className="font-semibold text-[#231709] dark:text-white text-sm">単語切り替えクールタイム</h3>
+                    <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-0.5">
                       時間が終了後、次の単語に移るまでの待機時間
                     </p>
                   </div>
-                  <div className="flex items-baseline gap-1 bg-slate-900 dark:bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-700">
-                    <span className="font-7seg text-xl font-bold italic text-white">
+                  <div className="flex items-baseline gap-1 bg-[#2B1C0B] dark:bg-[#120C06] px-3 py-1.5 rounded-xl border border-amber-700/60">
+                    <span className="font-7seg text-xl font-bold italic text-amber-300">
                       {localSettings.cooldownSeconds.toFixed(1)}
                     </span>
-                    <span className="text-xs font-medium text-slate-400">秒</span>
+                    <span className="text-xs font-medium text-amber-200/80">秒</span>
                   </div>
                 </div>
 
@@ -504,8 +513,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => handleCooldownChange(cd)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         localSettings.cooldownSeconds === cd
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950'
-                          : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+                          : 'bg-white dark:bg-[#1B1209] border border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
                       }`}
                     >
                       {cd.toFixed(1)}秒 {cd === 1.0 && '（基本）'}
@@ -514,9 +523,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+              <div className="p-4 rounded-xl bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 flex items-center justify-between text-xs text-[#5C4321] dark:text-amber-200">
                 <span>選択範囲の総時間（推定）:</span>
-                <span className="text-slate-900 dark:text-white font-mono font-bold">
+                <span className="text-[#231709] dark:text-white font-mono font-bold">
                   約 {estMin}分 {estSec}秒 （{activeWordCount}単語）
                 </span>
               </div>
@@ -526,28 +535,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 3: 単語範囲設定 */}
           {activeTab === 'range' && (
             <div className="space-y-6">
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-5">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-5">
                 <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white text-base">やる単語範囲設定</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <h3 className="font-semibold text-[#231709] dark:text-white text-base">やる単語範囲設定</h3>
+                  <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-0.5">
                     LEAP の全 {totalAvailableWords} 単語から学習したい番号を指定します
                   </p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between">
+                    <label className="text-xs text-[#5C4321] dark:text-amber-200 flex items-center justify-between">
                       <span>開始番号</span>
                       <span className="text-[10px] font-mono">1〜{totalAvailableWords}</span>
                     </label>
                     <div
-                      className={`flex items-center gap-2 bg-white dark:bg-slate-950 border rounded-xl p-2.5 transition ${
+                      className={`flex items-center gap-2 bg-white dark:bg-[#1B1209] border rounded-xl p-2.5 transition ${
                         !rangeValidation.isValid
                           ? 'border-rose-500 ring-1 ring-rose-500/40'
-                          : 'border-slate-300 dark:border-slate-700'
+                          : 'border-amber-300 dark:border-amber-700'
                       }`}
                     >
-                      <span className="text-xs text-slate-400 font-mono">No.</span>
+                      <span className="text-xs text-orange-600 dark:text-amber-400 font-mono">No.</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -559,24 +568,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             setLocalSettings(prev => ({ ...prev, rangeStart: parsed }));
                           }
                         }}
-                        className="w-full bg-transparent text-slate-900 dark:text-white font-mono font-bold text-lg outline-none"
+                        className="w-full bg-transparent text-[#231709] dark:text-white font-mono font-bold text-lg outline-none"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs text-slate-600 dark:text-slate-400 flex items-center justify-between">
+                    <label className="text-xs text-[#5C4321] dark:text-amber-200 flex items-center justify-between">
                       <span>終了番号</span>
                       <span className="text-[10px] font-mono">1〜{totalAvailableWords}</span>
                     </label>
                     <div
-                      className={`flex items-center gap-2 bg-white dark:bg-slate-950 border rounded-xl p-2.5 transition ${
+                      className={`flex items-center gap-2 bg-white dark:bg-[#1B1209] border rounded-xl p-2.5 transition ${
                         !rangeValidation.isValid
                           ? 'border-rose-500 ring-1 ring-rose-500/40'
-                          : 'border-slate-300 dark:border-slate-700'
+                          : 'border-amber-300 dark:border-amber-700'
                       }`}
                     >
-                      <span className="text-xs text-slate-400 font-mono">No.</span>
+                      <span className="text-xs text-orange-600 dark:text-amber-400 font-mono">No.</span>
                       <input
                         type="text"
                         inputMode="numeric"
@@ -588,7 +597,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             setLocalSettings(prev => ({ ...prev, rangeEnd: parsed }));
                           }
                         }}
-                        className="w-full bg-transparent text-slate-900 dark:text-white font-mono font-bold text-lg outline-none"
+                        className="w-full bg-transparent text-[#231709] dark:text-white font-mono font-bold text-lg outline-none"
                       />
                     </div>
                   </div>
@@ -626,8 +635,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 )}
 
-                <div className="space-y-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <div className="text-[11px] text-slate-500 font-semibold">LEAP パート別ワンタップ指定:</div>
+                <div className="space-y-3 pt-2 border-t border-amber-200/70 dark:border-amber-900/50">
+                  <div className="text-[11px] text-[#6E563B] dark:text-amber-300/80 font-semibold">LEAP パート別ワンタップ指定:</div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {[
                       { label: 'Part 1', sub: '1〜400', s: 1, e: 400 },
@@ -640,47 +649,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <button
                         key={p.label}
                         onClick={() => applyQuickRange(p.s, p.e)}
-                        className="p-2.5 rounded-xl text-xs bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-left transition cursor-pointer"
+                        className="p-2.5 rounded-xl text-xs bg-white dark:bg-[#1B1209] hover:bg-amber-100/70 dark:hover:bg-amber-900/40 border border-amber-200 dark:border-amber-800/50 text-left transition cursor-pointer"
                       >
-                        <span className="font-bold text-slate-900 dark:text-white">{p.label}</span>{' '}
-                        <span className="text-slate-500 font-mono">({p.sub})</span>
+                        <span className="font-bold text-[#231709] dark:text-white">{p.label}</span>{' '}
+                        <span className="text-[#6E563B] dark:text-amber-300/75 font-mono">({p.sub})</span>
                       </button>
                     ))}
                   </div>
                 </div>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-                <h4 className="font-semibold text-slate-900 dark:text-white text-sm">出題順・リピート設定</h4>
-                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800/60 transition">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-3">
+                <h4 className="font-semibold text-[#231709] dark:text-white text-sm">出題フィルタ・リピート設定</h4>
+
+                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-[#2C1E10] transition">
                   <div className="flex items-center gap-3">
-                    <Shuffle className="w-4 h-4 text-slate-500" />
+                    <Filter className="w-4 h-4 text-orange-600 dark:text-amber-400" />
                     <div>
-                      <div className="text-sm text-slate-900 dark:text-white font-medium">シャッフル出題</div>
-                      <div className="text-xs text-slate-500">選択範囲の単語をランダムな順序で出題</div>
+                      <div className="text-sm text-[#231709] dark:text-white font-medium">未暗記の単語のみ出題</div>
+                      <div className="text-xs text-[#6E563B] dark:text-amber-200/70">暗記済みチェックが付いた単語をスキップ</div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={!!localSettings.onlyUnmemorized}
+                    onChange={e => setLocalSettings(prev => ({ ...prev, onlyUnmemorized: e.target.checked }))}
+                    className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-[#2C1E10] transition">
+                  <div className="flex items-center gap-3">
+                    <Shuffle className="w-4 h-4 text-orange-600 dark:text-amber-400" />
+                    <div>
+                      <div className="text-sm text-[#231709] dark:text-white font-medium">シャッフル出題</div>
+                      <div className="text-xs text-[#6E563B] dark:text-amber-200/70">選択範囲の単語をランダムな順序で出題</div>
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={localSettings.shuffle}
                     onChange={e => setLocalSettings(prev => ({ ...prev, shuffle: e.target.checked }))}
-                    className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                    className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                   />
                 </label>
 
-                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-slate-800/60 transition">
+                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-[#2C1E10] transition">
                   <div className="flex items-center gap-3">
-                    <RotateCw className="w-4 h-4 text-slate-500" />
+                    <RotateCw className="w-4 h-4 text-orange-600 dark:text-amber-400" />
                     <div>
-                      <div className="text-sm text-slate-900 dark:text-white font-medium">ループ再生</div>
-                      <div className="text-xs text-slate-500">最後の単語が終わったら自動で最初に戻る</div>
+                      <div className="text-sm text-[#231709] dark:text-white font-medium">ループ再生</div>
+                      <div className="text-xs text-[#6E563B] dark:text-amber-200/70">最後の単語が終わったら自動で最初に戻る</div>
                     </div>
                   </div>
                   <input
                     type="checkbox"
                     checked={localSettings.loop}
                     onChange={e => setLocalSettings(prev => ({ ...prev, loop: e.target.checked }))}
-                    className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                    className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                   />
                 </label>
               </div>
@@ -690,22 +716,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* TAB 4: サウンド */}
           {activeTab === 'audio' && (
             <div className="space-y-6">
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white text-base">タイムアップ時のアラート音</h3>
-                    <p className="text-xs text-slate-500 mt-0.5">時間経過時に音を鳴らします</p>
+                    <h3 className="font-semibold text-[#231709] dark:text-white text-base">タイムアップ時のアラート音</h3>
+                    <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-0.5">時間経過時に音を鳴らします</p>
                   </div>
                   <input
                     type="checkbox"
                     checked={localSettings.soundEnabled}
                     onChange={e => setLocalSettings(prev => ({ ...prev, soundEnabled: e.target.checked }))}
-                    className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                    className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                   />
                 </div>
 
                 {localSettings.soundEnabled && (
-                  <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div className="space-y-4 pt-2 border-t border-amber-200/70 dark:border-amber-900/50">
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {([
                         { id: 'chime', label: 'チャイム' },
@@ -723,18 +749,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center justify-between transition cursor-pointer ${
                             localSettings.soundType === id
-                              ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 shadow-sm'
-                              : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                              ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-orange-500 shadow-sm'
+                              : 'bg-white dark:bg-[#1B1209] border-amber-200 dark:border-amber-800/50 text-[#473114] dark:text-amber-200'
                           }`}
                         >
                           <span>{label}</span>
-                          <Volume2 className="w-3.5 h-3.5 opacity-60" />
+                          <Volume2 className="w-3.5 h-3.5 opacity-75" />
                         </button>
                       ))}
                     </div>
 
                     <div className="space-y-2">
-                      <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
+                      <div className="flex justify-between text-xs text-[#5C4321] dark:text-amber-200">
                         <span>音量</span>
                         <span className="font-mono font-bold">{Math.round(localSettings.soundVolume * 100)}%</span>
                       </div>
@@ -745,23 +771,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         step="0.05"
                         value={localSettings.soundVolume}
                         onChange={e => setLocalSettings(prev => ({ ...prev, soundVolume: parseFloat(e.target.value) }))}
-                        className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+                        className="w-full h-2 bg-amber-200 dark:bg-amber-900 rounded-lg appearance-none cursor-pointer accent-orange-500"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex items-center justify-between">
+              <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-5 flex items-center justify-between">
                 <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white text-base">単語の英語音声読み上げ</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">新しい単語が表示された時に英語を発音</p>
+                  <h3 className="font-semibold text-[#231709] dark:text-white text-base">単語の英語音声読み上げ</h3>
+                  <p className="text-xs text-[#6E563B] dark:text-amber-200/70 mt-0.5">新しい単語が表示された時に英語を発音</p>
                 </div>
                 <input
                   type="checkbox"
                   checked={localSettings.speechEnabled}
                   onChange={e => setLocalSettings(prev => ({ ...prev, speechEnabled: e.target.checked }))}
-                  className="w-5 h-5 rounded accent-amber-500 cursor-pointer"
+                  className="w-5 h-5 rounded accent-orange-500 cursor-pointer"
                 />
               </div>
             </div>
@@ -769,17 +795,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between px-6 py-4 border-t border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-[#23170B]/70">
+          <div className="text-xs text-[#6E563B] dark:text-amber-200/75">
             モード:{' '}
-            <span className="text-slate-900 dark:text-white font-semibold">
+            <span className="text-[#231709] dark:text-white font-semibold">
               {localSettings.displayMode === 'timer_only' ? 'タイマーのみ（No.番号）' : '単語＋タイマー'}
             </span>
           </div>
           <div className="flex items-center gap-3">
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-[#6E563B] hover:text-[#231709] dark:text-amber-200 dark:hover:text-white transition cursor-pointer"
             >
               キャンセル
             </button>
@@ -788,7 +814,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className={`px-6 py-2 rounded-xl text-xs font-bold transition shadow-md cursor-pointer ${
                 !rangeValidation.isValid
                   ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                  : 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 hover:opacity-90'
+                  : 'bg-gradient-to-r from-amber-500 to-orange-500 text-white hover:opacity-95'
               }`}
             >
               設定を保存
@@ -798,15 +824,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Contradiction Alert Modal */}
         {contradictionAlert && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 dark:bg-black/85 backdrop-blur-md">
-            <div className="w-full max-w-md bg-white dark:bg-slate-950 border border-rose-500 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#231709]/70 dark:bg-black/85 backdrop-blur-md">
+            <div className="w-full max-w-md bg-white dark:bg-[#1C130A] border border-rose-500 rounded-2xl p-6 shadow-2xl space-y-4">
               <div className="flex items-start gap-3.5">
                 <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/20 text-rose-500 border border-rose-200 dark:border-rose-500/40 shrink-0">
                   <AlertCircle className="w-6 h-6" />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">{contradictionAlert.title}</h3>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 mt-2 leading-relaxed bg-slate-50 dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <h3 className="font-bold text-[#231709] dark:text-white text-base">{contradictionAlert.title}</h3>
+                  <p className="text-xs text-[#5C4321] dark:text-amber-100/80 mt-2 leading-relaxed bg-amber-50 dark:bg-[#24180C] p-3 rounded-xl border border-amber-200 dark:border-amber-800">
                     {contradictionAlert.message}
                   </p>
                 </div>
@@ -844,7 +870,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setLocalSettings(prev => ({ ...prev, rangeStart: s, rangeEnd: e }));
                       setContradictionAlert(null);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-900 dark:bg-slate-800 text-white font-bold text-xs transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs transition cursor-pointer"
                   >
                     <span>有効な範囲（1〜{totalAvailableWords}）内に調整</span>
                   </button>
@@ -852,7 +878,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <button
                   onClick={() => setContradictionAlert(null)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-amber-50 dark:bg-[#261A0E] border border-amber-200 dark:border-amber-800 text-[#5C4321] dark:text-amber-200 font-medium text-xs transition cursor-pointer"
                 >
                   入力欄に戻って修正する
                 </button>

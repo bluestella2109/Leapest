@@ -61,6 +61,8 @@ export interface TimerSettings {
   shuffle: boolean;
   /** ループ再生 */
   loop: boolean;
+  /** 未暗記の単語のみ出題・再生 */
+  onlyUnmemorized?: boolean;
   /** 自作CSVのテキスト（任意） */
   customCsvText?: string;
   customCsvName?: string;
@@ -88,35 +90,18 @@ export interface LearningSessionRecord {
   completed: boolean;
 }
 
-/** ユーザーの学習プロファイル（ニックネームや累計データ） */
+/** ユーザーの学習プロファイル（累計データ・経験値・連続日数） */
 export interface UserLearningProfile {
   userId: string;
-  nickname: string;
   totalStudySeconds: number;
   todayStudySeconds: number;
   totalWordsLearned: number;
   streakDays: number;
   quizBestScore?: number;
+  xp?: number;
+  dailyGoalWords?: number;
   lastActiveTimestamp: number;
   lastStudyDate: string; // YYYY-MM-DD
-}
-
-/** リアルタイムランキング表示項目 */
-export interface RankingUserItem {
-  userId: string;
-  ownerUid?: string;
-  nickname: string;
-  rank: number;
-  totalStudySeconds: number;
-  todayStudySeconds: number;
-  wordsLearned: number;
-  streakDays?: number;
-  quizBestScore?: number;
-  isCurrentUser: boolean;
-  isLiveCloud?: boolean;
-  status: 'studying' | 'online' | 'offline';
-  badge?: string;
-  avatarSeed?: number;
 }
 
 /** LEAP パート定義（Part 1: 1〜400, Part 2: 401〜1000, Part 3: 1001〜1400, Part 4: 1401〜2000, +α: 2001〜2300） */
@@ -130,11 +115,11 @@ export interface LeapPartDefinition {
 }
 
 export const LEAP_PARTS: LeapPartDefinition[] = [
-  { id: 'part1', name: 'Part 1 (1〜400)', shortName: 'Part 1', start: 1, end: 400, description: '基礎・必修単語' },
-  { id: 'part2', name: 'Part 2 (401〜1000)', shortName: 'Part 2', start: 401, end: 1000, description: '共通テスト・標準単語' },
-  { id: 'part3', name: 'Part 3 (1001〜1400)', shortName: 'Part 3', start: 1001, end: 1400, description: '難関大レベル単語' },
-  { id: 'part4', name: 'Part 4 (1401〜2000)', shortName: 'Part 4', start: 1401, end: 2000, description: '最難関大レベル単語' },
-  { id: 'plusAlpha', name: '+α (2001〜2300)', shortName: '+α', start: 2001, end: 2300, description: 'プラスアルファ・重要派生語' },
+  { id: 'part1', name: 'Part 1 (1〜400)', shortName: 'Part 1', start: 1, end: 400, description: 'Core Foundation' },
+  { id: 'part2', name: 'Part 2 (401〜1000)', shortName: 'Part 2', start: 401, end: 1000, description: 'Standard Fluency' },
+  { id: 'part3', name: 'Part 3 (1001〜1400)', shortName: 'Part 3', start: 1001, end: 1400, description: 'Advanced Academic' },
+  { id: 'part4', name: 'Part 4 (1401〜2000)', shortName: 'Part 4', start: 1401, end: 2000, description: 'Mastery Tier' },
+  { id: 'plusAlpha', name: '+α (2001〜2300)', shortName: '+α', start: 2001, end: 2300, description: 'Bonus & Derivatives' },
 ];
 
 export function getLeapPart(id: number): LeapPartDefinition | undefined {

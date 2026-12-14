@@ -1,28 +1,30 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   ArrowLeft,
   Search,
   Volume2,
   Star,
-  CheckCircle,
-  Eye,
-  EyeOff,
+  CheckCircle2,
+  Circle,
   Play,
   BookOpen,
   RotateCw,
-  Brain,
   Sun,
-  Moon
+  Moon,
+  Sparkles,
+  Filter,
+  X,
+  Gamepad2,
 } from 'lucide-react';
-import { WordItem, TimerSettings, getLeapPart, ThemeMode } from '../types';
-import { speakWord } from '../utils/audio';
+import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode } from '../types';
 import {
   getWordBookmarks,
   toggleWordBookmark,
   getMasteredWords,
-  toggleWordMastered
+  toggleWordMastered,
 } from '../utils/wordbook';
-import { stripWordMarkup, RichBoldText } from '../utils/wordFormat';
+import { speakWord } from '../utils/audio';
+import { RichBoldText } from '../utils/wordFormat';
 import { WordEntriesCard } from './WordEntriesCard';
 
 interface WordbookScreenProps {
@@ -31,13 +33,12 @@ interface WordbookScreenProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
   onBackToHome: () => void;
-  onStartWithRange: (start: number, end: number) => void;
-  onStartQuizWithWords?: (start: number, end: number) => void;
+  onStartWithRange: (start: number, end: number, onlyUnmemorized?: boolean) => void;
+  onStartQuizWithWords: (start: number, end: number, onlyUnmemorized?: boolean) => void;
+  onMasteryChanged: () => void;
   isSyncingSheet?: boolean;
   onSyncSheet?: () => void;
 }
-
-const PAGE_SIZE = 60;
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   words,
@@ -46,19 +47,22 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onBackToHome,
   onStartWithRange,
   onStartQuizWithWords,
-  isSyncingSheet,
+  onMasteryChanged,
+  isSyncingSheet = false,
   onSyncSheet,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPart, setSelectedPart] = useState<
-    'all' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'bookmarked' | 'mastered'
-  >('all');
-  const [isRedSheetMode, setIsRedSheetMode] = useState(false);
-  const [revealedWordIds, setRevealedWordIds] = useState<Set<number>>(new Set());
-  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
-
+  const [selectedPart, setSelectedPart] = useState<string>('all');
+  const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(false);
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
+  const [displayLimit, setDisplayLimit] = useState(80);
+  const [recentToggledId, setRecentToggledId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setBookmarks(getWordBookmarks());
+    setMastered(getMasteredWords());
+  }, []);
 
   const handleToggleBookmark = (id: number) => {
     toggleWordBookmark(id);
@@ -68,385 +72,371 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const handleToggleMastered = (id: number) => {
     toggleWordMastered(id);
     setMastered(new Set(getMasteredWords()));
+    setRecentToggledId(id);
+    onMasteryChanged();
+    setTimeout(() => {
+      setRecentToggledId(prev => (prev === id ? null : prev));
+    }, 500);
   };
 
-  const handleToggleReveal = (id: number) => {
-    setRevealedWordIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const partBaseWords = useMemo(() => {
+    if (selectedPart === 'bookmarked') {
+      return words.filter(w => bookmarks.has(w.id));
+    }
+    const partDef = LEAP_PARTS.find(p => p.id === selectedPart);
+    if (partDef) {
+      return words.filter(w => w.id >= partDef.start && w.id <= partDef.end);
+    }
+    return words;
+  }, [words, selectedPart, bookmarks]);
 
-  // Filtered words by Part, keyword (word/meaning/example), OR word index / index range (e.g., 42, #42, No.42, 100-150)
+  const partUnmemorizedCount = useMemo(
+    () => partBaseWords.filter(w => !mastered.has(w.id)).length,
+    [partBaseWords, mastered]
+  );
+
+  const partMasteredCount = partBaseWords.length - partUnmemorizedCount;
+
   const filteredWords = useMemo(() => {
-    const rawQ = searchQuery.trim();
-    const q = rawQ.toLowerCase();
+    let list = partBaseWords;
 
-    // Check if query is an index range like "100-200" or "100~200"
-    const rangeMatch = q.match(/^(\d+)\s*[-~〜]\s*(\d+)$/);
-    const rangeStart = rangeMatch ? Math.min(Number(rangeMatch[1]), Number(rangeMatch[2])) : null;
-    const rangeEnd = rangeMatch ? Math.max(Number(rangeMatch[1]), Number(rangeMatch[2])) : null;
+    if (onlyUnmemorized) {
+      list = list.filter(w => !mastered.has(w.id));
+    }
 
-    // Check if query is a single index like "42", "no.42", "#42"
-    const singleIndexMatch = q.match(/^(?:no\.?\s*|#)?(\d+)$/);
-    const exactIndex = singleIndexMatch ? Number(singleIndexMatch[1]) : null;
-
-    return words.filter(item => {
-      if (selectedPart === 'part1' && (item.id < 1 || item.id > 400)) return false;
-      if (selectedPart === 'part2' && (item.id < 401 || item.id > 1000)) return false;
-      if (selectedPart === 'part3' && (item.id < 1001 || item.id > 1400)) return false;
-      if (selectedPart === 'part4' && (item.id < 1401 || item.id > 2000)) return false;
-      if (selectedPart === 'plusAlpha' && (item.id < 2001 || item.id > 2300)) return false;
-      if (selectedPart === 'bookmarked' && !bookmarks.has(item.id)) return false;
-      if (selectedPart === 'mastered' && !mastered.has(item.id)) return false;
-
-      if (q) {
-        if (rangeStart !== null && rangeEnd !== null) {
-          return item.id >= rangeStart && item.id <= rangeEnd;
-        }
-        if (exactIndex !== null) {
-          return item.id === exactIndex || String(item.id).startsWith(String(exactIndex));
-        }
-
-        const cleanWord = stripWordMarkup(item.word).toLowerCase();
-        const cleanMeaning = stripWordMarkup(item.meaning).toLowerCase();
-        const cleanEx = stripWordMarkup(item.example).toLowerCase();
-        const cleanExJp = stripWordMarkup(item.exampleJp).toLowerCase();
-
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      const numMatch = Number(q);
+      list = list.filter(w => {
+        if (!Number.isNaN(numMatch) && String(w.id) === q) return true;
         return (
-          cleanWord.includes(q) ||
-          cleanMeaning.includes(q) ||
-          cleanEx.includes(q) ||
-          cleanExJp.includes(q)
+          w.word.toLowerCase().includes(q) ||
+          w.meaning.toLowerCase().includes(q) ||
+          (w.example || '').toLowerCase().includes(q) ||
+          (w.exampleJp || '').toLowerCase().includes(q) ||
+          String(w.id).includes(q)
         );
-      }
+      });
+    }
 
-      return true;
-    });
-  }, [words, selectedPart, searchQuery, bookmarks, mastered]);
+    return list;
+  }, [partBaseWords, onlyUnmemorized, searchQuery, mastered]);
 
-  const displayedWords = useMemo(() => {
-    return filteredWords.slice(0, visibleLimit);
-  }, [filteredWords, visibleLimit]);
+  const visibleWords = useMemo(() => filteredWords.slice(0, displayLimit), [filteredWords, displayLimit]);
 
-  const masteredPercentage = words.length > 0 ? Math.round((mastered.size / words.length) * 100) : 0;
+  const activePartDef = LEAP_PARTS.find(p => p.id === selectedPart);
+  const startRangeForAction = activePartDef ? activePartDef.start : 1;
+  const endRangeForAction = activePartDef ? activePartDef.end : words.length;
 
-  const handleStartCurrentSlice = () => {
-    if (filteredWords.length === 0) return;
-    const minId = Math.min(...filteredWords.map(w => w.id));
-    const maxId = Math.max(...filteredWords.map(w => w.id));
-    onStartWithRange(minId, maxId);
-  };
-
-  const handleStartQuizCurrentSlice = () => {
-    if (filteredWords.length === 0 || !onStartQuizWithWords) return;
-    const minId = Math.min(...filteredWords.map(w => w.id));
-    const maxId = Math.max(...filteredWords.map(w => w.id));
-    onStartQuizWithWords(minId, maxId);
-  };
+  const masteredRatio =
+    partBaseWords.length > 0 ? Math.round((partMasteredCount / partBaseWords.length) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-[#F6F5F0] dark:bg-[#0B1120] luxury-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 py-4 shadow-sm">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col transition-colors duration-200">
+      {/* Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-amber-200/80 dark:border-amber-900/50 bg-[#FFFBF2]/92 dark:bg-[#160F08]/92 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               onClick={onBackToHome}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 transition flex items-center gap-1.5 text-xs font-bold whitespace-nowrap"
+              className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 dark:hover:bg-amber-900/40 text-[#473114] dark:text-amber-100 transition cursor-pointer"
+              title="ホームに戻る"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>ホーム</span>
             </button>
             <div className="flex items-center gap-2.5">
-              <BookOpen className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h1 className="font-editorial text-lg sm:text-xl font-bold text-slate-950 dark:text-white whitespace-nowrap">
-                LEAP 単語帳一覧
-              </h1>
-              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                · 全 {words.length} 語
-              </span>
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div>
+                <h1 className="font-editorial text-lg font-bold tracking-tight text-[#231709] dark:text-white leading-none">
+                  LEAP 単語帳マスター
+                </h1>
+                <p className="text-[11px] font-mono text-[#6E563B] dark:text-amber-300/75 mt-0.5">
+                  暗記済み {mastered.size} / {words.length}語 · 未暗記 {words.length - mastered.size}語
+                </p>
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              title="テーマ切り替え"
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
-
             {onSyncSheet && (
               <button
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-emerald-700 dark:text-emerald-400 transition disabled:opacity-50 whitespace-nowrap"
+                className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 dark:hover:bg-amber-900/40 text-xs font-bold text-[#473114] dark:text-amber-200 flex items-center gap-1.5 transition cursor-pointer"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span>{isSyncingSheet ? '同期中...' : '最新シート同期'}</span>
+                <span className="hidden sm:inline">最新同期</span>
               </button>
             )}
 
             <button
-              onClick={() => {
-                setIsRedSheetMode(r => !r);
-                setRevealedWordIds(new Set());
-              }}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition border whitespace-nowrap ${
-                isRedSheetMode
-                  ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-rose-400'
-              }`}
+              onClick={() => onStartQuizWithWords(startRangeForAction, endRangeForAction, onlyUnmemorized)}
+              className="px-3.5 py-2 rounded-xl bg-[#2B1C0B] dark:bg-amber-400 hover:opacity-90 text-amber-100 dark:text-[#1D1206] text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              {isRedSheetMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              <span>赤シート: {isRedSheetMode ? 'ON' : 'OFF'}</span>
+              <Gamepad2 className="w-3.5 h-3.5" />
+              <span>{onlyUnmemorized ? '未暗記でゲーム' : 'この範囲でゲーム'}</span>
             </button>
 
-            {onStartQuizWithWords && (
-              <button
-                onClick={handleStartQuizCurrentSlice}
-                disabled={filteredWords.length < 4}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-600 text-white text-xs font-bold transition shadow-sm disabled:opacity-40 whitespace-nowrap"
-              >
-                <Brain className="w-3.5 h-3.5" />
-                <span>クイズ出題</span>
-              </button>
-            )}
-
             <button
-              onClick={handleStartCurrentSlice}
-              disabled={filteredWords.length === 0}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-amber-400 hover:opacity-90 text-white dark:text-slate-950 text-xs font-extrabold transition shadow-sm disabled:opacity-40 whitespace-nowrap"
+              onClick={() => onStartWithRange(startRangeForAction, endRangeForAction, onlyUnmemorized)}
+              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>タイマー開始 ({filteredWords.length}語)</span>
+              <span>{onlyUnmemorized ? '未暗記タイマー' : 'タイマー開始'}</span>
+            </button>
+
+            <button
+              onClick={onToggleTheme}
+              className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] text-orange-600 dark:text-amber-300 transition cursor-pointer"
+              title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
           </div>
-        </div>
-
-        {/* Search Bar & Part Filters */}
-        <div className="max-w-6xl mx-auto mt-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          {/* Dedicated Search Bar (keyword, meaning, example, or word index / range) */}
-          <div className="relative flex-1 max-w-xl">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={e => {
-                setSearchQuery(e.target.value);
-                setVisibleLimit(PAGE_SIZE);
-              }}
-              placeholder="キーワード（英単語・意味・例文）または単語番号（例: 42, No.42, 100-150）で検索..."
-              className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl pl-10 pr-9 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-indigo-600 dark:focus:border-amber-400 focus:ring-2 focus:ring-indigo-500/20 transition"
-              aria-label="単語検索バー"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => {
-                  setSearchQuery('');
-                  setVisibleLimit(PAGE_SIZE);
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white font-bold"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-
-          {/* Part Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full text-xs">
-            {[
-              { id: 'all', label: 'すべて' },
-              { id: 'part1', label: 'Part 1 (1〜400)' },
-              { id: 'part2', label: 'Part 2 (401〜1000)' },
-              { id: 'part3', label: 'Part 3 (1001〜1400)' },
-              { id: 'part4', label: 'Part 4 (1401〜2000)' },
-              { id: 'plusAlpha', label: '+α (2001〜2300)' },
-              { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
-              { id: 'mastered', label: `習得済 (${mastered.size})` },
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setSelectedPart(tab.id as any);
-                  setVisibleLimit(PAGE_SIZE);
-                }}
-                className={`px-3 py-1.5 rounded-xl whitespace-nowrap transition border cursor-pointer ${
-                  selectedPart === tab.id
-                    ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 font-bold shadow-sm'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Mastery Progress Bar */}
-        <div className="max-w-6xl mx-auto mt-3 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 gap-3">
-          <div className="flex items-center gap-2 flex-1">
-            <span className="font-semibold">単語習得率</span>
-            <div className="flex-1 max-w-xs h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div
-                style={{ width: `${masteredPercentage}%` }}
-                className="h-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-300"
-              />
-            </div>
-            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold">
-              {masteredPercentage}% ({mastered.size}/{words.length})
-            </span>
-          </div>
-
-          <span className="font-mono tabular-nums font-semibold">
-            ヒット: {filteredWords.length}件
-          </span>
         </div>
       </header>
 
-      {/* Main Word Grid */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-8">
-        {filteredWords.length === 0 ? (
-          <div className="text-center py-20 px-4 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/50">
-            <BookOpen className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">
-              条件に一致する単語が見つかりませんでした
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              検索キーワード（例: agree, 賛成, 120, 100-150）を変更するかフィルターをリセットしてください。
-            </p>
+      {/* Main Content */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* Search + Filter Bar */}
+        <section className="animate-card-enter bg-white/95 dark:bg-[#1C130A]/95 border border-amber-200/90 dark:border-amber-800/50 rounded-3xl p-4 sm:p-5 shadow-md space-y-4">
+          <div className="flex flex-col md:flex-row gap-3">
+            {/* Search Box */}
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-orange-500 dark:text-amber-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => {
+                  setSearchQuery(e.target.value);
+                  setDisplayLimit(80);
+                }}
+                placeholder="単語・意味・例文・単語番号（例: 401）でリアルタイム検索..."
+                className="w-full pl-10 pr-10 py-3 rounded-2xl bg-amber-50/70 dark:bg-[#261A0E] border border-amber-200 dark:border-amber-800/60 focus:border-orange-500 text-sm text-[#231709] dark:text-white placeholder-[#8A6D4A] dark:placeholder-amber-200/40 outline-none transition"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#6E563B] hover:text-orange-700 dark:text-amber-300 transition cursor-pointer"
+                  aria-label="検索をクリア"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Unmemorized-Only Toggle Button */}
             <button
+              type="button"
               onClick={() => {
-                setSearchQuery('');
-                setSelectedPart('all');
+                setOnlyUnmemorized(prev => !prev);
+                setDisplayLimit(80);
               }}
-              className="mt-4 px-4 py-2 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold hover:opacity-90 transition"
+              className={`px-4 py-3 rounded-2xl border-2 text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition cursor-pointer shrink-0 ${
+                onlyUnmemorized
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-orange-500 text-white shadow-md'
+                  : 'bg-amber-50/80 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/60 text-[#473114] dark:text-amber-200 hover:border-orange-400'
+              }`}
             >
-              フィルターを初期化
+              <div className="flex items-center gap-2">
+                <Filter className="w-4 h-4" />
+                <span>未暗記のみ絞り込み</span>
+              </div>
+              <span
+                className={`font-mono text-xs px-2 py-0.5 rounded-lg ${
+                  onlyUnmemorized
+                    ? 'bg-white/20 text-white'
+                    : 'bg-amber-200/70 dark:bg-amber-900/70 text-orange-800 dark:text-amber-300'
+                }`}
+              >
+                {partUnmemorizedCount}語
+              </span>
             </button>
           </div>
+
+          {/* Part Filter Chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { id: 'all', label: `すべて (${words.length})` },
+              ...LEAP_PARTS.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
+              { id: 'bookmarked', label: `要復習スター (${bookmarks.size})` },
+            ].map(tab => {
+              const active = selectedPart === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setSelectedPart(tab.id);
+                    setDisplayLimit(80);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    active
+                      ? 'bg-[#2B1C0B] dark:bg-amber-400 text-amber-100 dark:text-[#1D1206] border-[#2B1C0B] dark:border-amber-300 shadow-xs'
+                      : 'bg-amber-50/70 dark:bg-[#261A0E] border-amber-200/80 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200/85 hover:border-amber-400'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Part Mastery Progress Bar */}
+          <div className="pt-2 border-t border-amber-100 dark:border-amber-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-3 font-medium text-[#5C4321] dark:text-amber-200/85">
+              <span>
+                表示結果: <strong className="font-mono text-[#231709] dark:text-white">{filteredWords.length}語</strong>
+              </span>
+              <span className="text-amber-400 dark:text-amber-700">·</span>
+              <span>
+                この範囲の暗記率: <strong className="font-mono text-orange-700 dark:text-amber-300">{masteredRatio}%</strong>
+                <span className="ml-1 font-mono text-[11px] text-[#7A6144] dark:text-amber-300/70">
+                  ({partMasteredCount}/{partBaseWords.length})
+                </span>
+              </span>
+            </div>
+
+            <div className="sm:w-64 h-2.5 rounded-full bg-amber-100 dark:bg-amber-950/80 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 via-orange-500 to-emerald-500 transition-all duration-500 rounded-full"
+                style={{ width: `${masteredRatio}%` }}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Word Cards List */}
+        {visibleWords.length === 0 ? (
+          <div className="text-center py-16 px-4 bg-white/90 dark:bg-[#1C130A]/90 border border-dashed border-amber-300 dark:border-amber-800 rounded-3xl space-y-3">
+            <Sparkles className="w-8 h-8 text-orange-500 dark:text-amber-400 mx-auto" />
+            <div className="text-base font-bold text-[#231709] dark:text-white">
+              {onlyUnmemorized && partUnmemorizedCount === 0
+                ? 'この範囲の単語はすべて暗記済みです'
+                : '条件に一致する単語が見つかりませんでした'}
+            </div>
+            <p className="text-xs text-[#6E563B] dark:text-amber-200/70">
+              {onlyUnmemorized && partUnmemorizedCount === 0
+                ? '未暗記のみフィルターをオフにするか、別のPartを選択してください。'
+                : '検索キーワードやパートフィルターを変更してみてください。'}
+            </p>
+            {onlyUnmemorized && (
+              <button
+                type="button"
+                onClick={() => setOnlyUnmemorized(false)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold cursor-pointer"
+              >
+                すべて表示する
+              </button>
+            )}
+          </div>
         ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {displayedWords.map(item => {
-                const isBookmarked = bookmarks.has(item.id);
-                const isMastered = mastered.has(item.id);
-                const isHidden = isRedSheetMode && !revealedWordIds.has(item.id);
-                const part = getLeapPart(item.id);
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {visibleWords.map(w => {
+              const isBookmarked = bookmarks.has(w.id);
+              const isMastered = mastered.has(w.id);
+              const isPop = recentToggledId === w.id;
 
-                return (
-                  <div
-                    key={item.id}
-                    className={`p-5 rounded-2xl border transition flex flex-col justify-between shadow-sm ${
-                      isMastered
-                        ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/70'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
-                  >
-                    <div>
-                      {/* Card Header */}
-                      <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 dark:border-slate-800">
-                        <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                          <span className="font-bold text-slate-900 dark:text-white">No. {item.id}</span>
-                          {part && (
-                            <>
-                              <span>·</span>
-                              <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                                {part.shortName}
-                              </span>
-                            </>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => speakWord(item.word)}
-                            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-700 dark:hover:text-sky-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                            title="発音を聞く"
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleBookmark(item.id)}
-                            className={`p-1.5 rounded-lg transition ${
-                              isBookmarked
-                                ? 'text-amber-500 hover:text-amber-600'
-                                : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                            title={isBookmarked ? '要復習を解除' : '要復習に追加'}
-                          >
-                            <Star className={`w-4 h-4 ${isBookmarked ? 'fill-amber-400' : ''}`} />
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleMastered(item.id)}
-                            className={`p-1.5 rounded-lg transition ${
-                              isMastered
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800'
-                            }`}
-                            title={isMastered ? '習得済みを解除' : '習得済みにする'}
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-                        </div>
+              return (
+                <div
+                  key={w.id}
+                  className={`rounded-3xl border p-4 sm:p-5 shadow-sm transition-all flex flex-col justify-between gap-3.5 ${
+                    isPop ? 'animate-pop-spring' : ''
+                  } ${
+                    isMastered
+                      ? 'bg-emerald-50/45 dark:bg-[#182218]/65 border-emerald-300/80 dark:border-emerald-800/60'
+                      : 'bg-white/95 dark:bg-[#1C130A]/95 border-amber-200/90 dark:border-amber-800/50 hover:border-orange-400 dark:hover:border-amber-500'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-bold text-orange-700 dark:text-amber-400">
+                          No. {w.id}
+                        </span>
+                        {w.isCustomEdited && (
+                          <span className="text-[10px] font-bold text-orange-700 dark:text-amber-300">
+                            · 編集済
+                          </span>
+                        )}
                       </div>
-
-                      {/* Word Heading */}
-                      <div className="pt-3 pb-3">
-                        <h2
-                          onClick={() => speakWord(item.word)}
-                          className="text-xl sm:text-2xl font-black text-slate-950 dark:text-white tracking-tight cursor-pointer hover:text-indigo-700 dark:hover:text-amber-300 transition"
-                        >
-                          <RichBoldText
-                            text={item.word}
-                            boldClassName="font-black text-amber-700 dark:text-amber-300 underline decoration-amber-500/40 decoration-2"
-                          />
-                        </h2>
-                      </div>
-
-                      {/* Meanings & Paired Examples */}
-                      <WordEntriesCard
-                        item={item}
-                        showMeaning={true}
-                        showExamples={true}
-                        isHidden={isHidden}
-                        onReveal={() => handleToggleReveal(item.id)}
-                        compact={true}
-                      />
+                      <h2
+                        onClick={() => speakWord(w.word)}
+                        className="font-editorial text-2xl sm:text-3xl font-bold text-[#231709] dark:text-white tracking-tight mt-0.5 cursor-pointer hover:text-orange-700 dark:hover:text-amber-300 transition truncate"
+                      >
+                        <RichBoldText
+                          text={w.word}
+                          boldClassName="font-extrabold underline decoration-amber-400 decoration-2 underline-offset-4"
+                        />
+                      </h2>
                     </div>
 
-                    {/* Card Footer */}
-                    <div className="pt-3 mt-3 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-                      <span className="font-mono">LEAP 2300</span>
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
-                        onClick={() => onStartWithRange(item.id, Math.min(words.length, item.id + 10))}
-                        className="text-indigo-700 dark:text-amber-400 hover:underline font-bold flex items-center gap-1"
+                        type="button"
+                        onClick={() => speakWord(w.word)}
+                        className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-[#261A0E] text-orange-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition cursor-pointer"
+                        title="英語を発音"
                       >
-                        <span>ここからタイマー開始</span>
-                        <span>→</span>
+                        <Volume2 className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmark(w.id)}
+                        className={`p-2 rounded-xl border transition cursor-pointer ${
+                          isBookmarked
+                            ? 'bg-amber-100 dark:bg-amber-900/50 border-amber-400 text-orange-600 dark:text-amber-300'
+                            : 'border-amber-200 dark:border-amber-800/60 text-amber-400 dark:text-amber-600 hover:text-orange-500'
+                        }`}
+                        title="要復習スター"
+                      >
+                        <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMastered(w.id)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                          isMastered
+                            ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-xs'
+                            : 'bg-white dark:bg-[#261A0E] border-amber-300 dark:border-amber-700 text-orange-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/50'
+                        }`}
+                        title="暗記済み / 未暗記を切り替え"
+                      >
+                        {isMastered ? (
+                          <>
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>暗記済み</span>
+                          </>
+                        ) : (
+                          <>
+                            <Circle className="w-3.5 h-3.5" />
+                            <span>未暗記</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
-                );
-              })}
-            </div>
 
-            {visibleLimit < filteredWords.length && (
-              <div className="flex justify-center pt-2">
-                <button
-                  onClick={() => setVisibleLimit(v => v + PAGE_SIZE)}
-                  className="px-6 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 hover:border-slate-400 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 shadow-sm transition"
-                >
-                  さらに表示 ({displayedWords.length} / {filteredWords.length}語)
-                </button>
-              </div>
-            )}
+                  {/* Meanings and Examples */}
+                  <WordEntriesCard item={w} showMeaning={true} showExamples={true} compact={true} />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {filteredWords.length > displayLimit && (
+          <div className="text-center pt-2">
+            <button
+              onClick={() => setDisplayLimit(prev => prev + 80)}
+              className="px-6 py-3 rounded-2xl bg-white dark:bg-[#23170B] border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/40 text-xs font-bold text-orange-800 dark:text-amber-200 shadow-sm transition cursor-pointer"
+            >
+              さらに単語を読み込む ({displayLimit} / {filteredWords.length}件表示中)
+            </button>
           </div>
         )}
       </main>

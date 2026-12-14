@@ -1,34 +1,17 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-@font-face {
-  font-family: 'DSEG7-Classic';
-  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'),
-       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff') format('woff'),
-       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.ttf') format('truetype');
-  font-weight: bold;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'DSEG7-Classic';
-  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff2') format('woff2'),
-       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff') format('woff'),
-       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.ttf') format('truetype');
-  font-weight: bold;
-  font-style: italic;
-  font-display: swap;
-}
-
 @layer base {
-  * {
-    box-sizing: border-box;
-  }
   body {
-    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-    -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: #FFFBF2;
+    color: #231709;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  .dark body {
+    background-color: #120C06;
+    color: #FEF7E6;
   }
 }
 
@@ -36,81 +19,209 @@
   font-family: 'Playfair Display', 'Noto Sans JP', serif;
 }
 
+.font-mono-tech {
+  font-family: 'JetBrains Mono', monospace;
+}
+
 .font-7seg {
   font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
-  font-feature-settings: "tnum" 1;
   font-variant-numeric: tabular-nums;
 }
 
-.font-timer {
-  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
-  font-feature-settings: "tnum" 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Digital 7-segment LED glow effects (balanced for Light & Dark readability) */
-.digital-glow-ink {
-  text-shadow: 0 2px 12px rgba(15, 23, 42, 0.14);
-}
-
-.dark .digital-glow-ink {
-  text-shadow: 0 0 14px rgba(248, 250, 252, 0.45), 0 0 32px rgba(251, 191, 36, 0.18);
-}
-
-.digital-glow-white {
-  text-shadow: 0 2px 10px rgba(15, 23, 42, 0.14);
-}
-
-.dark .digital-glow-white {
-  text-shadow: 0 0 12px rgba(255, 255, 255, 0.48), 0 0 28px rgba(255, 255, 255, 0.2);
-}
-
-.digital-glow-amber {
-  text-shadow: 0 0 10px rgba(217, 119, 6, 0.32);
-}
-
-.dark .digital-glow-amber {
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.6), 0 0 26px rgba(245, 158, 11, 0.28);
-}
-
-.digital-glow-red {
-  text-shadow: 0 0 10px rgba(220, 38, 38, 0.35);
-}
-
-.dark .digital-glow-red {
-  text-shadow: 0 0 12px rgba(239, 68, 68, 0.65), 0 0 26px rgba(220, 38, 38, 0.32);
-}
-
-/* Luxury chronograph surface texture */
-.luxury-canvas-bg {
+/* Warm Yellow-Orange Canvas Atmospheres */
+.warm-canvas-bg {
+  background-color: #FFFBF2;
   background-image:
-    radial-gradient(at 15% 10%, rgba(217, 119, 6, 0.08) 0px, transparent 48%),
-    radial-gradient(at 85% 15%, rgba(30, 58, 138, 0.07) 0px, transparent 45%),
-    radial-gradient(at 50% 95%, rgba(217, 119, 6, 0.05) 0px, transparent 50%);
+    radial-gradient(ellipse 85% 55% at 12% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 90% 8%, rgba(249, 115, 22, 0.14), transparent 60%),
+    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(245, 158, 11, 0.10), transparent 65%);
+}
+
+.dark .warm-canvas-bg {
+  background-color: #120C06;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(245, 158, 11, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(234, 88, 12, 0.12), transparent 58%),
+    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(180, 83, 9, 0.10), transparent 65%);
+}
+
+/* Backwards-compatible alias for any callers */
+.luxury-canvas-bg {
+  background-color: #FFFBF2;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 12% 0%, rgba(251, 191, 36, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 50% at 90% 8%, rgba(249, 115, 22, 0.14), transparent 60%),
+    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(245, 158, 11, 0.10), transparent 65%);
 }
 
 .dark .luxury-canvas-bg {
+  background-color: #120C06;
   background-image:
-    radial-gradient(at 15% 10%, rgba(245, 158, 11, 0.11) 0px, transparent 48%),
-    radial-gradient(at 85% 15%, rgba(59, 130, 246, 0.11) 0px, transparent 48%),
-    radial-gradient(at 50% 95%, rgba(245, 158, 11, 0.06) 0px, transparent 50%);
+    radial-gradient(ellipse 80% 55% at 15% 0%, rgba(245, 158, 11, 0.16), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(234, 88, 12, 0.12), transparent 58%),
+    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(180, 83, 9, 0.10), transparent 65%);
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+/* Warm Chronograph Glow */
+.digital-glow-amber {
+  text-shadow: 0 2px 14px rgba(245, 158, 11, 0.35), 0 0 24px rgba(249, 115, 22, 0.18);
 }
+
+.dark .digital-glow-amber {
+  text-shadow: 0 0 22px rgba(251, 191, 36, 0.55), 0 0 42px rgba(249, 115, 22, 0.25);
+}
+
+.digital-glow-orange {
+  text-shadow: 0 2px 14px rgba(234, 88, 12, 0.38);
+}
+
+.dark .digital-glow-orange {
+  text-shadow: 0 0 22px rgba(251, 146, 60, 0.65), 0 0 40px rgba(234, 88, 12, 0.30);
+}
+
+/* 3D Flashcard Flip Helpers */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Keyframe Animations (Compositor-Friendly transform / opacity) */
+@keyframes sunDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+@keyframes cardRiseIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes popSpring {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translate3d(0, 6px, 0);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.04) translate3d(0, -1px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes shakeGentle {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 0, 0); }
+  40% { transform: translate3d(5px, 0, 0); }
+  60% { transform: translate3d(-3px, 0, 0); }
+  80% { transform: translate3d(3px, 0, 0); }
+}
+
+@keyframes pulseRingWarm {
+  0% {
+    transform: scale(0.97);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.03);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.03);
+    opacity: 0;
+  }
+}
+
+.animate-sun-drift {
+  animation: sunDrift 11s ease-in-out infinite;
+}
+
+.animate-card-enter {
+  animation: cardRiseIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pop-spring {
+  animation: popSpring 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
+}
+
+.animate-shake-gentle {
+  animation: shakeGentle 0.35s ease-in-out;
+}
+
+.animate-pulse-warm {
+  animation: pulseRingWarm 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+/* Custom sleek scrollbars with warm amber touch */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
-  border-radius: 9999px;
+  background: rgba(217, 119, 6, 0.25);
+  border-radius: 3px;
 }
+
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(71, 85, 105, 0.65);
+  background: rgba(251, 191, 36, 0.25);
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.7);
+  background: rgba(217, 119, 6, 0.45);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 191, 36, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

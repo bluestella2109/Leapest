@@ -69,6 +69,17 @@ export function toggleWordMastered(id: number): boolean {
   return newState;
 }
 
+export function setWordMastered(id: number, mastered: boolean): boolean {
+  const current = getMasteredWords();
+  if (mastered) {
+    current.add(id);
+  } else {
+    current.delete(id);
+  }
+  saveMasteredWords(current);
+  return mastered;
+}
+
 export function clearWordbookData(): void {
   localStorage.removeItem(BOOKMARKS_STORAGE_KEY);
   localStorage.removeItem(MASTERED_STORAGE_KEY);

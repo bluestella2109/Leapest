@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from './types';
 import { getLeapWords, parseCsv, getLatestRawCsvText } from './utils/csv';
 import {
@@ -11,8 +12,6 @@ import { HomeScreen } from './components/HomeScreen';
 import { TimerScreen } from './components/TimerScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
-import { RankingModal } from './components/RankingModal';
-import { NicknameModal } from './components/NicknameModal';
 import { AdminModal } from './components/AdminModal';
 import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
@@ -25,23 +24,7 @@ import {
   WordOverrideMap,
   purgeLegacyMasterWords,
 } from './utils/admin';
-import {
-  auth,
-  onAuthStateChanged,
-  signInWithGoogle,
-  signOutGoogle,
-  User as FirebaseUser,
-} from './firebase';
-import {
-  CloudLeaderboardDoc,
-  subscribeToCloudLeaderboard,
-  syncUserRankingToFirestore,
-  adminDeleteLeaderboardEntry,
-  adminResetLeaderboardEntry,
-  buildMergedLeaderboard,
-  getUserRankingSummaryFromList,
-} from './utils/ranking';
-import { getUserProfile } from './utils/history';
+import { getMasteredWords } from './utils/wordbook';
 
 const STORAGE_KEY = 'vocatimer_leap_settings_v4';
 const THEME_STORAGE_KEY = 'vocatimer_theme_v1';
@@ -62,6 +45,7 @@ const DEFAULT_SETTINGS: TimerSettings = {
   meaningDelaySeconds: 2.0,
   shuffle: false,
   loop: false,
+  onlyUnmemorized: false,
 };
 
 export default function App() {
@@ -103,6 +87,7 @@ export default function App() {
           cooldownSeconds: parsed.cooldownSeconds ?? 1.0,
           displayMode: parsed.displayMode || 'timer_only',
           showExamples: parsed.showExamples !== false,
+          onlyUnmemorized: !!parsed.onlyUnmemorized,
         };
       }
     } catch (e) {
@@ -112,21 +97,21 @@ export default function App() {
   });
 
   const [view, setView] = useState<'home' | 'timer' | 'wordbook' | 'quiz'>('home');
-  const [quizRange, setQuizRange] = useState<{ start: number; end: number } | null>(null);
+  const [quizRange, setQuizRange] = useState<{
+    start: number;
+    end: number;
+    onlyUnmemorized?: boolean;
+  } | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'display' | 'time' | 'range' | 'audio'>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [isRankingOpen, setIsRankingOpen] = useState(false);
-  const [isNicknameOpen, setIsNicknameOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
-  // Firebase Auth & Real-time Leaderboard
-  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [cloudEntries, setCloudEntries] = useState<CloudLeaderboardDoc[]>([]);
-  const [isSyncingCloud, setIsSyncingCloud] = useState(false);
-  const [cloudError, setCloudError] = useState<string | null>(null);
-  const [currentSessionElapsed, setCurrentSessionElapsed] = useState(0);
-  const lastCloudSyncElapsedRef = useRef<number>(0);
+  // Version counter bumped whenever user marks/unmarks a word as memorized
+  const [masteryVersion, setMasteryVersion] = useState(0);
+  const bumpMasteryVersion = useCallback(() => {
+    setMasteryVersion(v => v + 1);
+  }, []);
 
   // Per-word overrides
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
@@ -138,96 +123,6 @@ export default function App() {
   const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(() => getLastSyncTimestamp());
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  // Firebase Auth listener
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, user => {
-      setFirebaseUser(user);
-      if (user) {
-        const profile = getUserProfile();
-        syncUserRankingToFirestore(user, profile, 'online', 0).catch(err => {
-          console.warn('Initial cloud sync warning:', err);
-        });
-      }
-    });
-    return () => unsub();
-  }, []);
-
-  // Firestore real-time leaderboard listener
-  useEffect(() => {
-    const unsub = subscribeToCloudLeaderboard(
-      entries => {
-        setCloudEntries(entries);
-        setCloudError(null);
-      },
-      err => {
-        console.warn('Cloud leaderboard listener error:', err);
-        setCloudError('クラウドランキングの読み込み中に問題が発生しました。');
-      }
-    );
-    return () => unsub();
-  }, []);
-
-  const handleSyncToCloudNow = useCallback(
-    async (status: 'studying' | 'online' | 'offline' = 'online', bonusSeconds = 0) => {
-      if (!firebaseUser) return;
-      setIsSyncingCloud(true);
-      try {
-        const profile = getUserProfile();
-        await syncUserRankingToFirestore(firebaseUser, profile, status, bonusSeconds);
-        setCloudError(null);
-      } catch (err) {
-        setCloudError(err instanceof Error ? err.message : 'ランキング同期に失敗しました');
-      } finally {
-        setIsSyncingCloud(false);
-      }
-    },
-    [firebaseUser]
-  );
-
-  const handleGoogleSignIn = useCallback(async () => {
-    setCloudError(null);
-    setIsSyncingCloud(true);
-    try {
-      const user = await signInWithGoogle();
-      const profile = getUserProfile();
-      await syncUserRankingToFirestore(user, profile, view === 'timer' ? 'studying' : 'online', 0);
-    } catch (err) {
-      setCloudError(err instanceof Error ? err.message : 'Googleログインに失敗しました');
-    } finally {
-      setIsSyncingCloud(false);
-    }
-  }, [view]);
-
-  const handleGoogleSignOut = useCallback(async () => {
-    try {
-      await signOutGoogle();
-    } catch (err) {
-      console.warn('Sign out warning:', err);
-    }
-  }, []);
-
-  const handleElapsedTick = useCallback(
-    (elapsedSec: number) => {
-      setCurrentSessionElapsed(elapsedSec);
-      if (firebaseUser && elapsedSec - lastCloudSyncElapsedRef.current >= 20) {
-        lastCloudSyncElapsedRef.current = elapsedSec;
-        syncUserRankingToFirestore(firebaseUser, getUserProfile(), 'studying', elapsedSec).catch(() => {});
-      }
-    },
-    [firebaseUser]
-  );
-
-  // Merged leaderboard & rank summary for headers
-  const mergedLeaderboard = useMemo(
-    () => buildMergedLeaderboard(cloudEntries, 'total', currentSessionElapsed, firebaseUser?.uid),
-    [cloudEntries, currentSessionElapsed, firebaseUser?.uid]
-  );
-
-  const userRankSummary = useMemo(
-    () => getUserRankingSummaryFromList(mergedLeaderboard, 'total'),
-    [mergedLeaderboard]
-  );
-
   // Google Spreadsheet real-time CSV sync
   const handleSyncSheet = useCallback(async (isManual = true) => {
     setIsSyncingSheet(true);
@@ -237,7 +132,7 @@ export default function App() {
       setLastSyncedTime(result.timestamp);
       setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
       if (isManual) {
-        setSyncFeedback(`スプレッドシートから最新 ${result.words.length} 単語を取得しました！`);
+        setSyncFeedback(`スプレッドシートから最新 ${result.words.length} 単語を取得しました`);
         setTimeout(() => setSyncFeedback(null), 3500);
       }
     } catch (err) {
@@ -261,20 +156,19 @@ export default function App() {
     setIsSettingsOpen(true);
   }, []);
 
-  const handleStartWithRange = useCallback((start: number, end: number) => {
+  const handleStartWithRange = useCallback((start: number, end: number, onlyUnmem?: boolean) => {
     setSettings(prev => ({
       ...prev,
       rangeStart: start,
       rangeEnd: end,
+      onlyUnmemorized: onlyUnmem !== undefined ? onlyUnmem : prev.onlyUnmemorized,
     }));
-    lastCloudSyncElapsedRef.current = 0;
-    setCurrentSessionElapsed(0);
     setView('timer');
   }, []);
 
-  const handleOpenQuiz = useCallback((start?: number, end?: number) => {
+  const handleOpenQuiz = useCallback((start?: number, end?: number, onlyUnmem?: boolean) => {
     if (start !== undefined && end !== undefined) {
-      setQuizRange({ start, end });
+      setQuizRange({ start, end, onlyUnmemorized: onlyUnmem });
     } else {
       setQuizRange(null);
     }
@@ -336,6 +230,11 @@ export default function App() {
       slice = masterWords.slice(0, Math.min(100, masterWords.length));
     }
 
+    if (settings.onlyUnmemorized) {
+      const mastered = getMasteredWords();
+      slice = slice.filter(w => !mastered.has(w.id));
+    }
+
     if (settings.shuffle) {
       const shuffled = [...slice];
       for (let i = shuffled.length - 1; i > 0; i--) {
@@ -346,20 +245,22 @@ export default function App() {
     }
 
     return slice;
-  }, [masterWords, settings.rangeStart, settings.rangeEnd, settings.shuffle]);
+  }, [
+    masterWords,
+    settings.rangeStart,
+    settings.rangeEnd,
+    settings.shuffle,
+    settings.onlyUnmemorized,
+    masteryVersion,
+  ]);
 
   const handleStart = useCallback(() => {
-    lastCloudSyncElapsedRef.current = 0;
-    setCurrentSessionElapsed(0);
     setView('timer');
   }, []);
 
   const handleExit = useCallback(() => {
-    setCurrentSessionElapsed(0);
-    lastCloudSyncElapsedRef.current = 0;
     setView('home');
-    handleSyncToCloudNow('online', 0);
-  }, [handleSyncToCloudNow]);
+  }, []);
 
   const handleQuickIntervalChange = useCallback((sec: number) => {
     setSettings(prev => ({
@@ -386,9 +287,16 @@ export default function App() {
     }));
   }, []);
 
+  const handleToggleOnlyUnmemorized = useCallback(() => {
+    setSettings(prev => ({
+      ...prev,
+      onlyUnmemorized: !prev.onlyUnmemorized,
+    }));
+  }, []);
+
   // Keyboard shortcuts on home screen
   useEffect(() => {
-    const isAnyModalOpen = isSettingsOpen || isHistoryOpen || isRankingOpen || isNicknameOpen || isAdminOpen;
+    const isAnyModalOpen = isSettingsOpen || isHistoryOpen || isAdminOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -404,15 +312,9 @@ export default function App() {
       } else if (e.code === 'KeyW') {
         e.preventDefault();
         setView('wordbook');
-      } else if (e.code === 'KeyL') {
-        e.preventDefault();
-        setIsRankingOpen(true);
       } else if (e.code === 'KeyH') {
         e.preventDefault();
         setIsHistoryOpen(true);
-      } else if (e.code === 'KeyN') {
-        e.preventDefault();
-        setIsNicknameOpen(true);
       } else if (e.code === 'KeyA') {
         e.preventDefault();
         setIsAdminOpen(true);
@@ -425,8 +327,6 @@ export default function App() {
     view,
     isSettingsOpen,
     isHistoryOpen,
-    isRankingOpen,
-    isNicknameOpen,
     isAdminOpen,
     handleStart,
     handleOpenQuiz,
@@ -445,19 +345,16 @@ export default function App() {
           onOpenQuiz={() => handleOpenQuiz()}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={() => setIsHistoryOpen(true)}
-          onOpenRanking={() => setIsRankingOpen(true)}
-          onOpenNickname={() => setIsNicknameOpen(true)}
           onOpenWordbook={() => setView('wordbook')}
           onOpenAdmin={() => setIsAdminOpen(true)}
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
+          onToggleOnlyUnmemorized={handleToggleOnlyUnmemorized}
+          onMasteryChanged={bumpMasteryVersion}
           isSyncingSheet={isSyncingSheet}
           lastSyncedTime={lastSyncedTime}
           onSyncSheet={() => handleSyncSheet(true)}
-          userRank={userRankSummary.rank}
-          totalParticipants={userRankSummary.totalParticipants}
-          isCloudSynced={Boolean(firebaseUser)}
         />
       )}
 
@@ -468,12 +365,12 @@ export default function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onExit={handleExit}
-          onOpenRanking={() => setIsRankingOpen(true)}
+          onDisableUnmemorizedFilter={() => {
+            setSettings(prev => ({ ...prev, onlyUnmemorized: false }));
+            setView('home');
+          }}
           onOpenHistory={() => setIsHistoryOpen(true)}
-          onSessionRecorded={() => handleSyncToCloudNow('online', 0)}
-          onElapsedTick={handleElapsedTick}
-          userRank={userRankSummary.rank}
-          totalParticipants={userRankSummary.totalParticipants}
+          onMasteryChanged={bumpMasteryVersion}
         />
       )}
 
@@ -485,7 +382,8 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
-          onStartQuizWithWords={(s, e) => handleOpenQuiz(s, e)}
+          onStartQuizWithWords={handleOpenQuiz}
+          onMasteryChanged={bumpMasteryVersion}
           isSyncingSheet={isSyncingSheet}
           onSyncSheet={() => handleSyncSheet(true)}
         />
@@ -498,16 +396,18 @@ export default function App() {
           theme={theme}
           onToggleTheme={handleToggleTheme}
           onBackToHome={() => setView('home')}
-          onQuizComplete={() => handleSyncToCloudNow('online', 0)}
+          onQuizComplete={bumpMasteryVersion}
+          onMasteryChanged={bumpMasteryVersion}
           initialRangeStart={quizRange?.start}
           initialRangeEnd={quizRange?.end}
+          initialOnlyUnmemorized={quizRange?.onlyUnmemorized}
         />
       )}
 
       {/* Sync Feedback Toast */}
       {syncFeedback && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-slate-900 dark:bg-slate-800 border border-emerald-500/80 text-emerald-200 text-xs px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#2B1C0B] dark:bg-[#24180C] border border-amber-400/70 text-amber-100 text-xs px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span className="font-medium">{syncFeedback}</span>
         </div>
       )}
@@ -528,35 +428,6 @@ export default function App() {
       <HistoryModal
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
-        onOpenRanking={() => {
-          setIsHistoryOpen(false);
-          setIsRankingOpen(true);
-        }}
-      />
-
-      {/* Ranking Modal */}
-      <RankingModal
-        isOpen={isRankingOpen}
-        onClose={() => setIsRankingOpen(false)}
-        onOpenNicknameModal={() => setIsNicknameOpen(true)}
-        cloudEntries={cloudEntries}
-        firebaseUser={firebaseUser}
-        onGoogleSignIn={handleGoogleSignIn}
-        onGoogleSignOut={handleGoogleSignOut}
-        isSyncingCloud={isSyncingCloud}
-        cloudError={cloudError}
-        currentSessionElapsed={currentSessionElapsed}
-      />
-
-      {/* Nickname Modal */}
-      <NicknameModal
-        isOpen={isNicknameOpen}
-        onClose={() => setIsNicknameOpen(false)}
-        onSaved={() => {
-          handleSyncToCloudNow(view === 'timer' ? 'studying' : 'online', 0);
-        }}
-        firebaseUser={firebaseUser}
-        onGoogleSignIn={handleGoogleSignIn}
       />
 
       {/* Admin Modal */}
@@ -578,11 +449,7 @@ export default function App() {
           await handleSyncSheet(true);
           setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
         }}
-        cloudEntries={cloudEntries}
-        firebaseUser={firebaseUser}
-        onGoogleSignIn={handleGoogleSignIn}
-        onDeleteLeaderboardEntry={adminDeleteLeaderboardEntry}
-        onResetLeaderboardEntry={adminResetLeaderboardEntry}
+        onMasteryChanged={bumpMasteryVersion}
       />
     </div>
   );

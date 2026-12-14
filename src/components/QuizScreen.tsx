@@ -1,13 +1,14 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   ArrowLeft,
-  Brain,
-  Trophy,
+  Gamepad2,
+  Award,
   Flame,
   Heart,
   Volume2,
   CheckCircle2,
   XCircle,
+  Circle,
   Sparkles,
   RotateCcw,
   Star,
@@ -17,24 +18,57 @@ import {
   Keyboard,
   Target,
   Zap,
-  BookOpen
+  BookOpen,
+  Layers,
+  Grid2X2,
+  Shuffle,
+  Headphones,
+  Filter,
+  Delete,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode } from '../types';
-import { parseWordEntries, stripWordMarkup, RichBoldText, buildBlankedExample } from '../utils/wordFormat';
+import {
+  parseWordEntries,
+  stripWordMarkup,
+  RichBoldText,
+  buildBlankedExample,
+} from '../utils/wordFormat';
 import { playQuizSound, speakWord } from '../utils/audio';
-import { recordQuizResult, getUserProfile } from '../utils/history';
-import { getWordBookmarks, toggleWordBookmark } from '../utils/wordbook';
+import { recordQuizResult, getUserProfile, awardLearningXp } from '../utils/history';
+import {
+  getWordBookmarks,
+  toggleWordBookmark,
+  getMasteredWords,
+  toggleWordMastered,
+  setWordMastered,
+} from '../utils/wordbook';
 import { WordEntriesCard } from './WordEntriesCard';
 
-export type QuizMode = 'en_to_jp' | 'jp_to_en' | 'example_fill' | 'spelling' | 'survival';
+export type QuizMode =
+  | 'flashcard'
+  | 'match'
+  | 'scramble'
+  | 'listening'
+  | 'en_to_jp'
+  | 'jp_to_en'
+  | 'example_fill'
+  | 'spelling'
+  | 'survival';
 
 interface QuizQuestion {
   target: WordItem;
-  options: WordItem[]; // 4 options for multiple-choice
+  options: WordItem[];
   blankedSentence?: string;
+  exampleSentenceEn?: string;
   jpHint?: string;
   primaryMeaning: string;
+}
+
+interface MatchPairRound {
+  items: WordItem[];
+  leftWords: WordItem[];
+  rightMeanings: WordItem[];
 }
 
 interface QuizScreenProps {
@@ -44,8 +78,10 @@ interface QuizScreenProps {
   onToggleTheme: () => void;
   onBackToHome: () => void;
   onQuizComplete: () => void;
+  onMasteryChanged: () => void;
   initialRangeStart?: number;
   initialRangeEnd?: number;
+  initialOnlyUnmemorized?: boolean;
 }
 
 function pickPrimaryMeaningDisplay(item: WordItem): string {
@@ -55,17 +91,22 @@ function pickPrimaryMeaningDisplay(item: WordItem): string {
   return stripWordMarkup(`${first.posTag ? `${first.posTag} ` : ''}${first.meaningText}`);
 }
 
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function buildQuestionList(
   pool: WordItem[],
   allWords: WordItem[],
   mode: QuizMode,
   count: number
 ): QuizQuestion[] {
-  const shuffledPool = [...pool];
-  for (let i = shuffledPool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffledPool[i], shuffledPool[j]] = [shuffledPool[j], shuffledPool[i]];
-  }
+  const shuffledPool = shuffleArray(pool);
 
   let candidates = shuffledPool;
   if (mode === 'example_fill') {
@@ -76,9 +117,18 @@ function buildQuestionList(
     if (withEx.length >= 4) {
       candidates = withEx;
     }
+  } else if (mode === 'scramble') {
+    const singleWords = shuffledPool.filter(w => {
+      const clean = stripWordMarkup(w.word).trim();
+      return clean.length >= 3 && clean.length <= 16 && /^[a-zA-Z\s-]+$/.test(clean);
+    });
+    if (singleWords.length >= 3) {
+      candidates = singleWords;
+    }
   }
 
-  const limit = mode === 'survival' ? Math.min(candidates.length, 60) : Math.min(candidates.length, count);
+  const limit =
+    mode === 'survival' ? Math.min(candidates.length, 60) : Math.min(candidates.length, count);
   const selected = candidates.slice(0, limit);
 
   return selected.map(target => {
@@ -96,16 +146,14 @@ function buildQuestionList(
       }
     }
 
-    const options = [target, ...distractors];
-    for (let i = options.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [options[i], options[j]] = [options[j], options[i]];
-    }
-
+    const options = shuffleArray([target, ...distractors]);
     const entries = parseWordEntries(target);
     const entryWithEx = entries.find(e => e.exampleEn) || entries[0];
     const blankedSentence = entryWithEx?.exampleEn
       ? buildBlankedExample(entryWithEx.exampleEn, target.word)
+      : undefined;
+    const exampleSentenceEn = entryWithEx?.exampleEn
+      ? stripWordMarkup(entryWithEx.exampleEn)
       : undefined;
     const jpHint = entryWithEx?.exampleJp ? stripWordMarkup(entryWithEx.exampleJp) : undefined;
 
@@ -113,10 +161,32 @@ function buildQuestionList(
       target,
       options,
       blankedSentence,
+      exampleSentenceEn,
       jpHint,
       primaryMeaning: pickPrimaryMeaningDisplay(target),
     };
   });
+}
+
+function buildMatchRounds(pool: WordItem[], targetCount: number): MatchPairRound[] {
+  const usable = shuffleArray(pool).slice(0, Math.min(pool.length, Math.max(6, targetCount)));
+  const rounds: MatchPairRound[] = [];
+  for (let i = 0; i < usable.length; i += 6) {
+    const chunk = usable.slice(i, i + 6);
+    if (chunk.length >= 2) {
+      rounds.push({
+        items: chunk,
+        leftWords: shuffleArray(chunk),
+        rightMeanings: shuffleArray(chunk),
+      });
+    }
+  }
+  return rounds;
+}
+
+interface ScrambleTile {
+  uid: number;
+  char: string;
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
@@ -126,20 +196,26 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   onToggleTheme,
   onBackToHome,
   onQuizComplete,
+  onMasteryChanged,
   initialRangeStart,
   initialRangeEnd,
+  initialOnlyUnmemorized,
 }) => {
   const [stage, setStage] = useState<'setup' | 'playing' | 'result'>('setup');
-  const [mode, setMode] = useState<QuizMode>('en_to_jp');
-  const [rangePreset, setRangePreset] = useState<'current' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'>(
-    initialRangeStart ? 'current' : 'current'
+  const [mode, setMode] = useState<QuizMode>('flashcard');
+  const [rangePreset, setRangePreset] = useState<
+    'current' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
+  >('current');
+  const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(
+    initialOnlyUnmemorized ?? settings.onlyUnmemorized ?? false
   );
   const [questionCount, setQuestionCount] = useState<number>(10);
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
+  const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
   const [bestScore, setBestScore] = useState<number>(() => getUserProfile().quizBestScore || 0);
 
-  // Active gameplay states
+  // Common active gameplay states
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [score, setScore] = useState(0);
@@ -149,10 +225,28 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [correctCount, setCorrectCount] = useState(0);
   const [missedWords, setMissedWords] = useState<WordItem[]>([]);
 
+  // 4-choice / Spelling states
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
+
+  // 3D Flashcard state
+  const [isCardFlipped, setIsCardFlipped] = useState(false);
+
+  // Word Scramble states
+  const [scrambleBank, setScrambleBank] = useState<ScrambleTile[]>([]);
+  const [scrambleChosen, setScrambleChosen] = useState<ScrambleTile[]>([]);
+  const [scrambleSubmitted, setScrambleSubmitted] = useState(false);
+
+  // Speed Pair Match states
+  const [matchRounds, setMatchRounds] = useState<MatchPairRound[]>([]);
+  const [matchRoundIdx, setMatchRoundIdx] = useState(0);
+  const [selectedLeftId, setSelectedLeftId] = useState<number | null>(null);
+  const [selectedRightId, setSelectedRightId] = useState<number | null>(null);
+  const [matchedIds, setMatchedIds] = useState<Set<number>>(new Set());
+  const [wrongFlashPair, setWrongFlashPair] = useState<{ left: number; right: number } | null>(null);
+  const [matchTotalPairs, setMatchTotalPairs] = useState(0);
 
   const quizStartTimeRef = useRef<number>(Date.now());
   const spellingInputRef = useRef<HTMLInputElement | null>(null);
@@ -160,7 +254,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const effectiveStart = initialRangeStart ?? settings.rangeStart;
   const effectiveEnd = initialRangeEnd ?? settings.rangeEnd;
 
-  const activePool = useMemo(() => {
+  const baseRangePool = useMemo(() => {
     switch (rangePreset) {
       case 'current':
         return words.filter(w => w.id >= effectiveStart && w.id <= effectiveEnd);
@@ -182,12 +276,36 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   }, [words, rangePreset, effectiveStart, effectiveEnd, bookmarks]);
 
+  const unmemorizedCountInPool = useMemo(
+    () => baseRangePool.filter(w => !mastered.has(w.id)).length,
+    [baseRangePool, mastered]
+  );
+
+  const activePool = useMemo(() => {
+    if (onlyUnmemorized) {
+      return baseRangePool.filter(w => !mastered.has(w.id));
+    }
+    return baseRangePool;
+  }, [baseRangePool, onlyUnmemorized, mastered]);
+
+  const setupScrambleForWord = useCallback((wordText: string) => {
+    const lettersOnly = stripWordMarkup(wordText)
+      .replace(/[\s-]/g, '')
+      .split('');
+    const tiles: ScrambleTile[] = lettersOnly.map((ch, idx) => ({
+      uid: idx,
+      char: ch.toLowerCase(),
+    }));
+    setScrambleBank(shuffleArray(tiles));
+    setScrambleChosen([]);
+    setScrambleSubmitted(false);
+    setIsCorrectAnswer(null);
+  }, []);
+
   const startQuiz = (customPool?: WordItem[]) => {
     const pool = customPool && customPool.length > 0 ? customPool : activePool;
     if (pool.length === 0) return;
 
-    const list = buildQuestionList(pool, words, mode, questionCount);
-    setQuestions(list);
     setCurrentIdx(0);
     setScore(0);
     setCombo(0);
@@ -199,11 +317,32 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingInput('');
     setSpellingSubmitted(false);
     setIsCorrectAnswer(null);
+    setIsCardFlipped(false);
     quizStartTimeRef.current = Date.now();
+
+    if (mode === 'match') {
+      const rounds = buildMatchRounds(pool, questionCount);
+      setMatchRounds(rounds);
+      setMatchRoundIdx(0);
+      setSelectedLeftId(null);
+      setSelectedRightId(null);
+      setMatchedIds(new Set());
+      setWrongFlashPair(null);
+      setMatchTotalPairs(rounds.reduce((acc, r) => acc + r.items.length, 0));
+      setStage('playing');
+      return;
+    }
+
+    const list = buildQuestionList(pool, words, mode, questionCount);
+    setQuestions(list);
     setStage('playing');
 
-    if (list[0] && (mode === 'en_to_jp' || mode === 'survival')) {
-      speakWord(list[0].target.word);
+    if (list[0]) {
+      if (mode === 'scramble') {
+        setupScrambleForWord(list[0].target.word);
+      } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening' || mode === 'flashcard') {
+        speakWord(list[0].target.word);
+      }
     }
   };
 
@@ -215,29 +354,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   }, [stage, mode, currentIdx, spellingSubmitted]);
 
-  const finishQuiz = (finalScore: number, practicedCount: number) => {
-    const elapsedSeconds = Math.max(5, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
-    const updated = recordQuizResult({
-      score: finalScore,
-      wordsPracticed: practicedCount,
-      durationSeconds: elapsedSeconds,
-    });
-    setBestScore(updated.quizBestScore || 0);
-    onQuizComplete();
-    setStage('result');
-
-    playQuizSound('fanfare', settings.soundVolume);
-    try {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
+  const finishQuiz = useCallback(
+    (finalScore: number, practicedCount: number) => {
+      const elapsedSeconds = Math.max(5, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
+      const updated = recordQuizResult({
+        score: finalScore,
+        wordsPracticed: practicedCount,
+        durationSeconds: elapsedSeconds,
       });
-    } catch {
-      // Confetti is decorative
-    }
-  };
+      setBestScore(updated.quizBestScore || 0);
+      onQuizComplete();
+      setStage('result');
 
+      playQuizSound('fanfare', settings.soundVolume);
+      try {
+        confetti({
+          particleCount: 85,
+          spread: 72,
+          origin: { y: 0.6 },
+        });
+      } catch {}
+    },
+    [onQuizComplete, settings.soundVolume]
+  );
+
+  // Handlers for 4-choice modes
   const handleAnswerMultipleChoice = (chosen: WordItem) => {
     if (!currentQuestion || selectedOptionId !== null) return;
     setSelectedOptionId(chosen.id);
@@ -263,6 +404,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   };
 
+  // Spelling submit
   const handleSpellingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentQuestion || spellingSubmitted) return;
@@ -289,7 +431,157 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   };
 
-  const handleNextQuestion = () => {
+  // Scramble tile actions
+  const handlePickScrambleTile = (tile: ScrambleTile) => {
+    if (scrambleSubmitted) return;
+    setScrambleBank(prev => prev.filter(t => t.uid !== tile.uid));
+    setScrambleChosen(prev => [...prev, tile]);
+  };
+
+  const handleUnpickScrambleTile = (tile: ScrambleTile) => {
+    if (scrambleSubmitted) return;
+    setScrambleChosen(prev => prev.filter(t => t.uid !== tile.uid));
+    setScrambleBank(prev => [...prev, tile]);
+  };
+
+  const handleCheckScramble = () => {
+    if (!currentQuestion || scrambleSubmitted) return;
+    setScrambleSubmitted(true);
+
+    const expected = stripWordMarkup(currentQuestion.target.word)
+      .replace(/[\s-]/g, '')
+      .toLowerCase();
+    const actual = scrambleChosen.map(t => t.char).join('').toLowerCase();
+    const isRight = actual === expected;
+    setIsCorrectAnswer(isRight);
+
+    if (isRight) {
+      const nextCombo = combo + 1;
+      const earned = 140 + nextCombo * 20;
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(prev => prev + earned);
+      setCorrectCount(prev => prev + 1);
+      playQuizSound('correct', settings.soundVolume);
+      speakWord(currentQuestion.target.word);
+    } else {
+      setCombo(0);
+      setMissedWords(prev => [...prev, currentQuestion.target]);
+      playQuizSound('wrong', settings.soundVolume);
+    }
+  };
+
+  // Flashcard verdict
+  const handleFlashcardVerdict = useCallback(
+    (memorizedVerdict: boolean) => {
+      if (!currentQuestion) return;
+      setWordMastered(currentQuestion.target.id, memorizedVerdict);
+      setMastered(new Set(getMasteredWords()));
+      onMasteryChanged();
+
+      if (memorizedVerdict) {
+        const nextCombo = combo + 1;
+        const nextScore = score + 80 + nextCombo * 15;
+        setCombo(nextCombo);
+        setMaxCombo(prev => Math.max(prev, nextCombo));
+        setScore(nextScore);
+        setCorrectCount(prev => prev + 1);
+        awardLearningXp(8);
+        playQuizSound('correct', settings.soundVolume);
+
+        if (currentIdx + 1 >= questions.length) {
+          finishQuiz(nextScore, questions.length);
+          return;
+        }
+      } else {
+        setCombo(0);
+        setMissedWords(prev => [...prev, currentQuestion.target]);
+        if (currentIdx + 1 >= questions.length) {
+          finishQuiz(score, questions.length);
+          return;
+        }
+      }
+
+      const nextIdx = currentIdx + 1;
+      setCurrentIdx(nextIdx);
+      setIsCardFlipped(false);
+      if (questions[nextIdx]) {
+        speakWord(questions[nextIdx].target.word);
+      }
+    },
+    [currentQuestion, combo, score, currentIdx, questions, settings.soundVolume, onMasteryChanged, finishQuiz]
+  );
+
+  // Pair Match evaluation
+  const currentMatchRound = matchRounds[matchRoundIdx];
+  const tryMatchPair = (leftId: number, rightId: number) => {
+    if (!currentMatchRound) return;
+    if (leftId === rightId) {
+      const nextMatched = new Set(matchedIds);
+      nextMatched.add(leftId);
+      setMatchedIds(nextMatched);
+      setSelectedLeftId(null);
+      setSelectedRightId(null);
+
+      const nextCombo = combo + 1;
+      const nextScore = score + 120 + nextCombo * 20;
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(nextScore);
+      setCorrectCount(prev => prev + 1);
+      playQuizSound('correct', settings.soundVolume);
+
+      const matchedWord = currentMatchRound.items.find(w => w.id === leftId);
+      if (matchedWord) speakWord(matchedWord.word);
+
+      // Check round completion
+      if (nextMatched.size >= currentMatchRound.items.length) {
+        setTimeout(() => {
+          if (matchRoundIdx + 1 < matchRounds.length) {
+            setMatchRoundIdx(r => r + 1);
+            setMatchedIds(new Set());
+            setSelectedLeftId(null);
+            setSelectedRightId(null);
+          } else {
+            finishQuiz(nextScore, matchTotalPairs);
+          }
+        }, 450);
+      }
+    } else {
+      setCombo(0);
+      setWrongFlashPair({ left: leftId, right: rightId });
+      playQuizSound('wrong', settings.soundVolume);
+      const wrongWord = currentMatchRound.items.find(w => w.id === leftId);
+      if (wrongWord) {
+        setMissedWords(prev => (prev.some(m => m.id === wrongWord.id) ? prev : [...prev, wrongWord]));
+      }
+      setTimeout(() => {
+        setWrongFlashPair(null);
+        setSelectedLeftId(null);
+        setSelectedRightId(null);
+      }, 420);
+    }
+  };
+
+  const handleSelectLeftTile = (id: number) => {
+    if (matchedIds.has(id) || wrongFlashPair) return;
+    if (selectedRightId !== null) {
+      tryMatchPair(id, selectedRightId);
+    } else {
+      setSelectedLeftId(prev => (prev === id ? null : id));
+    }
+  };
+
+  const handleSelectRightTile = (id: number) => {
+    if (matchedIds.has(id) || wrongFlashPair) return;
+    if (selectedLeftId !== null) {
+      tryMatchPair(selectedLeftId, id);
+    } else {
+      setSelectedRightId(prev => (prev === id ? null : id));
+    }
+  };
+
+  const handleNextQuestion = useCallback(() => {
     if (mode === 'survival' && lives <= 0) {
       finishQuiz(score, currentIdx + 1);
       return;
@@ -308,49 +600,145 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(null);
 
     const nextQ = questions[nextIdx];
-    if (nextQ && (mode === 'en_to_jp' || mode === 'survival')) {
-      speakWord(nextQ.target.word);
+    if (nextQ) {
+      if (mode === 'scramble') {
+        setupScrambleForWord(nextQ.target.word);
+      } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening') {
+        speakWord(nextQ.target.word);
+      }
     }
-  };
+  }, [mode, lives, finishQuiz, score, currentIdx, questions, setupScrambleForWord]);
+
+  // Flashcard keyboard shortcuts
+  useEffect(() => {
+    if (stage !== 'playing' || mode !== 'flashcard') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setIsCardFlipped(f => !f);
+      } else if (e.code === 'ArrowLeft' || e.code === 'Digit1') {
+        e.preventDefault();
+        handleFlashcardVerdict(false);
+      } else if (e.code === 'ArrowRight' || e.code === 'Digit2') {
+        e.preventDefault();
+        handleFlashcardVerdict(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stage, mode, handleFlashcardVerdict]);
 
   const handleToggleBookmark = (id: number) => {
     toggleWordBookmark(id);
     setBookmarks(new Set(getWordBookmarks()));
   };
 
-  const hasAnsweredCurrent = selectedOptionId !== null || spellingSubmitted;
+  const handleToggleMastered = (id: number) => {
+    toggleWordMastered(id);
+    setMastered(new Set(getMasteredWords()));
+    onMasteryChanged();
+  };
+
+  const hasAnsweredCurrent =
+    selectedOptionId !== null || spellingSubmitted || scrambleSubmitted;
+
+  const gameModes = [
+    {
+      id: 'flashcard' as QuizMode,
+      title: '3D フラッシュカード',
+      desc: 'カードをめくって瞬時に記憶チェック。ワンタップで暗記済み登録も完了。',
+      icon: Layers,
+      badge: '記憶定着',
+    },
+    {
+      id: 'match' as QuizMode,
+      title: 'スピード・ペアマッチ',
+      desc: '英単語と日本語のタイルを素早くペアリングする爽快パズルゲーム。',
+      icon: Grid2X2,
+      badge: 'パズル',
+    },
+    {
+      id: 'scramble' as QuizMode,
+      title: '単語スクランブル',
+      desc: 'バラバラになったアルファベットを並べ替えて英単語を組み立てます。',
+      icon: Shuffle,
+      badge: 'スペル力',
+    },
+    {
+      id: 'listening' as QuizMode,
+      title: 'リスニング・チャレンジ',
+      desc: '英語の発音と例文音声を聴き取って正しい意味を当てる耳トレモード。',
+      icon: Headphones,
+      badge: 'リスニング',
+    },
+    {
+      id: 'en_to_jp' as QuizMode,
+      title: '英単語 → 意味（4択）',
+      desc: '英単語を見て正しい日本語の意味を素早く選ぶ定番モード。',
+      icon: Target,
+      badge: '定番',
+    },
+    {
+      id: 'jp_to_en' as QuizMode,
+      title: '意味 → 英単語（4択）',
+      desc: '日本語の意味から対応する英単語を逆引きで当てます。',
+      icon: BookOpen,
+      badge: '逆引き',
+    },
+    {
+      id: 'example_fill' as QuizMode,
+      title: '例文穴埋め（4択）',
+      desc: '実際の例文の空欄に入る英単語を文脈と和訳から推測します。',
+      icon: Sparkles,
+      badge: '文脈力',
+    },
+    {
+      id: 'spelling' as QuizMode,
+      title: 'スペル入力チャレンジ',
+      desc: '意味と例文ヒントを見て正確な英単語をタイプする本格派。',
+      icon: Keyboard,
+      badge: '高得点 1.5x',
+    },
+    {
+      id: 'survival' as QuizMode,
+      title: '3ライフ・サバイバル',
+      desc: 'ライフ3つで何問連続正解できるか挑むエンドレスモード。',
+      icon: Flame,
+      badge: '白熱',
+    },
+  ];
 
   return (
-    <div className="min-h-screen luxury-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col transition-colors duration-200">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 dark:border-slate-800/90 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col transition-colors duration-200">
+      {/* Top Header */}
+      <header className="sticky top-0 z-30 border-b border-amber-200/80 dark:border-amber-900/50 bg-[#FFFBF2]/92 dark:bg-[#160F08]/92 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               onClick={stage === 'playing' ? () => setStage('setup') : onBackToHome}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+              className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 dark:hover:bg-amber-900/40 text-[#473114] dark:text-amber-100 transition cursor-pointer"
               title="戻る"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center shadow-sm">
-                <Brain className="w-4 h-4" />
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-sm">
+                <Gamepad2 className="w-4 h-4" />
               </div>
-              <h1 className="font-editorial text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-                LEAP クイズアリーナ
+              <h1 className="font-editorial text-lg font-bold tracking-tight text-[#231709] dark:text-white whitespace-nowrap">
+                LEAP English Game Arena
               </h1>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-xs font-mono font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-3 py-1.5 rounded-xl">
-              <Trophy className="w-3.5 h-3.5" />
-              <span>ハイスコア: {bestScore.toLocaleString()} pt</span>
+            <div className="hidden sm:flex items-center gap-1.5 text-xs font-mono font-bold text-orange-700 dark:text-amber-300">
+              <Award className="w-4 h-4 text-orange-500" />
+              <span>ベストスコア: {bestScore.toLocaleString()} pt</span>
             </div>
             <button
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-amber-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] text-orange-600 dark:text-amber-300 transition cursor-pointer"
               title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -361,89 +749,54 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       {/* STAGE 1: SETUP */}
       {stage === 'setup' && (
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
-          <div className="text-center space-y-2 max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
-              INTERACTIVE VOCABULARY CHALLENGE
+        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-7 space-y-7">
+          <div className="text-center space-y-2 max-w-2xl mx-auto animate-card-enter">
+            <p className="text-xs font-mono font-bold uppercase tracking-[0.22em] text-orange-600 dark:text-amber-400">
+              9 ENGAGING ENGLISH GAMES & DRILLS
             </p>
-            <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">
-              楽しみながら完全定着する5つのクイズ
+            <h2 className="font-editorial text-3xl sm:text-4xl font-bold text-[#231709] dark:text-white">
+              遊びながら完全定着する英語ゲームアリーナ
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">
-              スプレッドシートの例文データや意味番号を活かした多彩な出題形式で、記憶の定着度を試しましょう。
+            <p className="text-sm text-[#6E563B] dark:text-amber-200/75">
+              3Dフラッシュカード、ペアマッチ、単語スクランブル、リスニングなど多彩なゲームで楽しくマスターしましょう。
             </p>
           </div>
 
-          {/* 5 Quiz Modes Grid */}
+          {/* 3x3 Modes Grid */}
           <section className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              1. クイズモードを選択
+            <h3 className="text-xs font-bold uppercase tracking-wider text-orange-700 dark:text-amber-300">
+              1. ゲーム・クイズモードを選択
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {[
-                {
-                  id: 'en_to_jp' as QuizMode,
-                  title: '英単語 → 意味（4択）',
-                  desc: '英単語を見て正しい日本語の意味を素早く選ぶ定番モード',
-                  icon: Target,
-                  badge: '定番',
-                },
-                {
-                  id: 'jp_to_en' as QuizMode,
-                  title: '意味 → 英単語（4択）',
-                  desc: '日本語の意味から対応する英単語を逆引きで当てます',
-                  icon: BookOpen,
-                  badge: '逆引き',
-                },
-                {
-                  id: 'example_fill' as QuizMode,
-                  title: '例文穴埋め（4択）',
-                  desc: '実際の例文の空欄に入る英単語を文脈と和訳から推測します',
-                  icon: Sparkles,
-                  badge: '例文活用',
-                },
-                {
-                  id: 'spelling' as QuizMode,
-                  title: 'スペル入力チャレンジ',
-                  desc: '意味と例文ヒントを見て正確な英単語をタイプする本格派',
-                  icon: Keyboard,
-                  badge: '高得点 1.5x',
-                },
-                {
-                  id: 'survival' as QuizMode,
-                  title: '3ライフ・サバイバル',
-                  desc: 'ライフ3つで連続正解記録に挑戦するエンドレスモード',
-                  icon: Flame,
-                  badge: '白熱',
-                },
-              ].map(m => {
+              {gameModes.map((m, idx) => {
                 const Icon = m.icon;
                 const active = mode === m.id;
                 return (
                   <button
                     key={m.id}
                     onClick={() => setMode(m.id)}
-                    className={`p-5 rounded-2xl text-left transition-all border cursor-pointer flex flex-col justify-between gap-3 ${
+                    style={{ animationDelay: `${idx * 25}ms` }}
+                    className={`animate-card-enter p-5 rounded-3xl text-left transition-all border cursor-pointer flex flex-col justify-between gap-3 ${
                       active
-                        ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-300 shadow-xl ring-2 ring-amber-400/50'
-                        : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 shadow-sm'
+                        ? 'bg-gradient-to-br from-amber-500 to-orange-500 text-white border-orange-500 shadow-xl shadow-orange-500/20 -translate-y-0.5'
+                        : 'bg-white/95 dark:bg-[#1C130A]/95 border-amber-200/90 dark:border-amber-800/50 hover:border-orange-400 shadow-sm'
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <div
                         className={`p-2.5 rounded-xl ${
                           active
-                            ? 'bg-amber-400 text-slate-950 dark:bg-slate-950 dark:text-amber-300'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-amber-100/80 dark:bg-[#2B1C0D] text-orange-600 dark:text-amber-300'
                         }`}
                       >
                         <Icon className="w-5 h-5" />
                       </div>
                       <span
-                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                        className={`text-[11px] font-bold ${
                           active
-                            ? 'bg-white/15 text-amber-300 dark:bg-slate-950/20 dark:text-slate-950'
-                            : 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70'
+                            ? 'text-amber-100'
+                            : 'text-orange-700 dark:text-amber-300'
                         }`}
                       >
                         {m.badge}
@@ -453,7 +806,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <div className="font-bold text-base">{m.title}</div>
                       <p
                         className={`text-xs mt-1 leading-relaxed ${
-                          active ? 'text-slate-300 dark:text-slate-800' : 'text-slate-500 dark:text-slate-400'
+                          active ? 'text-amber-50' : 'text-[#6E563B] dark:text-amber-200/75'
                         }`}
                       >
                         {m.desc}
@@ -467,20 +820,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           {/* Range & Question Count */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <section className="lg:col-span-2 bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            <section className="lg:col-span-2 bg-white/95 dark:bg-[#1C130A]/95 border border-amber-200/90 dark:border-amber-800/50 rounded-3xl p-6 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="text-sm font-bold text-[#231709] dark:text-white">
                   2. 出題範囲を選択
                 </h3>
-                <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-300">
-                  対象: {activePool.length}語
+                <span className="text-xs font-mono font-bold text-orange-700 dark:text-amber-300">
+                  対象: {activePool.length}語 (未暗記 {unmemorizedCountInPool}語)
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
                   { id: 'current', label: `現在の範囲 (${effectiveStart}-${effectiveEnd})` },
-                  ...LEAP_PARTS.map(p => ({ id: p.id, label: p.shortName + ` (${p.start}-${p.end})` })),
+                  ...LEAP_PARTS.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
                   { id: 'all', label: `全単語 (${words.length})` },
                   { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
                 ].map(opt => {
@@ -491,8 +844,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       onClick={() => setRangePreset(opt.id as typeof rangePreset)}
                       className={`px-3 py-2.5 rounded-xl text-xs font-bold transition border cursor-pointer ${
                         active
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-300 shadow-sm'
-                          : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                          ? 'bg-[#2B1C0B] dark:bg-amber-400 text-amber-100 dark:text-[#1D1206] border-[#2B1C0B] dark:border-amber-300 shadow-sm'
+                          : 'bg-amber-50/70 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200 hover:border-orange-400'
                       }`}
                     >
                       {opt.label}
@@ -500,15 +853,47 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   );
                 })}
               </div>
+
+              {/* Unmemorized-only filter inside Game Arena */}
+              <button
+                type="button"
+                onClick={() => setOnlyUnmemorized(prev => !prev)}
+                className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer ${
+                  onlyUnmemorized
+                    ? 'bg-amber-50 dark:bg-amber-950/60 border-orange-500 text-[#231709] dark:text-white'
+                    : 'bg-amber-50/40 dark:bg-[#24180C] border-amber-200/80 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <Filter className="w-4 h-4 text-orange-600 dark:text-amber-400" />
+                  <div>
+                    <div className="text-xs font-bold">未暗記の単語だけ出題する</div>
+                    <div className="text-[11px] text-[#6E563B] dark:text-amber-200/70">
+                      この範囲の未暗記: {unmemorizedCountInPool}語
+                    </div>
+                  </div>
+                </div>
+                <div
+                  className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
+                    onlyUnmemorized ? 'bg-orange-500' : 'bg-amber-200 dark:bg-amber-900/70'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      onlyUnmemorized ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </div>
+              </button>
             </section>
 
-            <section className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
+            <section className="bg-white/95 dark:bg-[#1C130A]/95 border border-amber-200/90 dark:border-amber-800/50 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  3. 問題数
+                <h3 className="text-sm font-bold text-[#231709] dark:text-white">
+                  3. 問題数 / カード枚数
                 </h3>
                 {mode === 'survival' ? (
-                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 font-medium">
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-xs text-orange-800 dark:text-amber-200 font-medium">
                     サバイバルモードは最大60問・ライフ3つが尽きるまで続きます！
                   </div>
                 ) : (
@@ -519,11 +904,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         onClick={() => setQuestionCount(cnt)}
                         className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
                           questionCount === cnt
-                            ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-300'
-                            : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                            ? 'bg-[#2B1C0B] dark:bg-amber-400 text-amber-100 dark:text-[#1D1206] border-[#2B1C0B] dark:border-amber-300'
+                            : 'bg-amber-50/70 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200'
                         }`}
                       >
-                        {cnt}問
+                        {cnt}
                       </button>
                     ))}
                   </div>
@@ -533,23 +918,224 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <button
                 onClick={() => startQuiz()}
                 disabled={activePool.length === 0}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 disabled:opacity-40 text-white font-bold text-base shadow-lg flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer"
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 disabled:opacity-40 text-white font-extrabold text-base shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer"
               >
                 <Zap className="w-5 h-5" />
-                <span>クイズをスタート！</span>
+                <span>ゲームをスタート</span>
               </button>
             </section>
           </div>
         </main>
       )}
 
-      {/* STAGE 2: PLAYING */}
-      {stage === 'playing' && currentQuestion && (
-        <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-between gap-6">
+      {/* STAGE 2A: 3D FLASHCARD MODE */}
+      {stage === 'playing' && mode === 'flashcard' && currentQuestion && (
+        <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col justify-between gap-5">
+          {/* HUD */}
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1C130A] border border-amber-200 dark:border-amber-800/60 rounded-2xl px-4 py-3 shadow-sm">
+            <span className="font-mono text-sm font-bold text-[#231709] dark:text-white">
+              Card {currentIdx + 1} / {questions.length}
+            </span>
+            <div className="flex items-center gap-3">
+              {combo > 1 && (
+                <span className="flex items-center gap-1 text-xs font-extrabold text-orange-600 dark:text-amber-300 animate-pop-spring">
+                  <Flame className="w-4 h-4" />
+                  <span>{combo} STREAK</span>
+                </span>
+              )}
+              <span className="font-mono text-sm font-extrabold text-orange-700 dark:text-amber-300">
+                {score.toLocaleString()} pt
+              </span>
+            </div>
+          </div>
+
+          {/* 3D Flip Card */}
+          <div
+            className="perspective-1200 w-full cursor-pointer"
+            onClick={() => setIsCardFlipped(f => !f)}
+          >
+            <div
+              className={`relative w-full min-h-[360px] preserve-3d transition-transform duration-500 ease-out ${
+                isCardFlipped ? 'rotate-y-180' : ''
+              }`}
+            >
+              {/* Card Front */}
+              <div className="absolute inset-0 backface-hidden bg-white dark:bg-[#1C130A] border-2 border-amber-300/90 dark:border-amber-700/70 rounded-3xl p-7 shadow-xl flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-orange-600 dark:text-amber-400">
+                    No. {currentQuestion.target.id}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      speakWord(currentQuestion.target.word);
+                    }}
+                    className="p-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-[#261A0E] text-orange-600 dark:text-amber-300 cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="text-center space-y-3 my-auto">
+                  <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-orange-500 dark:text-amber-400">
+                    ENGLISH WORD
+                  </div>
+                  <h2 className="font-editorial text-4xl sm:text-5xl font-bold text-[#231709] dark:text-white tracking-tight">
+                    <RichBoldText text={currentQuestion.target.word} />
+                  </h2>
+                </div>
+
+                <div className="text-center text-xs font-semibold text-[#7A6144] dark:text-amber-300/70">
+                  タップまたは Space キーで意味・例文を確認
+                </div>
+              </div>
+
+              {/* Card Back */}
+              <div className="absolute inset-0 backface-hidden rotate-y-180 bg-white dark:bg-[#1C130A] border-2 border-orange-400 dark:border-amber-500 rounded-3xl p-6 shadow-xl flex flex-col justify-between overflow-y-auto">
+                <div className="flex items-center justify-between pb-2 border-b border-amber-100 dark:border-amber-900/40">
+                  <span className="font-editorial text-xl font-bold text-[#231709] dark:text-white">
+                    {stripWordMarkup(currentQuestion.target.word)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      speakWord(currentQuestion.target.word);
+                    }}
+                    className="p-1.5 rounded-xl bg-amber-50 dark:bg-[#261A0E] text-orange-600 dark:text-amber-300 cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="my-auto py-2">
+                  <WordEntriesCard item={currentQuestion.target} showExamples={true} compact={true} />
+                </div>
+
+                <div className="text-center text-[11px] text-[#7A6144] dark:text-amber-300/70">
+                  タップで表面に戻る
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Verdict Buttons */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => handleFlashcardVerdict(false)}
+              className="py-4 rounded-2xl bg-white dark:bg-[#23170B] border-2 border-amber-300 dark:border-amber-700 hover:border-orange-500 text-orange-800 dark:text-amber-200 font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm transition cursor-pointer"
+            >
+              <Circle className="w-4 h-4" />
+              <span>まだ・未暗記 (1 / ←)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleFlashcardVerdict(true)}
+              className="py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+            >
+              <CheckCircle2 className="w-5 h-5" />
+              <span>暗記済み！(2 / →)</span>
+            </button>
+          </div>
+        </main>
+      )}
+
+      {/* STAGE 2B: SPEED PAIR MATCH MODE */}
+      {stage === 'playing' && mode === 'match' && currentMatchRound && (
+        <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1C130A] border border-amber-200 dark:border-amber-800/60 rounded-2xl px-4 py-3 shadow-sm">
+            <span className="font-mono text-sm font-bold text-[#231709] dark:text-white">
+              Round {matchRoundIdx + 1} / {matchRounds.length} ({matchedIds.size}/{currentMatchRound.items.length} ペア)
+            </span>
+            <div className="flex items-center gap-3">
+              {combo > 1 && (
+                <span className="flex items-center gap-1 text-xs font-extrabold text-orange-600 dark:text-amber-300 animate-pop-spring">
+                  <Flame className="w-4 h-4" />
+                  <span>{combo} COMBO</span>
+                </span>
+              )}
+              <span className="font-mono text-base font-extrabold text-orange-700 dark:text-amber-300">
+                {score.toLocaleString()} pt
+              </span>
+            </div>
+          </div>
+
+          <div className="text-center text-xs font-semibold text-[#6E563B] dark:text-amber-200/80">
+            左の英単語と、右の意味をタップしてペアを揃えてください
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Left: English Words */}
+            <div className="space-y-2.5">
+              {currentMatchRound.leftWords.map(w => {
+                const isDone = matchedIds.has(w.id);
+                const isSelected = selectedLeftId === w.id;
+                const isWrong = wrongFlashPair?.left === w.id;
+                return (
+                  <button
+                    key={`l-${w.id}`}
+                    disabled={isDone}
+                    onClick={() => handleSelectLeftTile(w.id)}
+                    className={`w-full p-4 rounded-2xl border-2 text-left transition flex items-center justify-between cursor-pointer ${
+                      isDone
+                        ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                        : isWrong
+                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                        : isSelected
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-orange-500 text-white shadow-md scale-[1.01]'
+                        : 'bg-white dark:bg-[#1C130A] border-amber-200 dark:border-amber-800/60 hover:border-orange-400 text-[#231709] dark:text-white'
+                    }`}
+                  >
+                    <span className="font-editorial text-lg font-bold">
+                      {stripWordMarkup(w.word)}
+                    </span>
+                    <span className="font-mono text-[11px] opacity-70">No.{w.id}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Japanese Meanings */}
+            <div className="space-y-2.5">
+              {currentMatchRound.rightMeanings.map(w => {
+                const isDone = matchedIds.has(w.id);
+                const isSelected = selectedRightId === w.id;
+                const isWrong = wrongFlashPair?.right === w.id;
+                return (
+                  <button
+                    key={`r-${w.id}`}
+                    disabled={isDone}
+                    onClick={() => handleSelectRightTile(w.id)}
+                    className={`w-full p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
+                      isDone
+                        ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                        : isWrong
+                        ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                        : isSelected
+                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-orange-500 text-white shadow-md scale-[1.01]'
+                        : 'bg-amber-50/60 dark:bg-[#24180C] border-amber-200 dark:border-amber-800/60 hover:border-orange-400 text-[#231709] dark:text-amber-100'
+                    }`}
+                  >
+                    <span className="text-sm font-semibold leading-snug line-clamp-2">
+                      {pickPrimaryMeaningDisplay(w)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </main>
+      )}
+
+      {/* STAGE 2C: STANDARD + SCRAMBLE + LISTENING + SPELLING MODES */}
+      {stage === 'playing' && mode !== 'flashcard' && mode !== 'match' && currentQuestion && (
+        <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col justify-between gap-5">
           {/* HUD Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/95 dark:bg-[#1C130A] border border-amber-200 dark:border-amber-800/60 rounded-2xl px-4 py-3 shadow-sm">
             <div className="flex items-center gap-4">
-              <span className="font-mono text-sm font-bold text-slate-800 dark:text-slate-100">
+              <span className="font-mono text-sm font-bold text-[#231709] dark:text-white">
                 Q {currentIdx + 1} / {questions.length}
               </span>
               {mode === 'survival' && (
@@ -558,7 +1144,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <Heart
                       key={i}
                       className={`w-4 h-4 transition ${
-                        i < lives ? 'text-rose-500 fill-rose-500' : 'text-slate-300 dark:text-slate-700'
+                        i < lives ? 'text-rose-500 fill-rose-500' : 'text-amber-200 dark:text-amber-900'
                       }`}
                     />
                   ))}
@@ -568,47 +1154,78 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
             <div className="flex items-center gap-4">
               {combo > 1 && (
-                <span className="flex items-center gap-1 text-xs font-extrabold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-2.5 py-1 rounded-full animate-bounce">
-                  <Flame className="w-3.5 h-3.5" />
+                <span className="flex items-center gap-1 text-xs font-extrabold text-orange-600 dark:text-amber-300 animate-pop-spring">
+                  <Flame className="w-4 h-4" />
                   <span>{combo} COMBO</span>
                 </span>
               )}
-              <span className="font-mono text-base font-extrabold text-slate-900 dark:text-white">
-                {score.toLocaleString()} <span className="text-xs font-normal text-slate-500">pt</span>
+              <span className="font-mono text-base font-extrabold text-orange-700 dark:text-amber-300">
+                {score.toLocaleString()} <span className="text-xs font-normal opacity-75">pt</span>
               </span>
             </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div className="w-full h-2 bg-amber-100 dark:bg-amber-950/70 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-amber-500 to-amber-600 transition-all duration-300"
-              style={{ width: `${((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100}%` }}
+              className="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-300"
+              style={{
+                width: `${((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100}%`,
+              }}
             />
           </div>
 
           {/* Prompt Card */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-lg space-y-6">
+          <div className="bg-white/95 dark:bg-[#1C130A] border border-amber-200/90 dark:border-amber-800/60 rounded-3xl p-6 sm:p-8 shadow-lg space-y-6 animate-card-enter">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono font-bold text-orange-600 dark:text-amber-400">
                 No. {currentQuestion.target.id}
               </span>
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
+                  onClick={() => handleToggleMastered(currentQuestion.target.id)}
+                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                    mastered.has(currentQuestion.target.id)
+                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                      : 'border-amber-200 dark:border-amber-800 text-orange-700 dark:text-amber-300'
+                  }`}
+                  title="暗記済み切替"
+                >
+                  {mastered.has(currentQuestion.target.id) ? (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>暗記済み</span>
+                    </>
+                  ) : (
+                    <>
+                      <Circle className="w-3.5 h-3.5" />
+                      <span>未暗記</span>
+                    </>
+                  )}
+                </button>
+
+                <button
                   onClick={() => handleToggleBookmark(currentQuestion.target.id)}
                   className={`p-2 rounded-xl border transition cursor-pointer ${
                     bookmarks.has(currentQuestion.target.id)
-                      ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-600 dark:text-amber-300'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-400 hover:text-amber-500'
+                      ? 'bg-amber-100 dark:bg-amber-900/50 border-amber-400 text-orange-600 dark:text-amber-300'
+                      : 'border-amber-200 dark:border-amber-800 text-amber-400'
                   }`}
                   title="要復習ブックマーク"
                 >
-                  <Star className={`w-4 h-4 ${bookmarks.has(currentQuestion.target.id) ? 'fill-current' : ''}`} />
+                  <Star
+                    className={`w-4 h-4 ${bookmarks.has(currentQuestion.target.id) ? 'fill-current' : ''}`}
+                  />
                 </button>
-                {(mode === 'en_to_jp' || mode === 'survival' || hasAnsweredCurrent) && (
+
+                {(mode === 'en_to_jp' ||
+                  mode === 'survival' ||
+                  mode === 'listening' ||
+                  hasAnsweredCurrent) && (
                   <button
                     onClick={() => speakWord(currentQuestion.target.word)}
-                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                    className="p-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-[#261A0E] text-orange-600 dark:text-amber-300 hover:bg-amber-100 transition cursor-pointer"
                     title="英語発音を再生"
                   >
                     <Volume2 className="w-4 h-4" />
@@ -617,14 +1234,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </div>
             </div>
 
-            {/* Question Stem by Mode */}
+            {/* Question Stem */}
             <div className="text-center space-y-3 py-2">
               {(mode === 'en_to_jp' || mode === 'survival') && (
                 <>
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-semibold text-[#6E563B] dark:text-amber-300/75">
                     この英単語の意味を選んでください
                   </div>
-                  <h2 className="font-editorial text-4xl sm:text-5xl font-bold text-slate-900 dark:text-white tracking-tight">
+                  <h2 className="font-editorial text-4xl sm:text-5xl font-bold text-[#231709] dark:text-white tracking-tight">
                     <RichBoldText
                       text={currentQuestion.target.word}
                       boldClassName="font-extrabold underline decoration-amber-400 decoration-2 underline-offset-4"
@@ -633,12 +1250,40 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </>
               )}
 
+              {mode === 'listening' && (
+                <div className="space-y-4">
+                  <div className="text-xs font-semibold text-[#6E563B] dark:text-amber-300/75">
+                    英語の音声を聴いて、当てはまる意味を選んでください
+                  </div>
+                  <div className="flex items-center justify-center gap-3 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => speakWord(currentQuestion.target.word)}
+                      className="px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-bold text-sm flex items-center gap-2.5 shadow-lg shadow-orange-500/20 cursor-pointer"
+                    >
+                      <Headphones className="w-5 h-5" />
+                      <span>単語を発音する</span>
+                    </button>
+                    {currentQuestion.exampleSentenceEn && (
+                      <button
+                        type="button"
+                        onClick={() => speakWord(currentQuestion.exampleSentenceEn || '')}
+                        className="px-4 py-4 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-[#261A0E] text-orange-800 dark:text-amber-200 font-bold text-xs flex items-center gap-2 cursor-pointer"
+                      >
+                        <Volume2 className="w-4 h-4" />
+                        <span>例文音声ヒント</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {mode === 'jp_to_en' && (
                 <>
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-semibold text-[#6E563B] dark:text-amber-300/75">
                     この意味を表す英単語を選んでください
                   </div>
-                  <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-relaxed">
+                  <div className="text-xl sm:text-2xl font-bold text-[#231709] dark:text-white leading-relaxed">
                     {currentQuestion.primaryMeaning}
                   </div>
                 </>
@@ -646,43 +1291,108 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {mode === 'example_fill' && (
                 <>
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-semibold text-[#6E563B] dark:text-amber-300/75">
                     空欄に入る最も適切な英単語を選んでください
                   </div>
-                  <div className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white leading-relaxed bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="text-lg sm:text-2xl font-bold text-[#231709] dark:text-white leading-relaxed bg-amber-50/80 dark:bg-[#24180C] p-4 rounded-2xl border border-amber-200 dark:border-amber-800/50">
                     {currentQuestion.blankedSentence || `______ : ${currentQuestion.primaryMeaning}`}
                   </div>
                   {currentQuestion.jpHint && (
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                    <p className="text-sm text-[#6E563B] dark:text-amber-200/75">
                       ヒント訳: {currentQuestion.jpHint}
                     </p>
                   )}
                 </>
               )}
 
-              {mode === 'spelling' && (
+              {(mode === 'spelling' || mode === 'scramble') && (
                 <>
-                  <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    意味とヒントから正しい英単語を入力してください
+                  <div className="text-xs font-semibold text-[#6E563B] dark:text-amber-300/75">
+                    {mode === 'scramble'
+                      ? '文字タイルをタップして正しい英単語を組み立ててください'
+                      : '意味とヒントから正しい英単語を入力してください'}
                   </div>
-                  <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                  <div className="text-xl sm:text-2xl font-bold text-[#231709] dark:text-white">
                     {currentQuestion.primaryMeaning}
                   </div>
                   {currentQuestion.blankedSentence && (
-                    <div className="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="text-sm text-[#473114] dark:text-amber-100/90 bg-amber-50/70 dark:bg-[#24180C] p-3 rounded-xl border border-amber-200 dark:border-amber-800/50">
                       {currentQuestion.blankedSentence}
                     </div>
                   )}
-                  <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                    頭文字ヒント: <strong className="text-amber-600 dark:text-amber-300">{stripWordMarkup(currentQuestion.target.word).slice(0, 2)}...</strong> ({stripWordMarkup(currentQuestion.target.word).length}文字)
-                  </div>
                 </>
               )}
             </div>
 
-            {/* Answer Controls */}
-            {mode === 'spelling' ? (
+            {/* Scramble Builder UI */}
+            {mode === 'scramble' && (
+              <div className="space-y-4">
+                {/* Answer Slots */}
+                <div className="min-h-14 p-3 rounded-2xl bg-amber-50/80 dark:bg-[#24180C] border-2 border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-center gap-2">
+                  {scrambleChosen.length === 0 ? (
+                    <span className="text-xs text-[#8A6D4A] dark:text-amber-300/60">
+                      下の文字タイルをタップして並べてください
+                    </span>
+                  ) : (
+                    scrambleChosen.map(tile => (
+                      <button
+                        key={tile.uid}
+                        type="button"
+                        disabled={scrambleSubmitted}
+                        onClick={() => handleUnpickScrambleTile(tile)}
+                        className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white font-mono text-lg font-extrabold shadow-sm flex items-center justify-center cursor-pointer animate-pop-spring"
+                      >
+                        {tile.char}
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                {/* Letter Bank */}
+                {!scrambleSubmitted && (
+                  <>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {scrambleBank.map(tile => (
+                        <button
+                          key={tile.uid}
+                          type="button"
+                          onClick={() => handlePickScrambleTile(tile)}
+                          className="w-10 h-10 rounded-xl bg-white dark:bg-[#261A0E] border-2 border-amber-300 dark:border-amber-700 hover:border-orange-500 text-[#231709] dark:text-amber-100 font-mono text-lg font-bold shadow-xs transition cursor-pointer"
+                        >
+                          {tile.char}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center justify-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setupScrambleForWord(currentQuestion.target.word)}
+                        className="px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-700 text-xs font-bold text-[#5C4321] dark:text-amber-200 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Delete className="w-4 h-4" />
+                        <span>リセット</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={scrambleBank.length > 0}
+                        onClick={handleCheckScramble}
+                        className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
+                      >
+                        解答チェック
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Spelling Form */}
+            {mode === 'spelling' && (
               <form onSubmit={handleSpellingSubmit} className="space-y-3">
+                <div className="text-center text-xs font-mono text-[#6E563B] dark:text-amber-300/75">
+                  頭文字ヒント: <strong className="text-orange-700 dark:text-amber-300">{stripWordMarkup(currentQuestion.target.word).slice(0, 2)}...</strong> ({stripWordMarkup(currentQuestion.target.word).length}文字)
+                </div>
                 <div className="flex gap-2">
                   <input
                     ref={spellingInputRef}
@@ -693,41 +1403,48 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     placeholder="英単語をタイプ..."
                     autoComplete="off"
                     spellCheck={false}
-                    className="flex-1 px-4 py-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 focus:border-amber-500 text-lg font-bold text-slate-900 dark:text-white outline-none transition"
+                    className="flex-1 px-4 py-3.5 rounded-2xl bg-amber-50/70 dark:bg-[#24180C] border-2 border-amber-300 dark:border-amber-700 focus:border-orange-500 text-lg font-bold text-[#231709] dark:text-white outline-none transition"
                   />
                   {!spellingSubmitted && (
                     <button
                       type="submit"
-                      className="px-6 py-3.5 rounded-2xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-bold text-sm hover:opacity-90 transition cursor-pointer"
+                      className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm hover:opacity-95 transition cursor-pointer"
                     >
                       解答
                     </button>
                   )}
                 </div>
               </form>
-            ) : (
+            )}
+
+            {/* Multiple Choice 4 Options */}
+            {(mode === 'en_to_jp' ||
+              mode === 'jp_to_en' ||
+              mode === 'example_fill' ||
+              mode === 'listening' ||
+              mode === 'survival') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, idx) => {
                   const isTarget = opt.id === currentQuestion.target.id;
                   const isChosen = opt.id === selectedOptionId;
                   const label =
-                    mode === 'en_to_jp' || mode === 'survival'
+                    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
                       ? pickPrimaryMeaningDisplay(opt)
                       : stripWordMarkup(opt.word);
 
                   let btnStyle =
-                    'bg-slate-50 dark:bg-slate-950/70 border-slate-200 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-500 text-slate-900 dark:text-slate-100';
+                    'bg-amber-50/60 dark:bg-[#24180C] border-amber-200 dark:border-amber-800/60 hover:border-orange-400 text-[#231709] dark:text-amber-100';
 
                   if (hasAnsweredCurrent) {
                     if (isTarget) {
                       btnStyle =
-                        'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/40';
+                        'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/35';
                     } else if (isChosen) {
                       btnStyle =
-                        'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200';
+                        'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200 animate-shake-gentle';
                     } else {
                       btnStyle =
-                        'bg-slate-50/50 dark:bg-slate-950/30 border-slate-200/60 dark:border-slate-800/60 text-slate-400 opacity-60';
+                        'bg-amber-50/30 dark:bg-[#1A120A]/40 border-amber-200/40 dark:border-amber-900/30 opacity-55';
                     }
                   }
 
@@ -738,7 +1455,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       onClick={() => handleAnswerMultipleChoice(opt)}
                       className={`p-4 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${btnStyle}`}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-slate-700 dark:text-slate-200">
+                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2E2012] border border-amber-200 dark:border-amber-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-orange-700 dark:text-amber-300">
                         {idx + 1}
                       </span>
                       <span className="text-sm sm:text-base font-semibold leading-snug">{label}</span>
@@ -748,14 +1465,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </div>
             )}
 
-            {/* Detailed Explanation after answering */}
+            {/* Explanation after answering */}
             {hasAnsweredCurrent && (
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4 animate-in fade-in duration-200">
+              <div className="pt-4 border-t border-amber-200/80 dark:border-amber-900/50 space-y-4 animate-card-enter">
                 <div
                   className={`flex items-center justify-between p-3.5 rounded-2xl border ${
                     isCorrectAnswer
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                   }`}
                 >
                   <div className="flex items-center gap-2 font-bold text-sm">
@@ -775,7 +1492,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </div>
                   <button
                     onClick={handleNextQuestion}
-                    className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 text-xs font-bold flex items-center gap-1 hover:opacity-90 transition cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-bold flex items-center gap-1 hover:opacity-95 transition cursor-pointer"
                   >
                     <span>
                       {(mode === 'survival' && lives <= 0) || currentIdx + 1 >= questions.length
@@ -796,39 +1513,44 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {/* STAGE 3: RESULT */}
       {stage === 'result' && (
         <main className="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 text-center shadow-xl space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center mx-auto shadow-lg">
-              <Trophy className="w-8 h-8" />
+          <div className="bg-white/95 dark:bg-[#1C130A] border border-amber-200 dark:border-amber-800 rounded-3xl p-8 text-center shadow-xl space-y-6 animate-pop-spring">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center mx-auto shadow-lg">
+              <Award className="w-8 h-8" />
             </div>
 
             <div className="space-y-1">
-              <div className="text-xs font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">
-                QUIZ COMPLETE
+              <div className="text-xs font-mono font-bold uppercase tracking-widest text-orange-600 dark:text-amber-400">
+                CHALLENGE COMPLETE
               </div>
-              <h2 className="font-editorial text-3xl font-bold text-slate-900 dark:text-white">
-                {score.toLocaleString()} <span className="text-lg font-normal text-slate-500">pt</span>
+              <h2 className="font-editorial text-3xl font-bold text-[#231709] dark:text-white">
+                {score.toLocaleString()} <span className="text-lg font-normal text-[#7A6144]">pt</span>
               </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                ハイスコア: <strong className="text-slate-900 dark:text-white">{bestScore.toLocaleString()} pt</strong>（リアルタイムランキングに反映されました）
+              <p className="text-sm text-[#6E563B] dark:text-amber-200/75">
+                ベストスコア: <strong className="text-[#231709] dark:text-white">{bestScore.toLocaleString()} pt</strong> · 学習記録とXPが更新されました
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="text-[11px] text-slate-500">正解数</div>
+              <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-[#24180C] border border-amber-200 dark:border-amber-800/50">
+                <div className="text-[11px] text-[#6E563B] dark:text-amber-300/75">クリア / 正解</div>
                 <div className="text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
-                  {correctCount}/{questions.length}
+                  {correctCount}/{mode === 'match' ? matchTotalPairs : questions.length}
                 </div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="text-[11px] text-slate-500">正答率</div>
-                <div className="text-xl font-mono font-extrabold text-slate-900 dark:text-white">
-                  {questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0}%
+              <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-[#24180C] border border-amber-200 dark:border-amber-800/50">
+                <div className="text-[11px] text-[#6E563B] dark:text-amber-300/75">達成率</div>
+                <div className="text-xl font-mono font-extrabold text-[#231709] dark:text-white">
+                  {(mode === 'match' ? matchTotalPairs : questions.length) > 0
+                    ? Math.round(
+                        (correctCount / (mode === 'match' ? matchTotalPairs : questions.length)) * 100
+                      )
+                    : 0}
+                  %
                 </div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                <div className="text-[11px] text-slate-500">最大コンボ</div>
-                <div className="text-xl font-mono font-extrabold text-amber-600 dark:text-amber-400">
+              <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-[#24180C] border border-amber-200 dark:border-amber-800/50">
+                <div className="text-[11px] text-[#6E563B] dark:text-amber-300/75">最大コンボ</div>
+                <div className="text-xl font-mono font-extrabold text-orange-600 dark:text-amber-400">
                   {maxCombo}
                 </div>
               </div>
@@ -846,45 +1568,67 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               )}
               <button
                 onClick={() => startQuiz()}
-                className="px-5 py-3 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 font-bold text-xs flex items-center gap-2 shadow-md transition cursor-pointer"
+                className="px-5 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs flex items-center gap-2 shadow-md transition cursor-pointer"
               >
                 <Zap className="w-4 h-4" />
-                <span>もう一度挑戦</span>
+                <span>もう一度プレイ</span>
               </button>
               <button
                 onClick={() => setStage('setup')}
-                className="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
+                className="px-5 py-3 rounded-xl border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/40 text-[#473114] dark:text-amber-200 font-bold text-xs transition cursor-pointer"
               >
-                モード選択へ
+                ゲーム選択へ
               </button>
             </div>
           </div>
 
           {missedWords.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                今回間違えた単語の復習 ({missedWords.length}語)
+              <h3 className="text-sm font-bold text-[#231709] dark:text-white">
+                復習チェックリスト ({missedWords.length}語)
               </h3>
               <div className="space-y-3">
                 {missedWords.map((mw, i) => (
                   <div
                     key={`${mw.id}-${i}`}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2 shadow-sm"
+                    className="bg-white/95 dark:bg-[#1C130A] border border-amber-200 dark:border-amber-800/50 rounded-2xl p-4 space-y-2 shadow-sm"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-slate-500">No.{mw.id}</span>
-                        <span className="font-editorial text-xl font-bold text-slate-900 dark:text-white">
+                        <span className="text-xs font-mono font-bold text-orange-600 dark:text-amber-400">
+                          No.{mw.id}
+                        </span>
+                        <span className="font-editorial text-xl font-bold text-[#231709] dark:text-white">
                           <RichBoldText text={mw.word} />
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
+                          onClick={() => handleToggleMastered(mw.id)}
+                          className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                            mastered.has(mw.id)
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-amber-300 dark:border-amber-700 text-orange-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {mastered.has(mw.id) ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>暗記済み</span>
+                            </>
+                          ) : (
+                            <>
+                              <Circle className="w-3.5 h-3.5" />
+                              <span>未暗記</span>
+                            </>
+                          )}
+                        </button>
+                        <button
                           onClick={() => handleToggleBookmark(mw.id)}
                           className={`p-1.5 rounded-lg border transition cursor-pointer ${
                             bookmarks.has(mw.id)
-                              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-600 dark:text-amber-300'
-                              : 'border-slate-200 dark:border-slate-800 text-slate-400'
+                              ? 'bg-amber-100 dark:bg-amber-900/50 border-amber-400 text-orange-600 dark:text-amber-300'
+                              : 'border-amber-200 dark:border-amber-800 text-amber-400'
                           }`}
                           title="ブックマーク"
                         >
@@ -892,7 +1636,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         </button>
                         <button
                           onClick={() => speakWord(mw.word)}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                          className="p-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-orange-700 dark:text-amber-300 cursor-pointer"
                           title="音声"
                         >
                           <Volume2 className="w-4 h-4" />

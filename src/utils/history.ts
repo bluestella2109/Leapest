@@ -52,6 +52,50 @@ export function formatDurationShort(seconds: number): string {
   return `${secs}s`;
 }
 
+export interface LearnerRankInfo {
+  level: number;
+  title: string;
+  nextLevelXp: number;
+  currentLevelXp: number;
+  progressPct: number;
+}
+
+export function getLearnerRankInfo(xp = 0): LearnerRankInfo {
+  const tiers = [
+    { minXp: 0, title: 'Starter' },
+    { minXp: 150, title: 'Explorer' },
+    { minXp: 450, title: 'Challenger' },
+    { minXp: 1000, title: 'Scholar' },
+    { minXp: 2000, title: 'Orator' },
+    { minXp: 3500, title: 'Fluent' },
+    { minXp: 6000, title: 'Lexicon Master' },
+  ];
+
+  let levelIdx = 0;
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    if (xp >= tiers[i].minXp) {
+      levelIdx = i;
+      break;
+    }
+  }
+
+  const currentTier = tiers[levelIdx];
+  const nextTier = tiers[levelIdx + 1];
+  const nextLevelXp = nextTier ? nextTier.minXp : currentTier.minXp + 2000;
+  const span = Math.max(1, nextLevelXp - currentTier.minXp);
+  const progressPct = nextTier
+    ? Math.min(100, Math.round(((xp - currentTier.minXp) / span) * 100))
+    : 100;
+
+  return {
+    level: levelIdx + 1,
+    title: currentTier.title,
+    nextLevelXp,
+    currentLevelXp: currentTier.minXp,
+    progressPct,
+  };
+}
+
 /** ユーザープロファイルの取得 */
 export function getUserProfile(): UserLearningProfile {
   const todayKey = getTodayKey();
@@ -62,10 +106,16 @@ export function getUserProfile(): UserLearningProfile {
       if (p.lastStudyDate !== todayKey) {
         return {
           ...p,
+          xp: p.xp ?? 0,
+          dailyGoalWords: p.dailyGoalWords ?? 50,
           todayStudySeconds: 0,
         };
       }
-      return p;
+      return {
+        ...p,
+        xp: p.xp ?? 0,
+        dailyGoalWords: p.dailyGoalWords ?? 50,
+      };
     }
   } catch (e) {
     console.warn('Failed to load user profile:', e);
@@ -74,12 +124,13 @@ export function getUserProfile(): UserLearningProfile {
   const newId = 'user_' + Math.random().toString(36).substring(2, 9);
   const defaultProfile: UserLearningProfile = {
     userId: newId,
-    nickname: '',
     totalStudySeconds: 0,
     todayStudySeconds: 0,
     totalWordsLearned: 0,
     streakDays: 0,
     quizBestScore: 0,
+    xp: 0,
+    dailyGoalWords: 50,
     lastActiveTimestamp: Date.now(),
     lastStudyDate: todayKey,
   };
@@ -96,18 +147,22 @@ export function saveUserProfile(profile: UserLearningProfile): void {
   }
 }
 
-/** ニックネーム更新 */
-export function updateUserNickname(nickname: string): UserLearningProfile {
+/** 経験値 XP 加算（暗記チェックやフラッシュカード用） */
+export function awardLearningXp(amount: number): UserLearningProfile {
   const profile = getUserProfile();
-  const updated = {
+  const todayKey = getTodayKey();
+  const updated: UserLearningProfile = {
     ...profile,
-    nickname: nickname.trim().slice(0, 20),
+    xp: Math.max(0, (profile.xp || 0) + Math.round(amount)),
+    streakDays: Math.max(1, profile.streakDays),
+    lastActiveTimestamp: Date.now(),
+    lastStudyDate: todayKey,
   };
   saveUserProfile(updated);
   return updated;
 }
 
-/** クイズハイスコア・学習実績を更新 */
+/** クイズ・ゲーム実績を更新 */
 export function recordQuizResult(data: {
   score: number;
   wordsPracticed: number;
@@ -118,6 +173,7 @@ export function recordQuizResult(data: {
   const wasDifferentDay = profile.lastStudyDate !== todayKey;
   const prevToday = wasDifferentDay ? 0 : profile.todayStudySeconds;
   const dur = Math.max(1, Math.round(data.durationSeconds));
+  const earnedXp = Math.max(10, Math.round(data.score / 15) + data.wordsPracticed * 5);
 
   const updated: UserLearningProfile = {
     ...profile,
@@ -125,6 +181,7 @@ export function recordQuizResult(data: {
     todayStudySeconds: prevToday + dur,
     totalWordsLearned: profile.totalWordsLearned + Math.max(0, data.wordsPracticed),
     quizBestScore: Math.max(profile.quizBestScore || 0, Math.round(data.score)),
+    xp: (profile.xp || 0) + earnedXp,
     streakDays: Math.max(1, profile.streakDays),
     lastActiveTimestamp: Date.now(),
     lastStudyDate: todayKey,
@@ -186,12 +243,14 @@ export function recordLearningSession(data: {
   const wasDifferentDay = profile.lastStudyDate !== todayKey;
   const prevToday = wasDifferentDay ? 0 : profile.todayStudySeconds;
   const streak = calculateStreak(updatedSessions);
+  const earnedXp = Math.max(5, data.wordsCount * 4 + (data.completed ? 30 : 5));
 
   const updatedProfile: UserLearningProfile = {
     ...profile,
     totalStudySeconds: profile.totalStudySeconds + duration,
     todayStudySeconds: prevToday + duration,
     totalWordsLearned: profile.totalWordsLearned + data.wordsCount,
+    xp: (profile.xp || 0) + earnedXp,
     streakDays: streak,
     lastActiveTimestamp: now,
     lastStudyDate: todayKey,
@@ -301,6 +360,7 @@ export function clearAllStoredSessions(): void {
       totalWordsLearned: 0,
       streakDays: 0,
       quizBestScore: 0,
+      xp: 0,
     });
   } catch (e) {
     console.warn(e);

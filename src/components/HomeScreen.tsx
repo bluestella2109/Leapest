@@ -1,27 +1,33 @@
-import React, { useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Play,
   Settings,
+  Volume2,
+  VolumeX,
+  History,
+  BookOpen,
+  Shield,
   Clock,
   Eye,
-  Sparkles,
-  BookOpen,
-  Trophy,
-  History,
-  User,
   Flame,
-  Shield,
-  BookMarked,
-  RotateCw,
+  RefreshCw,
   Sun,
   Moon,
-  Brain,
+  Gamepad2,
+  CheckCircle2,
+  Circle,
+  Shuffle,
+  Sparkles,
+  Filter,
   Award,
-  CheckCircle2
+  Bell,
 } from 'lucide-react';
-import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from '../types';
-import { getUserProfile, formatDurationShort } from '../utils/history';
-import { isAdminAuthenticated } from '../utils/admin';
+import { TimerSettings, WordItem, ScreenDisplayMode, LEAP_PARTS, ThemeMode } from '../types';
+import { getUserProfile, formatDurationShort, getLearnerRankInfo } from '../utils/history';
+import { getSystemNotice } from '../utils/admin';
+import { getMasteredWords, toggleWordMastered } from '../utils/wordbook';
+import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
+import { speakWord } from '../utils/audio';
 
 interface HomeScreenProps {
   settings: TimerSettings;
@@ -32,19 +38,16 @@ interface HomeScreenProps {
   onOpenQuiz: () => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
-  onOpenRanking: () => void;
-  onOpenNickname: () => void;
   onOpenWordbook: () => void;
   onOpenAdmin: () => void;
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
   onDisplayModeChange: (mode: ScreenDisplayMode) => void;
+  onToggleOnlyUnmemorized: () => void;
+  onMasteryChanged: () => void;
   isSyncingSheet?: boolean;
   lastSyncedTime?: number | null;
   onSyncSheet?: () => void;
-  userRank: number;
-  totalParticipants: number;
-  isCloudSynced: boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -56,464 +59,531 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenQuiz,
   onOpenSettings,
   onOpenHistory,
-  onOpenRanking,
-  onOpenNickname,
   onOpenWordbook,
   onOpenAdmin,
   onQuickIntervalChange,
   onQuickRangeChange,
   onDisplayModeChange,
-  isSyncingSheet,
+  onToggleOnlyUnmemorized,
+  onMasteryChanged,
+  isSyncingSheet = false,
   onSyncSheet,
-  userRank,
-  totalParticipants,
-  isCloudSynced,
 }) => {
-  const activeCount = Math.max(1, settings.rangeEnd - settings.rangeStart + 1);
-  const totalSec = activeCount * (settings.intervalSeconds + settings.cooldownSeconds);
-  const estMin = Math.floor(totalSec / 60);
-  const estSec = Math.round(totalSec % 60);
+  const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
+  const [spotlightSeed, setSpotlightSeed] = useState<number>(() => Math.floor(Math.random() * 10000));
 
-  const profile = useMemo(() => getUserProfile(), []);
+  useEffect(() => {
+    setMasteredIds(getMasteredWords());
+  }, [words]);
+
+  const profile = getUserProfile();
+  const rankInfo = getLearnerRankInfo(profile.xp || 0);
+  const noticeText = getSystemNotice();
+
+  const wordsInRange = useMemo(
+    () => words.filter(w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd),
+    [words, settings.rangeStart, settings.rangeEnd]
+  );
+
+  const unmemorizedInRangeCount = useMemo(
+    () => wordsInRange.filter(w => !masteredIds.has(w.id)).length,
+    [wordsInRange, masteredIds]
+  );
+
+  const effectiveTargetCount = settings.onlyUnmemorized ? unmemorizedInRangeCount : wordsInRange.length;
+
+  const estimatedTotalMinutes = Math.max(
+    1,
+    Math.round((effectiveTargetCount * (settings.intervalSeconds + settings.cooldownSeconds)) / 60)
+  );
+
+  const spotlightWord = useMemo(() => {
+    const pool = wordsInRange.length > 0 ? wordsInRange : words;
+    if (pool.length === 0) return null;
+    const unmem = pool.filter(w => !masteredIds.has(w.id));
+    const source = unmem.length > 0 ? unmem : pool;
+    return source[spotlightSeed % source.length];
+  }, [wordsInRange, words, masteredIds, spotlightSeed]);
+
+  const spotlightEntry = useMemo(() => {
+    if (!spotlightWord) return null;
+    const entries = parseWordEntries(spotlightWord);
+    return entries.find(e => e.exampleEn) || entries[0] || null;
+  }, [spotlightWord]);
+
+  const handleToggleSpotlightMastery = () => {
+    if (!spotlightWord) return;
+    toggleWordMastered(spotlightWord.id);
+    setMasteredIds(new Set(getMasteredWords()));
+    onMasteryChanged();
+  };
 
   return (
-    <div className="min-h-screen luxury-canvas-bg text-slate-900 dark:text-slate-100 flex flex-col justify-between transition-colors duration-200">
-      {/* Top 3-Zone Navigation Bar (Single-line contract, zero wrapping) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 dark:border-slate-800/90 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          {/* Zone 1: Brand Wordmark (single line, never wraps) */}
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 dark:from-amber-400 dark:to-amber-600 text-amber-300 dark:text-slate-950 font-editorial font-bold flex items-center justify-center text-base tracking-tight shadow-md ring-1 ring-amber-500/30">
+    <div className="min-h-screen warm-canvas-bg text-[#231709] dark:text-[#FEF7E6] flex flex-col justify-between relative overflow-x-hidden transition-colors duration-300">
+      {/* Warm atmospheric sunlit accents */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="animate-sun-drift absolute -top-28 -left-24 w-[480px] h-[480px] rounded-full bg-amber-300/25 dark:bg-amber-500/10 blur-3xl" />
+        <div className="animate-sun-drift absolute top-28 -right-28 w-[420px] h-[420px] rounded-full bg-orange-300/20 dark:bg-orange-600/10 blur-3xl" style={{ animationDelay: '3s' }} />
+      </div>
+
+      {/* Single-Row Top Header */}
+      <header className="sticky top-0 z-30 border-b border-amber-200/80 dark:border-amber-900/40 bg-[#FFFBF2]/90 dark:bg-[#160F08]/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          {/* Zone 1: Brand Wordmark */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-500 text-white flex items-center justify-center font-extrabold text-xs tracking-tight shadow-md shadow-amber-500/25">
               LP
             </div>
-            <span className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-              LEAP タイマー
-            </span>
+            <div className="flex items-baseline gap-2 whitespace-nowrap">
+              <span className="font-editorial text-lg sm:text-xl font-bold tracking-tight text-[#231709] dark:text-[#FEF7E6]">
+                LEAP VocaStudio
+              </span>
+              <span className="hidden md:inline text-[11px] font-semibold tracking-wider uppercase text-orange-600/80 dark:text-amber-400/80">
+                English Mastery
+              </span>
+            </div>
           </div>
 
-          {/* Zone 2: Primary Navigation Links (clean single-line typography) */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-600 dark:text-slate-300">
+          {/* Zone 2: Single-line Navigation */}
+          <nav className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
             <button
               onClick={onOpenWordbook}
-              className="flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition whitespace-nowrap shrink-0 cursor-pointer"
-              title="単語帳一覧 (W)"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-amber-100/80 dark:hover:bg-amber-900/30 text-xs font-bold text-[#473114] dark:text-amber-100 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <BookMarked className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>単語帳一覧</span>
+              <BookOpen className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
+              <span>単語帳</span>
             </button>
+
             <button
               onClick={onOpenQuiz}
-              className="flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition whitespace-nowrap shrink-0 cursor-pointer"
-              title="英単語クイズ道場 (Q)"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-amber-100/80 dark:hover:bg-amber-900/30 text-xs font-bold text-orange-700 dark:text-amber-300 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Brain className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <span>クイズ道場</span>
+              <Gamepad2 className="w-3.5 h-3.5 text-orange-500 dark:text-amber-400" />
+              <span>ゲーム・クイズ</span>
             </button>
-            <button
-              onClick={onOpenRanking}
-              className="flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition whitespace-nowrap shrink-0 cursor-pointer"
-              title="リアルタイムランキング (L)"
-            >
-              <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>ランキング</span>
-            </button>
+
             <button
               onClick={onOpenHistory}
-              className="flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition whitespace-nowrap shrink-0 cursor-pointer"
-              title="学習履歴 (H)"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-amber-100/80 dark:hover:bg-amber-900/30 text-xs font-semibold text-[#5C4321] dark:text-amber-200/80 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <History className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-              <span>履歴</span>
+              <History className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">学習履歴</span>
             </button>
+
             <button
               onClick={() => onOpenSettings('display')}
-              className="flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition whitespace-nowrap shrink-0 cursor-pointer"
-              title="設定 (S)"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl hover:bg-amber-100/80 dark:hover:bg-amber-900/30 text-xs font-semibold text-[#5C4321] dark:text-amber-200/80 flex items-center gap-1.5 transition whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-              <span>設定</span>
-            </button>
-          </nav>
-
-          {/* Zone 3: Actions (Theme Switch, Nickname, Admin) */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-amber-300 transition whitespace-nowrap shrink-0"
-              title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替（高視認性）'}
-              aria-label="テーマ切り替え"
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
-
-            <button
-              onClick={onOpenNickname}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition whitespace-nowrap shrink-0 ${
-                profile.nickname
-                  ? 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:border-amber-500/60'
-                  : 'border-amber-400/70 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70'
-              }`}
-              title="ニックネーム・クラウド同期設定"
-            >
-              <User className="w-3.5 h-3.5 shrink-0" />
-              <span className="max-w-[90px] truncate">{profile.nickname || '名前登録'}</span>
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">設定</span>
             </button>
 
             <button
               onClick={onOpenAdmin}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition whitespace-nowrap shrink-0 ${
-                isAdminAuthenticated()
-                  ? 'border-rose-500/70 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white'
-              }`}
-              title="管理者コンソール (A)"
+              className="px-2.5 py-1.5 rounded-xl hover:bg-amber-100/80 dark:hover:bg-amber-900/30 text-xs font-semibold text-[#6E563B] dark:text-amber-300/70 flex items-center gap-1 transition whitespace-nowrap shrink-0 cursor-pointer"
+              title="管理者メニュー"
             >
-              <Shield className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">管理者</span>
+              <Shield className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">管理</span>
             </button>
-          </div>
-        </div>
+          </nav>
 
-        {/* Mobile Quick Nav Row */}
-        <div className="md:hidden border-t border-slate-200/70 dark:border-slate-800/70 px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto text-xs font-semibold text-slate-700 dark:text-slate-300">
-          <button onClick={onOpenWordbook} className="flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <BookMarked className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>単語帳</span>
-          </button>
-          <button onClick={onOpenQuiz} className="flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <Brain className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-            <span>クイズ道場</span>
-          </button>
-          <button onClick={onOpenRanking} className="flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-            <span>ランキング</span>
-          </button>
-          <button onClick={onOpenHistory} className="flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <History className="w-3.5 h-3.5" />
-            <span>履歴</span>
-          </button>
-          <button onClick={() => onOpenSettings('display')} className="flex items-center gap-1 whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-            <Settings className="w-3.5 h-3.5" />
-            <span>設定</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content Container */}
-      <div className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 flex flex-col justify-center space-y-6">
-        {/* System Notice Banner (if set by admin) */}
-        {settings.systemNotice && (
-          <div className="w-full bg-gradient-to-r from-amber-50 via-white to-amber-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-amber-950/40 border border-amber-300/80 dark:border-amber-700/50 rounded-2xl px-4 py-3 flex items-center justify-center gap-2 text-xs sm:text-sm text-amber-950 dark:text-amber-200 shadow-sm">
-            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-            <span className="font-semibold">{settings.systemNotice}</span>
-          </div>
-        )}
-
-        {/* Clean Unboxed Typographic Metadata Strip (Zero-pill discipline) */}
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 border-b border-slate-200/80 dark:border-slate-800/80 pb-4">
-          <button onClick={onOpenHistory} className="inline-flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition">
-            <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>連続 <strong className="font-mono tabular-nums text-slate-950 dark:text-white">{profile.streakDays}</strong>日</span>
-          </button>
-
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-
-          <button onClick={onOpenHistory} className="inline-flex items-center gap-1.5 hover:text-slate-950 dark:hover:text-white transition">
-            <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-            <span>今日 <strong className="font-mono tabular-nums text-slate-950 dark:text-white">{formatDurationShort(profile.todayStudySeconds)}</strong></span>
-          </button>
-
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-
-          <button onClick={onOpenRanking} className="inline-flex items-center gap-1.5 hover:text-amber-700 dark:hover:text-amber-300 transition">
-            <Trophy className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <span>
-              ランキング <strong className="font-mono tabular-nums text-slate-950 dark:text-white">{userRank}位</strong>
-              <span className="text-slate-500 dark:text-slate-400 ml-1">({totalParticipants}人中)</span>
-            </span>
-          </button>
-
-          <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-
-          <button onClick={onOpenQuiz} className="inline-flex items-center gap-1.5 hover:text-indigo-700 dark:hover:text-indigo-300 transition">
-            <Award className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <span>クイズ最高 <strong className="font-mono tabular-nums text-slate-950 dark:text-white">{profile.quizBestScore || 0}pt</strong></span>
-          </button>
-
-          {onSyncSheet && (
-            <>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">·</span>
+          {/* Zone 3: Quick Utilities */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onSyncSheet && (
               <button
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 hover:opacity-80 transition font-medium"
-                title="Googleスプレッドシートの最新データを再同期"
+                className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white/90 dark:bg-[#23170B] text-orange-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition cursor-pointer"
+                title="スプレッドシート最新同期"
               >
-                <RotateCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span>{isSyncingSheet ? 'シート同期中...' : `収録 ${words.length}語`}</span>
+                <RefreshCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
               </button>
-            </>
-          )}
-
-          {isCloudSynced && (
-            <>
-              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden sm:inline">·</span>
-              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>クラウド同期中</span>
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Hero Section: Title + Segmented Display Switch + Chronograph Dial */}
-        <main className="flex flex-col items-center text-center space-y-7">
-          <div className="space-y-2 max-w-2xl">
-            <p className="text-xs font-semibold tracking-widest uppercase text-amber-700 dark:text-amber-400">
-              LEAP 必修英単語 2300語 スタジオ
-            </p>
-            <h1 className="font-editorial text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white tracking-tight text-balance">
-              1/100秒のリズムと例文で、英単語を最速定着。
-            </h1>
-          </div>
-
-          {/* FIXED DISPLAY MODE SEGMENTED CONTROL (Clean unified pill, zero inner box artifact) */}
-          <div className="flex flex-col items-center gap-2 w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">表示モードの切り替え</span>
-            <div
-              role="group"
-              aria-label="表示モードの切り替え"
-              className="inline-flex flex-wrap sm:flex-nowrap items-center justify-center p-1.5 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-700/80 shadow-inner gap-1"
+            )}
+            <button
+              onClick={onToggleTheme}
+              className="p-2 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white/90 dark:bg-[#23170B] text-orange-600 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition cursor-pointer"
+              title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
             >
-              <button
-                type="button"
-                onClick={() => onDisplayModeChange('timer_only')}
-                className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                  settings.displayMode === 'timer_only'
-                    ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-md'
-                    : 'bg-transparent text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                <Clock className="w-4 h-4 shrink-0" />
-                <span>タイマーのみ（単語番号のみ）</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDisplayModeChange('word_and_timer')}
-                className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
-                  settings.displayMode === 'word_and_timer'
-                    ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 shadow-md'
-                    : 'bg-transparent text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/70'
-                }`}
-              >
-                <Eye className="w-4 h-4 shrink-0" />
-                <span>単語付き表示（単語＋意味・例文）</span>
-              </button>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              {settings.displayMode === 'timer_only'
-                ? '画面にはタイマーと単語番号（No.○○）のみを表示します（紙の単語帳との併用向け）'
-                : '画面に英単語・番号別の意味（太字強調）・対応する例文と日本語訳を表示します'}
-            </p>
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Optional System Notice Banner */}
+      {noticeText && (
+        <div className="relative z-10 max-w-5xl mx-auto w-full px-4 sm:px-6 pt-3">
+          <div className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 to-orange-100 dark:from-amber-950/70 dark:to-orange-950/70 border border-amber-300 dark:border-amber-700/70 text-xs font-semibold text-orange-900 dark:text-amber-100 flex items-center justify-center gap-2 shadow-xs">
+            <Bell className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400 shrink-0" />
+            <span>{noticeText}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5">
+        {/* Clean Unboxed Status Bar + XP Progression */}
+        <section className="animate-card-enter bg-white/90 dark:bg-[#1D130A]/90 border border-amber-200/90 dark:border-amber-900/50 rounded-2xl px-4 sm:px-5 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-[#5C4321] dark:text-amber-100/85">
+            <span className="inline-flex items-center gap-1.5 font-bold text-orange-700 dark:text-amber-300">
+              <Award className="w-4 h-4 text-orange-500" />
+              <span>Lv.{rankInfo.level} {rankInfo.title}</span>
+            </span>
+            <span className="text-amber-400 dark:text-amber-700">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5 text-orange-500" />
+              <span>連続 <strong className="font-mono text-[#231709] dark:text-white">{profile.streakDays}日</strong></span>
+            </span>
+            <span className="text-amber-400 dark:text-amber-700">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>今日 <strong className="font-mono text-[#231709] dark:text-white">{formatDurationShort(profile.todayStudySeconds)}</strong></span>
+            </span>
+            <span className="text-amber-400 dark:text-amber-700">·</span>
+            <span className="inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>
+                暗記済み <strong className="font-mono text-[#231709] dark:text-white">{masteredIds.size}</strong> / {words.length}語
+              </span>
+            </span>
           </div>
 
-          {/* Luxury Chronograph Digital Timer Preview */}
-          <div className="relative w-full max-w-lg">
-            <div className="absolute -inset-1 bg-gradient-to-r from-amber-500/25 via-indigo-500/15 to-amber-500/25 rounded-[28px] blur-lg opacity-70 pointer-events-none" />
-            <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-6 sm:p-8 flex flex-col items-center shadow-xl ring-1 ring-amber-500/15">
-              <div className="flex items-center gap-2 text-[11px] font-mono tracking-widest uppercase text-amber-700 dark:text-amber-400 font-bold mb-2">
-                <span>Chronograph Interval</span>
-                <span>·</span>
-                <span>1/100s</span>
-              </div>
-
-              <div className="relative inline-flex items-center justify-center font-7seg select-none my-1 px-6 py-3 rounded-2xl bg-slate-100/90 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-inner">
-                {/* Unlit ghost segments */}
-                <span className="text-slate-300/70 dark:text-slate-800/70 font-bold text-5xl sm:text-7xl italic tracking-wider select-none pointer-events-none">
-                  88.88
-                </span>
-                {/* Lit segments */}
-                <span className="absolute inset-0 flex items-center justify-center font-bold text-5xl sm:text-7xl italic tracking-wider text-slate-900 dark:text-white digital-glow-ink">
-                  {settings.intervalSeconds < 10 ? `0${settings.intervalSeconds}` : settings.intervalSeconds}.00
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-300 mt-4 font-mono tabular-nums">
-                <span>クールタイム {settings.cooldownSeconds.toFixed(1)}s</span>
-                <span aria-hidden="true">·</span>
-                <span>自動送り</span>
-                <span aria-hidden="true">·</span>
-                <span>{settings.soundType}</span>
-              </div>
+          <div className="flex items-center gap-2.5 sm:w-52 shrink-0">
+            <span className="text-[11px] font-mono font-bold text-orange-700 dark:text-amber-300 whitespace-nowrap">
+              {profile.xp || 0} XP
+            </span>
+            <div className="flex-1 h-2 bg-amber-100 dark:bg-amber-950/70 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-500 rounded-full"
+                style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+              />
             </div>
           </div>
+        </section>
 
-          {/* Quick Interval Selection */}
-          <div className="flex flex-col items-center gap-2 w-full">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">1単語あたりの秒数 (5秒〜20秒)</span>
-            <div className="flex flex-wrap justify-center gap-2">
-              {[5, 7, 10, 12, 15, 20].map(sec => (
+        {/* Display Mode Switcher (Interactive Button Pair) */}
+        <section className="flex flex-col items-center gap-1.5">
+          <div className="inline-flex p-1.5 rounded-2xl bg-amber-100/80 dark:bg-[#23170B] border border-amber-200 dark:border-amber-800/60 shadow-inner gap-1">
+            <button
+              type="button"
+              onClick={() => onDisplayModeChange('timer_only')}
+              className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                settings.displayMode === 'timer_only'
+                  ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'text-[#6E563B] dark:text-amber-200/75 hover:text-[#231709] dark:hover:text-white'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>タイマーのみ（単語番号）</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onDisplayModeChange('word_and_timer')}
+              className={`px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                settings.displayMode === 'word_and_timer'
+                  ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-orange-500/20'
+                  : 'text-[#6E563B] dark:text-amber-200/75 hover:text-[#231709] dark:hover:text-white'
+              }`}
+            >
+              <Eye className="w-4 h-4" />
+              <span>単語＋意味・例文＋タイマー</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-[#6E563B] dark:text-amber-200/70 font-medium">
+            {settings.displayMode === 'timer_only'
+              ? '手元の紙のLEAP単語帳を開きながら、ペースメーカーとして学習できます'
+              : '画面に英単語・意味①②・対応例文・日本語訳を表示しながらテンポ良く学習できます'}
+          </p>
+        </section>
+
+        {/* Main Studio Grid: Chronograph + Quick Setup & English Spotlight */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left/Main Column: Chronograph + Start Deck */}
+          <div className="lg:col-span-7 animate-card-enter bg-white/95 dark:bg-[#1B1209]/95 border border-amber-200/90 dark:border-amber-800/50 rounded-3xl p-5 sm:p-7 shadow-xl shadow-amber-900/5 dark:shadow-black/40 flex flex-col justify-between gap-5">
+            {/* Chronograph Display */}
+            <div className="text-center space-y-2 py-2 border-b border-amber-100 dark:border-amber-900/40 pb-5">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-[0.28em] text-orange-600 dark:text-amber-400">
+                WORD INTERVAL CHRONOGRAPH
+              </div>
+              <div className="flex items-baseline justify-center gap-2">
+                <span className="font-7seg text-6xl sm:text-7xl font-bold italic text-[#231709] dark:text-amber-300 digital-glow-amber select-none">
+                  {settings.intervalSeconds.toFixed(2)}
+                </span>
+                <span className="text-sm font-mono font-bold text-[#6E563B] dark:text-amber-400/80">SEC</span>
+              </div>
+
+              {/* Quick Duration Buttons */}
+              <div className="flex items-center justify-center flex-wrap gap-1.5 pt-2">
+                {[5, 7, 10, 12, 15, 20].map(sec => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => onQuickIntervalChange(sec)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
+                      settings.intervalSeconds === sec
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white border-orange-500 shadow-sm'
+                        : 'bg-amber-50/80 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/60 text-[#5C4321] dark:text-amber-200 hover:border-amber-400'
+                    }`}
+                  >
+                    {sec}秒
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Range Selection & Unmemorized Filter */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-bold text-[#473114] dark:text-amber-200">
+                  学習範囲 (No. {settings.rangeStart} 〜 {settings.rangeEnd})
+                </span>
+                <span className="text-xs font-mono text-[#6E563B] dark:text-amber-300/80">
+                  対象 <strong className="text-orange-700 dark:text-amber-300">{effectiveTargetCount}語</strong> · 約{estimatedTotalMinutes}分
+                </span>
+              </div>
+
+              {/* Part Quick Selectors */}
+              <div className="flex flex-wrap gap-1.5">
+                {LEAP_PARTS.map(part => {
+                  const isActive = settings.rangeStart === part.start && settings.rangeEnd === part.end;
+                  return (
+                    <button
+                      key={part.id}
+                      type="button"
+                      onClick={() => onQuickRangeChange(part.start, part.end)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        isActive
+                          ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
+                          : 'bg-amber-50/70 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200 hover:border-amber-400'
+                      }`}
+                    >
+                      {part.shortName}
+                    </button>
+                  );
+                })}
                 <button
-                  key={sec}
-                  onClick={() => onQuickIntervalChange(sec)}
-                  className={`px-4 py-2 rounded-xl text-xs font-mono tabular-nums font-bold transition border cursor-pointer ${
-                    settings.intervalSeconds === sec
-                      ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 shadow-sm'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500'
+                  type="button"
+                  onClick={() => onQuickRangeChange(1, words.length)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    settings.rangeStart === 1 && settings.rangeEnd === words.length
+                      ? 'bg-orange-500 text-white border-orange-500 shadow-xs'
+                      : 'bg-amber-50/70 dark:bg-[#261A0E] border-amber-200 dark:border-amber-800/50 text-[#5C4321] dark:text-amber-200 hover:border-amber-400'
                   }`}
                 >
-                  {sec}.0s
+                  全単語
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Range Summary & Part Jumpers */}
-          <div className="w-full max-w-2xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 text-left space-y-4 shadow-md">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400 text-xs font-semibold">
-                  <BookOpen className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                  <span>LEAP 出題・タイマー範囲</span>
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-slate-950 dark:text-white font-mono tabular-nums mt-0.5">
-                  No. {settings.rangeStart} 〜 {settings.rangeEnd}{' '}
-                  <span className="text-xs text-slate-600 dark:text-slate-400 font-sans font-medium">
-                    （{activeCount}単語 · 目安 {estMin}分{estSec}秒）
-                  </span>
-                </div>
               </div>
+
+              {/* Unmemorized-Only Filter Toggle */}
               <button
-                onClick={() => onOpenSettings('range')}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition whitespace-nowrap"
+                type="button"
+                onClick={onToggleOnlyUnmemorized}
+                className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer ${
+                  settings.onlyUnmemorized
+                    ? 'bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/70 dark:to-orange-950/70 border-orange-500 text-[#231709] dark:text-white shadow-sm'
+                    : 'bg-amber-50/50 dark:bg-[#24180C] border-amber-200/80 dark:border-amber-900/50 text-[#5C4321] dark:text-amber-200/85 hover:border-amber-400'
+                }`}
               >
-                範囲を細かく設定
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`p-2 rounded-xl transition ${
+                      settings.onlyUnmemorized
+                        ? 'bg-orange-500 text-white'
+                        : 'bg-white dark:bg-[#181008] text-orange-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50'
+                    }`}
+                  >
+                    <Filter className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold flex items-center gap-2">
+                      <span>未暗記の単語のみに絞り込む</span>
+                      <span className="font-mono text-[11px] text-orange-700 dark:text-amber-300">
+                        (残り {unmemorizedInRangeCount}語)
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#6E563B] dark:text-amber-200/70">
+                      暗記済みチェックが付いていない単語だけを出題します
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                    settings.onlyUnmemorized ? 'bg-orange-500' : 'bg-amber-200 dark:bg-amber-900/70'
+                  }`}
+                >
+                  <div
+                    className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                      settings.onlyUnmemorized ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </div>
               </button>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">パート別:</span>
-                {[
-                  { label: 'Part 1 (1〜400)', s: 1, e: 400 },
-                  { label: 'Part 2 (401〜1000)', s: 401, e: 1000 },
-                  { label: 'Part 3 (1001〜1400)', s: 1001, e: 1400 },
-                  { label: 'Part 4 (1401〜2000)', s: 1401, e: 2000 },
-                  { label: '+α (2001〜2300)', s: 2001, e: 2300 },
-                ].map(part => {
-                  const isSelected = settings.rangeStart === part.s && settings.rangeEnd === part.e;
-                  return (
-                    <button
-                      key={part.label}
-                      onClick={() => onQuickRangeChange(part.s, part.e)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono tabular-nums transition border cursor-pointer ${
-                        isSelected
-                          ? 'bg-indigo-700 dark:bg-indigo-500 text-white border-indigo-700 dark:border-indigo-400 font-bold shadow-sm'
-                          : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500'
-                      }`}
-                    >
-                      {part.label}
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Primary Action Buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={onStart}
+                className="py-4 px-5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-sm sm:text-base shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2.5 transition transform hover:-translate-y-0.5 active:scale-98 cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>タイマー開始</span>
+              </button>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">クイック:</span>
-                {[
-                  { label: '1〜50', s: 1, e: 50 },
-                  { label: '1〜100', s: 1, e: 100 },
-                  { label: '101〜200', s: 101, e: 200 },
-                  { label: '201〜300', s: 201, e: 300 },
-                  { label: '全2300語', s: 1, e: 2300 },
-                ].map(sec => {
-                  const isSelected = settings.rangeStart === sec.s && settings.rangeEnd === sec.e;
-                  return (
-                    <button
-                      key={sec.label}
-                      onClick={() => onQuickRangeChange(sec.s, sec.e)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono tabular-nums transition border cursor-pointer ${
-                        isSelected
-                          ? 'bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 border-slate-900 dark:border-amber-400 font-bold'
-                          : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
-                      }`}
-                    >
-                      {sec.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                onClick={onOpenQuiz}
+                className="py-4 px-5 rounded-2xl bg-[#2B1C0B] dark:bg-amber-400 hover:opacity-95 text-amber-100 dark:text-[#1D1206] font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-2.5 transition transform hover:-translate-y-0.5 active:scale-98 cursor-pointer"
+              >
+                <Gamepad2 className="w-5 h-5" />
+                <span>英語ゲーム & クイズ (8種)</span>
+              </button>
             </div>
           </div>
 
-          {/* Primary Action Buttons: Start Timer + Quiz Challenge + Wordbook */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-2xl pt-1">
-            <button
-              onClick={onStart}
-              className="w-full sm:flex-1 px-8 py-4 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 dark:from-amber-400 dark:via-amber-300 dark:to-amber-400 hover:opacity-95 text-white dark:text-slate-950 font-extrabold text-base md:text-lg flex items-center justify-center gap-3 transition shadow-xl active:scale-98 cursor-pointer"
-            >
-              <Play className="w-5 h-5 fill-current shrink-0" />
-              <span className="whitespace-nowrap">タイマー開始</span>
-              <kbd className="hidden sm:inline-block text-[11px] bg-white/15 dark:bg-slate-950/15 px-2 py-0.5 rounded font-mono font-semibold">
-                Space
-              </kbd>
-            </button>
+          {/* Right Column: English Word Spotlight (Immersion Card) */}
+          <div className="lg:col-span-5 animate-card-enter bg-white/95 dark:bg-[#1B1209]/95 border border-amber-200/90 dark:border-amber-800/50 rounded-3xl p-5 sm:p-6 shadow-xl shadow-amber-900/5 dark:shadow-black/40 flex flex-col justify-between gap-4" style={{ animationDelay: '80ms' }}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-orange-500 dark:text-amber-400" />
+                <span className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-orange-700 dark:text-amber-300">
+                  ENGLISH SPOTLIGHT
+                </span>
+              </div>
 
-            <button
-              onClick={onOpenQuiz}
-              className="w-full sm:flex-1 px-7 py-4 rounded-2xl bg-gradient-to-r from-indigo-700 to-blue-700 hover:from-indigo-600 hover:to-blue-600 text-white font-extrabold text-base flex items-center justify-center gap-2.5 transition shadow-lg active:scale-98 cursor-pointer"
-            >
-              <Brain className="w-5 h-5 shrink-0" />
-              <span className="whitespace-nowrap">4択・穴埋めクイズ</span>
-              <kbd className="hidden sm:inline-block text-[11px] bg-white/20 px-2 py-0.5 rounded font-mono font-semibold">
-                Q
-              </kbd>
-            </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSpotlightSeed(s => s + 1)}
+                  className="p-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-[#261A0E] text-orange-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition cursor-pointer"
+                  title="別の単語を表示"
+                >
+                  <Shuffle className="w-3.5 h-3.5" />
+                </button>
+                {spotlightWord && (
+                  <button
+                    type="button"
+                    onClick={() => speakWord(spotlightWord.word)}
+                    className="p-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-[#261A0E] text-orange-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition cursor-pointer"
+                    title="英語発音を聞く"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
 
-            <button
-              onClick={onOpenWordbook}
-              className="w-full sm:w-auto px-6 py-4 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-bold text-sm flex items-center justify-center gap-2 transition shadow-sm whitespace-nowrap cursor-pointer"
-            >
-              <BookMarked className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>単語帳</span>
-            </button>
-          </div>
-        </main>
-      </div>
+            {spotlightWord ? (
+              <div className="space-y-4 flex-1 flex flex-col justify-center">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono font-bold text-orange-600 dark:text-amber-400">
+                      No. {spotlightWord.id}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleToggleSpotlightMastery}
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                        masteredIds.has(spotlightWord.id)
+                          ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-50 dark:bg-[#261A0E] border-amber-300 dark:border-amber-700 text-orange-700 dark:text-amber-300 hover:border-orange-400'
+                      }`}
+                    >
+                      {masteredIds.has(spotlightWord.id) ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>暗記済み</span>
+                        </>
+                      ) : (
+                        <>
+                          <Circle className="w-3.5 h-3.5" />
+                          <span>未暗記</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
 
-      {/* Clean Footer */}
-      <footer className="border-t border-slate-200/80 dark:border-slate-800/80 bg-white/60 dark:bg-slate-950/60 px-4 sm:px-8 py-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 dark:text-slate-400 gap-3">
-          <div className="flex items-center flex-wrap justify-center gap-4">
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">Space</kbd>
-              <span>開始</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">Q</kbd>
-              <span>クイズ</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">W</kbd>
-              <span>単語帳</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">L</kbd>
-              <span>ランキング</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">H</kbd>
-              <span>履歴</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-mono">S</kbd>
-              <span>設定</span>
-            </span>
-          </div>
-          <div>
-            <span>1/100秒精密タイマー &amp; 1秒クールタイム自動送り</span>
+                  <h2
+                    onClick={() => speakWord(spotlightWord.word)}
+                    className="font-editorial text-3xl sm:text-4xl font-bold text-[#231709] dark:text-white tracking-tight cursor-pointer hover:text-orange-700 dark:hover:text-amber-300 transition"
+                  >
+                    <RichBoldText
+                      text={spotlightWord.word}
+                      boldClassName="font-extrabold underline decoration-amber-400 decoration-2 underline-offset-4"
+                    />
+                  </h2>
+
+                  {spotlightEntry && (
+                    <p className="text-sm font-semibold text-[#473114] dark:text-amber-100/90 leading-relaxed">
+                      {spotlightEntry.posTag && (
+                        <span className="font-mono text-xs text-orange-600 dark:text-amber-400 mr-1.5">
+                          {spotlightEntry.posTag}
+                        </span>
+                      )}
+                      {stripWordMarkup(spotlightEntry.meaningText)}
+                    </p>
+                  )}
+                </div>
+
+                {spotlightEntry?.exampleEn && (
+                  <div className="p-3.5 rounded-2xl bg-amber-50/80 dark:bg-[#24180C] border border-amber-200/80 dark:border-amber-900/50 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-xs sm:text-sm font-medium text-[#2D1D0A] dark:text-amber-100 leading-relaxed">
+                        <RichBoldText
+                          text={spotlightEntry.exampleEn}
+                          boldClassName="font-extrabold text-orange-700 dark:text-amber-300 underline decoration-amber-400 decoration-2 underline-offset-2"
+                        />
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => speakWord(spotlightEntry.exampleEn || '')}
+                        className="p-1.5 rounded-lg text-orange-600 dark:text-amber-400 hover:bg-amber-200/60 dark:hover:bg-amber-900/50 transition shrink-0 cursor-pointer"
+                        title="例文を発音"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {spotlightEntry.exampleJp && (
+                      <p className="text-xs text-[#6E563B] dark:text-amber-200/70">
+                        <RichBoldText text={spotlightEntry.exampleJp} />
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-[#6E563B] dark:text-amber-300/70">
+                単語データを読み込み中...
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-amber-100 dark:border-amber-900/40 flex items-center justify-between text-[11px] text-[#6E563B] dark:text-amber-300/75">
+              <span className="inline-flex items-center gap-1.5">
+                {settings.soundEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5" />
+                )}
+                <span>サウンド: {settings.soundEnabled ? settings.soundType : 'OFF'}</span>
+              </span>
+              <button
+                type="button"
+                onClick={onOpenWordbook}
+                className="font-bold text-orange-700 dark:text-amber-300 hover:underline cursor-pointer"
+              >
+                単語帳で全件見る →
+              </button>
+            </div>
           </div>
         </div>
+      </main>
+
+      {/* Footer Shortcut Legend (Clean, Zero Emojis, No Ranking Shortcuts) */}
+      <footer className="relative z-10 max-w-5xl mx-auto w-full px-4 sm:px-6 pb-5 pt-1 text-center text-[11px] text-[#7A6144] dark:text-amber-300/60 font-mono">
+        <span>Space: タイマー開始 · Q: ゲーム&クイズ · W: 単語帳 · H: 履歴 · S: 設定 · A: 管理者</span>
       </footer>
     </div>
   );

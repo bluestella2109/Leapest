@@ -11,7 +11,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
-  Brain
+  Gamepad2,
+  Award,
+  Check,
 } from 'lucide-react';
 import { LearningSessionRecord, UserLearningProfile } from '../types';
 import {
@@ -22,22 +24,23 @@ import {
   clearAllStoredSessions,
   formatDurationHuman,
   formatDurationShort,
-  getTodayKey
+  getTodayKey,
+  getLearnerRankInfo,
 } from '../utils/history';
+import { getMasteredWords } from '../utils/wordbook';
 
 interface HistoryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onOpenRanking?: () => void;
 }
 
 export const HistoryModal: React.FC<HistoryModalProps> = ({
   isOpen,
   onClose,
-  onOpenRanking,
 }) => {
   const [sessions, setSessions] = useState<LearningSessionRecord[]>([]);
   const [profile, setProfile] = useState<UserLearningProfile>(getUserProfile());
+  const [masteredCount, setMasteredCount] = useState<number>(() => getMasteredWords().size);
   const [filter, setFilter] = useState<'all' | 'today'>('all');
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [copiedSuccess, setCopiedSuccess] = useState(false);
@@ -46,6 +49,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
     if (isOpen) {
       setSessions(getStoredSessions());
       setProfile(getUserProfile());
+      setMasteredCount(getMasteredWords().size);
       setConfirmClearOpen(false);
       setCopiedSuccess(false);
     }
@@ -65,6 +69,8 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
     }
     return sessions;
   }, [sessions, filter, todayKey]);
+
+  const rankInfo = getLearnerRankInfo(profile.xp || 0);
 
   if (!isOpen) return null;
 
@@ -103,33 +109,26 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 dark:bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-3xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#231709]/60 dark:bg-black/80 backdrop-blur-md">
+      <div className="w-full max-w-3xl bg-[#FFFDF8] dark:bg-[#181008] border border-amber-200 dark:border-amber-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-[#23170B]/70">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-amber-400 text-white dark:text-slate-950 flex items-center justify-center font-bold shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center font-bold shadow-sm">
               <History className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-editorial text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                  学習履歴・統計レポート
-                </h2>
-                {profile.nickname && (
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 font-medium">
-                    {profile.nickname}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                取り組み時間・練習単語数・クイズ最高記録・連続学習記録
+              <h2 className="font-editorial text-lg font-bold text-[#231709] dark:text-white tracking-tight">
+                学習履歴・英語マスタリー統計
+              </h2>
+              <p className="text-xs text-[#6E563B] dark:text-amber-200/70">
+                取り組み時間・暗記済み語数・ゲーム最高記録・経験値レベル
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition cursor-pointer"
+            className="p-2 rounded-xl hover:bg-amber-100 dark:hover:bg-amber-900/40 text-[#6E563B] dark:text-amber-300 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -137,118 +136,147 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {/* Learner Rank Progression Card */}
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-[#261A0E] dark:to-[#2B1908] border border-amber-300/80 dark:border-amber-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+                <Award className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-xs font-mono font-bold text-orange-700 dark:text-amber-300">
+                  ENGLISH MASTERY RANK · Lv.{rankInfo.level}
+                </div>
+                <div className="font-editorial text-lg font-bold text-[#231709] dark:text-white">
+                  {rankInfo.title}
+                </div>
+              </div>
+            </div>
+            <div className="sm:w-64 space-y-1">
+              <div className="flex justify-between text-[11px] font-mono text-[#6E563B] dark:text-amber-200/80">
+                <span>{(profile.xp || 0).toLocaleString()} XP</span>
+                <span>Next: {rankInfo.nextLevelXp.toLocaleString()} XP</span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-amber-200/70 dark:bg-amber-950 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
           {/* Top KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-[#6E563B] dark:text-amber-200/75">
                 <span>累計時間</span>
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
               </div>
               <div className="mt-2">
-                <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                <div className="text-lg font-bold font-mono text-[#231709] dark:text-white">
                   {formatDurationShort(profile.totalStudySeconds)}
                 </div>
-                <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                <div className="text-[10px] text-[#7A6144] dark:text-amber-300/65 font-mono mt-0.5">
                   {formatDurationHuman(profile.totalStudySeconds)}
                 </div>
               </div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-[#6E563B] dark:text-amber-200/75">
                 <span>今日</span>
-                <Calendar className="w-3.5 h-3.5" />
+                <Calendar className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
               </div>
               <div className="mt-2">
-                <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                <div className="text-lg font-bold font-mono text-[#231709] dark:text-white">
                   {formatDurationShort(profile.todayStudySeconds)}
                 </div>
-                <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                <div className="text-[10px] text-[#7A6144] dark:text-amber-300/65 font-mono mt-0.5">
                   {formatDurationHuman(profile.todayStudySeconds)}
                 </div>
               </div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>練習単語</span>
-                <BookOpen className="w-3.5 h-3.5" />
+            <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-[#6E563B] dark:text-amber-200/75">
+                <span>暗記済み</span>
+                <BookOpen className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               </div>
               <div className="mt-2">
-                <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-                  {profile.totalWordsLearned.toLocaleString()}
-                  <span className="text-xs font-normal text-slate-500 ml-1">語</span>
+                <div className="text-lg font-bold font-mono text-emerald-700 dark:text-emerald-400">
+                  {masteredCount.toLocaleString()}
+                  <span className="text-xs font-normal ml-1">語</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-0.5">全2300語収録</div>
+                <div className="text-[10px] text-[#7A6144] dark:text-amber-300/65 mt-0.5">累計練習 {profile.totalWordsLearned}語</div>
               </div>
             </div>
 
-            <div className="bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-[#6E563B] dark:text-amber-200/75">
                 <span>連続日数</span>
-                <Flame className="w-3.5 h-3.5 text-amber-500" />
+                <Flame className="w-3.5 h-3.5 text-orange-500" />
               </div>
               <div className="mt-2">
-                <div className="text-lg font-bold font-mono text-amber-600 dark:text-amber-400">
+                <div className="text-lg font-bold font-mono text-orange-600 dark:text-amber-400">
                   {profile.streakDays}
-                  <span className="text-xs font-normal text-slate-500 ml-1">日</span>
+                  <span className="text-xs font-normal ml-1">日</span>
                 </div>
-                <div className="text-[10px] text-slate-500 mt-0.5">
+                <div className="text-[10px] text-[#7A6144] dark:text-amber-300/65 mt-0.5">
                   {profile.streakDays > 0 ? '継続中' : 'スタート'}
                 </div>
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl p-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-amber-700 dark:text-amber-300 font-semibold">
-                <span>クイズ最高</span>
-                <Brain className="w-3.5 h-3.5" />
+            <div className="col-span-2 sm:col-span-1 bg-amber-100/70 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs text-orange-800 dark:text-amber-300 font-semibold">
+                <span>ゲーム最高</span>
+                <Gamepad2 className="w-3.5 h-3.5" />
               </div>
               <div className="mt-2">
-                <div className="text-lg font-bold font-mono text-amber-800 dark:text-amber-200">
+                <div className="text-lg font-bold font-mono text-orange-800 dark:text-amber-200">
                   {(profile.quizBestScore || 0).toLocaleString()}
                   <span className="text-xs font-normal ml-1">pt</span>
                 </div>
-                <div className="text-[10px] text-amber-700/80 dark:text-amber-400/80 mt-0.5">
-                  ハイスコア記録
+                <div className="text-[10px] text-orange-700/80 dark:text-amber-300/75 mt-0.5">
+                  自己ベスト記録
                 </div>
               </div>
             </div>
           </div>
 
           {/* 7-day bar chart */}
-          <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-xs font-semibold text-[#473114] dark:text-amber-200 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-orange-600 dark:text-amber-400" />
                 <span>直近7日間の学習時間（分）</span>
               </span>
-              <span className="text-[11px] text-slate-500 font-mono">最大 {maxDailyMinutes}分基準</span>
+              <span className="text-[11px] text-[#6E563B] dark:text-amber-300/70 font-mono">最大 {maxDailyMinutes}分基準</span>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 pt-3 items-end h-32 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <div className="grid grid-cols-7 gap-2 pt-3 items-end h-32 border-b border-amber-200/80 dark:border-amber-900/50 pb-2">
               {dailySummary.map(d => {
                 const heightPct = Math.min(100, Math.max(6, (d.durationMinutes / maxDailyMinutes) * 100));
                 return (
-                  <div key={d.dateKey} className="flex flex-col items-center gap-1.5 h-full justify-end group">
-                    <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                  <div key={d.dateKey} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                    <span className="text-[10px] font-mono text-[#6E563B] dark:text-amber-300/75">
                       {d.durationMinutes > 0 ? `${Math.round(d.durationMinutes)}m` : '-'}
                     </span>
-                    <div className="w-full max-w-[28px] bg-slate-200 dark:bg-slate-800 rounded-t-lg overflow-hidden flex items-end h-20">
+                    <div className="w-full max-w-[28px] bg-amber-200/60 dark:bg-amber-950 rounded-t-lg overflow-hidden flex items-end h-20">
                       <div
                         style={{ height: `${heightPct}%` }}
                         className={`w-full transition-all duration-500 rounded-t-lg ${
                           d.isToday
-                            ? 'bg-amber-500 dark:bg-amber-400'
+                            ? 'bg-gradient-to-t from-orange-500 to-amber-400'
                             : d.durationMinutes > 0
-                            ? 'bg-slate-600 dark:bg-slate-400'
-                            : 'bg-slate-300/40 dark:bg-slate-800/40'
+                            ? 'bg-amber-500/75 dark:bg-amber-500/60'
+                            : 'bg-amber-200/40 dark:bg-amber-900/30'
                         }`}
                       />
                     </div>
                     <span
                       className={`text-[10px] truncate max-w-full font-mono ${
-                        d.isToday ? 'text-amber-700 dark:text-amber-300 font-bold' : 'text-slate-500'
+                        d.isToday ? 'text-orange-700 dark:text-amber-300 font-bold' : 'text-[#6E563B] dark:text-amber-300/65'
                       }`}
                     >
                       {d.dayLabel.split(' ')[0]}
@@ -263,16 +291,16 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-semibold text-[#473114] dark:text-amber-200">
                   学習履歴ログ ({sessions.length}件)
                 </span>
-                <div className="inline-flex p-0.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs">
+                <div className="inline-flex p-0.5 rounded-lg bg-amber-100/70 dark:bg-[#261A0E] border border-amber-200 dark:border-amber-800/50 text-xs">
                   <button
                     onClick={() => setFilter('all')}
                     className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                       filter === 'all'
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#3A2816] text-[#231709] dark:text-white font-bold shadow-xs'
+                        : 'text-[#6E563B] dark:text-amber-200/70'
                     }`}
                   >
                     すべて
@@ -281,8 +309,8 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                     onClick={() => setFilter('today')}
                     className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                       filter === 'today'
-                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-bold shadow-xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#3A2816] text-[#231709] dark:text-white font-bold shadow-xs'
+                        : 'text-[#6E563B] dark:text-amber-200/70'
                     }`}
                   >
                     今日のみ
@@ -295,14 +323,14 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   <>
                     <button
                       onClick={handleExportCsv}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-[11px] text-slate-700 dark:text-slate-300 flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#23170B] hover:bg-amber-50 text-[11px] text-[#473114] dark:text-amber-200 flex items-center gap-1.5 transition cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>{copiedSuccess ? '出力完了 ✓' : 'CSV出力'}</span>
+                      {copiedSuccess ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Download className="w-3.5 h-3.5" />}
+                      <span>{copiedSuccess ? '出力完了' : 'CSV出力'}</span>
                     </button>
                     <button
                       onClick={() => setConfirmClearOpen(true)}
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[11px] text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[11px] text-[#6E563B] dark:text-amber-200/75 hover:text-rose-600 flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>全履歴消去</span>
@@ -321,7 +349,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                   <button
                     onClick={() => setConfirmClearOpen(false)}
-                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#23170B] border border-amber-300 dark:border-amber-700 text-[#473114] dark:text-amber-200 font-medium cursor-pointer"
                   >
                     キャンセル
                   </button>
@@ -336,11 +364,11 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             )}
 
             {filteredSessions.length === 0 ? (
-              <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
-                <Clock className="w-8 h-8 text-slate-400 mx-auto mb-2" />
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">学習履歴がまだありません</p>
-                <p className="text-xs text-slate-500 mt-1">
-                  タイマーを開始して学習を始めると、学習時間と単語数が自動記録されます。
+              <div className="text-center py-12 px-4 rounded-2xl border border-dashed border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-[#23170B]/40">
+                <Clock className="w-8 h-8 text-orange-400 mx-auto mb-2" />
+                <p className="text-sm font-medium text-[#473114] dark:text-amber-200">学習履歴がまだありません</p>
+                <p className="text-xs text-[#6E563B] dark:text-amber-300/70 mt-1">
+                  タイマーやゲームを開始して学習を始めると、学習時間と単語数が自動記録されます。
                 </p>
               </div>
             ) : (
@@ -348,31 +376,31 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                 {filteredSessions.map(sess => (
                   <div
                     key={sess.id}
-                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between transition gap-3"
+                    className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-[#23170B] border border-amber-200/80 dark:border-amber-800/50 flex items-center justify-between transition gap-3"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
+                      <div className="w-8 h-8 rounded-xl bg-white dark:bg-[#1B1209] border border-amber-200 dark:border-amber-800/60 flex items-center justify-center shrink-0">
                         {sess.completed ? (
                           <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                         ) : (
-                          <RotateCcw className="w-4 h-4 text-slate-400" />
+                          <RotateCcw className="w-4 h-4 text-orange-500" />
                         )}
                       </div>
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold text-slate-900 dark:text-white font-mono">
+                          <span className="text-xs font-bold text-[#231709] dark:text-white font-mono">
                             {formatDurationHuman(sess.durationSeconds)}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            • No. {sess.rangeStart} 〜 {sess.rangeEnd} ({sess.wordsCount}語)
+                          <span className="text-[11px] text-[#6E563B] dark:text-amber-200/75">
+                            · No. {sess.rangeStart} 〜 {sess.rangeEnd} ({sess.wordsCount}語)
                           </span>
                         </div>
-                        <div className="flex items-center gap-2 text-[10px] text-slate-500 mt-0.5 font-mono">
+                        <div className="flex items-center gap-2 text-[10px] text-[#7A6144] dark:text-amber-300/65 mt-0.5 font-mono">
                           <span>{sess.dateFormatted}</span>
-                          <span>•</span>
+                          <span>·</span>
                           <span>{sess.displayMode === 'timer_only' ? 'タイマーのみ' : '単語+タイマー'}</span>
-                          <span>•</span>
-                          <span className={sess.completed ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500'}>
+                          <span>·</span>
+                          <span className={sess.completed ? 'text-emerald-600 dark:text-emerald-400' : ''}>
                             {sess.completed ? '完走達成' : '途中終了'}
                           </span>
                         </div>
@@ -381,7 +409,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
 
                     <button
                       onClick={() => handleDeleteSession(sess.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-slate-800 transition cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#7A6144] hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
                       title="この履歴を削除"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -394,37 +422,17 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {profile.nickname ? (
-              <span>
-                ニックネーム: <strong className="text-slate-900 dark:text-white font-medium">{profile.nickname}</strong>
-              </span>
-            ) : (
-              <span>※ ニックネームを登録するとランキングに参加できます</span>
-            )}
+        <div className="flex items-center justify-between px-6 py-4 border-t border-amber-200/80 dark:border-amber-900/50 bg-amber-50/70 dark:bg-[#23170B]/70">
+          <div className="text-xs text-[#6E563B] dark:text-amber-200/75">
+            すべての記録はこの端末内に自動保存されます
           </div>
-          <div className="flex items-center gap-3">
-            {onOpenRanking && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenRanking();
-                }}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-white transition cursor-pointer"
-              >
-                🏆 ランキングを見る
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2 rounded-xl bg-slate-900 dark:bg-amber-400 hover:opacity-90 text-white dark:text-slate-950 text-xs font-bold transition shadow cursor-pointer"
-            >
-              閉じる
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-bold transition shadow cursor-pointer"
+          >
+            閉じる
+          </button>
         </div>
       </div>
     </div>
