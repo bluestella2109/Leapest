@@ -138,6 +138,45 @@ export function setWordMastered(id: number, mastered: boolean): boolean {
   return mastered;
 }
 
+export function bulkSetWordsMastered(ids: number[], mastered: boolean): number {
+  if (ids.length === 0) return 0;
+  const current = getMasteredWords();
+  let changed = 0;
+  for (const id of ids) {
+    if (mastered) {
+      if (!current.has(id)) {
+        current.add(id);
+        changed++;
+      }
+    } else {
+      if (current.delete(id)) {
+        changed++;
+      }
+    }
+  }
+  if (changed > 0) {
+    saveMasteredWords(current);
+    recordMasteryProgressSnapshot(current.size, mastered ? changed : -changed);
+  }
+  return changed;
+}
+
+export function bulkAddWordBookmarks(ids: number[]): number {
+  if (ids.length === 0) return 0;
+  const current = getWordBookmarks();
+  let added = 0;
+  for (const id of ids) {
+    if (!current.has(id)) {
+      current.add(id);
+      added++;
+    }
+  }
+  if (added > 0) {
+    saveWordBookmarks(current);
+  }
+  return added;
+}
+
 export function clearWordbookData(): void {
   localStorage.removeItem(BOOKMARKS_STORAGE_KEY);
   localStorage.removeItem(MASTERED_STORAGE_KEY);

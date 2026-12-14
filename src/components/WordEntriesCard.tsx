@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, Eye, Lightbulb, FileText, Tag } from 'lucide-react';
+import { Volume2, Eye, Lightbulb, FileText, Tag, GitBranch, MessageSquareQuote, ArrowLeftRight, Puzzle } from 'lucide-react';
 import { WordItem } from '../types';
 import { parseWordEntries, RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
@@ -125,9 +125,9 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
         </div>
       ))}
 
-      {/* Memory Tip, Topic, Grammar/Usage Notes */}
+      {/* Memory Tip, Topic, Grammar/Usage Notes & Lexical Breakdown */}
       {showInsights && insights && (
-        <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-gradient-to-br from-purple-50/95 to-violet-50/75 dark:from-[#261B3E] dark:to-[#1E1533] p-3.5 space-y-2 text-xs">
+        <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-gradient-to-br from-purple-50/95 to-violet-50/75 dark:from-[#261B3E] dark:to-[#1E1533] p-3.5 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-purple-700 dark:text-purple-300">
             <span className="inline-flex items-center gap-1">
               <Tag className="w-3.5 h-3.5" />
@@ -152,6 +152,144 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
               <span>{insights.grammarNote}</span>
             </div>
           </div>
+
+          {/* Affix / Morphology Breakdown */}
+          {insights.affixes.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-purple-800 dark:text-purple-200 text-[11px]">
+                <Puzzle className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>接頭辞・語根・接尾辞（語構成）</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {insights.affixes.map((ax, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex flex-wrap items-center gap-1.5 px-2 py-1 rounded-lg bg-white/85 dark:bg-[#1B142B]/85 border border-purple-200/80 dark:border-purple-800/60 text-[11px]"
+                  >
+                    <span className="font-bold text-purple-700 dark:text-purple-300">{ax.kind}</span>
+                    <span className="font-mono font-extrabold text-[#241738] dark:text-white">{ax.token}</span>
+                    <span className="text-[#5D4B7A] dark:text-purple-200/80">{ax.meaning}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Derivatives */}
+          {insights.derivatives.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-purple-800 dark:text-purple-200 text-[11px]">
+                <GitBranch className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>派生語・関連語形</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {insights.derivatives.map((d, idx) => {
+                  const speakable = d.word.replace(/（[^）]*）/g, '').trim();
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/85 dark:bg-[#1B142B]/85 border border-purple-200/80 dark:border-purple-800/60"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-mono font-bold px-1 py-0.2 rounded bg-purple-100 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200">
+                            {d.pos}
+                          </span>
+                          <span className="font-bold text-xs text-[#241738] dark:text-white">
+                            {d.word}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug mt-0.5">
+                          {d.meaning}
+                        </p>
+                      </div>
+                      {/[a-zA-Z]{2,}/.test(speakable) && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakWord(speakable.split('/')[0].trim());
+                          }}
+                          className="shrink-0 p-1 rounded-md text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                          title="発音する"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Common Idioms / Collocations */}
+          {insights.idioms.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-purple-800 dark:text-purple-200 text-[11px]">
+                <MessageSquareQuote className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>よく使われる熟語・慣用表現</span>
+              </div>
+              <div className="space-y-1">
+                {insights.idioms.map((idItem, idx) => {
+                  const speakable = idItem.phrase.replace(/[～〜+()（）]/g, ' ').replace(/\s+/g, ' ').trim();
+                  return (
+                    <div
+                      key={idx}
+                      className="flex items-start justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-[#1B142B]/80 border border-purple-200/70 dark:border-purple-800/50"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-purple-900 dark:text-purple-100">
+                          {idItem.phrase}
+                        </div>
+                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-snug">
+                          {idItem.meaning}
+                        </div>
+                      </div>
+                      {/[a-zA-Z]{2,}/.test(speakable) && !speakable.includes('目的語') && !speakable.includes('名詞') && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            speakWord(speakable);
+                          }}
+                          className="shrink-0 p-1 rounded-md text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                          title="表現を発音"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Contrasts */}
+          {insights.contrasts.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1.5">
+              <div className="flex items-center gap-1.5 font-bold text-purple-800 dark:text-purple-200 text-[11px]">
+                <ArrowLeftRight className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                <span>対比表現・混同注意</span>
+              </div>
+              <div className="space-y-1">
+                {insights.contrasts.map((ct, idx) => (
+                  <div
+                    key={idx}
+                    className="px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-[#1B142B]/80 border border-purple-200/70 dark:border-purple-800/50"
+                  >
+                    <div className="font-bold text-xs text-[#241738] dark:text-white">
+                      {ct.pair}
+                    </div>
+                    <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-snug mt-0.5">
+                      {ct.note}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {customNote && (
             <div className="pt-1.5 border-t border-purple-200/70 dark:border-purple-800/50 text-[#362552] dark:text-purple-100 font-medium">

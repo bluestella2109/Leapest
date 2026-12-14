@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   ArrowLeft,
   Search,
@@ -7,6 +7,10 @@ import {
   CheckCircle2,
   Circle,
   Play,
+  Pause,
+  Square,
+  SkipBack,
+  SkipForward,
   RotateCw,
   Sun,
   Moon,
@@ -25,6 +29,14 @@ import {
   ChevronUp,
   BarChart3,
   Maximize2,
+  Eye,
+  EyeOff,
+  ArrowUpDown,
+  Shuffle,
+  Download,
+  Copy,
+  Check,
+  Headphones,
 } from 'lucide-react';
 import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode, WordbookViewMode } from '../types';
 import {
@@ -32,8 +44,11 @@ import {
   toggleWordBookmark,
   getMasteredWords,
   toggleWordMastered,
+  bulkSetWordsMastered,
+  bulkAddWordBookmarks,
 } from '../utils/wordbook';
 import { speakWord } from '../utils/audio';
+import { generateCsvString } from '../utils/csv';
 import { RichBoldText, parseWordEntries, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights, getUserWordNotes, saveUserWordNote } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
@@ -42,6 +57,10 @@ import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 import { RpgFrameCorners } from './RpgDecorations';
 
 const VIEW_MODE_STORAGE_KEY = 'leapest_wordbook_view_mode_v1';
+
+type ConcealMode = 'none' | 'meaning' | 'word';
+type WordbookSortMode = 'id_asc' | 'id_desc' | 'alpha' | 'random';
+type PosFilterMode = 'all' | 'verb' | 'noun' | 'adj' | 'other';
 
 interface WordbookScreenProps {
   words: WordItem[];
@@ -72,6 +91,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(false);
+  const [onlyWithNotes, setOnlyWithNotes] = useState<boolean>(false);
+  const [posFilter, setPosFilter] = useState<PosFilterMode>('all');
+  const [sortMode, setSortMode] = useState<WordbookSortMode>('id_asc');
+  const [shuffleSeed, setShuffleSeed] = useState<number>(1);
+  const [concealMode, setConcealMode] = useState<ConcealMode>('none');
+  const [peekIds, setPeekIds] = useState<Set<number>>(() => new Set());
+
   const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
   const [viewMode, setViewMode] = useState<WordbookViewMode>(() => {
     try {
@@ -92,11 +118,25 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [selectedDetailWordId, setSelectedDetailWordId] = useState<number | null>(null);
   const [displayLimit, setDisplayLimit] = useState(80);
   const [recentToggledId, setRecentToggledId] = useState<number | null>(null);
+  const [actionToast, setActionToast] = useState<string | null>(null);
+
+  // Continuous sequential audio player state
+  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
+  const [isAutoPaused, setIsAutoPaused] = useState(false);
+  const [autoPlayIndex, setAutoPlayIndex] = useState(0);
+  const autoPlayTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setBookmarks(getWordBookmarks());
     setMastered(getMasteredWords());
     setUserNotes(getUserWordNotes());
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setActionToast(msg);
+    window.setTimeout(() => {
+      setActionToast(prev => (prev === msg ? null : prev));
+    }, 2400);
   }, []);
 
   const handleChangeViewMode = (mode: WordbookViewMode) => {
@@ -107,6 +147,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     if (mode === 'list') {
       setDisplayLimit(prev => Math.max(prev, 150));
     }
+  };
+
+  const handleChangeConcealMode = (mode: ConcealMode) => {
+    setConcealMode(mode);
+    setPeekIds(new Set());
+  };
+
+  const togglePeek = (id: number) => {
+    setPeekIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   const handleToggleBookmark = (id: number) => {
@@ -169,6 +223,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       list = list.filter(w => !mastered.has(w.id));
     }
 
+    if (onlyWithNotes) {
+      list = list.filter(w => Boolean(userNotes[w.id]?.trim()));
+    }
+
+    if (posFilter !== 'all') {
+      list = list.filter(w => {
+        if (posFilter === 'verb') return /\[(?:他|自|動)\]/.test(w.meaning);
+        if (posFilter === 'noun') return w.meaning.includes('[名]');
+        if (posFilter === 'adj') return w.meaning.includes('[形]');
+        return /\[(?:副|前|接|助|熟|代|間)\]/.test(w.meaning);
+      });
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       const numMatch = Number(q);
@@ -188,13 +255,154 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         return (
           ins.topic.toLowerCase().includes(q) ||
           ins.memoryTip.toLowerCase().includes(q) ||
-          ins.grammarNote.toLowerCase().includes(q)
+          ins.grammarNote.toLowerCase().includes(q) ||
+          ins.derivatives.some(d => d.word.toLowerCase().includes(q) || d.meaning.toLowerCase().includes(q)) ||
+          ins.idioms.some(idItem => idItem.phrase.toLowerCase().includes(q) || idItem.meaning.toLowerCase().includes(q)) ||
+          ins.contrasts.some(ct => ct.pair.toLowerCase().includes(q) || ct.note.toLowerCase().includes(q)) ||
+          ins.affixes.some(ax => ax.token.toLowerCase().includes(q) || ax.meaning.toLowerCase().includes(q))
         );
       });
     }
 
+    if (sortMode === 'id_desc') {
+      return [...list].sort((a, b) => b.id - a.id);
+    }
+    if (sortMode === 'alpha') {
+      return [...list].sort((a, b) => stripWordMarkup(a.word).localeCompare(stripWordMarkup(b.word)));
+    }
+    if (sortMode === 'random') {
+      // Deterministic Fisher-Yates using shuffleSeed so list stays stable while toggling mastery
+      const arr = [...list];
+      let seed = shuffleSeed * 9301 + 49297;
+      for (let i = arr.length - 1; i > 0; i--) {
+        seed = (seed * 9301 + 49297) % 233280;
+        const j = Math.floor((seed / 233280) * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
     return list;
-  }, [partBaseWords, onlyUnmemorized, searchQuery, mastered, userNotes]);
+  }, [partBaseWords, onlyUnmemorized, onlyWithNotes, posFilter, searchQuery, mastered, userNotes, sortMode, shuffleSeed]);
+
+  // Stop & clean up continuous audio player
+  const stopAutoPlay = useCallback(() => {
+    if (autoPlayTimerRef.current !== null) {
+      window.clearTimeout(autoPlayTimerRef.current);
+      autoPlayTimerRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsAutoPlaying(false);
+    setIsAutoPaused(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (autoPlayTimerRef.current !== null) {
+        window.clearTimeout(autoPlayTimerRef.current);
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  // Clamp autoplay index when filtered list shrinks
+  useEffect(() => {
+    if (filteredWords.length === 0) {
+      stopAutoPlay();
+      return;
+    }
+    if (autoPlayIndex >= filteredWords.length) {
+      setAutoPlayIndex(0);
+    }
+  }, [filteredWords.length, autoPlayIndex, stopAutoPlay]);
+
+  // Trigger speech when continuous audio player advances
+  useEffect(() => {
+    if (!isAutoPlaying || isAutoPaused) return;
+    const target = filteredWords[autoPlayIndex];
+    if (!target) {
+      stopAutoPlay();
+      return;
+    }
+
+    let cancelled = false;
+    const scheduleNext = () => {
+      if (cancelled) return;
+      autoPlayTimerRef.current = window.setTimeout(() => {
+        if (cancelled) return;
+        setAutoPlayIndex(prev => {
+          if (prev + 1 < filteredWords.length) return prev + 1;
+          stopAutoPlay();
+          return 0;
+        });
+      }, 1250);
+    };
+
+    // Fallback safety timer in case speechSynthesis onend fails in background tabs
+    const safetyTimer = window.setTimeout(scheduleNext, 4500);
+
+    speakWord(target.word, () => {
+      window.clearTimeout(safetyTimer);
+      scheduleNext();
+    });
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(safetyTimer);
+      if (autoPlayTimerRef.current !== null) {
+        window.clearTimeout(autoPlayTimerRef.current);
+        autoPlayTimerRef.current = null;
+      }
+    };
+  }, [isAutoPlaying, isAutoPaused, autoPlayIndex, filteredWords, stopAutoPlay]);
+
+  const handleBulkMaster = (targetMastered: boolean) => {
+    const ids = filteredWords.map(w => w.id);
+    const changed = bulkSetWordsMastered(ids, targetMastered);
+    setMastered(new Set(getMasteredWords()));
+    onMasteryChanged();
+    showToast(
+      changed > 0
+        ? `${changed}語を${targetMastered ? '暗記済' : '未暗記'}に更新しました`
+        : `すでにすべて${targetMastered ? '暗記済' : '未暗記'}です`
+    );
+  };
+
+  const handleBulkBookmark = () => {
+    const ids = filteredWords.map(w => w.id);
+    const added = bulkAddWordBookmarks(ids);
+    setBookmarks(new Set(getWordBookmarks()));
+    showToast(added > 0 ? `${added}語を要復習スターに追加しました` : 'すべてすでに要復習に登録済みです');
+  };
+
+  const handleCopyFilteredCsv = async () => {
+    if (filteredWords.length === 0) return;
+    const csv = generateCsvString(filteredWords);
+    try {
+      await navigator.clipboard.writeText(csv);
+      showToast(`${filteredWords.length}語のCSVをコピーしました`);
+    } catch {
+      showToast('クリップボードへのコピーに失敗しました');
+    }
+  };
+
+  const handleDownloadFilteredCsv = () => {
+    if (filteredWords.length === 0) return;
+    const csv = generateCsvString(filteredWords);
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `leapest_words_${filteredWords.length}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`${filteredWords.length}語のCSVを保存しました`);
+  };
 
   const visibleWords = useMemo(() => filteredWords.slice(0, displayLimit), [filteredWords, displayLimit]);
 
@@ -204,7 +412,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
   const masteredRatio =
     partBaseWords.length > 0 ? Math.round((partMasteredCount / partBaseWords.length) * 100) : 0;
-  const activeFilterCount = (selectedPart !== 'all' ? 1 : 0) + (onlyUnmemorized ? 1 : 0);
+  const activeFilterCount =
+    (selectedPart !== 'all' ? 1 : 0) +
+    (onlyUnmemorized ? 1 : 0) +
+    (onlyWithNotes ? 1 : 0) +
+    (posFilter !== 'all' ? 1 : 0) +
+    (sortMode !== 'id_asc' ? 1 : 0);
+
+  const currentAutoPlayWord = isAutoPlaying ? filteredWords[autoPlayIndex] || null : null;
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10 overflow-x-hidden">
@@ -307,7 +522,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   setSearchQuery(e.target.value);
                   setDisplayLimit(viewMode === 'list' ? 150 : 80);
                 }}
-                placeholder="単語・意味・No.（例: 401）を検索..."
+                placeholder="単語・意味・派生語・熟語・No.を検索..."
                 className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none transition"
               />
               {searchQuery && (
@@ -378,34 +593,161 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             </div>
           </div>
 
-          {/* Collapsible Filter Panel (Shown ONLY when "絞り込み" button is pressed) */}
-          {isFilterOpen && (
-            <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3 animate-card-enter">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOnlyUnmemorized(prev => !prev);
-                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
-                  }}
-                  className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
-                    onlyUnmemorized
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
-                      : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>未暗記のみ表示</span>
-                  <span
-                    className={`font-mono text-[11px] px-1.5 py-0.5 rounded-md ${
-                      onlyUnmemorized
-                        ? 'bg-white/20 text-white'
-                        : 'bg-purple-200/70 dark:bg-purple-900/70 text-purple-800 dark:text-purple-300'
+          {/* Quick Convenience Bar: Red-Sheet Conceal + Continuous Audio Player */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-100 dark:border-purple-900/40">
+            {/* Red-Sheet Conceal Switcher */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85">
+                {concealMode === 'none' ? <Eye className="w-3.5 h-3.5 text-purple-500" /> : <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
+                <span>暗記シート:</span>
+              </span>
+              <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+                {(
+                  [
+                    { id: 'none', label: '通常' },
+                    { id: 'meaning', label: '意味隠し' },
+                    { id: 'word', label: '単語隠し' },
+                  ] as const
+                ).map(opt => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleChangeConcealMode(opt.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      concealMode === opt.id
+                        ? opt.id === 'none'
+                          ? 'bg-white dark:bg-[#1B142B] text-[#241738] dark:text-white shadow-xs'
+                          : 'bg-rose-500 text-white shadow-xs'
+                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
                     }`}
                   >
-                    {partUnmemorizedCount}語
-                  </span>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {concealMode !== 'none' && peekIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setPeekIds(new Set())}
+                  className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                >
+                  すべて隠す
                 </button>
+              )}
+            </div>
+
+            {/* Continuous Sequential Audio Listening Toggle */}
+            <div className="flex items-center gap-1.5">
+              {!isAutoPlaying ? (
+                <button
+                  type="button"
+                  disabled={filteredWords.length === 0}
+                  onClick={() => {
+                    setAutoPlayIndex(0);
+                    setIsAutoPaused(false);
+                    setIsAutoPlaying(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 disabled:opacity-40 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Headphones className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>連続リスニング ({filteredWords.length}語)</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-[11px] font-bold shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() => setAutoPlayIndex(prev => Math.max(0, prev - 1))}
+                    disabled={autoPlayIndex === 0}
+                    className="p-1 rounded-lg hover:bg-white/20 disabled:opacity-40 cursor-pointer"
+                    title="前の単語へ"
+                  >
+                    <SkipBack className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isAutoPaused && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                      }
+                      setIsAutoPaused(prev => !prev);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white/20 cursor-pointer"
+                    title={isAutoPaused ? '再開' : '一時停止'}
+                  >
+                    {isAutoPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAutoPlayIndex(prev => Math.min(filteredWords.length - 1, prev + 1))}
+                    disabled={autoPlayIndex >= filteredWords.length - 1}
+                    className="p-1 rounded-lg hover:bg-white/20 disabled:opacity-40 cursor-pointer"
+                    title="次の単語へ"
+                  >
+                    <SkipForward className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="px-1.5 font-mono truncate max-w-[110px] sm:max-w-[180px]">
+                    {currentAutoPlayWord ? `${stripWordMarkup(currentAutoPlayWord.word)} (${autoPlayIndex + 1}/${filteredWords.length})` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={stopAutoPlay}
+                    className="p-1 rounded-lg hover:bg-white/20 cursor-pointer"
+                    title="停止"
+                  >
+                    <Square className="w-3 h-3 fill-current" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Collapsible Filter, Sort & Batch Actions Panel */}
+          {isFilterOpen && (
+            <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3.5 animate-card-enter">
+              {/* Row 1: Toggle Filters + Reset */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyUnmemorized(prev => !prev);
+                      setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      onlyUnmemorized
+                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>未暗記のみ</span>
+                    <span
+                      className={`font-mono text-[11px] px-1.5 py-0.2 rounded-md ${
+                        onlyUnmemorized
+                          ? 'bg-white/20 text-white'
+                          : 'bg-purple-200/70 dark:bg-purple-900/70 text-purple-800 dark:text-purple-300'
+                      }`}
+                    >
+                      {partUnmemorizedCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyWithNotes(prev => !prev);
+                      setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      onlyWithNotes
+                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                    }`}
+                  >
+                    <PenLine className="w-3.5 h-3.5" />
+                    <span>マイメモあり ({Object.keys(userNotes).length})</span>
+                  </button>
+                </div>
 
                 {activeFilterCount > 0 && (
                   <button
@@ -413,14 +755,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     onClick={() => {
                       setSelectedPart('all');
                       setOnlyUnmemorized(false);
+                      setOnlyWithNotes(false);
+                      setPosFilter('all');
+                      setSortMode('id_asc');
                     }}
                     className="text-xs font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
                   >
-                    絞り込みをリセット
+                    条件をリセット
                   </button>
                 )}
               </div>
 
+              {/* Row 2: Part Filter */}
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                 {[
                   { id: 'all', label: `すべて (${words.length})` },
@@ -446,6 +792,137 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   );
                 })}
               </div>
+
+              {/* Row 3: POS Filter + Sort Order */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">品詞フィルター</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'all', label: '全品詞' },
+                        { id: 'verb', label: '動詞' },
+                        { id: 'noun', label: '名詞' },
+                        { id: 'adj', label: '形容詞' },
+                        { id: 'other', label: '副詞・熟語他' },
+                      ] as const
+                    ).map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPosFilter(opt.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                          posFilter === opt.id
+                            ? 'bg-purple-600 border-purple-600 text-white'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200/85'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 flex items-center gap-1">
+                    <ArrowUpDown className="w-3 h-3" />
+                    <span>並び替え</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: 'id_asc', label: 'No.昇順' },
+                        { id: 'id_desc', label: 'No.降順' },
+                        { id: 'alpha', label: 'A→Z順' },
+                        { id: 'random', label: 'シャッフル' },
+                      ] as const
+                    ).map(opt => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          if (opt.id === 'random') {
+                            setShuffleSeed(s => s + 1);
+                          }
+                          setSortMode(opt.id);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
+                          sortMode === opt.id
+                            ? 'bg-purple-600 border-purple-600 text-white'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200/85'
+                        }`}
+                      >
+                        {opt.id === 'random' && <Shuffle className="w-3 h-3" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 4: Bulk Learning Actions & CSV Export for Filtered Words */}
+              <div className="pt-2 border-t border-purple-100/80 dark:border-purple-900/40 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={() => handleBulkMaster(true)}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>表示中({filteredWords.length})を暗記済</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={() => handleBulkMaster(false)}
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Circle className="w-3.5 h-3.5" />
+                    <span>一括未暗記へ</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={handleBulkBookmark}
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                  >
+                    <Star className="w-3.5 h-3.5" />
+                    <span>一括スター追加</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={handleCopyFilteredCsv}
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    title="表示中の単語をCSV形式でコピー"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-purple-500" />
+                    <span>CSVコピー</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={handleDownloadFilteredCsv}
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    title="表示中の単語をCSVファイルで保存"
+                  >
+                    <Download className="w-3.5 h-3.5 text-purple-500" />
+                    <span>CSV保存</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Action Feedback Banner */}
+          {actionToast && (
+            <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5 animate-card-enter">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{actionToast}</span>
             </div>
           )}
 
@@ -519,6 +996,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
               const isExpanded = expandedListIds.has(w.id);
+              const isPeeked = peekIds.has(w.id);
+              const hideWord = concealMode === 'word' && !isPeeked;
+              const hideMeaning = concealMode === 'meaning' && !isPeeked;
               const insights = getWordInsights(w);
               const entries = parseWordEntries(w);
               const primaryMeaning = entries[0]
@@ -533,7 +1013,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   }`}
                 >
                   <div
-                    onClick={() => setSelectedDetailWordId(w.id)}
+                    onClick={() => {
+                      if (concealMode !== 'none' && !isPeeked) {
+                        togglePeek(w.id);
+                      } else {
+                        setSelectedDetailWordId(w.id);
+                      }
+                    }}
                     className="px-3 sm:px-5 py-2.5 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-center cursor-pointer"
                   >
                     <div className="sm:col-span-4 min-w-0 flex items-center justify-between sm:justify-start gap-2.5">
@@ -541,26 +1027,42 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         {w.id}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                        {hideWord ? (
                           <button
                             type="button"
                             onClick={e => {
                               e.stopPropagation();
-                              setSelectedDetailWordId(w.id);
+                              togglePeek(w.id);
                             }}
-                            title="タップして全画面で詳細を表示"
-                            className="text-left font-extrabold text-sm sm:text-base text-[#241738] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate max-w-full cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold cursor-pointer"
                           >
-                            <RichBoldText text={w.word} />
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>タップして英単語を表示</span>
                           </button>
-                          <span className="font-ipa text-[11px] font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
-                            {getWordPhonetic(w)}
-                          </span>
-                        </div>
-                        <div className="hidden sm:flex items-center gap-1 text-[10px] font-medium text-[#6D5B8A] dark:text-purple-300/70 truncate">
-                          <Tag className="w-2.5 h-2.5 text-purple-500 shrink-0" />
-                          <span className="truncate">{insights.topic}</span>
-                        </div>
+                        ) : (
+                          <>
+                            <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  setSelectedDetailWordId(w.id);
+                                }}
+                                title="タップして全画面で詳細を表示"
+                                className="text-left font-extrabold text-sm sm:text-base text-[#241738] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate max-w-full cursor-pointer"
+                              >
+                                <RichBoldText text={w.word} />
+                              </button>
+                              <span className="font-ipa text-[11px] font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
+                                {getWordPhonetic(w)}
+                              </span>
+                            </div>
+                            <div className="hidden sm:flex items-center gap-1 text-[10px] font-medium text-[#6D5B8A] dark:text-purple-300/70 truncate">
+                              <Tag className="w-2.5 h-2.5 text-purple-500 shrink-0" />
+                              <span className="truncate">{insights.topic}</span>
+                            </div>
+                          </>
+                        )}
                       </div>
                       <span className="sm:hidden text-[10px] font-semibold text-[#5D4B7A] dark:text-purple-300/75 shrink-0">
                         {insights.topic}
@@ -568,16 +1070,32 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </div>
 
                     <div className="sm:col-span-5 min-w-0 space-y-0.5 pl-12 sm:pl-0">
-                      <div className="text-xs sm:text-sm font-semibold text-[#362552] dark:text-purple-50 truncate">
-                        <RichBoldText
-                          text={primaryMeaning}
-                          boldClassName="font-extrabold text-purple-800 dark:text-purple-300"
-                        />
-                      </div>
-                      <div className="hidden sm:flex text-[11px] text-[#5D4B7A] dark:text-purple-200/70 truncate items-center gap-1">
-                        <Lightbulb className="w-3 h-3 text-violet-500 shrink-0" />
-                        <span className="truncate">{insights.memoryTip}</span>
-                      </div>
+                      {hideMeaning ? (
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            togglePeek(w.id);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>タップして意味を表示</span>
+                        </button>
+                      ) : (
+                        <>
+                          <div className="text-xs sm:text-sm font-semibold text-[#362552] dark:text-purple-50 truncate">
+                            <RichBoldText
+                              text={primaryMeaning}
+                              boldClassName="font-extrabold text-purple-800 dark:text-purple-300"
+                            />
+                          </div>
+                          <div className="hidden sm:flex text-[11px] text-[#5D4B7A] dark:text-purple-200/70 truncate items-center gap-1">
+                            <Lightbulb className="w-3 h-3 text-violet-500 shrink-0" />
+                            <span className="truncate">{insights.memoryTip}</span>
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="sm:col-span-3 flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
@@ -646,6 +1164,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         showExamples={true}
                         showInsights={true}
                         customNote={userNotes[w.id]}
+                        isHidden={hideMeaning}
+                        onReveal={() => togglePeek(w.id)}
                         compact={true}
                       />
                     </div>
@@ -661,6 +1181,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
               const isPop = recentToggledId === w.id;
+              const isPeeked = peekIds.has(w.id);
+              const hideWord = concealMode === 'word' && !isPeeked;
+              const hideMeaning = concealMode === 'meaning' && !isPeeked;
               const insights = getWordInsights(w);
               const isEditingNote = editingNoteId === w.id;
 
@@ -699,21 +1222,32 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                        <h2
-                          onClick={() => setSelectedDetailWordId(w.id)}
-                          title="タップして全画面で詳細を表示"
-                          className="text-2xl sm:text-4xl font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block"
+                      {hideWord ? (
+                        <button
+                          type="button"
+                          onClick={() => togglePeek(w.id)}
+                          className="mt-1 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs sm:text-sm font-bold cursor-pointer"
                         >
-                          <RichBoldText
-                            text={w.word}
-                            boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
-                          />
-                        </h2>
-                        <span className="font-ipa text-sm sm:text-base font-medium text-purple-700/90 dark:text-purple-300/90">
-                          {getWordPhonetic(w)}
-                        </span>
-                      </div>
+                          <Eye className="w-4 h-4" />
+                          <span>タップして英単語・発音記号を表示</span>
+                        </button>
+                      ) : (
+                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                          <h2
+                            onClick={() => setSelectedDetailWordId(w.id)}
+                            title="タップして全画面で詳細を表示"
+                            className="text-2xl sm:text-4xl font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block"
+                          >
+                            <RichBoldText
+                              text={w.word}
+                              boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
+                            />
+                          </h2>
+                          <span className="font-ipa text-sm sm:text-base font-medium text-purple-700/90 dark:text-purple-300/90">
+                            {getWordPhonetic(w)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -793,6 +1327,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       showExamples={true}
                       showInsights={true}
                       customNote={userNotes[w.id]}
+                      isHidden={hideMeaning}
+                      onReveal={() => togglePeek(w.id)}
                     />
                   </div>
 
@@ -842,6 +1378,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
               const isPop = recentToggledId === w.id;
+              const isPeeked = peekIds.has(w.id);
+              const hideWord = concealMode === 'word' && !isPeeked;
+              const hideMeaning = concealMode === 'meaning' && !isPeeked;
               const entries = parseWordEntries(w);
               const shownEntries = entries.slice(0, 2);
               const extraCount = entries.length - shownEntries.length;
@@ -849,7 +1388,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={w.id}
-                  onClick={() => setSelectedDetailWordId(w.id)}
+                  onClick={() => {
+                    if (concealMode !== 'none' && !isPeeked) {
+                      togglePeek(w.id);
+                    } else {
+                      setSelectedDetailWordId(w.id);
+                    }
+                  }}
                   className={`rounded-2xl border p-3 sm:p-3.5 shadow-xs transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
@@ -860,18 +1405,32 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400 block leading-none">
-                        No. {w.id}
-                      </span>
-                      <h2 className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-white tracking-tight mt-1 truncate">
-                        <RichBoldText
-                          text={w.word}
-                          boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-2"
-                        />
-                      </h2>
-                      <div className="font-ipa text-[11px] sm:text-xs font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
-                        {getWordPhonetic(w)}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400 leading-none">
+                          No. {w.id}
+                        </span>
+                        {userNotes[w.id] && (
+                          <PenLine className="w-3 h-3 text-purple-500 shrink-0" />
+                        )}
                       </div>
+                      {hideWord ? (
+                        <div className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold">
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>タップして英単語</span>
+                        </div>
+                      ) : (
+                        <>
+                          <h2 className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-white tracking-tight mt-1 truncate">
+                            <RichBoldText
+                              text={w.word}
+                              boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-2"
+                            />
+                          </h2>
+                          <div className="font-ipa text-[11px] sm:text-xs font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
+                            {getWordPhonetic(w)}
+                          </div>
+                        </>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
@@ -915,32 +1474,41 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </div>
                   </div>
 
-                  {/* Concise Meanings Only */}
+                  {/* Concise Meanings Only (Respects Red-Sheet Meaning Conceal) */}
                   <div className="space-y-1 pt-1 border-t border-purple-100/90 dark:border-purple-900/40">
-                    {shownEntries.map(entry => (
-                      <div key={entry.index} className="flex items-start gap-1.5 text-xs text-[#362552] dark:text-purple-100 leading-snug">
-                        {entry.circledNum && (
-                          <span className="shrink-0 font-bold text-purple-600 dark:text-purple-400">
-                            {entry.circledNum}
-                          </span>
-                        )}
-                        <span className="line-clamp-2 font-medium">
-                          {entry.posTag && (
-                            <span className="text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300 mr-1">
-                              {entry.posTag}
+                    {hideMeaning ? (
+                      <div className="py-1.5 px-2.5 rounded-xl bg-rose-100/90 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center justify-center gap-1.5">
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>タップして意味を表示</span>
+                      </div>
+                    ) : (
+                      <>
+                        {shownEntries.map(entry => (
+                          <div key={entry.index} className="flex items-start gap-1.5 text-xs text-[#362552] dark:text-purple-100 leading-snug">
+                            {entry.circledNum && (
+                              <span className="shrink-0 font-bold text-purple-600 dark:text-purple-400">
+                                {entry.circledNum}
+                              </span>
+                            )}
+                            <span className="line-clamp-2 font-medium">
+                              {entry.posTag && (
+                                <span className="text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300 mr-1">
+                                  {entry.posTag}
+                                </span>
+                              )}
+                              <RichBoldText
+                                text={entry.meaningText}
+                                boldClassName="font-extrabold text-purple-900 dark:text-purple-200"
+                              />
                             </span>
-                          )}
-                          <RichBoldText
-                            text={entry.meaningText}
-                            boldClassName="font-extrabold text-purple-900 dark:text-purple-200"
-                          />
-                        </span>
-                      </div>
-                    ))}
-                    {extraCount > 0 && (
-                      <div className="text-[10px] font-semibold text-purple-600 dark:text-purple-400">
-                        +{extraCount} 件の意味（タップで詳細）
-                      </div>
+                          </div>
+                        ))}
+                        {extraCount > 0 && (
+                          <div className="text-[10px] font-semibold text-purple-600 dark:text-purple-400">
+                            +{extraCount} 件の意味（タップで詳細）
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

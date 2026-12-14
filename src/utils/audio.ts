@@ -238,14 +238,20 @@ export function playQuizSound(kind: 'correct' | 'wrong' | 'fanfare', volume: num
 /**
  * Text-to-speech pronunciation for English word or example sentence
  */
-export function speakWord(text: string) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+export function speakWord(text: string, onEnd?: () => void) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return;
+  }
   try {
     window.speechSynthesis.cancel();
     const cleanWord = stripWordMarkup(text)
       .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, '')
       .trim();
-    if (!cleanWord) return;
+    if (!cleanWord) {
+      onEnd?.();
+      return;
+    }
 
     const utterance = new SpeechSynthesisUtterance(cleanWord);
     utterance.lang = 'en-US';
@@ -262,8 +268,21 @@ export function speakWord(text: string) {
       utterance.voice = enVoice;
     }
 
+    if (onEnd) {
+      let called = false;
+      const done = () => {
+        if (!called) {
+          called = true;
+          onEnd();
+        }
+      };
+      utterance.onend = done;
+      utterance.onerror = done;
+    }
+
     window.speechSynthesis.speak(utterance);
   } catch (e) {
     console.warn('SpeechSynthesis error:', e);
+    onEnd?.();
   }
 }

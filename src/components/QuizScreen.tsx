@@ -28,6 +28,7 @@ import {
   BarChart3,
   ListOrdered,
   Undo2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode } from '../types';
@@ -346,8 +347,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [stage, setStage] = useState<'setup' | 'playing' | 'result'>('setup');
   const [mode, setMode] = useState<QuizMode>('flashcard');
   const [rangePreset, setRangePreset] = useState<
-    'current' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
+    'current' | 'custom' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
   >('current');
+  const [customStartInput, setCustomStartInput] = useState<string>(
+    String(initialRangeStart ?? settings.rangeStart)
+  );
+  const [customEndInput, setCustomEndInput] = useState<string>(
+    String(initialRangeEnd ?? settings.rangeEnd)
+  );
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(
     initialOnlyUnmemorized ?? settings.onlyUnmemorized ?? false
   );
@@ -401,10 +408,62 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const effectiveStart = initialRangeStart ?? settings.rangeStart;
   const effectiveEnd = initialRangeEnd ?? settings.rangeEnd;
 
+  const parsedCustomRange = useMemo(() => {
+    const maxId = Math.max(words.length, 1);
+    const rawS = Number(customStartInput);
+    const rawE = Number(customEndInput);
+    const clampedS = Number.isFinite(rawS) && rawS >= 1 ? Math.min(Math.floor(rawS), maxId) : 1;
+    const clampedE = Number.isFinite(rawE) && rawE >= 1 ? Math.min(Math.floor(rawE), maxId) : maxId;
+    return {
+      start: Math.min(clampedS, clampedE),
+      end: Math.max(clampedS, clampedE),
+    };
+  }, [customStartInput, customEndInput, words.length]);
+
+  const applyPresetRange = (
+    presetId: 'current' | 'custom' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
+  ) => {
+    setRangePreset(presetId);
+    if (presetId === 'current') {
+      setCustomStartInput(String(effectiveStart));
+      setCustomEndInput(String(effectiveEnd));
+    } else if (presetId === 'all') {
+      setCustomStartInput('1');
+      setCustomEndInput(String(words.length));
+    } else {
+      const part = LEAP_PARTS.find(p => p.id === presetId);
+      if (part) {
+        setCustomStartInput(String(part.start));
+        setCustomEndInput(String(Math.min(part.end, words.length)));
+      }
+    }
+  };
+
+  const applyCustomBounds = (nextStart: number, nextEnd: number) => {
+    const maxId = Math.max(words.length, 1);
+    const s = Math.max(1, Math.min(nextStart, maxId));
+    const e = Math.max(s, Math.min(nextEnd, maxId));
+    setRangePreset('custom');
+    setCustomStartInput(String(s));
+    setCustomEndInput(String(e));
+  };
+
+  const shiftCustomRange = (delta: number) => {
+    const maxId = Math.max(words.length, 1);
+    const span = Math.max(0, parsedCustomRange.end - parsedCustomRange.start);
+    let nextStart = parsedCustomRange.start + delta;
+    if (nextStart < 1) nextStart = 1;
+    if (nextStart + span > maxId) nextStart = Math.max(1, maxId - span);
+    const nextEnd = Math.min(maxId, nextStart + span);
+    applyCustomBounds(nextStart, nextEnd);
+  };
+
   const baseRangePool = useMemo(() => {
     switch (rangePreset) {
       case 'current':
         return words.filter(w => w.id >= effectiveStart && w.id <= effectiveEnd);
+      case 'custom':
+        return words.filter(w => w.id >= parsedCustomRange.start && w.id <= parsedCustomRange.end);
       case 'part1':
         return words.filter(w => w.id >= 1 && w.id <= 400);
       case 'part2':
@@ -421,7 +480,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       default:
         return words;
     }
-  }, [words, rangePreset, effectiveStart, effectiveEnd, bookmarks]);
+  }, [words, rangePreset, effectiveStart, effectiveEnd, parsedCustomRange, bookmarks]);
 
   const unmemorizedCountInPool = useMemo(
     () => baseRangePool.filter(w => !mastered.has(w.id)).length,
@@ -1102,7 +1161,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   return (
                     <button
                       key={opt.id}
-                      onClick={() => setRangePreset(opt.id as typeof rangePreset)}
+                      type="button"
+                      onClick={() => applyPresetRange(opt.id as typeof rangePreset)}
                       className={`px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition border cursor-pointer truncate ${
                         active
                           ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
@@ -1113,6 +1173,89 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Fine-grained custom No. range selector */}
+              <div
+                className={`rounded-2xl border p-3 sm:p-3.5 space-y-2.5 transition ${
+                  rangePreset === 'custom'
+                    ? 'bg-purple-50/90 dark:bg-purple-950/45 border-purple-400 dark:border-purple-600'
+                    : 'bg-purple-50/40 dark:bg-[#23193A]/85 border-purple-200/80 dark:border-purple-800/50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#241738] dark:text-white">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                    <span>単語番号で細かく指定</span>
+                  </div>
+                  <span className="text-[11px] font-mono font-semibold text-purple-700 dark:text-purple-300">
+                    {rangePreset === 'custom'
+                      ? `指定中: No.${parsedCustomRange.start}〜${parsedCustomRange.end} (${parsedCustomRange.end - parsedCustomRange.start + 1}語)`
+                      : `1〜${words.length} の範囲で自由指定`}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
+                    <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">開始 No.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={words.length}
+                      inputMode="numeric"
+                      value={customStartInput}
+                      onChange={e => {
+                        setRangePreset('custom');
+                        setCustomStartInput(e.target.value);
+                      }}
+                      onBlur={() => {
+                        if (!customStartInput.trim()) setCustomStartInput(String(parsedCustomRange.start));
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                    />
+                  </label>
+
+                  <span className="text-xs font-bold text-purple-500">〜</span>
+
+                  <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
+                    <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">終了 No.</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={words.length}
+                      inputMode="numeric"
+                      value={customEndInput}
+                      onChange={e => {
+                        setRangePreset('custom');
+                        setCustomEndInput(e.target.value);
+                      }}
+                      onBlur={() => {
+                        if (!customEndInput.trim()) setCustomEndInput(String(parsedCustomRange.end));
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: '−50移動', action: () => shiftCustomRange(-50) },
+                    { label: '+50移動', action: () => shiftCustomRange(50) },
+                    { label: '−100移動', action: () => shiftCustomRange(-100) },
+                    { label: '+100移動', action: () => shiftCustomRange(100) },
+                    { label: '幅50語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 49) },
+                    { label: '幅100語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 99) },
+                  ].map(btn => (
+                    <button
+                      key={btn.label}
+                      type="button"
+                      onClick={btn.action}
+                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[11px] font-mono font-bold text-[#4B386B] dark:text-purple-200 transition cursor-pointer"
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Unmemorized-only filter inside Game Arena */}

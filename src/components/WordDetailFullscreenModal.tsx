@@ -14,6 +14,10 @@ import {
   PenLine,
   Save,
   Sparkles,
+  GitBranch,
+  MessageSquareQuote,
+  ArrowLeftRight,
+  Puzzle,
 } from 'lucide-react';
 import { WordItem, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
@@ -460,6 +464,159 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               </div>
             </aside>
           </div>
+
+          {/* Full-Width Lexical Family & Idioms / Contrasts / Morphology Grid */}
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Derivatives + Affix Breakdown */}
+            <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <GitBranch className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                  派生語・接頭辞・語根・接尾辞
+                </h2>
+              </div>
+
+              {/* Affix / Morphology */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <Puzzle className="w-4 h-4" />
+                  <span>語構成（接頭辞・語根・接尾辞）</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {insights.affixes.map((ax, idx) => (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center gap-2 rounded-2xl bg-purple-50/75 dark:bg-[#23193A] border border-purple-200/75 dark:border-purple-900/50 px-3.5 py-2.5"
+                    >
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200">
+                        {ax.kind}
+                      </span>
+                      <span className="font-mono text-sm font-extrabold text-[#241738] dark:text-white">
+                        {ax.token}
+                      </span>
+                      <span className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/85">
+                        {ax.meaning}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Derivatives */}
+              <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <GitBranch className="w-4 h-4" />
+                  <span>派生語・品詞展開</span>
+                </div>
+                <div className="grid grid-cols-1 gap-2">
+                  {insights.derivatives.map((d, idx) => {
+                    const speakable = d.word.replace(/（[^）]*）/g, '').trim();
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between gap-3 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/75 dark:border-purple-900/50 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-950/90 text-purple-800 dark:text-purple-200 border border-purple-200 dark:border-purple-800/70">
+                              {d.pos}
+                            </span>
+                            <span className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+                              {d.word}
+                            </span>
+                          </div>
+                          <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/85 mt-0.5">
+                            {d.meaning}
+                          </p>
+                        </div>
+                        {/[a-zA-Z]{2,}/.test(speakable) && (
+                          <button
+                            type="button"
+                            onClick={() => speakWord(speakable.split('/')[0].trim())}
+                            className="shrink-0 p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                            title="派生語を発音"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Idioms & Contrasts */}
+            <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <MessageSquareQuote className="w-5 h-5 text-violet-600 dark:text-purple-400" />
+                <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                  よく使われる熟語・慣用語・対比表現
+                </h2>
+              </div>
+
+              {/* Idioms & Collocations */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <MessageSquareQuote className="w-4 h-4" />
+                  <span>頻出熟語・慣用表現・コロケーション</span>
+                </div>
+                <div className="space-y-2">
+                  {insights.idioms.map((idItem, idx) => {
+                    const speakable = idItem.phrase.replace(/[～〜+()（）]/g, ' ').replace(/\s+/g, ' ').trim();
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-start justify-between gap-3 rounded-2xl bg-purple-50/75 dark:bg-[#23193A] border border-purple-200/75 dark:border-purple-900/50 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm sm:text-base font-extrabold text-purple-900 dark:text-purple-100">
+                            {idItem.phrase}
+                          </div>
+                          <div className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/85 mt-0.5">
+                            {idItem.meaning}
+                          </div>
+                        </div>
+                        {/[a-zA-Z]{2,}/.test(speakable) && !speakable.includes('目的語') && !speakable.includes('名詞') && (
+                          <button
+                            type="button"
+                            onClick={() => speakWord(speakable)}
+                            className="shrink-0 p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                            title="熟語・表現を発音"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Contrasts */}
+              <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
+                  <ArrowLeftRight className="w-4 h-4" />
+                  <span>対比表現・混同注意ポイント</span>
+                </div>
+                <div className="space-y-2">
+                  {insights.contrasts.map((ct, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl bg-gradient-to-br from-purple-50 to-violet-50/75 dark:from-[#261B3E] dark:to-[#1E1533] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 space-y-1"
+                    >
+                      <div className="text-sm font-extrabold text-[#241738] dark:text-white">
+                        {ct.pair}
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/85 leading-relaxed">
+                        {ct.note}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
 
