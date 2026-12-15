@@ -99,7 +99,9 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
 
   const handlePrint = () => {
     if (targetWords.length === 0) return;
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 80);
   };
 
   const renderCardContent = (w: WordItem, compact: boolean) => {

@@ -73,12 +73,12 @@ export interface LearnerRankInfo {
 export function getLearnerRankInfo(xp = 0): LearnerRankInfo {
   const tiers = [
     { minXp: 0, title: 'Apprentice (見習い単語士)' },
-    { minXp: 150, title: 'Wanderer (言葉の旅人)' },
-    { minXp: 450, title: 'Arcane Ranger (英知の狩人)' },
-    { minXp: 1000, title: 'Spellweaver (語彙魔導士)' },
-    { minXp: 2000, title: 'Paladin (聖典の騎士)' },
-    { minXp: 3500, title: 'Archmage (大賢者)' },
-    { minXp: 6000, title: 'Grandmaster (単語王)' },
+    { minXp: 500, title: 'Wanderer (言葉の旅人)' },
+    { minXp: 1800, title: 'Arcane Ranger (英知の狩人)' },
+    { minXp: 4500, title: 'Spellweaver (語彙魔導士)' },
+    { minXp: 9500, title: 'Paladin (聖典の騎士)' },
+    { minXp: 18000, title: 'Archmage (大賢者)' },
+    { minXp: 35000, title: 'Grandmaster (単語王)' },
   ];
 
   let levelIdx = 0;

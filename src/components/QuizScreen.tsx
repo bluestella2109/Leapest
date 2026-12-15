@@ -599,6 +599,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [sentenceBank, setSentenceBank] = useState<SentenceWordTile[]>([]);
   const [sentenceChosen, setSentenceChosen] = useState<SentenceWordTile[]>([]);
   const [sentenceSubmitted, setSentenceSubmitted] = useState(false);
+  const [draggedTileUid, setDraggedTileUid] = useState<number | null>(null);
+
+  const handleDragStart = (tile: SentenceWordTile) => {
+    setDraggedTileUid(tile.uid);
+  };
+
+  const handleDropToChosen = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggedTileUid === null || sentenceSubmitted) return;
+    const tileFromBank = sentenceBank.find(t => t.uid === draggedTileUid);
+    if (tileFromBank) {
+      handlePickSentenceTile(tileFromBank);
+    }
+    setDraggedTileUid(null);
+  };
+
+  const handleDropToBank = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (draggedTileUid === null || sentenceSubmitted) return;
+    const tileFromChosen = sentenceChosen.find(t => t.uid === draggedTileUid);
+    if (tileFromChosen) {
+      handleUnpickSentenceTile(tileFromChosen);
+    }
+    setDraggedTileUid(null);
+  };
 
   // Speed Pair Match states
   const [matchRounds, setMatchRounds] = useState<MatchPairRound[]>([]);
@@ -2637,10 +2662,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {mode === 'sentence_order' && (
               <div className="relative z-10 space-y-4">
                 {/* Answer Sentence Slots */}
-                <div className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2">
+                <div
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={handleDropToChosen}
+                  className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2"
+                >
                   {sentenceChosen.length === 0 ? (
                     <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
-                      下の単語タイルをタップして英文を組み立ててください（全{sentenceBank.length}語）
+                      下の単語タイルをタップまたはドラッグして英文を組み立ててください（全{sentenceBank.length}語）
                     </span>
                   ) : (
                     <>
@@ -2649,6 +2678,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           key={tile.uid}
                           type="button"
                           disabled={sentenceSubmitted}
+                          draggable={!sentenceSubmitted}
+                          onDragStart={() => handleDragStart(tile)}
                           onClick={() => handleUnpickSentenceTile(tile)}
                           className={`px-3 py-2 rounded-xl font-sans text-sm sm:text-base font-bold shadow-sm transition cursor-pointer animate-pop-spring ${
                             sentenceSubmitted
@@ -2673,11 +2704,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 {/* Word Bank */}
                 {!sentenceSubmitted && (
                   <>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
+                    <div
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={handleDropToBank}
+                      className="flex flex-wrap items-center justify-center gap-2 p-2 rounded-2xl border border-dashed border-purple-300 dark:border-purple-800"
+                    >
                       {sentenceBank.map(tile => (
                         <button
                           key={tile.uid}
                           type="button"
+                          draggable={!sentenceSubmitted}
+                          onDragStart={() => handleDragStart(tile)}
                           onClick={() => handlePickSentenceTile(tile)}
                           className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#241738] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
                         >

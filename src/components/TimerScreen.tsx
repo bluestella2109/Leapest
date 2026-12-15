@@ -1177,6 +1177,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                             setManualReveal(true);
                             playRedSheetSlideSound(true, settings.soundVolume);
                           }}
+                          onPointerDown={() => {
+                            setManualReveal(true);
+                            playRedSheetSlideSound(true, settings.soundVolume);
+                          }}
                           className="relative w-full py-4 px-4 rounded-2xl red-sheet-film text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 overflow-hidden transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-md group animate-red-sheet-enter"
                           title="タップして赤シートをスライドして英単語を表示"
                         >

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { WordItem, WordStatus, WordPriority, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
-import { getWordInsights } from '../utils/wordInsights';
+import { getWordInsights, getVerbConjugation } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
 import { WordStatusButtons } from './WordStatusButtons';
@@ -116,6 +116,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
   const entries = parseWordEntries(word);
   const insights = getWordInsights(word);
   const partDef = getLeapPart(word.id);
+  const verbConjugation = getVerbConjugation(word);
 
   const handleSave = () => {
     onSaveNote(word.id, noteInput);
@@ -337,18 +338,66 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           {/* Two-Column Fullscreen Detail Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left: Meanings & Matching Example Sentences */}
-            <section className="lg:col-span-7 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-7 shadow-lg space-y-4">
-              <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                  <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
-                    意味・対応例文まとめ
-                  </h2>
+            <section className="lg:col-span-7 space-y-5">
+              {verbConjugation && (
+                <div className="rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-gradient-to-br from-purple-50/95 to-violet-50/90 dark:from-[#241B3D] dark:to-[#1E1533] p-5 sm:p-6 shadow-lg space-y-3.5">
+                  <div className="flex items-center justify-between border-b border-purple-200/70 dark:border-purple-800/60 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                      <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                        動詞の活用形 (Conjugation)
+                      </h2>
+                    </div>
+                    {verbConjugation.pattern && (
+                      <span className="text-xs font-mono font-extrabold px-2.5 py-1 rounded-xl bg-purple-200/80 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200">
+                        {verbConjugation.pattern}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
+                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">原形 (Base)</div>
+                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.base}</div>
+                    </div>
+                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
+                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">過去形 (Past)</div>
+                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.past}</div>
+                    </div>
+                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
+                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">過去分詞 (P.P.)</div>
+                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.pp}</div>
+                    </div>
+                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
+                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">-ing形</div>
+                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.ing}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/90 pt-1">
+                    <span>三単現: <strong className="font-mono">{verbConjugation.third}</strong></span>
+                    <button
+                      type="button"
+                      onClick={() => speakWord(`${verbConjugation.base}. ${verbConjugation.past}. ${verbConjugation.pp}. ${verbConjugation.ing}`)}
+                      className="px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-200 font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-purple-200 transition"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                      <span>連続発音</span>
+                    </button>
+                  </div>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/75">
-                  全 {entries.length} 意味
-                </span>
-              </div>
+              )}
+
+              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-7 shadow-lg space-y-4">
+                <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                  <div className="flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                      意味・対応例文まとめ
+                    </h2>
+                  </div>
+                  <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/75">
+                    全 {entries.length} 意味
+                  </span>
+                </div>
 
               <div className="space-y-4">
                 {entries.map(entry => (
@@ -418,7 +467,8 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   </div>
                 ))}
               </div>
-            </section>
+            </div>
+          </section>
 
             {/* Right: Memory Tip, Topic, Grammar Notes, Personal Note */}
             <aside className="lg:col-span-5 space-y-5">

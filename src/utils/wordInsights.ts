@@ -1,6 +1,86 @@
 import { WordItem, getLeapPart } from '../types';
 import { parseWordEntries, stripWordMarkup } from './wordFormat';
 import { LEAP_LEXICON_BY_ID } from '../data/leapLexicon';
+import { IRREGULAR_VERBS_LIST } from '../data/referenceData';
+
+export interface VerbConjugationInfo {
+  base: string;
+  past: string;
+  pp: string;
+  ing: string;
+  third: string;
+  pattern?: string;
+  note?: string;
+}
+
+export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
+  const cleanWord = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const found = IRREGULAR_VERBS_LIST.find(v => v.base.toLowerCase() === cleanWord);
+  if (found) {
+    return {
+      base: found.base,
+      past: found.past,
+      pp: found.pp,
+      ing: found.ing,
+      third: found.third,
+      pattern: found.pattern,
+      note: found.note,
+    };
+  }
+
+  const isVerb = word.meaning.includes('[他]') || word.meaning.includes('[自]') || word.meaning.includes('[動]');
+  if (!isVerb && cleanWord.split(' ').length > 1) return null;
+
+  const base = stripWordMarkup(word.word).trim();
+  const lower = cleanWord;
+  let past = '';
+  let pp = '';
+  let ing = '';
+  let third = '';
+
+  if (lower.endsWith('e')) {
+    past = `${base}d`;
+    pp = `${base}d`;
+  } else if (/[^aeiou]y$/.test(lower)) {
+    past = `${base.slice(0, -1)}ied`;
+    pp = `${base.slice(0, -1)}ied`;
+  } else if (/[^aeiou][aeiou][^aeiouwxy]$/.test(lower) && !lower.endsWith('ed')) {
+    const lastChar = base[base.length - 1];
+    past = `${base}${lastChar}ed`;
+    pp = `${base}${lastChar}ed`;
+  } else {
+    past = `${base}ed`;
+    pp = `${base}ed`;
+  }
+
+  if (lower.endsWith('ie')) {
+    ing = `${base.slice(0, -2)}ying`;
+  } else if (lower.endsWith('e') && !lower.endsWith('ee') && !lower.endsWith('oe') && !lower.endsWith('ye')) {
+    ing = `${base.slice(0, -1)}ing`;
+  } else if (/[^aeiou][aeiou][^aeiouwxy]$/.test(lower)) {
+    const lastChar = base[base.length - 1];
+    ing = `${base}${lastChar}ing`;
+  } else {
+    ing = `${base}ing`;
+  }
+
+  if (/(s|sh|ch|x|z|o)$/.test(lower)) {
+    third = `${base}es`;
+  } else if (/[^aeiou]y$/.test(lower)) {
+    third = `${base.slice(0, -1)}ies`;
+  } else {
+    third = `${base}s`;
+  }
+
+  return {
+    base,
+    past,
+    pp,
+    ing,
+    third,
+    pattern: isVerb ? '規則変化 (Regular)' : undefined,
+  };
+}
 
 export interface WordDerivative {
   word: string;

@@ -141,32 +141,39 @@ html[data-accent='blue'] .warm-canvas-bg,
 html[data-accent='blue'] .luxury-canvas-bg {
   background-color: #F4F8FF;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(147, 197, 253, 0.34), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(125, 211, 252, 0.26), transparent 60%);
+    linear-gradient(45deg, rgba(59, 130, 246, 0.08) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(59, 130, 246, 0.08) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(59, 130, 246, 0.08) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(59, 130, 246, 0.08) 75%),
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(147, 197, 253, 0.3), transparent 64%);
+  background-size: 24px 24px, 24px 24px, 24px 24px, 24px 24px, 100% 100%;
 }
 
 html[data-accent='pink'] .warm-canvas-bg,
 html[data-accent='pink'] .luxury-canvas-bg {
   background-color: #FFF7FB;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(249, 168, 212, 0.32), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(253, 164, 175, 0.26), transparent 60%);
+    repeating-linear-gradient(45deg, rgba(236, 72, 153, 0.06) 0, rgba(236, 72, 153, 0.06) 12px, transparent 0, transparent 24px),
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(249, 168, 212, 0.28), transparent 64%);
+  background-size: auto, 100% 100%;
 }
 
 html[data-accent='emerald'] .warm-canvas-bg,
 html[data-accent='emerald'] .luxury-canvas-bg {
   background-color: #F4FBF8;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(110, 231, 183, 0.3), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(94, 234, 212, 0.24), transparent 60%);
+    radial-gradient(circle, rgba(16, 185, 129, 0.16) 1.5px, transparent 1.5px),
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(110, 231, 183, 0.26), transparent 64%);
+  background-size: 18px 18px, 100% 100%;
 }
 
 html[data-accent='amber'] .warm-canvas-bg,
 html[data-accent='amber'] .luxury-canvas-bg {
   background-color: #FCF9F2;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(252, 211, 77, 0.26), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(253, 186, 116, 0.22), transparent 60%);
+    linear-gradient(0deg, rgba(217, 119, 6, 0.07) 50%, transparent 50%),
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(252, 211, 77, 0.24), transparent 64%);
+  background-size: 100% 16px, 100% 100%;
 }
 
 .dark .warm-canvas-bg,
