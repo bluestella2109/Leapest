@@ -29,6 +29,7 @@ import {
   Puzzle,
   ArrowLeftRight,
   Table2,
+  Users,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -60,6 +61,7 @@ interface HomeScreenProps {
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
+  onOpenPronouns?: () => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
   examGoal: ExamGoal | null;
@@ -91,6 +93,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
+  onOpenPronouns,
   onOpenAdmin,
   onOpenGuide,
   examGoal,
@@ -575,7 +578,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {/* Dedicated Lexical Reference Portals */}
-          <div className="relative z-10 pt-2 border-t border-[#C9A45C]/30 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="relative z-10 pt-2 border-t border-[#C9A45C]/30 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={onOpenEtymology}
@@ -632,6 +635,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
               <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
             </button>
+
+            {onOpenPronouns && (
+              <button
+                type="button"
+                onClick={onOpenPronouns}
+                className="group p-3 sm:p-3.5 rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/75 dark:bg-[#241A3B]/90 hover:border-[#C9A45C] flex items-center gap-3 text-left transition cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#161024] border border-[#C9A45C]/45 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                    人称代名詞 一覧表
+                  </div>
+                  <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                    主格・所有格・目的格を完全網羅
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+              </button>
+            )}
           </div>
         </section>
       </main>
@@ -659,6 +683,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onOpenEtymology={onOpenEtymology}
         onOpenConfusable={onOpenConfusable}
         onOpenIrregularVerbs={onOpenIrregularVerbs}
+        onOpenPronouns={onOpenPronouns}
         onOpenQuiz={onOpenQuiz}
         onOpenExam={onOpenExam}
         onOpenProfile={onOpenProfile}

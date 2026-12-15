@@ -340,50 +340,97 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             {/* Left: Meanings & Matching Example Sentences */}
             <section className="lg:col-span-7 space-y-5">
               {verbConjugation && (
-                <div className="rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-gradient-to-br from-purple-50/95 to-violet-50/90 dark:from-[#241B3D] dark:to-[#1E1533] p-5 sm:p-6 shadow-lg space-y-3.5">
-                  <div className="flex items-center justify-between border-b border-purple-200/70 dark:border-purple-800/60 pb-3">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                      <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
-                        動詞の活用形 (Conjugation)
-                      </h2>
+                (() => {
+                  const isIrregular = Boolean(verbConjugation.pattern && verbConjugation.pattern !== '規則変化 (Regular)');
+                  if (!isIrregular) {
+                    return (
+                      <div className="rounded-2xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#201736]/60 px-3.5 py-2 text-xs text-[#5D4B7A] dark:text-purple-200/80 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
+                            活用メモ
+                          </span>
+                          <span className="font-mono text-xs">
+                            原形: <strong className="font-semibold text-[#241738] dark:text-white">{verbConjugation.base}</strong>
+                          </span>
+                          <span className="text-purple-300 dark:text-purple-700">·</span>
+                          <span className="font-mono text-xs">
+                            過去/分詞: <strong className="font-semibold text-[#241738] dark:text-white">{verbConjugation.past}</strong>
+                          </span>
+                          <span className="text-purple-300 dark:text-purple-700">·</span>
+                          <span className="font-mono text-xs">
+                            -ing: <strong className="font-semibold text-[#241738] dark:text-white">{verbConjugation.ing}</strong>
+                          </span>
+                          <span className="text-purple-300 dark:text-purple-700">·</span>
+                          <span className="font-mono text-xs">
+                            三単現: <strong className="font-semibold text-[#241738] dark:text-white">{verbConjugation.third}</strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(`${verbConjugation.base}. ${verbConjugation.past}. ${verbConjugation.ing}`)}
+                          className="px-2 py-0.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white/80 dark:bg-[#1B142B] text-[10px] font-bold text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 inline-flex items-center gap-1 cursor-pointer shrink-0 transition"
+                          title="活用形を発音"
+                        >
+                          <Volume2 className="w-3 h-3" />
+                          <span>発音</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="rounded-2xl border-2 border-amber-300/90 dark:border-amber-600/70 bg-gradient-to-r from-amber-50/90 via-purple-50/70 to-amber-50/90 dark:from-[#2B1B22] dark:via-[#221636] dark:to-[#2B1B22] p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1 font-black text-xs sm:text-sm text-amber-900 dark:text-amber-200 tracking-wide">
+                            <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <span>要暗記 不規則活用動詞</span>
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md font-mono text-xs font-black bg-amber-200/90 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700">
+                            {verbConjugation.pattern}型
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(`${verbConjugation.base}. ${verbConjugation.past}. ${verbConjugation.pp}. ${verbConjugation.ing}`)}
+                          className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs transition shrink-0"
+                          title="原形・過去形・過去分詞・ing形を連続発音"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>連続発音</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div className="rounded-xl bg-white/95 dark:bg-[#1B142B]/95 border border-amber-200/80 dark:border-amber-800/60 p-2 space-y-0.5">
+                          <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">原形 (Base)</div>
+                          <div className="font-mono text-sm sm:text-base font-bold text-[#241738] dark:text-white">{verbConjugation.base}</div>
+                        </div>
+                        <div className="rounded-xl bg-amber-100/90 dark:bg-amber-950/80 border-2 border-amber-400 dark:border-amber-500 p-2 space-y-0.5 shadow-xs">
+                          <div className="text-[10px] font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">過去形 (Past)</div>
+                          <div className="font-mono text-lg sm:text-xl font-black text-amber-950 dark:text-amber-100 tracking-tight">{verbConjugation.past}</div>
+                        </div>
+                        <div className="rounded-xl bg-amber-100/90 dark:bg-amber-950/80 border-2 border-amber-400 dark:border-amber-500 p-2 space-y-0.5 shadow-xs">
+                          <div className="text-[10px] font-black text-amber-900 dark:text-amber-300 uppercase tracking-wider">過去分詞 (P.P.)</div>
+                          <div className="font-mono text-lg sm:text-xl font-black text-amber-950 dark:text-amber-100 tracking-tight">{verbConjugation.pp}</div>
+                        </div>
+                        <div className="rounded-xl bg-white/95 dark:bg-[#1B142B]/95 border border-amber-200/80 dark:border-amber-800/60 p-2 space-y-0.5">
+                          <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">-ing形</div>
+                          <div className="font-mono text-sm sm:text-base font-bold text-[#241738] dark:text-white">{verbConjugation.ing}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/80 pt-0.5">
+                        <span>三単現: <strong className="font-mono text-[#241738] dark:text-white">{verbConjugation.third}</strong></span>
+                        {verbConjugation.note && (
+                          <span className="text-[11px] font-medium text-amber-900 dark:text-amber-200/90 truncate max-w-xs">
+                            {verbConjugation.note}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    {verbConjugation.pattern && (
-                      <span className="text-xs font-mono font-extrabold px-2.5 py-1 rounded-xl bg-purple-200/80 dark:bg-purple-900/70 text-purple-800 dark:text-purple-200">
-                        {verbConjugation.pattern}
-                      </span>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">原形 (Base)</div>
-                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.base}</div>
-                    </div>
-                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">過去形 (Past)</div>
-                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.past}</div>
-                    </div>
-                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">過去分詞 (P.P.)</div>
-                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.pp}</div>
-                    </div>
-                    <div className="rounded-2xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-2.5 space-y-1 shadow-xs">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75">-ing形</div>
-                      <div className="font-mono text-sm sm:text-base font-black text-purple-900 dark:text-purple-100">{verbConjugation.ing}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between text-xs sm:text-sm text-[#4B386B] dark:text-purple-200/90 pt-1">
-                    <span>三単現: <strong className="font-mono">{verbConjugation.third}</strong></span>
-                    <button
-                      type="button"
-                      onClick={() => speakWord(`${verbConjugation.base}. ${verbConjugation.past}. ${verbConjugation.pp}. ${verbConjugation.ing}`)}
-                      className="px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-200 font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-purple-200 transition"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                      <span>連続発音</span>
-                    </button>
-                  </div>
-                </div>
+                  );
+                })()
               )}
 
               <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-7 shadow-lg space-y-4">

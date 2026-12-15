@@ -24,6 +24,7 @@ import {
   Puzzle,
   ArrowLeftRight,
   Table2,
+  Users,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -37,6 +38,7 @@ interface HamburgerMenuDrawerProps {
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
+  onOpenPronouns?: () => void;
   onOpenQuiz: () => void;
   onOpenExam: () => void;
   onOpenProfile: () => void;
@@ -66,6 +68,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
+  onOpenPronouns,
   onOpenQuiz,
   onOpenExam,
   onOpenProfile,
@@ -256,19 +259,19 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
           </div>
 
           {/* Lexical Reference Pages */}
-          {(onOpenEtymology || onOpenConfusable || onOpenIrregularVerbs) && (
+          {(onOpenEtymology || onOpenConfusable || onOpenIrregularVerbs || onOpenPronouns) && (
             <div className="space-y-2.5 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
               <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988] px-0.5">
                 語彙リファレンス
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {onOpenEtymology && (
                   <button
                     type="button"
                     onClick={() => navigate(onOpenEtymology)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
-                    <Puzzle className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <Puzzle className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>語源・接辞</span>
                   </button>
                 )}
@@ -276,9 +279,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenConfusable)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
-                    <ArrowLeftRight className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <ArrowLeftRight className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>似た単語比較</span>
                   </button>
                 )}
@@ -286,10 +289,20 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenIrregularVerbs)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
-                    <Table2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <Table2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>不規則動詞</span>
+                  </button>
+                )}
+                {onOpenPronouns && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(onOpenPronouns)}
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                  >
+                    <Users className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <span>人称代名詞</span>
                   </button>
                 )}
               </div>

@@ -42,6 +42,7 @@ import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import { EtymologyReferenceScreen } from './components/EtymologyReferenceScreen';
 import { ConfusableWordsScreen } from './components/ConfusableWordsScreen';
 import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
+import { PronounsReferenceScreen } from './components/PronounsReferenceScreen';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import { getExamGoal } from './utils/history';
 import {
@@ -158,6 +159,7 @@ export default function App() {
     | 'etymology'
     | 'confusable'
     | 'irregular_verbs'
+    | 'pronouns'
   >('home');
   const [quizRange, setQuizRange] = useState<{
     start: number;
@@ -501,6 +503,7 @@ export default function App() {
     view === 'etymology' ||
     view === 'confusable' ||
     view === 'irregular_verbs' ||
+    view === 'pronouns' ||
     (view === 'exam' && !isExamActive);
 
   const mobileNavActiveTab: MobileNavTab = isProfileOpen
@@ -535,6 +538,7 @@ export default function App() {
             onOpenEtymology={() => setView('etymology')}
             onOpenConfusable={() => setView('confusable')}
             onOpenIrregularVerbs={() => setView('irregular_verbs')}
+            onOpenPronouns={() => setView('pronouns')}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
             examGoal={examGoal}
@@ -680,6 +684,16 @@ export default function App() {
 
         {view === 'irregular_verbs' && (
           <IrregularVerbsScreen
+            words={masterWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'pronouns' && (
+          <PronounsReferenceScreen
             words={masterWords}
             theme={theme}
             onToggleTheme={handleToggleTheme}
