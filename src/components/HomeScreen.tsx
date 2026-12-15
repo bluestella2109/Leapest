@@ -20,13 +20,17 @@ import {
   ChevronRight,
   ScrollText,
   Trophy,
+  HelpCircle,
+  Target,
+  Calendar,
+  ClipboardCheck,
+  UserCircle2,
 } from 'lucide-react';
-import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from '../types';
-import { getUserProfile, getLearnerRankInfo, formatDurationShort } from '../utils/history';
+import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
+import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
 import { getSystemNotice } from '../utils/admin';
-import { getMasteredWords, getWordBookmarks } from '../utils/wordbook';
+import { getMasteredWords, getWordBookmarks, getWeakWords } from '../utils/wordbook';
 import {
-  RpgPalaceFrame,
   RpgClassicalDivider,
   RpgHeraldicCrest,
   RpgPalaceColumns,
@@ -42,17 +46,23 @@ interface HomeScreenProps {
   onToggleTheme: () => void;
   onStart: () => void;
   onOpenQuiz: () => void;
+  onOpenExam: () => void;
+  onOpenProfile: () => void;
   onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenWordbook: () => void;
   onOpenAdmin: () => void;
+  onOpenGuide?: () => void;
+  examGoal: ExamGoal | null;
+  onOpenExamCountdown: () => void;
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
   onDisplayModeChange: (mode: ScreenDisplayMode) => void;
   onToggleOnlyUnmemorized: () => void;
   onMasteryChanged: () => void;
+  masteryVersion?: number;
   isSyncingSheet?: boolean;
   lastSyncedTime?: number | null;
   onSyncSheet?: () => void;
@@ -64,12 +74,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onToggleTheme,
   onStart,
   onOpenQuiz,
+  onOpenExam,
+  onOpenProfile,
   onOpenLeaderboard,
   onOpenDashboard,
   onOpenSettings,
   onOpenHistory,
   onOpenWordbook,
   onOpenAdmin,
+  onOpenGuide,
+  examGoal,
+  onOpenExamCountdown,
+  masteryVersion = 0,
   isSyncingSheet = false,
   onSyncSheet,
 }) => {
@@ -80,11 +96,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   useEffect(() => {
     setMasteredIds(getMasteredWords());
     setBookmarkIds(getWordBookmarks());
-  }, [words]);
+  }, [words, masteryVersion]);
 
+  const weakWordsCount = useMemo(() => getWeakWords(words).length, [words, masteryVersion]);
   const profile = useMemo(() => getUserProfile(), [words, masteredIds.size]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
   const noticeText = getSystemNotice();
+  const examDaysLeft = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
 
   const masteryPct = words.length > 0 ? Math.round((masteredIds.size / words.length) * 100) : 0;
   const xpToNext = Math.max(0, rankInfo.nextLevelXp - (profile.xp || 0));
@@ -110,22 +128,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       onClick: onOpenQuiz,
     },
     {
-      roman: 'IV. RANK',
+      roman: 'IV. EXAM',
+      label: '本番模試',
+      icon: ClipboardCheck,
+      onClick: onOpenExam,
+    },
+    {
+      roman: 'V. RANK',
       label: 'ランキング',
       icon: Trophy,
       onClick: onOpenLeaderboard,
     },
     {
-      roman: 'V. ORACLE',
-      label: '統計',
-      icon: BarChart3,
-      onClick: onOpenDashboard,
-    },
-    {
-      roman: 'VI. SANCTUM',
-      label: '設定',
-      icon: Settings,
-      onClick: () => onOpenSettings('time'),
+      roman: 'VI. PROFILE',
+      label: 'マイページ',
+      icon: UserCircle2,
+      onClick: onOpenProfile,
     },
   ];
 
@@ -173,9 +191,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={onOpenDashboard}
+              onClick={onOpenProfile}
               className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1E1533] hover:border-[#C9A45C] text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
-              title="ステータス・統計を開く"
+              title="マイプロフィールを開く"
             >
               <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
               <span className="font-mono">Lv.{rankInfo.level}</span>
@@ -184,6 +202,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {(profile.xp || 0).toLocaleString()} XP
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenExamCountdown}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/55 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer tabular-nums"
+              title="試験日カウントダウンを設定"
+            >
+              <Calendar className="w-3.5 h-3.5 shrink-0 text-[#B89042] dark:text-[#E4C988]" />
+              {examDaysLeft !== null ? (
+                <span>
+                  {examDaysLeft > 0 ? `あと${examDaysLeft}日` : examDaysLeft === 0 ? '本日!' : `${Math.abs(examDaysLeft)}日経過`}
+                </span>
+              ) : (
+                <span className="hidden sm:inline">試験日</span>
+              )}
+            </button>
+
+            {onOpenGuide && (
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
+                title="初回利用ガイド"
+                aria-label="使い方ガイド"
+              >
+                <HelpCircle className="w-4 h-4 shrink-0" />
+                <span className="hidden md:inline">ガイド</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -223,9 +270,53 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <main className="relative z-10 flex-1 max-w-6xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-6">
         <RpgClassicalDivider label="IMPERIUM VERBORUM · GRAND SALON" />
 
+        {/* Exam Countdown Banner Card */}
+        <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 bg-white/95 dark:bg-[#1B142B]/95 px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+              <Calendar className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              {examGoal ? (
+                <>
+                  <div className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                    目標試験日 · {examGoal.targetDate}
+                  </div>
+                  <div className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white truncate">
+                    {examGoal.title}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                    EXAM COUNTDOWN
+                  </div>
+                  <div className="text-xs sm:text-sm font-bold text-[#4B386B] dark:text-purple-200">
+                    共通テストや英検などの試験日を設定してカウントダウンを表示できます
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0 ml-auto">
+            {examDaysLeft !== null && (
+              <div className="font-mono font-black text-lg sm:text-2xl text-purple-700 dark:text-purple-300 tabular-nums">
+                {examDaysLeft > 0 ? `あと ${examDaysLeft} 日` : examDaysLeft === 0 ? '本日が試験日！' : `${Math.abs(examDaysLeft)}日経過`}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={onOpenExamCountdown}
+              className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-[#251B3D] hover:border-purple-500 text-xs font-bold text-purple-700 dark:text-purple-200 transition cursor-pointer"
+            >
+              {examGoal ? '日程を変更' : '試験日を設定'}
+            </button>
+          </div>
+        </section>
+
         {/* Hero Salon Card with School of Athens Cover Image inside Gilded Museum Frame */}
         <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/75 dark:border-[#C9A45C]/45 bg-white/95 dark:bg-[#181128]/95 shadow-2xl shadow-purple-950/15 dark:shadow-black/65 overflow-hidden">
-          <RpgPalaceFrame />
 
           {/* Gilded Renaissance Picture Matte Framing around School of Athens */}
           <div className="p-2.5 sm:p-4 bg-gradient-to-br from-[#F4E6C8]/55 via-[#FAF7FF] to-[#EDE2FB]/65 dark:from-[#2C1F42] dark:via-[#19112A] dark:to-[#241838] border-b-2 border-[#C9A45C]/65">
@@ -303,18 +394,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* Heraldic RPG Status & Palace Chronicle Panel */}
         <section
-          onClick={onOpenDashboard}
+          onClick={onOpenProfile}
           role="button"
           tabIndex={0}
           onKeyDown={e => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              onOpenDashboard();
+              onOpenProfile();
             }
           }}
           className="relative group rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 bg-gradient-to-br from-white via-[#FAF7FF] to-[#F5ECFF] dark:from-[#1B142B] dark:via-[#1E1533] dark:to-[#24193D] p-4 sm:p-6 shadow-xl hover:border-[#C9A45C] transition cursor-pointer overflow-hidden"
         >
-          <RpgPalaceFrame />
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
             {/* Left: Heraldic Shield Crest + Rank + Gilded XP Bar */}
@@ -332,7 +422,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     </h2>
                   </div>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 dark:text-purple-300 group-hover:translate-x-0.5 transition">
-                    <span>統計詳細</span>
+                    <span>プロフィール</span>
                     <ChevronRight className="w-4 h-4" />
                   </span>
                 </div>
@@ -390,13 +480,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
 
               <div className="rounded-xl sm:rounded-2xl bg-white/85 dark:bg-[#161024]/85 border border-[#C9A45C]/45 p-2.5 sm:p-3 text-center space-y-0.5">
-                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-violet-700 dark:text-purple-300">
-                  <Star className="w-3 h-3" />
-                  <span>要復習</span>
+                <div className="inline-flex items-center justify-center gap-1 text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                  <Target className="w-3 h-3" />
+                  <span>苦手 / 要復習</span>
                 </div>
                 <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                  {bookmarkIds.size}
-                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-0.5">語</span>
+                  {weakWordsCount}
+                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-1">
+                    · ★{bookmarkIds.size}
+                  </span>
                 </div>
               </div>
             </div>
@@ -405,9 +497,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         <RpgClassicalDivider label="PALACE PORTALS · 宮殿ポータル" />
 
-        {/* Icon-Centric Quick Launcher Dock inside Ornate Frame */}
+        {/* Icon-Centric Quick Launcher Dock */}
         <section className="relative rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/35 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-6 shadow-xl space-y-3.5 overflow-hidden">
-          <RpgPalaceFrame />
 
           <div className="relative z-10 flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2">
@@ -463,7 +554,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </main>
 
       {/* Ornate Classical Motto Footer */}
-      <footer className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 pb-6 pt-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#6D5B8A] dark:text-purple-300/75 text-center sm:text-left">
+      <footer className="relative z-10 max-w-6xl mx-auto w-full px-4 sm:px-6 pb-24 md:pb-6 pt-2 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#6D5B8A] dark:text-purple-300/75 text-center sm:text-left">
         <span className="inline-flex items-center gap-1.5 font-medium">
           <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
           <span>Leapest — Scientia potentia est · 知識は力なり</span>
@@ -483,11 +574,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onStartTimer={onStart}
         onOpenWordbook={onOpenWordbook}
         onOpenQuiz={onOpenQuiz}
+        onOpenExam={onOpenExam}
+        onOpenProfile={onOpenProfile}
+        onOpenExamCountdown={onOpenExamCountdown}
         onOpenLeaderboard={onOpenLeaderboard}
         onOpenDashboard={onOpenDashboard}
         onOpenHistory={onOpenHistory}
         onOpenSettings={onOpenSettings}
         onOpenAdmin={onOpenAdmin}
+        onOpenGuide={onOpenGuide}
         onSyncSheet={onSyncSheet}
         isSyncingSheet={isSyncingSheet}
         rankTitle={rankInfo.title}

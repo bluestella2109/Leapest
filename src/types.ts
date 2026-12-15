@@ -30,6 +30,49 @@ export type MeaningTimingMode = 'immediate' | 'after_delay' | 'last_seconds' | '
 
 export type WordbookViewMode = 'detailed' | 'standard' | 'list';
 
+export type WordStatus = 'unmemorized' | 'vague' | 'mastered';
+
+export type StudyDirection = 'en_to_jp' | 'jp_to_en';
+
+export type JpSpeechMode = 'off' | 'auto' | 'manual';
+
+export type QuizDifficulty = 'easy' | 'normal' | 'hard';
+
+export type TimerFontScale = 'compact' | 'standard' | 'large';
+export type TimerClockStyle = 'digital' | 'minimal' | 'hidden';
+
+export interface TimerDisplayPrefs {
+  fontScale: TimerFontScale;
+  clockStyle: TimerClockStyle;
+  showPhonetic: boolean;
+  showMemoryTip: boolean;
+  showWordStats: boolean;
+  showProgressBar: boolean;
+}
+
+export const DEFAULT_TIMER_DISPLAY_PREFS: TimerDisplayPrefs = {
+  fontScale: 'standard',
+  clockStyle: 'digital',
+  showPhonetic: true,
+  showMemoryTip: true,
+  showWordStats: true,
+  showProgressBar: true,
+};
+
+export interface CustomWordList {
+  id: string;
+  name: string;
+  wordIds: number[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ExamGoal {
+  id: string;
+  title: string;
+  targetDate: string; // YYYY-MM-DD
+}
+
 export interface TimerSettings {
   /** 1単語あたりの秒数 (5 - 20秒、管理者解除時は0.5 - 60秒) */
   intervalSeconds: number;
@@ -41,6 +84,8 @@ export interface TimerSettings {
   rangeEnd: number;
   /** 表示モード: 単語＋タイマー or タイマーのみ（番号のみ） */
   displayMode: ScreenDisplayMode;
+  /** 学習方向: 英→日 / 日→英 */
+  studyDirection?: StudyDirection;
   /** テーマ: light (ウォームライト) / dark (エスプレッソダーク) */
   theme?: ThemeMode;
   /** タイムアップ時アラート音 */
@@ -51,6 +96,8 @@ export interface TimerSettings {
   soundVolume: number;
   /** 英語ネイティブ音声読み上げ */
   speechEnabled: boolean;
+  /** 日本語音声読み上げモード (off / auto / manual) */
+  jpSpeechMode?: JpSpeechMode;
   /** 単語表示時に日本語訳も表示するか */
   showMeaning: boolean;
   /** タイマー中に例文を表示するか */
@@ -65,6 +112,12 @@ export interface TimerSettings {
   loop: boolean;
   /** 未暗記の単語のみ出題・再生 */
   onlyUnmemorized?: boolean;
+  /** 苦手単語のみ自動抽出して出題・再生 */
+  weakWordsOnly?: boolean;
+  /** 指定したマイリストのみ再生する場合のID */
+  customListId?: string;
+  /** タイマー画面の見た目カスタマイズ */
+  displayPrefs?: TimerDisplayPrefs;
   /** アルファベット舞い落ちる演出の有効/無効 */
   fallingAlphabetEnabled?: boolean;
   /** 自作CSVのテキスト（任意） */

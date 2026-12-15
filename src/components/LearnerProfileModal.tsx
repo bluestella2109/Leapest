@@ -1,0 +1,435 @@
+import React, { useState, useMemo } from 'react';
+import {
+  X,
+  UserCircle2,
+  Crown,
+  Clock,
+  Flame,
+  CheckCircle2,
+  Target,
+  Star,
+  Calendar,
+  AlertTriangle,
+  PenLine,
+  Check,
+  BarChart3,
+  Trophy,
+  Play,
+} from 'lucide-react';
+import { WordItem, ExamGoal } from '../types';
+import {
+  getUserProfile,
+  getLearnerRankInfo,
+  formatDurationHuman,
+  formatDurationShort,
+  getDaysUntilExam,
+} from '../utils/history';
+import {
+  getMasteredWords,
+  getVagueWords,
+  getWordBookmarks,
+  getWordMissCounts,
+  getWordCorrectCounts,
+  getTotalAnswerStats,
+  getWeakWords,
+} from '../utils/wordbook';
+import {
+  getStoredUsername,
+  setStoredUsername,
+  calculateMyWeeklyStats,
+  autoSyncLeaderboardToSheet,
+} from '../utils/rankingService';
+import { stripWordMarkup } from '../utils/wordFormat';
+import { RpgHeraldicCrest } from './RpgDecorations';
+
+interface LearnerProfileModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  words: WordItem[];
+  examGoal: ExamGoal | null;
+  onOpenExamCountdown: () => void;
+  onOpenDashboard: () => void;
+  onStartWeakTimer: () => void;
+}
+
+export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
+  isOpen,
+  onClose,
+  words,
+  examGoal,
+  onOpenExamCountdown,
+  onOpenDashboard,
+  onStartWeakTimer,
+}) => {
+  const [username, setUsername] = useState(() => getStoredUsername() || '冒険者');
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(username);
+  const [savedBanner, setSavedBanner] = useState(false);
+
+  const profile = useMemo(() => getUserProfile(), [isOpen]);
+  const rankInfo = getLearnerRankInfo(profile.xp || 0);
+  const weeklyStats = useMemo(() => calculateMyWeeklyStats(words.length), [words.length, isOpen]);
+  const mastered = useMemo(() => getMasteredWords(), [isOpen]);
+  const vague = useMemo(() => getVagueWords(), [isOpen]);
+  const bookmarks = useMemo(() => getWordBookmarks(), [isOpen]);
+  const missCounts = useMemo(() => getWordMissCounts(), [isOpen]);
+  const correctCounts = useMemo(() => getWordCorrectCounts(), [isOpen]);
+  const answerStats = useMemo(() => getTotalAnswerStats(), [isOpen]);
+
+  const topWeakWords = useMemo(() => {
+    return getWeakWords(words)
+      .filter(w => Number(missCounts[w.id] || 0) > 0)
+      .slice(0, 6);
+  }, [words, missCounts]);
+
+  if (!isOpen) return null;
+
+  const totalCount = words.length || 2300;
+  const masteredPct = Math.round((mastered.size / totalCount) * 100);
+  const unmemorizedCount = Math.max(0, totalCount - mastered.size - vague.size);
+  const xpToNext = Math.max(0, rankInfo.nextLevelXp - (profile.xp || 0));
+  const examDays = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
+
+  const handleSaveName = () => {
+    const clean = nameDraft.trim() || '冒険者';
+    setUsername(clean);
+    setStoredUsername(clean);
+    setIsEditingName(false);
+    autoSyncLeaderboardToSheet(clean);
+    setSavedBanner(true);
+    setTimeout(() => setSavedBanner(false), 2000);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-label="マイ学習プロフィール"
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="w-full max-w-3xl max-h-[90vh] bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+      >
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/75 dark:bg-[#23193A]/75">
+          <div className="flex items-center gap-2.5">
+            <UserCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+            <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+              マイ学習プロフィール
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+            aria-label="閉じる"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Content */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
+          {/* Identity & Rank Card */}
+          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex items-center gap-3.5">
+              <RpgHeraldicCrest level={rankInfo.level} />
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  {isEditingName ? (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={nameDraft}
+                        onChange={e => setNameDraft(e.target.value)}
+                        maxLength={20}
+                        className="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#140E22] border border-purple-400 text-sm font-bold text-[#241738] dark:text-white outline-none w-36"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={handleSaveName}
+                        className="p-1.5 rounded-lg bg-purple-600 text-white cursor-pointer"
+                        title="保存"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-white">
+                        {username}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameDraft(username);
+                          setIsEditingName(true);
+                        }}
+                        className="p-1 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+                        title="ユーザー名を変更"
+                      >
+                        <PenLine className="w-3.5 h-3.5" />
+                      </button>
+                      {savedBanner && (
+                        <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                          更新しました
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
+                  <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
+                  <span>{rankInfo.title}</span>
+                </div>
+                <div className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-200/75 tabular-nums">
+                  ID: {profile.userId} · {(profile.xp || 0).toLocaleString()} XP
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 space-y-1.5 sm:pl-4 sm:border-l border-purple-100 dark:border-purple-900/50">
+              <div className="flex items-center justify-between text-xs font-bold text-[#4B386B] dark:text-purple-200">
+                <span>次のランクまで</span>
+                <span className="font-mono tabular-nums">あと {xpToNext.toLocaleString()} XP</span>
+              </div>
+              <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] via-purple-500 to-violet-600 transition-all duration-500"
+                  style={{ width: `${Math.max(4, rankInfo.progressPct)}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#5D4B7A] dark:text-purple-300/75">
+                <span>クエスト最高点: <strong className="font-mono">{profile.quizBestScore || 0}点</strong></span>
+                <span>ストリーク: <strong className="font-mono">{profile.streakDays}日</strong></span>
+              </div>
+            </div>
+          </section>
+
+          {/* Exam Goal Countdown Row */}
+          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-gradient-to-r from-purple-50/90 via-white to-violet-50/90 dark:from-[#23193A] dark:via-[#1E1533] dark:to-[#24193E] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-xl bg-purple-600 text-white shrink-0">
+                <Calendar className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300">
+                  目標試験カウントダウン
+                </div>
+                {examGoal ? (
+                  <div className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white truncate">
+                    {examGoal.title} ({examGoal.targetDate})
+                  </div>
+                ) : (
+                  <div className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+                    試験日を設定すると残り日数が表示されます
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              {examDays !== null && (
+                <div className="text-right font-mono tabular-nums">
+                  <span className="text-xl sm:text-2xl font-black text-purple-700 dark:text-purple-300">
+                    {examDays > 0 ? `あと ${examDays} 日` : examDays === 0 ? '本日!' : `${Math.abs(examDays)}日経過`}
+                  </span>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={onOpenExamCountdown}
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 text-xs font-bold text-purple-700 dark:text-purple-200 hover:border-purple-500 cursor-pointer"
+              >
+                {examGoal ? '変更' : '試験日を設定'}
+              </button>
+            </div>
+          </section>
+
+          {/* Study Time & Quiz KPIs */}
+          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+              <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5" />
+                <span>累計学習時間</span>
+              </div>
+              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                {formatDurationHuman(profile.totalStudySeconds)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+              <div className="text-[11px] font-bold text-violet-700 dark:text-purple-300 flex items-center gap-1">
+                <Trophy className="w-3.5 h-3.5" />
+                <span>今週の学習時間</span>
+              </div>
+              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                {formatDurationShort(weeklyStats.weeklyStudySeconds)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+              <div className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] flex items-center gap-1">
+                <Flame className="w-3.5 h-3.5" />
+                <span>本日の学習</span>
+              </div>
+              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                {formatDurationShort(profile.todayStudySeconds)}
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>テスト正答率</span>
+              </div>
+              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                {answerStats.accuracyPct !== null ? `${answerStats.accuracyPct}%` : '—'}
+                <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75 ml-1.5">
+                  ○{answerStats.totalCorrect} · ✕{answerStats.totalMiss}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Vocabulary Mastery Breakdown */}
+          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                語彙習得ステータス ({totalCount.toLocaleString()}語中)
+              </h3>
+              <span className="text-xs font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                習得率 {masteredPct}%
+              </span>
+            </div>
+
+            <div className="w-full h-3 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden flex">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${(mastered.size / totalCount) * 100}%` }}
+                title={`習得: ${mastered.size}語`}
+              />
+              <div
+                className="h-full bg-amber-400 transition-all duration-500"
+                style={{ width: `${(vague.size / totalCount) * 100}%` }}
+                title={`微妙: ${vague.size}語`}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold tabular-nums">
+              <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+                <span>◯ 習得</span>
+                <span className="font-mono">{mastered.size}</span>
+              </div>
+              <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 flex items-center justify-between">
+                <span>△ 微妙</span>
+                <span className="font-mono">{vague.size}</span>
+              </div>
+              <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300 flex items-center justify-between">
+                <span>✕ 未暗記</span>
+                <span className="font-mono">{unmemorizedCount}</span>
+              </div>
+              <div className="px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 flex items-center justify-between">
+                <span className="inline-flex items-center gap-1"><Star className="w-3 h-3 fill-current" />スター</span>
+                <span className="font-mono">{bookmarks.size}</span>
+              </div>
+            </div>
+          </section>
+
+          {/* Repeatedly Missed Words Spotlight */}
+          <section className="rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/40 dark:bg-[#231420]/70 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  要注意・よく間違える単語
+                </h3>
+                {answerStats.repeatedlyMissedCount > 0 && (
+                  <span className="text-[11px] font-mono font-bold text-rose-700 dark:text-rose-300">
+                    ({answerStats.repeatedlyMissedCount}語が複数回ミス)
+                  </span>
+                )}
+              </div>
+
+              {topWeakWords.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onStartWeakTimer();
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>苦手をタイマー復習</span>
+                </button>
+              )}
+            </div>
+
+            {topWeakWords.length === 0 ? (
+              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+                まだ複数回間違えた単語はありません。クイズ・模試・タイマーで学習すると自動で記録されます。
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {topWeakWords.map(w => {
+                  const misses = Number(missCounts[w.id] || 0);
+                  const corrects = Number(correctCounts[w.id] || 0);
+                  return (
+                    <div
+                      key={w.id}
+                      className="rounded-xl bg-white dark:bg-[#191124] border border-rose-200/80 dark:border-rose-800/50 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400">
+                            No.{w.id}
+                          </span>
+                          <span className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                            {stripWordMarkup(w.word)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                          {stripWordMarkup(w.meaning)}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right font-mono text-[11px] font-extrabold tabular-nums">
+                        <span className="text-emerald-700 dark:text-emerald-400 mr-1.5">○{corrects}</span>
+                        <span className="text-rose-600 dark:text-rose-400">✕{misses}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenDashboard();
+            }}
+            className="px-4 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
+          >
+            <BarChart3 className="w-4 h-4" />
+            <span>詳細統計グラフを見る</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer"
+          >
+            閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

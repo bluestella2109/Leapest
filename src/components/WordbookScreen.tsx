@@ -4,8 +4,6 @@ import {
   Search,
   Volume2,
   Star,
-  CheckCircle2,
-  Circle,
   Play,
   Pause,
   Square,
@@ -37,15 +35,41 @@ import {
   Copy,
   Check,
   Headphones,
+  Target,
+  Printer,
+  FolderPlus,
+  FolderHeart,
+  Trash2,
+  Pencil,
+  GraduationCap,
 } from 'lucide-react';
-import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode, WordbookViewMode } from '../types';
+import {
+  WordItem,
+  TimerSettings,
+  LEAP_PARTS,
+  ThemeMode,
+  WordbookViewMode,
+  WordStatus,
+  CustomWordList,
+} from '../types';
 import {
   getWordBookmarks,
   toggleWordBookmark,
   getMasteredWords,
-  toggleWordMastered,
-  bulkSetWordsMastered,
+  getVagueWords,
+  getWordMissCounts,
+  getWordCorrectCounts,
+  isRepeatedlyMissed,
+  setWordStatus,
+  bulkSetWordsStatus,
   bulkAddWordBookmarks,
+  isWeakWord,
+  getCustomWordLists,
+  createCustomWordList,
+  renameCustomWordList,
+  deleteCustomWordList,
+  toggleWordInCustomList,
+  addWordsToCustomList,
 } from '../utils/wordbook';
 import { speakWord, playRedSheetSlideSound, playSheetModeSound } from '../utils/audio';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
@@ -55,12 +79,14 @@ import { getWordInsights, getUserWordNotes, saveUserWordNote } from '../utils/wo
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
-import { RpgFrameCorners } from './RpgDecorations';
+import { WordStatusButtons } from './WordStatusButtons';
+import { WordbookPrintModal } from './WordbookPrintModal';
 
 const VIEW_MODE_STORAGE_KEY = 'leapest_wordbook_view_mode_v1';
 
 type ConcealMode = 'none' | 'meaning' | 'word';
-type WordbookSortMode = 'id_asc' | 'id_desc' | 'alpha' | 'random';
+type WordbookSortMode = 'id_asc' | 'id_desc' | 'alpha' | 'random' | 'most_missed';
+type StatusFilterMode = 'all' | 'unmemorized' | 'vague' | 'mastered' | 'weak';
 type PosFilterMode = 'all' | 'verb' | 'noun' | 'adj' | 'other';
 
 interface WordbookScreenProps {
@@ -70,8 +96,14 @@ interface WordbookScreenProps {
   onToggleTheme: () => void;
   onBackToHome: () => void;
   onOpenDashboard: () => void;
-  onStartWithRange: (start: number, end: number, onlyUnmemorized?: boolean) => void;
-  onStartQuizWithWords: (start: number, end: number, onlyUnmemorized?: boolean) => void;
+  onStartWithRange: (start: number, end: number, onlyUnmemorized?: boolean, customListId?: string) => void;
+  onStartQuizWithWords: (start: number, end: number, onlyUnmemorized?: boolean, customListId?: string) => void;
+  onOpenExamWithScope?: (scope: {
+    start: number;
+    end: number;
+    customListId?: string;
+    onlyWeak?: boolean;
+  }) => void;
   onMasteryChanged: () => void;
   isSyncingSheet?: boolean;
   onSyncSheet?: () => void;
@@ -85,13 +117,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onOpenDashboard,
   onStartWithRange,
   onStartQuizWithWords,
+  onOpenExamWithScope,
   onMasteryChanged,
   isSyncingSheet = false,
   onSyncSheet,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
-  const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilterMode>('all');
   const [onlyWithNotes, setOnlyWithNotes] = useState<boolean>(false);
   const [posFilter, setPosFilter] = useState<PosFilterMode>('all');
   const [sortMode, setSortMode] = useState<WordbookSortMode>('id_asc');
@@ -112,6 +145,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
+  const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
+  const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() =>
+    getWordCorrectCounts()
+  );
+  const [customLists, setCustomLists] = useState<CustomWordList[]>(() => getCustomWordLists());
+  const [isListManagerOpen, setIsListManagerOpen] = useState<boolean>(false);
+  const [newListName, setNewListName] = useState<string>('');
+  const [renamingListId, setRenamingListId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState<string>('');
+  const [confirmDeleteListId, setConfirmDeleteListId] = useState<string | null>(null);
+  const [listPickerWordId, setListPickerWordId] = useState<number | null>(null);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false);
   const [userNotes, setUserNotes] = useState<Record<number, string>>(() => getUserWordNotes());
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState<string>('');
@@ -130,6 +176,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   useEffect(() => {
     setBookmarks(getWordBookmarks());
     setMastered(getMasteredWords());
+    setVague(getVagueWords());
+    setMissCounts(getWordMissCounts());
+    setCorrectCounts(getWordCorrectCounts());
+    setCustomLists(getCustomWordLists());
     setUserNotes(getUserWordNotes());
   }, []);
 
@@ -172,15 +222,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setBookmarks(new Set(getWordBookmarks()));
   };
 
-  const handleToggleMastered = (id: number) => {
-    toggleWordMastered(id);
-    setMastered(new Set(getMasteredWords()));
-    setRecentToggledId(id);
-    onMasteryChanged();
-    setTimeout(() => {
-      setRecentToggledId(prev => (prev === id ? null : prev));
-    }, 500);
-  };
+  const handleSelectStatus = useCallback(
+    (id: number, status: WordStatus) => {
+      setWordStatus(id, status, { incrementMissIfUnmemorized: true });
+      setMastered(new Set(getMasteredWords()));
+      setVague(new Set(getVagueWords()));
+      setMissCounts({ ...getWordMissCounts() });
+      setRecentToggledId(id);
+      onMasteryChanged();
+      setTimeout(() => {
+        setRecentToggledId(prev => (prev === id ? null : prev));
+      }, 500);
+    },
+    [onMasteryChanged]
+  );
 
   const handleOpenNoteEditor = (id: number) => {
     setEditingNoteId(id);
@@ -202,20 +257,99 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     });
   };
 
+  const activeCustomList = useMemo(() => {
+    if (!selectedPart.startsWith('custom:')) return null;
+    const id = selectedPart.slice('custom:'.length);
+    return customLists.find(l => l.id === id) || null;
+  }, [selectedPart, customLists]);
+
+  const handleCreateCustomList = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const created = createCustomWordList(newListName);
+    setCustomLists(getCustomWordLists());
+    setNewListName('');
+    setSelectedPart(`custom:${created.id}`);
+    showToast(`「${created.name}」を作成しました`);
+  };
+
+  const handleQuickCreateAndAddWord = (wordId: number) => {
+    const created = createCustomWordList(`マイリスト ${customLists.length + 1}`, [wordId]);
+    setCustomLists(getCustomWordLists());
+    setListPickerWordId(null);
+    showToast(`「${created.name}」を作成し No.${wordId} を追加しました`);
+  };
+
+  const handleToggleWordInList = (listId: string, wordId: number) => {
+    const res = toggleWordInCustomList(listId, wordId);
+    setCustomLists(res.lists);
+    const listName = res.lists.find(l => l.id === listId)?.name || 'リスト';
+    showToast(res.added ? `「${listName}」に追加しました` : `「${listName}」から外しました`);
+  };
+
+  const handleBulkAddToCustomList = (listId: string) => {
+    const ids = filteredWords.map(w => w.id);
+    const res = addWordsToCustomList(listId, ids);
+    setCustomLists(res.lists);
+    const listName = res.lists.find(l => l.id === listId)?.name || 'リスト';
+    showToast(
+      res.addedCount > 0
+        ? `${res.addedCount}語を「${listName}」に追加しました`
+        : `すでにすべて「${listName}」に登録済みです`
+    );
+  };
+
+  const handleSaveRenameList = (listId: string) => {
+    if (!renameDraft.trim()) {
+      setRenamingListId(null);
+      return;
+    }
+    const updated = renameCustomWordList(listId, renameDraft);
+    setCustomLists(updated);
+    setRenamingListId(null);
+    showToast('リスト名を変更しました');
+  };
+
+  const handleDeleteCustomList = (listId: string) => {
+    const updated = deleteCustomWordList(listId);
+    setCustomLists(updated);
+    setConfirmDeleteListId(null);
+    if (selectedPart === `custom:${listId}`) {
+      setSelectedPart('all');
+    }
+    showToast('リストを削除しました');
+  };
+
   const partBaseWords = useMemo(() => {
     if (selectedPart === 'bookmarked') {
       return words.filter(w => bookmarks.has(w.id));
+    }
+    if (selectedPart.startsWith('custom:')) {
+      const listId = selectedPart.slice('custom:'.length);
+      const list = customLists.find(l => l.id === listId);
+      if (!list) return [];
+      const idSet = new Set(list.wordIds);
+      return words.filter(w => idSet.has(w.id));
     }
     const partDef = LEAP_PARTS.find(p => p.id === selectedPart);
     if (partDef) {
       return words.filter(w => w.id >= partDef.start && w.id <= partDef.end);
     }
     return words;
-  }, [words, selectedPart, bookmarks]);
+  }, [words, selectedPart, bookmarks, customLists]);
 
   const partUnmemorizedCount = useMemo(
     () => partBaseWords.filter(w => !mastered.has(w.id)).length,
     [partBaseWords, mastered]
+  );
+
+  const partVagueCount = useMemo(
+    () => partBaseWords.filter(w => vague.has(w.id)).length,
+    [partBaseWords, vague]
+  );
+
+  const partWeakCount = useMemo(
+    () => partBaseWords.filter(w => isWeakWord(w.id, vague, missCounts, mastered)).length,
+    [partBaseWords, vague, missCounts, mastered]
   );
 
   const partMasteredCount = partBaseWords.length - partUnmemorizedCount;
@@ -223,8 +357,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const filteredWords = useMemo(() => {
     let list = partBaseWords;
 
-    if (onlyUnmemorized) {
-      list = list.filter(w => !mastered.has(w.id));
+    if (statusFilter === 'unmemorized') {
+      list = list.filter(w => !mastered.has(w.id) && !vague.has(w.id));
+    } else if (statusFilter === 'vague') {
+      list = list.filter(w => vague.has(w.id));
+    } else if (statusFilter === 'mastered') {
+      list = list.filter(w => mastered.has(w.id));
+    } else if (statusFilter === 'weak') {
+      list = list.filter(w => isWeakWord(w.id, vague, missCounts, mastered));
     }
 
     if (onlyWithNotes) {
@@ -274,6 +414,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     if (sortMode === 'alpha') {
       return [...list].sort((a, b) => stripWordMarkup(a.word).localeCompare(stripWordMarkup(b.word)));
     }
+    if (sortMode === 'most_missed') {
+      return [...list].sort(
+        (a, b) => Number(missCounts[b.id] || 0) - Number(missCounts[a.id] || 0) || a.id - b.id
+      );
+    }
     if (sortMode === 'random') {
       // Deterministic Fisher-Yates using shuffleSeed so list stays stable while toggling mastery
       const arr = [...list];
@@ -286,7 +431,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       return arr;
     }
     return list;
-  }, [partBaseWords, onlyUnmemorized, onlyWithNotes, posFilter, searchQuery, mastered, userNotes, sortMode, shuffleSeed]);
+  }, [partBaseWords, statusFilter, onlyWithNotes, posFilter, searchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed]);
 
   // Stop & clean up continuous audio player
   const stopAutoPlay = useCallback(() => {
@@ -363,17 +508,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     };
   }, [isAutoPlaying, isAutoPaused, autoPlayIndex, filteredWords, stopAutoPlay]);
 
-  const handleBulkMaster = (targetMastered: boolean) => {
+  const handleBulkStatus = (targetStatus: WordStatus) => {
     const ids = filteredWords.map(w => w.id);
-    const changed = bulkSetWordsMastered(ids, targetMastered);
+    const changed = bulkSetWordsStatus(ids, targetStatus);
     setMastered(new Set(getMasteredWords()));
+    setVague(new Set(getVagueWords()));
     onMasteryChanged();
     autoSyncLeaderboardToSheet();
-    showToast(
-      changed > 0
-        ? `${changed}語を${targetMastered ? '暗記済' : '未暗記'}に更新しました`
-        : `すでにすべて${targetMastered ? '暗記済' : '未暗記'}です`
-    );
+    const label = targetStatus === 'mastered' ? '◯ 習得済' : targetStatus === 'vague' ? '△ 微妙' : '✕ 未暗記';
+    showToast(changed > 0 ? `${changed}語を ${label} に更新しました` : `すでにすべて ${label} です`);
   };
 
   const handleBulkBookmark = () => {
@@ -419,10 +562,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     partBaseWords.length > 0 ? Math.round((partMasteredCount / partBaseWords.length) * 100) : 0;
   const activeFilterCount =
     (selectedPart !== 'all' ? 1 : 0) +
-    (onlyUnmemorized ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0) +
     (onlyWithNotes ? 1 : 0) +
     (posFilter !== 'all' ? 1 : 0) +
     (sortMode !== 'id_asc' ? 1 : 0);
+
+  const scopeDisplayLabel = activeCustomList
+    ? `マイリスト: ${activeCustomList.name}`
+    : selectedPart === 'bookmarked'
+    ? '要復習スター'
+    : activePartDef
+    ? activePartDef.name
+    : '絞り込み単語帳';
 
   const currentAutoPlayWord = isAutoPlaying ? filteredWords[autoPlayIndex] || null : null;
 
@@ -460,6 +611,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           {/* Compact Icon-First Action Bar */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
+              onClick={() => setIsPrintModalOpen(true)}
+              className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              title="選択範囲をPDF出力・印刷"
+              aria-label="PDF出力"
+            >
+              <Printer className="w-4 h-4" />
+              <span className="hidden lg:inline">PDF出力</span>
+            </button>
+
+            <button
               onClick={onOpenDashboard}
               className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 transition cursor-pointer"
               title="統計グラフ"
@@ -481,9 +642,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             )}
 
             <button
-              onClick={() => onStartQuizWithWords(startRangeForAction, endRangeForAction, onlyUnmemorized)}
+              onClick={() =>
+                onStartQuizWithWords(
+                  startRangeForAction,
+                  endRangeForAction,
+                  statusFilter === 'unmemorized',
+                  activeCustomList?.id
+                )
+              }
               className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-90 text-purple-50 dark:text-[#170F29] text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-              title={onlyUnmemorized ? '未暗記でクエスト' : 'この範囲でクエスト'}
+              title={statusFilter === 'unmemorized' ? '未暗記でクエスト' : 'この範囲でクエスト'}
               aria-label="クエスト"
             >
               <Gamepad2 className="w-4 h-4" />
@@ -491,9 +659,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             </button>
 
             <button
-              onClick={() => onStartWithRange(startRangeForAction, endRangeForAction, onlyUnmemorized)}
+              onClick={() =>
+                onStartWithRange(
+                  startRangeForAction,
+                  endRangeForAction,
+                  statusFilter === 'unmemorized',
+                  activeCustomList?.id
+                )
+              }
               className="p-2 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
-              title={onlyUnmemorized ? '未暗記タイマー開始' : 'タイマー開始'}
+              title={statusFilter === 'unmemorized' ? '未暗記タイマー開始' : 'タイマー開始'}
               aria-label="タイマー開始"
             >
               <Play className="w-4 h-4 fill-current" />
@@ -513,7 +688,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 space-y-4">
         {/* Compact Search + Filter Toggle + 3-Mode Switcher */}
         <section className="relative animate-card-enter bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-md space-y-3">
           <div className="flex flex-col md:flex-row gap-2.5">
@@ -644,8 +819,39 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               )}
             </div>
 
-            {/* Continuous Sequential Audio Listening Toggle */}
-            <div className="flex items-center gap-1.5">
+            {/* Continuous Audio + My Lists + PDF Tools */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsListManagerOpen(prev => !prev)}
+                className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                  isListManagerOpen || activeCustomList
+                    ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                    : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200 hover:border-purple-400'
+                }`}
+              >
+                <FolderHeart className="w-3.5 h-3.5" />
+                <span>マイリスト ({customLists.length})</span>
+              </button>
+
+              {onOpenExamWithScope && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenExamWithScope({
+                      start: startRangeForAction,
+                      end: endRangeForAction,
+                      customListId: activeCustomList?.id,
+                      onlyWeak: statusFilter === 'weak',
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <GraduationCap className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>この範囲で模試</span>
+                </button>
+              )}
+
               {!isAutoPlaying ? (
                 <button
                   type="button"
@@ -709,36 +915,184 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             </div>
           </div>
 
+          {/* Custom Word Lists Manager Drawer */}
+          {isListManagerOpen && (
+            <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3 animate-card-enter">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#241738] dark:text-white flex items-center gap-1.5">
+                  <FolderHeart className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <span>自分専用の単語リスト（マイリスト）</span>
+                </div>
+                <form onSubmit={handleCreateCustomList} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newListName}
+                    onChange={e => setNewListName(e.target.value)}
+                    placeholder="新しいリスト名 (例: 模試前チェック)"
+                    maxLength={24}
+                    className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    + 作成
+                  </button>
+                </form>
+              </div>
+
+              {customLists.length === 0 ? (
+                <p className="text-xs text-[#5D4B7A] dark:text-purple-300/75">
+                  まだリストがありません。上の入力欄から作成するか、各単語カードの「+リスト」ボタンからすぐ作成できます。
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {customLists.map(list => {
+                    const active = selectedPart === `custom:${list.id}`;
+                    const isRenaming = renamingListId === list.id;
+                    const isDeleting = confirmDeleteListId === list.id;
+                    return (
+                      <div
+                        key={list.id}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs transition ${
+                          active
+                            ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                        }`}
+                      >
+                        {isRenaming ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={renameDraft}
+                              onChange={e => setRenameDraft(e.target.value)}
+                              className="w-28 px-1.5 py-0.5 rounded bg-white text-[#241738] text-xs outline-none"
+                              autoFocus
+                              onKeyDown={e => {
+                                if (e.key === 'Enter') handleSaveRenameList(list.id);
+                                if (e.key === 'Escape') setRenamingListId(null);
+                              }}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSaveRenameList(list.id)}
+                              className="px-1.5 py-0.5 rounded bg-emerald-500 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              保存
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPart(active ? 'all' : `custom:${list.id}`)}
+                            className="font-bold cursor-pointer flex items-center gap-1"
+                          >
+                            <span>{list.name}</span>
+                            <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                              ({list.wordIds.length})
+                            </span>
+                          </button>
+                        )}
+
+                        {!isRenaming && !isDeleting && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleBulkAddToCustomList(list.id)}
+                              title={`表示中の ${filteredWords.length}語 をこのリストに追加`}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                active
+                                  ? 'bg-white/20 hover:bg-white/30 text-white'
+                                  : 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 hover:bg-purple-200'
+                              }`}
+                            >
+                              +一括追加
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingListId(list.id);
+                                setRenameDraft(list.name);
+                              }}
+                              title="名前を変更"
+                              className="p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteListId(list.id)}
+                              title="リストを削除"
+                              className="p-0.5 opacity-75 hover:opacity-100 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </>
+                        )}
+
+                        {isDeleting && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomList(list.id)}
+                              className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              削除確定
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteListId(null)}
+                              className="px-1 py-0.5 text-[10px] opacity-80 cursor-pointer"
+                            >
+                              取消
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Collapsible Filter, Sort & Batch Actions Panel */}
           {isFilterOpen && (
             <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3.5 animate-card-enter">
-              {/* Row 1: Toggle Filters + Reset */}
+              {/* Row 1: 3-State & Weak Word Status Filter + Notes + Reset */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOnlyUnmemorized(prev => !prev);
-                      setDisplayLimit(viewMode === 'list' ? 150 : 80);
-                    }}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                      onlyUnmemorized
-                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
-                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
-                    }`}
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>未暗記のみ</span>
-                    <span
-                      className={`font-mono text-[11px] px-1.5 py-0.2 rounded-md ${
-                        onlyUnmemorized
-                          ? 'bg-white/20 text-white'
-                          : 'bg-purple-200/70 dark:bg-purple-900/70 text-purple-800 dark:text-purple-300'
-                      }`}
-                    >
-                      {partUnmemorizedCount}
-                    </span>
-                  </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { id: 'all', label: 'すべて' },
+                      { id: 'unmemorized', label: `✕ 未暗記 (${partUnmemorizedCount - partVagueCount})` },
+                      { id: 'vague', label: `△ 微妙 (${partVagueCount})` },
+                      { id: 'mastered', label: `◯ 習得 (${partMasteredCount})` },
+                      { id: 'weak', label: `苦手自動抽出 (${partWeakCount})` },
+                    ] as const
+                  ).map(opt => {
+                    const active = statusFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(opt.id);
+                          setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 transition cursor-pointer ${
+                          active
+                            ? opt.id === 'weak'
+                              ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
+                              : 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                            : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                        }`}
+                      >
+                        {opt.id === 'weak' && <Target className="w-3.5 h-3.5" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
 
                   <button
                     type="button"
@@ -746,14 +1100,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       setOnlyWithNotes(prev => !prev);
                       setDisplayLimit(viewMode === 'list' ? 150 : 80);
                     }}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                       onlyWithNotes
                         ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
                         : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                     }`}
                   >
                     <PenLine className="w-3.5 h-3.5" />
-                    <span>マイメモあり ({Object.keys(userNotes).length})</span>
+                    <span>メモ ({Object.keys(userNotes).length})</span>
                   </button>
                 </div>
 
@@ -762,7 +1116,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     onClick={() => {
                       setSelectedPart('all');
-                      setOnlyUnmemorized(false);
+                      setStatusFilter('all');
                       setOnlyWithNotes(false);
                       setPosFilter('all');
                       setSortMode('id_asc');
@@ -842,6 +1196,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         { id: 'id_asc', label: 'No.昇順' },
                         { id: 'id_desc', label: 'No.降順' },
                         { id: 'alpha', label: 'A→Z順' },
+                        { id: 'most_missed', label: '間違い回数順' },
                         { id: 'random', label: 'シャッフル' },
                       ] as const
                     ).map(opt => (
@@ -874,20 +1229,26 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
-                    onClick={() => handleBulkMaster(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    onClick={() => handleBulkStatus('mastered')}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 disabled:opacity-40 cursor-pointer"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>表示中({filteredWords.length})を暗記済</span>
+                    ◯ 一括習得 ({filteredWords.length})
                   </button>
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
-                    onClick={() => handleBulkMaster(false)}
-                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    onClick={() => handleBulkStatus('vague')}
+                    className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 text-[11px] font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40 cursor-pointer"
                   >
-                    <Circle className="w-3.5 h-3.5" />
-                    <span>一括未暗記へ</span>
+                    △ 一括微妙
+                  </button>
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={() => handleBulkStatus('unmemorized')}
+                    className="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/30 hover:border-rose-400 text-[11px] font-bold text-rose-700 dark:text-rose-300 disabled:opacity-40 cursor-pointer"
+                  >
+                    ✕ 一括未暗記
                   </button>
                   <button
                     type="button"
@@ -896,11 +1257,21 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
                     <Star className="w-3.5 h-3.5" />
-                    <span>一括スター追加</span>
+                    <span>一括スター</span>
                   </button>
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={filteredWords.length === 0}
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    title="表示範囲をPDF出力・印刷"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-purple-500" />
+                    <span>PDF出力</span>
+                  </button>
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
@@ -948,12 +1319,25 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <>
                   <span className="text-purple-300 dark:text-purple-700">·</span>
                   <span className="truncate font-bold text-purple-700 dark:text-purple-300">
-                    {selectedPart === 'bookmarked' ? '要復習' : activePartDef?.shortName}
+                    {activeCustomList
+                      ? activeCustomList.name
+                      : selectedPart === 'bookmarked'
+                      ? '要復習'
+                      : activePartDef?.shortName}
                   </span>
                 </>
               )}
-              {onlyUnmemorized && (
-                <span className="font-bold text-violet-700 dark:text-purple-300 shrink-0">· 未暗記のみ</span>
+              {statusFilter !== 'all' && (
+                <span className="font-bold text-violet-700 dark:text-purple-300 shrink-0">
+                  ·{' '}
+                  {statusFilter === 'weak'
+                    ? '苦手抽出'
+                    : statusFilter === 'vague'
+                    ? '△微妙のみ'
+                    : statusFilter === 'mastered'
+                    ? '◯習得のみ'
+                    : '✕未暗記のみ'}
+                </span>
               )}
             </div>
 
@@ -971,19 +1355,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           <div className="text-center py-16 px-4 bg-white/90 dark:bg-[#1B142B]/90 border border-dashed border-purple-300 dark:border-purple-800 rounded-3xl space-y-3">
             <Sparkles className="w-8 h-8 text-purple-500 dark:text-purple-400 mx-auto" />
             <div className="text-base font-bold text-[#241738] dark:text-white">
-              {onlyUnmemorized && partUnmemorizedCount === 0
-                ? 'この範囲の単語はすべて暗記済みです'
-                : '条件に一致する単語が見つかりませんでした'}
+              条件に一致する単語が見つかりませんでした
             </div>
             <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70">
-              {onlyUnmemorized && partUnmemorizedCount === 0
-                ? '未暗記のみフィルターをオフにするか、別のPartを選択してください。'
-                : '検索キーワードやパートフィルターを変更してみてください。'}
+              ステータスフィルターや検索キーワードを変更してみてください。
             </p>
-            {onlyUnmemorized && (
+            {statusFilter !== 'all' && (
               <button
                 type="button"
-                onClick={() => setOnlyUnmemorized(false)}
+                onClick={() => setStatusFilter('all')}
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold cursor-pointer"
               >
                 すべて表示する
@@ -994,15 +1374,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           /* VIEW MODE 3: COMPACT LIST (一覧) */
           <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl shadow-sm overflow-hidden divide-y divide-purple-200/80 dark:divide-purple-900/50">
             <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-3 bg-purple-50/80 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 uppercase tracking-wider">
-              <div className="col-span-1">No.</div>
-              <div className="col-span-3">英単語 / トピック</div>
-              <div className="col-span-5">意味・覚え方</div>
-              <div className="col-span-3 text-right">操作・暗記状態</div>
+              <div className="col-span-4">No. / 英単語 / トピック</div>
+              <div className="col-span-4">意味・覚え方</div>
+              <div className="col-span-4 text-right">操作・習得状況</div>
             </div>
 
             {visibleWords.map(w => {
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
+              const isVague = vague.has(w.id);
+              const wordStatus: WordStatus = isMastered ? 'mastered' : isVague ? 'vague' : 'unmemorized';
+              const missCount = Number(missCounts[w.id] || 0);
+              const wordCorrect = Number(correctCounts[w.id] || 0);
+              const isHighMiss = isRepeatedlyMissed(w.id, missCounts);
               const isExpanded = expandedListIds.has(w.id);
               const isPeeked = peekIds.has(w.id);
               const hideWord = concealMode === 'word' && !isPeeked;
@@ -1017,7 +1401,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <div
                   key={w.id}
                   className={`transition-colors ${
-                    isMastered ? 'bg-emerald-50/35 dark:bg-[#172521]/45' : 'hover:bg-purple-50/40 dark:hover:bg-[#23193A]/60'
+                    isHighMiss
+                      ? 'bg-rose-50/55 dark:bg-[#2A1320]/80'
+                      : isMastered
+                      ? 'bg-emerald-50/35 dark:bg-[#172521]/45'
+                      : isVague
+                      ? 'bg-amber-50/30 dark:bg-[#251E15]/40'
+                      : 'hover:bg-purple-50/40 dark:hover:bg-[#23193A]/60'
                   }`}
                 >
                   <div
@@ -1031,9 +1421,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     className="px-3 sm:px-5 py-2.5 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-center cursor-pointer"
                   >
                     <div className="sm:col-span-4 min-w-0 flex items-center justify-between sm:justify-start gap-2.5">
-                      <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-400 w-10 shrink-0">
-                        {w.id}
-                      </span>
+                      <div className="flex flex-col items-start shrink-0 w-12">
+                        <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-400 tabular-nums">
+                          {w.id}
+                        </span>
+                        {isHighMiss && (
+                          <span className="text-[9px] font-extrabold px-1 rounded bg-rose-600 text-white">
+                            要注意
+                          </span>
+                        )}
+                      </div>
                       <div className="min-w-0 flex-1">
                         {hideWord ? (
                           <button
@@ -1079,7 +1476,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       </span>
                     </div>
 
-                    <div className="sm:col-span-5 min-w-0 space-y-0.5 pl-12 sm:pl-0">
+                    <div className="sm:col-span-4 min-w-0 space-y-0.5 pl-12 sm:pl-0">
                       {hideMeaning ? (
                         <button
                           type="button"
@@ -1110,7 +1507,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       )}
                     </div>
 
-                    <div className="sm:col-span-3 flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
+                    <div className="sm:col-span-4 flex items-center justify-end gap-1 flex-wrap" onClick={e => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => setSelectedDetailWordId(w.id)}
@@ -1142,19 +1539,27 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       >
                         <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
                       </button>
+                      <WordStatusButtons
+                        wordId={w.id}
+                        status={wordStatus}
+                        missCount={missCount}
+                        correctCount={wordCorrect}
+                        onSelectStatus={handleSelectStatus}
+                        size="xs"
+                        showLabels={false}
+                      />
                       <button
                         type="button"
-                        onClick={() => handleToggleMastered(w.id)}
-                        className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
-                          isMastered
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-white dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300'
+                        onClick={() => setListPickerWordId(prev => (prev === w.id ? null : w.id))}
+                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                          customLists.some(l => l.wordIds.includes(w.id))
+                            ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
+                            : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100/70'
                         }`}
-                        title={isMastered ? '暗記済' : '未暗記'}
-                        aria-label="暗記状態切替"
+                        title="マイリストに追加/削除"
+                        aria-label="マイリスト"
                       >
-                        {isMastered ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
-                        <span className="hidden sm:inline">{isMastered ? '暗記済' : '未暗記'}</span>
+                        <FolderPlus className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -1167,6 +1572,42 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {listPickerWordId === w.id && (
+                    <div
+                      className="px-4 sm:px-6 py-2 bg-purple-50/75 dark:bg-[#23193A] border-t border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center gap-1.5"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 mr-1">
+                        リストに登録:
+                      </span>
+                      {customLists.map(list => {
+                        const inList = list.wordIds.includes(w.id);
+                        return (
+                          <button
+                            key={list.id}
+                            type="button"
+                            onClick={() => handleToggleWordInList(list.id, w.id)}
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                              inList
+                                ? 'bg-purple-600 border-purple-500 text-white'
+                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                            }`}
+                          >
+                            {inList ? '✓ ' : '+ '}
+                            {list.name}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => handleQuickCreateAndAddWord(w.id)}
+                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                      >
+                        + 新規リスト作成
+                      </button>
+                    </div>
+                  )}
 
                   {isExpanded && (
                     <div className="px-4 sm:px-6 pb-4 pt-1 bg-purple-50/35 dark:bg-[#161024]">
@@ -1192,6 +1633,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             {visibleWords.map(w => {
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
+              const isVague = vague.has(w.id);
+              const wordStatus: WordStatus = isMastered ? 'mastered' : isVague ? 'vague' : 'unmemorized';
+              const missCount = Number(missCounts[w.id] || 0);
+              const wordCorrect = Number(correctCounts[w.id] || 0);
+              const isHighMiss = isRepeatedlyMissed(w.id, missCounts);
               const isPop = recentToggledId === w.id;
               const isPeeked = peekIds.has(w.id);
               const hideWord = concealMode === 'word' && !isPeeked;
@@ -1205,19 +1651,31 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 shadow-sm transition-all space-y-3 sm:space-y-4 overflow-hidden ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
-                    isMastered
+                    isHighMiss
+                      ? 'bg-rose-50/55 dark:bg-[#2A1320]/80 border-rose-400/90 dark:border-rose-700'
+                      : isMastered
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
+                      : isVague
+                      ? 'bg-amber-50/40 dark:bg-[#251E15]/60 border-amber-300/80 dark:border-amber-800/60'
                       : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 dark:hover:border-purple-500'
                   }`}
                 >
-                  <RpgFrameCorners />
-
                   <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
-                        <span className="font-mono font-bold text-purple-700 dark:text-purple-400">
+                        <span className="font-mono font-bold text-purple-700 dark:text-purple-400 tabular-nums">
                           No. {w.id}
                         </span>
+                        {isHighMiss && (
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                            要注意 · ✕{missCount}
+                          </span>
+                        )}
+                        {(wordCorrect > 0 || missCount > 0) && (
+                          <span className="font-mono text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85 tabular-nums">
+                            ○{wordCorrect} · ✕{missCount}
+                          </span>
+                        )}
                         <span className="text-purple-300 dark:text-purple-700">·</span>
                         <span className="inline-flex items-center gap-1 font-bold text-[#5D4B7A] dark:text-purple-200/80">
                           <Tag className="w-3 h-3 text-purple-500" />
@@ -1311,27 +1769,62 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => handleToggleMastered(w.id)}
-                        className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                          isMastered
-                            ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-xs'
-                            : 'bg-white dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/50'
+                        onClick={() => setListPickerWordId(prev => (prev === w.id ? null : w.id))}
+                        className={`p-2 rounded-xl border transition cursor-pointer ${
+                          customLists.some(l => l.wordIds.includes(w.id))
+                            ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
+                            : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:border-purple-400'
                         }`}
+                        title="マイリストに追加/削除"
+                        aria-label="マイリスト"
                       >
-                        {isMastered ? (
-                          <>
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>暗記済</span>
-                          </>
-                        ) : (
-                          <>
-                            <Circle className="w-3.5 h-3.5" />
-                            <span>未暗記</span>
-                          </>
-                        )}
+                        <FolderPlus className="w-4 h-4" />
                       </button>
+
+                      <WordStatusButtons
+                        wordId={w.id}
+                        status={wordStatus}
+                        missCount={missCount}
+                        correctCount={wordCorrect}
+                        onSelectStatus={handleSelectStatus}
+                        size="sm"
+                        showLabels={true}
+                      />
                     </div>
                   </div>
+
+                  {listPickerWordId === w.id && (
+                    <div className="relative z-10 p-2.5 rounded-2xl bg-purple-50/85 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 mr-1">
+                        リストに登録:
+                      </span>
+                      {customLists.map(list => {
+                        const inList = list.wordIds.includes(w.id);
+                        return (
+                          <button
+                            key={list.id}
+                            type="button"
+                            onClick={() => handleToggleWordInList(list.id, w.id)}
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                              inList
+                                ? 'bg-purple-600 border-purple-500 text-white'
+                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                            }`}
+                          >
+                            {inList ? '✓ ' : '+ '}
+                            {list.name}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => handleQuickCreateAndAddWord(w.id)}
+                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                      >
+                        + 新規リスト作成
+                      </button>
+                    </div>
+                  )}
 
                   {/* Full Meaning, Examples, Topic, Memory Tip, Grammar Notes */}
                   <div className="relative z-10">
@@ -1391,6 +1884,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             {visibleWords.map(w => {
               const isBookmarked = bookmarks.has(w.id);
               const isMastered = mastered.has(w.id);
+              const isVague = vague.has(w.id);
+              const wordStatus: WordStatus = isMastered ? 'mastered' : isVague ? 'vague' : 'unmemorized';
+              const missCount = Number(missCounts[w.id] || 0);
+              const wordCorrect = Number(correctCounts[w.id] || 0);
+              const isHighMiss = isRepeatedlyMissed(w.id, missCounts);
               const isPop = recentToggledId === w.id;
               const isPeeked = peekIds.has(w.id);
               const hideWord = concealMode === 'word' && !isPeeked;
@@ -1412,17 +1910,26 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`rounded-2xl border p-3 sm:p-3.5 shadow-xs transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
-                    isMastered
+                    isHighMiss
+                      ? 'bg-rose-50/55 dark:bg-[#2A1320]/80 border-rose-400/90 dark:border-rose-700'
+                      : isMastered
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
+                      : isVague
+                      ? 'bg-amber-50/40 dark:bg-[#251E15]/60 border-amber-300/80 dark:border-amber-800/60'
                       : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 dark:hover:border-purple-500'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400 leading-none">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400 leading-none tabular-nums">
                           No. {w.id}
                         </span>
+                        {isHighMiss && (
+                          <span className="text-[9px] font-extrabold px-1 py-0.2 rounded bg-rose-600 text-white">
+                            要注意
+                          </span>
+                        )}
                         {userNotes[w.id] && (
                           <PenLine className="w-3 h-3 text-purple-500 shrink-0" />
                         )}
@@ -1451,6 +1958,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                       <button
                         type="button"
+                        onClick={() => setListPickerWordId(prev => (prev === w.id ? null : w.id))}
+                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
+                          customLists.some(l => l.wordIds.includes(w.id))
+                            ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
+                            : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300'
+                        }`}
+                        title="マイリストに追加/削除"
+                        aria-label="マイリスト"
+                      >
+                        <FolderPlus className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => speakWord(w.word)}
                         className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
                         title="英語を発音"
@@ -1471,20 +1992,6 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         aria-label="要復習スター"
                       >
                         <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleMastered(w.id)}
-                        className={`p-1.5 rounded-lg border transition cursor-pointer ${
-                          isMastered
-                            ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white'
-                            : 'bg-white dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50'
-                        }`}
-                        title={isMastered ? '暗記済み（クリックで解除）' : '暗記済みにする'}
-                        aria-label="暗記状態切替"
-                      >
-                        {isMastered ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   </div>
@@ -1527,6 +2034,53 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       </>
                     )}
                   </div>
+
+                  {listPickerWordId === w.id && (
+                    <div
+                      className="p-2 rounded-xl bg-purple-50/90 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700 flex flex-wrap gap-1"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      {customLists.map(list => {
+                        const inList = list.wordIds.includes(w.id);
+                        return (
+                          <button
+                            key={list.id}
+                            type="button"
+                            onClick={() => handleToggleWordInList(list.id, w.id)}
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer ${
+                              inList
+                                ? 'bg-purple-600 border-purple-500 text-white'
+                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700'
+                            }`}
+                          >
+                            {inList ? '✓ ' : '+ '}
+                            {list.name}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => handleQuickCreateAndAddWord(w.id)}
+                        className="px-2 py-0.5 rounded-md border border-dashed border-purple-400 text-[10px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                      >
+                        + 新規作成
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Bottom 3-state status bar */}
+                  <div className="pt-1 border-t border-purple-100/80 dark:border-purple-900/40 flex justify-end" onClick={e => e.stopPropagation()}>
+                    <WordStatusButtons
+                      wordId={w.id}
+                      status={wordStatus}
+                      missCount={missCount}
+                      correctCount={wordCorrect}
+                      onSelectStatus={handleSelectStatus}
+                      size="xs"
+                      showLabels={true}
+                      className="w-full justify-between"
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -1553,17 +2107,39 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             : null
         }
         wordsList={filteredWords}
-        isMastered={selectedDetailWordId !== null ? mastered.has(selectedDetailWordId) : false}
+        wordStatus={
+          selectedDetailWordId !== null
+            ? mastered.has(selectedDetailWordId)
+              ? 'mastered'
+              : vague.has(selectedDetailWordId)
+              ? 'vague'
+              : 'unmemorized'
+            : 'unmemorized'
+        }
+        missCount={selectedDetailWordId !== null ? Number(missCounts[selectedDetailWordId] || 0) : 0}
+        correctCount={
+          selectedDetailWordId !== null ? Number(correctCounts[selectedDetailWordId] || 0) : 0
+        }
         isBookmarked={selectedDetailWordId !== null ? bookmarks.has(selectedDetailWordId) : false}
         customNote={selectedDetailWordId !== null ? userNotes[selectedDetailWordId] : undefined}
         onClose={() => setSelectedDetailWordId(null)}
         onSelectWordId={id => setSelectedDetailWordId(id)}
-        onToggleMastered={handleToggleMastered}
+        onSelectStatus={handleSelectStatus}
         onToggleBookmark={handleToggleBookmark}
         onSaveNote={(id, note) => {
           const next = saveUserWordNote(id, note);
           setUserNotes(next);
         }}
+      />
+
+      {/* Multi-Page PDF Print Modal */}
+      <WordbookPrintModal
+        isOpen={isPrintModalOpen}
+        onClose={() => setIsPrintModalOpen(false)}
+        allWords={words}
+        filteredWords={filteredWords}
+        customLists={customLists}
+        initialScopeLabel={scopeDisplayLabel}
       />
     </div>
   );

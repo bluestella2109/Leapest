@@ -1,26 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Trophy,
-  Crown,
-  Clock,
-  CheckCircle2,
-  User,
   Settings,
   RefreshCw,
   Copy,
   Check,
   ExternalLink,
-  Sparkles,
   X,
   AlertCircle,
   HelpCircle,
   Search,
-  Filter,
   ArrowUpDown,
-  Flame,
-  Zap,
-  Swords,
-  Award,
 } from 'lucide-react';
 import { WordItem, ThemeMode } from '../types';
 import {
@@ -37,7 +27,6 @@ import {
   calculateMyWeeklyStats,
   getGasScriptTemplate,
 } from '../utils/rankingService';
-import { RpgFrameCorners } from './RpgDecorations';
 
 interface LeaderboardModalProps {
   isOpen: boolean;
@@ -49,7 +38,6 @@ interface LeaderboardModalProps {
 type SortField =
   | 'time_desc'
   | 'words_desc'
-  | 'streak_desc'
   | 'quiz_desc'
   | 'xp_desc'
   | 'time_asc'
@@ -60,7 +48,6 @@ type FilterOption =
   | 'mastered_1000'
   | 'mastered_500'
   | 'active_this_week'
-  | 'streak_active'
   | 'me_only';
 
 function formatDurationHm(sec: number): string {
@@ -126,16 +113,16 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const loadRankings = useCallback(
     async (targetUrl?: string) => {
       setIsLoading(true);
-      setSyncStatus('スプレッドシートから最新データを取得中...');
+      setSyncStatus('取得中...');
       try {
         const list = await fetchLeaderboardData(targetUrl || gasUrl);
         setRankings(list);
-        setSyncStatus(`ランキング更新完了 (${list.length}名)`);
+        setSyncStatus(`更新完了 (${list.length}名)`);
       } catch {
-        setSyncStatus('取得に失敗しました。URLをご確認ください。');
+        setSyncStatus('取得に失敗しました');
       } finally {
         setIsLoading(false);
-        setTimeout(() => setSyncStatus(null), 3200);
+        setTimeout(() => setSyncStatus(null), 2600);
       }
     },
     [gasUrl]
@@ -144,20 +131,19 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const handleSyncMyScore = useCallback(async () => {
     if (!username) {
       setIsEditingUsername(true);
-      setSyncStatus('先にプレイヤー名を登録してください');
+      setSyncStatus('プレイヤー名を入力してください');
       return;
     }
     setIsLoading(true);
-    setSyncStatus('スプレッドシートへリアルタイム送信中...');
+    setSyncStatus('送信中...');
     try {
       await postMyLeaderboardScore(username, myStats, undefined, gasUrl);
-      setSyncStatus('最新スコアをスプレッドシートに送信しました！');
       await loadRankings();
     } catch {
-      setSyncStatus('送信エラーが発生しました');
+      setSyncStatus('送信エラー');
     } finally {
       setIsLoading(false);
-      setTimeout(() => setSyncStatus(null), 3200);
+      setTimeout(() => setSyncStatus(null), 2600);
     }
   }, [username, myStats, gasUrl, loadRankings]);
 
@@ -168,48 +154,46 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         handleSyncMyScore();
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Filtered & Sorted Rankings
+  // Filtered & Sorted Rankings (aligned strictly with 8-column A–H schema)
   const processedRankings = useMemo(() => {
     let list = [...rankings];
 
-    // Ensure current user is in the list with local stats if not present yet
     if (username && !list.some(r => r.username.trim() === username.trim())) {
       list.push({
         username,
         weeklyStudySeconds: myStats.weeklyStudySeconds,
         masteredCount: myStats.masteredCount,
-        streakDays: myStats.streakDays,
         todayStudySeconds: myStats.todayStudySeconds,
         quizBestScore: myStats.quizBestScore,
         level: myStats.level,
-        rankTitle: myStats.rankTitle,
+        rankTitle: `Lv.${myStats.level} ${myStats.rankTitle}`,
         xp: myStats.xp,
         updatedAt: '現在',
       });
     }
 
-    // Search query
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
-      list = list.filter(r => r.username.toLowerCase().includes(q));
+      list = list.filter(
+        r =>
+          r.username.toLowerCase().includes(q) ||
+          (r.rankTitle || '').toLowerCase().includes(q)
+      );
     }
 
-    // Filter
     if (filterOpt === 'mastered_1000') {
       list = list.filter(r => r.masteredCount >= 1000);
     } else if (filterOpt === 'mastered_500') {
       list = list.filter(r => r.masteredCount >= 500);
     } else if (filterOpt === 'active_this_week') {
       list = list.filter(r => r.weeklyStudySeconds > 0);
-    } else if (filterOpt === 'streak_active') {
-      list = list.filter(r => (r.streakDays || 0) >= 1);
     } else if (filterOpt === 'me_only') {
       list = list.filter(r => r.username.trim() === username.trim());
     }
 
-    // Sort
     list.sort((a, b) => {
       if (sortField === 'time_desc') {
         if (b.weeklyStudySeconds !== a.weeklyStudySeconds) {
@@ -224,12 +208,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         if (b.masteredCount !== a.masteredCount) {
           return b.masteredCount - a.masteredCount;
         }
-        return b.weeklyStudySeconds - a.weeklyStudySeconds;
-      }
-      if (sortField === 'streak_desc') {
-        const streakA = a.streakDays || 0;
-        const streakB = b.streakDays || 0;
-        if (streakB !== streakA) return streakB - streakA;
         return b.weeklyStudySeconds - a.weeklyStudySeconds;
       }
       if (sortField === 'quiz_desc') {
@@ -273,41 +251,35 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border-2 border-[#C9A45C]/70 dark:border-[#C9A45C]/40 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+        className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
       >
-        <RpgFrameCorners />
 
-        {/* Modal Header */}
+        {/* Clean Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF] dark:bg-[#1C142C] shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 sm:p-2.5 rounded-xl bg-gradient-to-br from-[#C9A45C] to-amber-600 text-white shadow-sm">
-              <Trophy className="w-5 h-5 text-white" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-[#C9A45C] to-amber-600 text-white shadow-sm shrink-0">
+              <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white">
-                  週間総合学習ランキング
-                </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-bold">
-                  {weekRange.label}
-                </span>
-              </div>
-              <p className="text-[10px] sm:text-[11px] font-mono text-[#8C6D32] dark:text-[#E4C988]">
-                Googleスプレッドシート リアルタイム自動連携中
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white truncate">
+                週間学習ランキング
+              </h2>
+              <p className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                {weekRange.label} · Googleスプレッドシート自動同期
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
               href={DEFAULT_SHEET_PUB_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#251B3D] text-[11px] font-bold text-purple-700 dark:text-purple-300 hover:border-[#C9A45C] transition cursor-pointer"
-              title="公開スプレッドシートをブラウザで開く"
+              title="公開スプレッドシートを開く"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>シート閲覧</span>
+              <span>シート</span>
             </a>
 
             <button
@@ -329,200 +301,191 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
         </div>
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-3.5 sm:space-y-4">
-          {/* Expanded Player Registration & Multi-Stat RPG Banner */}
-          <div className="rounded-2xl border-2 border-purple-200/90 dark:border-purple-800/80 bg-gradient-to-br from-white via-purple-50/60 to-violet-50/40 dark:from-[#1E1533] dark:via-[#22183A] dark:to-[#19112C] p-3.5 sm:p-5 shadow-sm space-y-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-[#241738] dark:text-white min-w-0">
-                <div className="p-2 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300">
-                  <User className="w-4 h-4 shrink-0" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-base font-extrabold text-purple-700 dark:text-purple-300 truncate">
-                      {username || '未登録（名前を入力してください）'}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-purple-200/80 dark:bg-purple-800/70 text-purple-900 dark:text-purple-100 text-[10px] font-bold">
-                      Lv.{myStats.level} {myStats.rankTitle}
-                    </span>
-                  </div>
-                  <div className="text-[10px] text-[#5D4B7A] dark:text-purple-300/70 font-mono mt-0.5">
-                    自動同期: 有効 (タイマー完了・暗記変更時にリアルタイム反映)
-                  </div>
-                </div>
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4">
+          {/* Compact Player Summary Strip (Zero nested box clutter) */}
+          <div className="rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-purple-50/50 dark:bg-[#1E1533] p-3.5 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                <span className="font-mono text-base font-extrabold text-[#241738] dark:text-white truncate">
+                  {username || '未登録'}
+                </span>
+                <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">
+                  Lv.{myStats.level} {myStats.rankTitle}
+                </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
-                {!isEditingUsername ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUsernameDraft(username);
-                      setIsEditingUsername(true);
-                    }}
-                    className="text-xs font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
-                  >
-                    名前を変更
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingUsername(false)}
-                    className="text-xs text-[#5D4B7A] dark:text-purple-300/70 hover:underline cursor-pointer"
-                  >
-                    キャンセル
-                  </button>
-                )}
-              </div>
+              {!isEditingUsername ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUsernameDraft(username);
+                    setIsEditingUsername(true);
+                  }}
+                  className="text-xs font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
+                >
+                  名前を変更
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingUsername(false)}
+                  className="text-xs text-[#5D4B7A] dark:text-purple-300/70 hover:underline cursor-pointer"
+                >
+                  キャンセル
+                </button>
+              )}
             </div>
 
             {isEditingUsername && (
-              <form onSubmit={handleSaveUsername} className="flex gap-2 animate-card-enter">
+              <form onSubmit={handleSaveUsername} className="flex gap-2">
                 <input
                   type="text"
                   maxLength={20}
                   value={usernameDraft}
                   onChange={e => setUsernameDraft(e.target.value)}
-                  placeholder="ユーザー名を入力 (例: アテネの賢者, 太郎)"
-                  className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border-2 border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                  placeholder="ユーザー名を入力 (例: アテネの賢者)"
+                  className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
                   autoFocus
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white text-xs font-bold cursor-pointer shadow-xs"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
                 >
-                  登録する
+                  登録
                 </button>
               </form>
             )}
 
-            {/* 5-Column Mini Stat Cards for the logged-in user */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-900/50 text-xs">
-              <div className="p-2 rounded-xl bg-white/70 dark:bg-[#160F26] border border-purple-100 dark:border-purple-900/40">
-                <div className="flex items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-300/70">
-                  <Clock className="w-3 h-3 text-purple-600" />
-                  <span>今週の学習時間</span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white mt-0.5 truncate">
+            {/* Flat divider-separated stat line matching A–H sheet columns */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-y-2 gap-x-3 pt-2.5 border-t border-purple-200/70 dark:border-purple-800/60 text-xs">
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">今週の学習</div>
+                <div className="font-mono font-bold text-[#241738] dark:text-white tabular-nums">
                   {formatDurationHm(myStats.weeklyStudySeconds)}
                 </div>
               </div>
-
-              <div className="p-2 rounded-xl bg-white/70 dark:bg-[#160F26] border border-purple-100 dark:border-purple-900/40">
-                <div className="flex items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-300/70">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>習得語数</span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 truncate">
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">習得語数</div>
+                <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {myStats.masteredCount} / {words.length}語
                 </div>
               </div>
-
-              <div className="p-2 rounded-xl bg-white/70 dark:bg-[#160F26] border border-purple-100 dark:border-purple-900/40">
-                <div className="flex items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-300/70">
-                  <Flame className="w-3 h-3 text-amber-500" />
-                  <span>連続学習日数</span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 mt-0.5 truncate">
-                  {myStats.streakDays} 日連続 🔥
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">本日の学習</div>
+                <div className="font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
+                  {Math.floor(myStats.todayStudySeconds / 60)}分
                 </div>
               </div>
-
-              <div className="p-2 rounded-xl bg-white/70 dark:bg-[#160F26] border border-purple-100 dark:border-purple-900/40">
-                <div className="flex items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-300/70">
-                  <Swords className="w-3 h-3 text-violet-500" />
-                  <span>クエスト最高点</span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-violet-700 dark:text-purple-300 mt-0.5 truncate">
-                  {myStats.quizBestScore} 点
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">クエスト最高点</div>
+                <div className="font-mono font-bold text-violet-700 dark:text-purple-300 tabular-nums">
+                  {myStats.quizBestScore.toLocaleString()}点
                 </div>
               </div>
-
-              <div className="p-2 rounded-xl bg-white/70 dark:bg-[#160F26] border border-purple-100 dark:border-purple-900/40 col-span-2 sm:col-span-1">
-                <div className="flex items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-300/70">
-                  <Zap className="w-3 h-3 text-yellow-500" />
-                  <span>累計XP</span>
-                </div>
-                <div className="font-mono text-xs sm:text-sm font-bold text-yellow-600 dark:text-yellow-400 mt-0.5 truncate">
-                  {myStats.xp} XP
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">累計XP</div>
+                <div className="font-mono font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                  {myStats.xp.toLocaleString()} XP
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Search, Filter & Multi-Column Sort Controls */}
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1533] p-3 space-y-2.5 shadow-xs">
+          {/* Search, Sort & Filter Toolbar */}
+          <div className="space-y-2.5">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              {/* Search by username */}
               <div className="relative flex-1">
                 <Search className="w-3.5 h-3.5 text-purple-500 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  placeholder="ユーザー名・称号を検索..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                  placeholder="プレイヤー名・称号で検索..."
+                  className="w-full pl-8 pr-7 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
                 />
                 {searchQuery && (
                   <button
+                    type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-purple-400 hover:text-purple-600 text-xs font-bold"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-purple-400 hover:text-purple-600 text-xs font-bold cursor-pointer"
                   >
                     ×
                   </button>
                 )}
               </div>
 
-              {/* Sort Order Selector */}
               <div className="flex items-center gap-1.5 shrink-0">
-                <ArrowUpDown className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <ArrowUpDown className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
                 <select
                   value={sortField}
                   onChange={e => setSortField(e.target.value as SortField)}
-                  className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#241738] dark:text-white outline-none cursor-pointer"
+                  className="px-3 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#241738] dark:text-white outline-none cursor-pointer"
                 >
                   <option value="time_desc">週間学習時間（多い順）</option>
                   <option value="words_desc">習得語数（多い順）</option>
-                  <option value="streak_desc">連続学習日数（多い順）</option>
                   <option value="quiz_desc">クエスト最高点（高い順）</option>
                   <option value="xp_desc">累計XP（多い順）</option>
-                  <option value="time_asc">学習時間（少ない順）</option>
+                  <option value="time_asc">週間学習時間（少ない順）</option>
                   <option value="name_asc">ユーザー名（あいうえお順）</option>
                 </select>
               </div>
             </div>
 
-            {/* Filter Chips */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-purple-100 dark:border-purple-900/40 text-[11px]">
-              <span className="font-bold text-[#5D4B7A] dark:text-purple-300/80 mr-1 flex items-center gap-1">
-                <Filter className="w-3 h-3" />
-                <span>絞り込み:</span>
-              </span>
-              {[
-                { id: 'all', label: `全員 (${rankings.length})` },
-                { id: 'mastered_1000', label: '1000語以上' },
-                { id: 'mastered_500', label: '500語以上' },
-                { id: 'active_this_week', label: '今週学習あり' },
-                { id: 'streak_active', label: 'ストリーク中 🔥' },
-                { id: 'me_only', label: '自分のみ' },
-              ].map(f => {
-                const active = filterOpt === f.id;
-                return (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                {[
+                  { id: 'all', label: `全員 (${rankings.length})` },
+                  { id: 'mastered_1000', label: '1000語以上' },
+                  { id: 'mastered_500', label: '500語以上' },
+                  { id: 'active_this_week', label: '今週学習あり' },
+                  { id: 'me_only', label: '自分のみ' },
+                ].map(f => {
+                  const active = filterOpt === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setFilterOpt(f.id as FilterOption)}
+                      className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
+                        active
+                          ? 'bg-purple-600 text-white'
+                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:bg-purple-100/70 dark:hover:bg-[#23193A]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {syncStatus && (
+                  <span className="text-[11px] font-medium text-purple-600 dark:text-purple-300">
+                    {syncStatus}
+                  </span>
+                )}
+                {username && (
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setFilterOpt(f.id as FilterOption)}
-                    className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
-                      active
-                        ? 'bg-purple-600 text-white shadow-xs'
-                        : 'bg-purple-50/80 dark:bg-[#140E22] text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
-                    }`}
+                    disabled={isLoading}
+                    onClick={handleSyncMyScore}
+                    className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
-                    {f.label}
+                    <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+                    <span>スコア送信</span>
                   </button>
-                );
-              })}
+                )}
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => loadRankings()}
+                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
+                  <span>更新</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -540,7 +503,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   className="text-xs font-bold text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
-                  <span>GAS 9カラム最新コード・設定手順</span>
+                  <span>GAS 8カラム (A〜H) コード表示</span>
                 </button>
               </div>
 
@@ -559,7 +522,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   <div className="flex items-center gap-1.5">
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer shadow-xs whitespace-nowrap"
+                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
                     >
                       保存
                     </button>
@@ -568,7 +531,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       onClick={handleResetToDefaultGasUrl}
                       className="px-3 py-2 rounded-xl border border-amber-400 bg-white dark:bg-[#1E1533] text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
                     >
-                      初期値に戻す
+                      初期値
                     </button>
                   </div>
                 </div>
@@ -581,7 +544,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <div className="rounded-2xl border border-[#C9A45C] bg-[#161024] p-4 space-y-3 text-purple-100 animate-card-enter">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-bold text-[#E4C988]">
-                  Google Apps Script (GAS) 9カラム最新コード
+                  Google Apps Script (GAS) 8カラム (A〜H) 対応コード
                 </div>
                 <button
                   type="button"
@@ -607,67 +570,27 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             </div>
           )}
 
-          {/* Sync & Action Bar */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs text-[#5D4B7A] dark:text-purple-300/80">
-              <Sparkles className="w-3.5 h-3.5 text-purple-500 shrink-0" />
-              <span>
-                表示中: <strong>{processedRankings.length}名</strong> / 全 {rankings.length}名
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {username && (
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={handleSyncMyScore}
-                  className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:opacity-90 disabled:opacity-40 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  <span>最新スコア送信</span>
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => loadRankings()}
-                className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                <span>再読み込み</span>
-              </button>
-            </div>
-          </div>
-
-          {syncStatus && (
-            <div className="px-3 py-2 rounded-xl bg-purple-100 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 text-xs font-bold text-purple-800 dark:text-purple-200 text-center animate-fade-in">
-              {syncStatus}
-            </div>
-          )}
-
-          {/* Expanded Rankings Table */}
-          <div className="border-2 border-purple-200 dark:border-purple-800/80 rounded-2xl overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 shadow-sm">
-            <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 uppercase tracking-wider">
-              <div className="col-span-1 text-center">順位</div>
-              <div className="col-span-4 sm:col-span-3">プレイヤー・称号</div>
-              <div className="col-span-4 sm:col-span-3 text-right">週間学習時間</div>
+          {/* Clean Rankings Table */}
+          <div className="border border-purple-200/90 dark:border-purple-800/70 rounded-2xl overflow-hidden bg-white dark:bg-[#1B142B]">
+            <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 border-b border-purple-200/60 dark:border-purple-900/50">
+              <div className="col-span-1 text-center">#</div>
+              <div className="col-span-5 sm:col-span-4">プレイヤー</div>
+              <div className="col-span-3 text-right">週間学習</div>
               <div className="col-span-3 sm:col-span-2 text-right">習得語数</div>
-              <div className="hidden sm:block sm:col-span-1 text-center">連続</div>
-              <div className="hidden sm:block sm:col-span-2 text-right">クエスト / XP</div>
+              <div className="hidden sm:block sm:col-span-2 text-right">最高点 / XP</div>
             </div>
 
-            <div className="divide-y divide-purple-100 dark:divide-purple-900/50 max-h-96 overflow-y-auto">
+            <div className="divide-y divide-purple-100/80 dark:divide-purple-900/40 max-h-96 overflow-y-auto">
               {processedRankings.length === 0 ? (
-                <div className="text-center py-10 text-xs text-[#5D4B7A] dark:text-purple-300/70 space-y-1">
-                  <div>条件に一致するランキングデータがありません</div>
+                <div className="text-center py-10 text-xs text-[#5D4B7A] dark:text-purple-300/70 space-y-1.5">
+                  <div>該当するランキングデータがありません</div>
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="text-purple-600 dark:text-purple-400 underline font-bold"
+                      className="text-purple-600 dark:text-purple-400 underline font-bold cursor-pointer"
                     >
-                      検索条件をクリア
+                      検索をクリア
                     </button>
                   )}
                 </div>
@@ -675,92 +598,74 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 processedRankings.map((r, idx) => {
                   const isMe = username && r.username.trim() === username.trim();
                   const rankNum = idx + 1;
-                  const wordPct = Math.min(100, Math.round((r.masteredCount / (words.length || 2300)) * 100));
-                  const title = r.rankTitle || (r.level ? `Lv.${r.level}` : '見習い');
+                  const wordPct = Math.min(
+                    100,
+                    Math.round((r.masteredCount / (words.length || 2300)) * 100)
+                  );
+                  const title = r.rankTitle || (r.level ? `Lv.${r.level}` : 'Lv.1');
+
+                  const rankColorClass =
+                    rankNum === 1
+                      ? 'text-[#C9A45C] dark:text-[#E4C988] text-sm font-black'
+                      : rankNum === 2
+                      ? 'text-slate-500 dark:text-slate-300 text-sm font-extrabold'
+                      : rankNum === 3
+                      ? 'text-amber-700 dark:text-amber-500 text-sm font-extrabold'
+                      : 'text-[#6D5B8A] dark:text-purple-400 font-bold';
 
                   return (
                     <div
                       key={`${r.username}-${idx}`}
                       className={`grid grid-cols-12 px-3 sm:px-4 py-3 items-center text-xs transition ${
                         isMe
-                          ? 'bg-purple-100/80 dark:bg-purple-900/40 font-bold border-l-4 border-purple-600'
-                          : 'hover:bg-purple-50/50 dark:hover:bg-[#23193A]/50'
+                          ? 'bg-purple-50/90 dark:bg-purple-900/30'
+                          : 'hover:bg-purple-50/40 dark:hover:bg-[#23193A]/40'
                       }`}
                     >
-                      {/* Rank Medal / Number */}
-                      <div className="col-span-1 text-center font-mono font-bold flex items-center justify-center">
-                        {rankNum === 1 ? (
-                          <span className="w-6 h-6 rounded-full bg-amber-400 text-white flex items-center justify-center shadow-xs text-sm">
-                            🥇
-                          </span>
-                        ) : rankNum === 2 ? (
-                          <span className="w-6 h-6 rounded-full bg-slate-300 text-slate-800 flex items-center justify-center shadow-xs text-sm">
-                            🥈
-                          </span>
-                        ) : rankNum === 3 ? (
-                          <span className="w-6 h-6 rounded-full bg-amber-700 text-white flex items-center justify-center shadow-xs text-sm">
-                            🥉
-                          </span>
-                        ) : (
-                          <span className="text-[#5D4B7A] dark:text-purple-400 font-bold">{rankNum}</span>
-                        )}
+                      <div className={`col-span-1 text-center font-mono tabular-nums ${rankColorClass}`}>
+                        {rankNum}
                       </div>
 
-                      {/* Username + Title */}
-                      <div className="col-span-4 sm:col-span-3 min-w-0 pr-1">
+                      <div className="col-span-5 sm:col-span-4 min-w-0 pr-2">
                         <div className="font-bold text-[#241738] dark:text-white truncate flex items-center gap-1.5">
                           <span className="truncate">{r.username}</span>
                           {isMe && (
-                            <span className="px-1.5 py-0.2 rounded-md bg-purple-600 text-white text-[9px] shrink-0">
-                              あなた
+                            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 shrink-0">
+                              (あなた)
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 truncate flex items-center gap-1">
-                          <Award className="w-2.5 h-2.5 text-purple-500 shrink-0" />
-                          <span className="truncate">{title}</span>
+                        <div className="text-[11px] text-[#6D5B8A] dark:text-purple-300/70 truncate">
+                          {title}
                         </div>
                       </div>
 
-                      {/* Weekly Study Time */}
-                      <div className="col-span-4 sm:col-span-3 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold truncate">
-                        <div>{formatDurationHm(r.weeklyStudySeconds)}</div>
+                      <div className="col-span-3 text-right font-mono tabular-nums truncate">
+                        <div className="font-semibold text-[#241738] dark:text-purple-100">
+                          {formatDurationHm(r.weeklyStudySeconds)}
+                        </div>
                         {r.todayStudySeconds !== undefined && r.todayStudySeconds > 0 && (
                           <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                            本日: {Math.floor(r.todayStudySeconds / 60)}分
+                            本日 {Math.floor(r.todayStudySeconds / 60)}分
                           </div>
                         )}
                       </div>
 
-                      {/* Mastered Word Count with mini progress */}
-                      <div className="col-span-3 sm:col-span-2 text-right font-mono">
+                      <div className="col-span-3 sm:col-span-2 text-right font-mono tabular-nums">
                         <div className="text-emerald-700 dark:text-emerald-400 font-bold">
-                          {r.masteredCount} 語
+                          {r.masteredCount.toLocaleString()}語
                         </div>
                         <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                          進捗 {wordPct}%
+                          {wordPct}%
                         </div>
                       </div>
 
-                      {/* Streak Days */}
-                      <div className="hidden sm:flex sm:col-span-1 items-center justify-center font-mono font-bold text-amber-600 dark:text-amber-400">
-                        {r.streakDays ? (
-                          <span className="inline-flex items-center gap-0.5 text-xs">
-                            <Flame className="w-3 h-3 text-amber-500" />
-                            <span>{r.streakDays}日</span>
-                          </span>
-                        ) : (
-                          <span className="text-purple-300 dark:text-purple-700 text-[11px]">-</span>
-                        )}
-                      </div>
-
-                      {/* Quiz / XP */}
-                      <div className="hidden sm:block sm:col-span-2 text-right font-mono text-[11px]">
-                        <div className="font-bold text-violet-700 dark:text-purple-300">
-                          {r.quizBestScore ? `${r.quizBestScore}点` : '-'}
+                      <div className="hidden sm:block sm:col-span-2 text-right font-mono tabular-nums text-[11px]">
+                        <div className="font-bold text-purple-700 dark:text-purple-300">
+                          {r.quizBestScore ? `${r.quizBestScore.toLocaleString()}点` : '-'}
                         </div>
-                        <div className="text-[10px] text-yellow-600 dark:text-yellow-400">
-                          {r.xp ? `${r.xp} XP` : ''}
+                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
+                          {r.xp ? `${r.xp.toLocaleString()} XP` : ''}
                         </div>
                       </div>
                     </div>

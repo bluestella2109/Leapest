@@ -16,9 +16,12 @@ import {
   ChevronRight,
   Sparkles,
   Trophy,
+  HelpCircle,
+  ClipboardCheck,
+  UserCircle2,
+  Calendar,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
-import { RpgFrameCorners } from './RpgDecorations';
 
 interface HamburgerMenuDrawerProps {
   isOpen: boolean;
@@ -28,11 +31,15 @@ interface HamburgerMenuDrawerProps {
   onStartTimer: () => void;
   onOpenWordbook: () => void;
   onOpenQuiz: () => void;
+  onOpenExam: () => void;
+  onOpenProfile: () => void;
+  onOpenExamCountdown: () => void;
   onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenHistory: () => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenAdmin: () => void;
+  onOpenGuide?: () => void;
   onSyncSheet?: () => void;
   isSyncingSheet?: boolean;
   rankTitle: string;
@@ -50,11 +57,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onStartTimer,
   onOpenWordbook,
   onOpenQuiz,
+  onOpenExam,
+  onOpenProfile,
+  onOpenExamCountdown,
   onOpenLeaderboard,
   onOpenDashboard,
   onOpenHistory,
   onOpenSettings,
   onOpenAdmin,
+  onOpenGuide,
   onSyncSheet,
   isSyncingSheet = false,
   rankTitle,
@@ -99,6 +110,16 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       onClick: () => navigate(onOpenQuiz),
     },
     {
+      label: '本番模試',
+      icon: ClipboardCheck,
+      onClick: () => navigate(onOpenExam),
+    },
+    {
+      label: 'マイページ',
+      icon: UserCircle2,
+      onClick: () => navigate(onOpenProfile),
+    },
+    {
       label: 'ランキング',
       icon: Trophy,
       onClick: () => navigate(onOpenLeaderboard),
@@ -112,6 +133,11 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       label: '学習履歴',
       icon: History,
       onClick: () => navigate(onOpenHistory),
+    },
+    {
+      label: '試験日設定',
+      icon: Calendar,
+      onClick: () => navigate(onOpenExamCountdown),
     },
   ];
 
@@ -127,7 +153,6 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
         onClick={e => e.stopPropagation()}
         className="relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-card-enter"
       >
-        <RpgFrameCorners />
 
         {/* Drawer Header */}
         <div className="relative z-10 flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/85 dark:bg-[#1B1330]/90">
@@ -263,6 +288,18 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 )}
                 <span>{theme === 'light' ? '濃紫' : '淡紫'}</span>
               </button>
+
+              {onOpenGuide && (
+                <button
+                  type="button"
+                  onClick={() => navigate(onOpenGuide)}
+                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  title="初回利用ガイド"
+                >
+                  <HelpCircle className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <span>ガイド</span>
+                </button>
+              )}
 
               <button
                 type="button"

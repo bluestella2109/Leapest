@@ -288,6 +288,76 @@ export function speakWord(text: string, onEnd?: () => void) {
 }
 
 /**
+ * Stop any currently active Text-to-Speech playback
+ */
+export function stopSpeech() {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }
+}
+
+/**
+ * Text-to-speech pronunciation for Japanese meaning text
+ */
+export function speakJapanese(text: string, onEnd?: () => void, cancelPrevious = true) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    onEnd?.();
+    return;
+  }
+  try {
+    if (cancelPrevious) {
+      window.speechSynthesis.cancel();
+    }
+    const cleanText = stripWordMarkup(text)
+      .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, '、')
+      .replace(/\[[^\]]+\]/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/^、+/, '')
+      .trim();
+
+    if (!cleanText) {
+      onEnd?.();
+      return;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(cleanText);
+    utterance.lang = 'ja-JP';
+    utterance.rate = 1.0;
+    utterance.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices();
+    const jaVoice =
+      voices.find(
+        v =>
+          v.lang.startsWith('ja') &&
+          (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Kyoko') || v.name.includes('O-Ren'))
+      ) || voices.find(v => v.lang.startsWith('ja'));
+    if (jaVoice) {
+      utterance.voice = jaVoice;
+    }
+
+    if (onEnd) {
+      let called = false;
+      const done = () => {
+        if (!called) {
+          called = true;
+          onEnd();
+        }
+      };
+      utterance.onend = done;
+      utterance.onerror = done;
+    }
+
+    window.speechSynthesis.speak(utterance);
+  } catch (e) {
+    console.warn('Japanese SpeechSynthesis error:', e);
+    onEnd?.();
+  }
+}
+
+/**
  * Play authentic smooth slide sound effect for red sheet reveal / cover
  */
 export function playRedSheetSlideSound(isRevealing: boolean, volume = 0.5) {

@@ -1,8 +1,9 @@
-import { LearningSessionRecord, UserLearningProfile, ScreenDisplayMode, WordItem, LEAP_PARTS } from '../types';
+import { LearningSessionRecord, UserLearningProfile, ScreenDisplayMode, WordItem, LEAP_PARTS, ExamGoal } from '../types';
 import { getDailyNewMasteredMap, syncTodayMasterySnapshot } from './wordbook';
 
 const SESSIONS_STORAGE_KEY = 'vocatimer_sessions_history_v1';
 const PROFILE_STORAGE_KEY = 'vocatimer_user_profile_v1';
+const EXAM_GOAL_STORAGE_KEY = 'leapest_exam_goal_v1';
 
 export function getTodayKey(): string {
   const d = new Date();
@@ -544,3 +545,40 @@ export function getMasteryRateByPart(
   });
 }
 
+export function getExamGoal(): ExamGoal | null {
+  try {
+    const raw = localStorage.getItem(EXAM_GOAL_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.title && parsed.targetDate) {
+        return parsed as ExamGoal;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load exam goal:', e);
+  }
+  return null;
+}
+
+export function saveExamGoal(goal: ExamGoal): void {
+  try {
+    localStorage.setItem(EXAM_GOAL_STORAGE_KEY, JSON.stringify(goal));
+  } catch (e) {
+    console.warn('Failed to save exam goal:', e);
+  }
+}
+
+export function clearExamGoal(): void {
+  try {
+    localStorage.removeItem(EXAM_GOAL_STORAGE_KEY);
+  } catch {}
+}
+
+export function getDaysUntilExam(targetDate: string): number {
+  const [y, m, d] = targetDate.split('-').map(Number);
+  if (!y || !m || !d) return 0;
+  const now = new Date();
+  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const targetMidnight = new Date(y, m - 1, d).getTime();
+  return Math.round((targetMidnight - todayMidnight) / 86400000);
+}

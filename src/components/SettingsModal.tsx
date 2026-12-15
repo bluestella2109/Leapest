@@ -19,8 +19,16 @@ import {
   Hand,
   Filter,
   Sparkles,
+  Target,
 } from 'lucide-react';
-import { TimerSettings, ThemeMode } from '../types';
+import {
+  TimerSettings,
+  ThemeMode,
+  StudyDirection,
+  JpSpeechMode,
+  TimerDisplayPrefs,
+  DEFAULT_TIMER_DISPLAY_PREFS,
+} from '../types';
 import { playAlertSound } from '../utils/audio';
 
 interface SettingsModalProps {
@@ -373,6 +381,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               {localSettings.displayMode === 'word_and_timer' && (
                 <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-4">
+                  <div className="pb-3 border-b border-purple-200/70 dark:border-purple-900/50 space-y-2">
+                    <div className="text-sm font-semibold text-[#241738] dark:text-white">学習方向（英→日 / 日→英）</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'en_to_jp', label: '英 → 日', desc: '意味を隠して訳を思い出す' },
+                          { id: 'jp_to_en', label: '日 → 英', desc: '英単語を赤シートで隠す' },
+                        ] as { id: StudyDirection; label: string; desc: string }[]
+                      ).map(dir => {
+                        const active = (localSettings.studyDirection || 'en_to_jp') === dir.id;
+                        return (
+                          <button
+                            key={dir.id}
+                            type="button"
+                            onClick={() => setLocalSettings(prev => ({ ...prev, studyDirection: dir.id }))}
+                            className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                                : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                            }`}
+                          >
+                            <div className="text-xs font-bold">{dir.label}</div>
+                            <div className={`text-[11px] ${active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/70'}`}>
+                              {dir.desc}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="flex items-center justify-between pb-3 border-b border-purple-200/70 dark:border-purple-900/50">
                     <div>
                       <div className="text-sm font-semibold text-[#241738] dark:text-white">日本語訳（意味）の表示</div>
@@ -474,6 +513,108 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Timer Screen Appearance Customization */}
+              <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-4">
+                <div>
+                  <h3 className="font-bold text-[#241738] dark:text-white text-sm">タイマー画面の見た目カスタマイズ</h3>
+                  <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-0.5">
+                    単語の文字サイズや時計のスタイル、各種表示項目を自分好みに設定できます
+                  </p>
+                </div>
+
+                {(() => {
+                  const prefs: TimerDisplayPrefs = {
+                    ...DEFAULT_TIMER_DISPLAY_PREFS,
+                    ...(localSettings.displayPrefs || {}),
+                  };
+                  const setPref = <K extends keyof TimerDisplayPrefs>(key: K, val: TimerDisplayPrefs[K]) => {
+                    setLocalSettings(prev => ({
+                      ...prev,
+                      displayPrefs: {
+                        ...DEFAULT_TIMER_DISPLAY_PREFS,
+                        ...(prev.displayPrefs || {}),
+                        [key]: val,
+                      },
+                    }));
+                  };
+                  return (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-semibold text-[#3D2B5A] dark:text-purple-200">単語の文字サイズ</div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {([
+                              { id: 'compact', label: '小さめ' },
+                              { id: 'standard', label: '標準' },
+                              { id: 'large', label: '大きめ' },
+                            ] as const).map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setPref('fontScale', opt.id)}
+                                className={`py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                                  prefs.fontScale === opt.id
+                                    ? 'bg-purple-600 border-purple-600 text-white'
+                                    : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="text-xs font-semibold text-[#3D2B5A] dark:text-purple-200">時計スタイル</div>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {([
+                              { id: 'digital', label: '7セグ' },
+                              { id: 'minimal', label: 'シンプル' },
+                              { id: 'hidden', label: '非表示' },
+                            ] as const).map(opt => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setPref('clockStyle', opt.id)}
+                                className={`py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                                  prefs.clockStyle === opt.id
+                                    ? 'bg-purple-600 border-purple-600 text-white'
+                                    : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        {([
+                          { key: 'showPhonetic', label: '発音記号を表示' },
+                          { key: 'showMemoryTip', label: '覚え方・トピックを表示' },
+                          { key: 'showWordStats', label: '単語別○/✕数を表示' },
+                          { key: 'showProgressBar', label: 'プログレスバーを表示' },
+                        ] as const).map(item => (
+                          <label
+                            key={item.key}
+                            className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 cursor-pointer"
+                          >
+                            <span className="text-xs font-semibold text-[#241738] dark:text-white">{item.label}</span>
+                            <input
+                              type="checkbox"
+                              checked={prefs[item.key]}
+                              onChange={e => setPref(item.key, e.target.checked)}
+                              className="w-4 h-4 rounded accent-purple-500 cursor-pointer"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
           )}
 
@@ -713,6 +854,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                 <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-[#271C3F] transition">
                   <div className="flex items-center gap-3">
+                    <Target className="w-4 h-4 text-rose-500" />
+                    <div>
+                      <div className="text-sm text-[#241738] dark:text-white font-medium">苦手単語を自動抽出</div>
+                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/70">間違い回数が多い単語や「△ 微妙」の単語を優先出題</div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={!!localSettings.weakWordsOnly}
+                    onChange={e => setLocalSettings(prev => ({ ...prev, weakWordsOnly: e.target.checked }))}
+                    className="w-5 h-5 rounded accent-rose-500 cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between cursor-pointer p-2 rounded-lg hover:bg-white dark:hover:bg-[#271C3F] transition">
+                  <div className="flex items-center gap-3">
                     <Shuffle className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                     <div>
                       <div className="text-sm text-[#241738] dark:text-white font-medium">シャッフル出題</div>
@@ -822,6 +979,41 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onChange={e => setLocalSettings(prev => ({ ...prev, speechEnabled: e.target.checked }))}
                   className="w-5 h-5 rounded accent-purple-500 cursor-pointer"
                 />
+              </div>
+
+              <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-3">
+                <div>
+                  <h3 className="font-semibold text-[#241738] dark:text-white text-base">日本語訳の音声読み上げ</h3>
+                  <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-0.5">タイマー上で日本語の意味を読み上げる方法を選べます</p>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'off', label: 'OFF', desc: '読み上げない' },
+                      { id: 'auto', label: '自動', desc: '意味表示時に再生' },
+                      { id: 'manual', label: '手動', desc: 'ボタン / Jキー' },
+                    ] as { id: JpSpeechMode; label: string; desc: string }[]
+                  ).map(opt => {
+                    const active = (localSettings.jpSpeechMode || 'off') === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setLocalSettings(prev => ({ ...prev, jpSpeechMode: opt.id }))}
+                        className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                            : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                        }`}
+                      >
+                        <div className="text-xs font-bold">{opt.label}</div>
+                        <div className={`text-[10px] mt-0.5 ${active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/70'}`}>
+                          {opt.desc}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

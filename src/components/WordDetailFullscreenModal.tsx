@@ -5,8 +5,6 @@ import {
   ArrowRight,
   Volume2,
   Star,
-  CheckCircle2,
-  Circle,
   Lightbulb,
   Tag,
   FileText,
@@ -18,23 +16,27 @@ import {
   MessageSquareQuote,
   ArrowLeftRight,
   Puzzle,
+  AlertTriangle,
 } from 'lucide-react';
-import { WordItem, getLeapPart } from '../types';
+import { WordItem, WordStatus, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
-import { RpgFrameCorners, RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
+import { WordStatusButtons } from './WordStatusButtons';
+import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 interface WordDetailFullscreenModalProps {
   word: WordItem | null;
   wordsList: WordItem[];
-  isMastered: boolean;
+  wordStatus: WordStatus;
+  missCount: number;
+  correctCount?: number;
   isBookmarked: boolean;
   customNote?: string;
   onClose: () => void;
   onSelectWordId: (id: number) => void;
-  onToggleMastered: (id: number) => void;
+  onSelectStatus: (id: number, status: WordStatus) => void;
   onToggleBookmark: (id: number) => void;
   onSaveNote: (id: number, note: string) => void;
 }
@@ -42,12 +44,14 @@ interface WordDetailFullscreenModalProps {
 export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps> = ({
   word,
   wordsList,
-  isMastered,
+  wordStatus,
+  missCount,
+  correctCount = 0,
   isBookmarked,
   customNote,
   onClose,
   onSelectWordId,
-  onToggleMastered,
+  onSelectStatus,
   onToggleBookmark,
   onSaveNote,
 }) => {
@@ -88,12 +92,18 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
         speakWord(word.word);
       } else if (e.code === 'KeyK') {
         e.preventDefault();
-        onToggleMastered(word.id);
+        onSelectStatus(word.id, wordStatus === 'mastered' ? 'unmemorized' : 'mastered');
+      } else if (e.code === 'KeyC') {
+        e.preventDefault();
+        onSelectStatus(word.id, 'vague');
+      } else if (e.code === 'KeyX') {
+        e.preventDefault();
+        onSelectStatus(word.id, 'unmemorized');
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [word, prevWord, nextWord, onClose, onSelectWordId, onToggleMastered]);
+  }, [word, wordStatus, prevWord, nextWord, onClose, onSelectWordId, onSelectStatus]);
 
   if (!word) return null;
 
@@ -197,19 +207,15 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             >
               <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
             </button>
-            <button
-              type="button"
-              onClick={() => onToggleMastered(word.id)}
-              className={`p-2 sm:px-3 sm:py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                isMastered
-                  ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-[#1E1533] border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40'
-              }`}
-              title="暗記済み / 未暗記を切替 (K)"
-            >
-              {isMastered ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-              <span className="hidden sm:inline">{isMastered ? '暗記済み' : '未暗記'}</span>
-            </button>
+            <WordStatusButtons
+              wordId={word.id}
+              status={wordStatus}
+              missCount={missCount}
+              correctCount={correctCount}
+              onSelectStatus={onSelectStatus}
+              size="xs"
+              showLabels={false}
+            />
             <button
               type="button"
               onClick={onClose}
@@ -226,8 +232,13 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7">
         <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
           {/* Hero Word Banner */}
-          <section className="relative rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-8 shadow-xl overflow-hidden">
-            <RpgFrameCorners />
+          <section
+            className={`relative rounded-3xl border p-4 sm:p-8 shadow-xl overflow-hidden ${
+              missCount >= 2
+                ? 'border-rose-300 dark:border-rose-700/80 bg-rose-50/45 dark:bg-[#231420]/95'
+                : 'border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95'
+            }`}
+          >
             <div className="pointer-events-none absolute -right-10 -top-10 opacity-30 dark:opacity-25">
               <RpgArcaneRing />
             </div>
@@ -247,6 +258,18 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   <span className="font-mono text-[#6D5B8A] dark:text-purple-300/75">
                     {insights.levelLabel}
                   </span>
+                  <span className="text-purple-300 dark:text-purple-700">·</span>
+                  <span className="font-mono font-bold tabular-nums">
+                    <span className="text-emerald-700 dark:text-emerald-400">○正解 {correctCount}</span>
+                    <span className="text-purple-300 dark:text-purple-700 mx-1">/</span>
+                    <span className="text-rose-600 dark:text-rose-400">✕誤答 {missCount}</span>
+                  </span>
+                  {missCount >= 2 && (
+                    <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 font-extrabold">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>要注意単語</span>
+                    </span>
+                  )}
                   {word.isCustomEdited && (
                     <span className="text-purple-700 dark:text-purple-300 font-bold">
                       · 管理者編集済
@@ -274,18 +297,15 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   <Volume2 className="w-4 h-4" />
                   <span>発音を聞く (R)</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleMastered(word.id)}
-                  className={`px-4 py-3 rounded-2xl border-2 text-xs sm:text-sm font-bold flex items-center gap-2 transition cursor-pointer ${
-                    isMastered
-                      ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-sm'
-                      : 'bg-purple-50 dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-200 hover:border-purple-500'
-                  }`}
-                >
-                  {isMastered ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
-                  <span>{isMastered ? '暗記済み（解除）' : '暗記済みにする (K)'}</span>
-                </button>
+                <WordStatusButtons
+                  wordId={word.id}
+                  status={wordStatus}
+                  missCount={missCount}
+                  correctCount={correctCount}
+                  onSelectStatus={onSelectStatus}
+                  size="md"
+                  showLabels={true}
+                />
               </div>
             </div>
           </section>
@@ -382,7 +402,6 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             <aside className="lg:col-span-5 space-y-5">
               {/* Memory Tip & Grammar Insights */}
               <div className="relative bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4 overflow-hidden">
-                <RpgFrameCorners />
                 <div className="relative z-10 flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
                   <Sparkles className="w-5 h-5 text-violet-600 dark:text-purple-400" />
                   <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
@@ -624,7 +643,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
-            ← / →: 前後の単語 · R: 発音 · K: 暗記切替 · Esc: 単語帳に戻る
+            ← / →: 前後の単語 · R: 発音 · K: 習得 · C: 微妙 · X: ✕(+1) · Esc: 単語帳に戻る
           </div>
           <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
             <button

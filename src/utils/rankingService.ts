@@ -2,7 +2,7 @@ import { getStoredSessions, getUserProfile, getLearnerRankInfo } from './history
 import { getMasteredWords } from './wordbook';
 
 export const DEFAULT_GAS_URL =
-  'https://script.google.com/macros/s/AKfycbz7nSt0CbpCbMobHKdftV3LHu9NHhSkAlJCzcXheRdD2q2WHtTkL53gEbL0X4P4y2orZw/exec';
+  'https://script.google.com/macros/s/AKfycbw5sGtpEOHEYSnIAGBYiuGOmCKVCoFTN6gXB-EbSidRUiliritGbQjSMjGP-kArCQqJQg/exec';
 
 export const DEFAULT_SHEET_PUB_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRe1P2PW7RcxLQtXWV6P0xwbZM9wtoOie9aofIUTCcxQPwZExCWhGzEoKkndUtfvVlveSU6B1bKRfdS/pubhtml';
@@ -131,6 +131,31 @@ export function calculateMyWeeklyStats(totalMasterWords = 2300) {
   };
 }
 
+function parseLevelFromRankTitle(rankTitle?: string, explicitLevel?: number): number {
+  if (explicitLevel && explicitLevel > 0) return explicitLevel;
+  if (rankTitle) {
+    const match = rankTitle.match(/Lv\.?\s*(\d+)/i);
+    if (match) return Number(match[1]) || 1;
+  }
+  return 1;
+}
+
+function normalizeLeaderboardEntry(raw: Partial<LeaderboardEntry>): LeaderboardEntry {
+  const level = parseLevelFromRankTitle(raw.rankTitle, raw.level);
+  return {
+    username: String(raw.username || '').trim(),
+    rankTitle: raw.rankTitle ? String(raw.rankTitle) : `Lv.${level}`,
+    level,
+    weeklyStudySeconds: Number(raw.weeklyStudySeconds) || 0,
+    masteredCount: Number(raw.masteredCount) || 0,
+    todayStudySeconds: Number(raw.todayStudySeconds) || 0,
+    quizBestScore: Number(raw.quizBestScore) || 0,
+    xp: Number(raw.xp) || 0,
+    streakDays: raw.streakDays !== undefined ? Number(raw.streakDays) || 0 : undefined,
+    updatedAt: String(raw.updatedAt || ''),
+  };
+}
+
 /** GASまたはキャッシュからランキング一覧を取得 */
 export async function fetchLeaderboardData(targetGasUrl?: string): Promise<LeaderboardEntry[]> {
   const url = targetGasUrl || getStoredGasUrl();
@@ -143,9 +168,9 @@ export async function fetchLeaderboardData(targetGasUrl?: string): Promise<Leade
     const data = await res.json();
     let list: LeaderboardEntry[] = [];
     if (Array.isArray(data)) {
-      list = data;
+      list = data.map(normalizeLeaderboardEntry).filter(r => r.username);
     } else if (data && Array.isArray(data.rankings)) {
-      list = data.rankings;
+      list = data.rankings.map(normalizeLeaderboardEntry).filter(r => r.username);
     }
 
     if (list.length > 0) {
@@ -158,7 +183,7 @@ export async function fetchLeaderboardData(targetGasUrl?: string): Promise<Leade
 
   // Fallback to cached or realistic rankings if network/GAS is offline
   const cached = getCachedRankings();
-  if (cached.length > 0) return cached;
+  if (cached.length > 0) return cached.map(normalizeLeaderboardEntry);
 
   const currentUsername = getStoredUsername() || '冒険者';
   const my = calculateMyWeeklyStats();
@@ -171,63 +196,59 @@ export async function fetchLeaderboardData(targetGasUrl?: string): Promise<Leade
       todayStudySeconds: my.todayStudySeconds,
       quizBestScore: my.quizBestScore,
       level: my.level,
-      rankTitle: my.rankTitle,
+      rankTitle: `Lv.${my.level} ${my.rankTitle}`,
       xp: my.xp,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date().toLocaleString('ja-JP'),
     },
     {
       username: 'アリストテレス',
-      rankTitle: 'Grandmaster (単語王)',
+      rankTitle: 'Lv.7 Grandmaster (単語王)',
       level: 7,
       weeklyStudySeconds: 14400,
       masteredCount: 1850,
-      streakDays: 24,
       todayStudySeconds: 2400,
       quizBestScore: 980,
       xp: 6420,
-      updatedAt: '2026-12-14 10:00',
+      updatedAt: '2026/12/14 10:00:00',
     },
     {
       username: 'プラトン',
-      rankTitle: 'Archmage (大賢者)',
+      rankTitle: 'Lv.6 Archmage (大賢者)',
       level: 6,
       weeklyStudySeconds: 12600,
       masteredCount: 1620,
-      streakDays: 18,
       todayStudySeconds: 1800,
       quizBestScore: 950,
       xp: 5200,
-      updatedAt: '2026-12-14 09:30',
+      updatedAt: '2026/12/14 09:30:00',
     },
     {
       username: 'ソクラテス',
-      rankTitle: 'Paladin (聖典の騎士)',
+      rankTitle: 'Lv.5 Paladin (聖典の騎士)',
       level: 5,
       weeklyStudySeconds: 10800,
       masteredCount: 1400,
-      streakDays: 14,
       todayStudySeconds: 1200,
       quizBestScore: 910,
       xp: 3850,
-      updatedAt: '2026-12-13 18:20',
+      updatedAt: '2026/12/13 18:20:00',
     },
     {
       username: 'キケロ',
-      rankTitle: 'Spellweaver (語彙魔導士)',
+      rankTitle: 'Lv.4 Spellweaver (語彙魔導士)',
       level: 4,
       weeklyStudySeconds: 7200,
       masteredCount: 980,
-      streakDays: 9,
       todayStudySeconds: 900,
       quizBestScore: 860,
       xp: 2240,
-      updatedAt: '2026-12-13 15:10',
+      updatedAt: '2026/12/13 15:10:00',
     },
   ];
   return defaults;
 }
 
-/** 自身のスコアをGASスプレッドシートへ送信（拡張パラメータ対応） */
+/** 自身のスコアをGASスプレッドシートへ送信（8カラム A〜H 正確対応） */
 export async function postMyLeaderboardScore(
   username: string,
   statsOrWeeklySec:
@@ -252,35 +273,38 @@ export async function postMyLeaderboardScore(
 
   if (!url || !username) return;
 
+  const nowStr = new Date().toLocaleString('ja-JP');
   let payload: Record<string, unknown>;
 
   if (typeof statsOrWeeklySec === 'object') {
+    const lvl = statsOrWeeklySec.level ?? 1;
+    const rawTitle = statsOrWeeklySec.rankTitle ?? '見習い単語士';
+    const combinedTitle = rawTitle.startsWith('Lv.') ? rawTitle : `Lv.${lvl} ${rawTitle}`;
     payload = {
       username,
+      rankTitle: combinedTitle,
+      level: lvl,
       weeklyStudySeconds: statsOrWeeklySec.weeklyStudySeconds,
       masteredCount: statsOrWeeklySec.masteredCount,
-      streakDays: statsOrWeeklySec.streakDays ?? 0,
       todayStudySeconds: statsOrWeeklySec.todayStudySeconds ?? 0,
       quizBestScore: statsOrWeeklySec.quizBestScore ?? 0,
-      level: statsOrWeeklySec.level ?? 1,
-      rankTitle: statsOrWeeklySec.rankTitle ?? '見習い単語士',
       xp: statsOrWeeklySec.xp ?? 0,
-      updatedAt: new Date().toLocaleString('ja-JP'),
+      updatedAt: nowStr,
     };
   } else {
     // Backwards-compatible signature: (username, weeklySec, masteredCount, targetUrl)
     const myStats = calculateMyWeeklyStats();
+    const combinedTitle = `Lv.${myStats.level} ${myStats.rankTitle}`;
     payload = {
       username,
+      rankTitle: combinedTitle,
+      level: myStats.level,
       weeklyStudySeconds: statsOrWeeklySec,
       masteredCount: legacyMasteredCount ?? myStats.masteredCount,
-      streakDays: myStats.streakDays,
       todayStudySeconds: myStats.todayStudySeconds,
       quizBestScore: myStats.quizBestScore,
-      level: myStats.level,
-      rankTitle: myStats.rankTitle,
       xp: myStats.xp,
-      updatedAt: new Date().toLocaleString('ja-JP'),
+      updatedAt: nowStr,
     };
   }
 
@@ -310,7 +334,6 @@ export function autoSyncLeaderboardToSheet(customName?: string): void {
     try {
       let username = (customName || getStoredUsername()).trim();
       if (!username) {
-        // Auto-assign default adventurer name if user hasn't set one yet
         const randId = Math.floor(100 + Math.random() * 900);
         username = `冒険者_${randId}`;
         setStoredUsername(username);
@@ -319,7 +342,6 @@ export function autoSyncLeaderboardToSheet(customName?: string): void {
       const stats = calculateMyWeeklyStats();
       await postMyLeaderboardScore(username, stats);
 
-      // Local optimistic cache update so UI immediately reflects latest state
       const cached = getCachedRankings();
       const idx = cached.findIndex(c => c.username.trim() === username.trim());
       const myEntry: LeaderboardEntry = {
@@ -330,7 +352,7 @@ export function autoSyncLeaderboardToSheet(customName?: string): void {
         todayStudySeconds: stats.todayStudySeconds,
         quizBestScore: stats.quizBestScore,
         level: stats.level,
-        rankTitle: stats.rankTitle,
+        rankTitle: `Lv.${stats.level} ${stats.rankTitle}`,
         xp: stats.xp,
         updatedAt: new Date().toLocaleString('ja-JP'),
       };
@@ -344,7 +366,7 @@ export function autoSyncLeaderboardToSheet(customName?: string): void {
     } catch (err) {
       console.warn('Auto-sync to Google Sheets failed:', err);
     }
-  }, 1200);
+  }, 800);
 }
 
 /** 管理者: 特定ユーザーのランキング記録を削除 */
@@ -367,7 +389,6 @@ export async function deleteLeaderboardUser(
     body: JSON.stringify(payload),
   });
 
-  // Also remove from local cache immediately
   const cached = getCachedRankings();
   const next = cached.filter(c => c.username.trim() !== username.trim());
   setCachedRankings(next);
@@ -392,23 +413,16 @@ export async function resetAllLeaderboardData(targetGasUrl?: string): Promise<vo
   setCachedRankings([]);
 }
 
-/** スプレッドシート用 Google Apps Script (GAS) の完全なソースコード（9カラム拡張版） */
+/** スプレッドシート用 Google Apps Script (GAS) の完全なソースコード（A〜H 8カラム完全一致版） */
 export function getGasScriptTemplate(): string {
-  return `// === Leapest 拡張週間ランキング用 Google Apps Script (GAS) ===
-// 【設定手順】
-// 1. Googleスプレッドシートを開き、「拡張機能」 > 「Apps Script」を開きます。
-// 2. 既存のコードを消して、このコードをすべて貼り付けて保存（フロッピーアイコン）します。
-// 3. 右上の青い「デプロイ」 > 「新しいデプロイ」をクリック。
-// 4. 種類の歯車アイコンから「ウェブアプリ」を選択。
-// 5. 【超重要】「アクセスできるユーザー」を『全員 (Anyone)』に設定してデプロイしてください！
-// 6. 発行された「ウェブアプリのURL」をコピーして本アプリに設定します。
+  return `// === Leapest 週間ランキング用 Google Apps Script (GAS 8カラム構成) ===
+// 列構成: A:ユーザー名 | B:レベル・称号 | C:週間学習秒数 | D:習得語数 | E:本日学習秒数 | F:クエスト最高点 | G:累計XP | H:更新日時
 
 var HEADERS = [
   "ユーザー名",
   "レベル・称号",
   "週間学習秒数",
   "習得語数",
-  "連続学習日数",
   "本日学習秒数",
   "クエスト最高点",
   "累計XP",
@@ -419,51 +433,36 @@ function doGet(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var rows = sheet.getDataRange().getValues();
   var rankings = [];
-  
+
   if (rows.length <= 1) {
     return ContentService.createTextOutput(JSON.stringify(rankings))
       .setMimeType(ContentService.MimeType.JSON);
   }
 
-  var isExpanded = rows[0].length >= 8;
-
-  // ヘッダー行をスキップして2行目から読み込み
   for (var i = 1; i < rows.length; i++) {
     var r = rows[i];
     var uname = String(r[0] || "").trim();
     if (uname !== "") {
-      if (isExpanded) {
-        rankings.push({
-          username: uname,
-          rankTitle: String(r[1] || ""),
-          weeklyStudySeconds: Number(r[2]) || 0,
-          masteredCount: Number(r[3]) || 0,
-          streakDays: Number(r[4]) || 0,
-          todayStudySeconds: Number(r[5]) || 0,
-          quizBestScore: Number(r[6]) || 0,
-          xp: Number(r[7]) || 0,
-          updatedAt: String(r[8] || "")
-        });
-      } else {
-        // 旧4カラム互換
-        rankings.push({
-          username: uname,
-          weeklyStudySeconds: Number(r[1]) || 0,
-          masteredCount: Number(r[2]) || 0,
-          updatedAt: String(r[3] || "")
-        });
-      }
+      rankings.push({
+        username: uname,
+        rankTitle: String(r[1] || ""),
+        weeklyStudySeconds: Number(r[2]) || 0,
+        masteredCount: Number(r[3]) || 0,
+        todayStudySeconds: Number(r[4]) || 0,
+        quizBestScore: Number(r[5]) || 0,
+        xp: Number(r[6]) || 0,
+        updatedAt: String(r[7] || "")
+      });
     }
   }
-  
-  // 週間学習時間(降順) → 習得語数(降順)で初期ソート
+
   rankings.sort(function(a, b) {
     if (b.weeklyStudySeconds !== a.weeklyStudySeconds) {
       return b.weeklyStudySeconds - a.weeklyStudySeconds;
     }
     return b.masteredCount - a.masteredCount;
   });
-  
+
   return ContentService.createTextOutput(JSON.stringify(rankings))
     .setMimeType(ContentService.MimeType.JSON);
 }
@@ -476,16 +475,11 @@ function doPost(e) {
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(HEADERS);
     } else {
-      // ヘッダーが旧形式の場合は9カラムに拡張
-      var firstRow = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0];
-      if (firstRow.length < HEADERS.length) {
-        sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
-      }
+      sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     }
-    
+
     var data = JSON.parse(e.postData.contents);
-    
-    // 1. 個別削除
+
     if (data.action === "delete") {
       var rows = sheet.getDataRange().getValues();
       for (var i = rows.length - 1; i >= 1; i--) {
@@ -496,37 +490,33 @@ function doPost(e) {
       return ContentService.createTextOutput(JSON.stringify({ status: "deleted", username: data.username }))
         .setMimeType(ContentService.MimeType.JSON);
     }
-    
-    // 2. 全リセット
+
     if (data.action === "reset_all") {
       sheet.clearContents();
       sheet.appendRow(HEADERS);
       return ContentService.createTextOutput(JSON.stringify({ status: "reset_all" }))
         .setMimeType(ContentService.MimeType.JSON);
     }
-    
-    // 3. スコア登録 / リアルタイム自動更新
+
     var username = String(data.username || "").trim();
     if (!username) {
       return ContentService.createTextOutput(JSON.stringify({ error: "username is required" }))
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    var rankTitle = String(data.rankTitle || (data.level ? ("Lv." + data.level) : "見習い単語士"));
+    var rankTitle = String(data.rankTitle || (data.level ? ("Lv." + data.level) : "Lv.1 見習い単語士"));
     var weeklySec = Number(data.weeklyStudySeconds) || 0;
     var mastered = Number(data.masteredCount) || 0;
-    var streakDays = Number(data.streakDays) || 0;
     var todaySec = Number(data.todayStudySeconds) || 0;
     var quizScore = Number(data.quizBestScore) || 0;
     var xp = Number(data.xp) || 0;
     var updatedAt = String(data.updatedAt || new Date().toLocaleString("ja-JP"));
-    
+
     var rowValues = [
       username,
       rankTitle,
       weeklySec,
       mastered,
-      streakDays,
       todaySec,
       quizScore,
       xp,
@@ -541,13 +531,13 @@ function doPost(e) {
         break;
       }
     }
-    
+
     if (foundRow > 0) {
       sheet.getRange(foundRow, 1, 1, rowValues.length).setValues([rowValues]);
     } else {
       sheet.appendRow(rowValues);
     }
-    
+
     return ContentService.createTextOutput(JSON.stringify({ status: "success", username: username }))
       .setMimeType(ContentService.MimeType.JSON);
   } finally {

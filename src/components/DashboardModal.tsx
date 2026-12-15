@@ -15,6 +15,7 @@ import {
   Trophy,
   Sparkles,
   BarChart3,
+  Target,
 } from 'lucide-react';
 import { WordItem } from '../types';
 import {
@@ -28,8 +29,14 @@ import {
   formatDurationHuman,
   DashboardDayPoint,
 } from '../utils/history';
-import { getMasteredWords, getDailyNewMasteredMap } from '../utils/wordbook';
-import { RpgFrameCorners } from './RpgDecorations';
+import {
+  getMasteredWords,
+  getVagueWords,
+  getWordMissCounts,
+  getWeakWords,
+  getDailyNewMasteredMap,
+} from '../utils/wordbook';
+import { stripWordMarkup } from '../utils/wordFormat';
 
 interface DashboardModalProps {
   isOpen: boolean;
@@ -60,6 +67,9 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   const sessions = useMemo(() => getStoredSessions(), [refreshTick]);
   const profile = useMemo(() => getUserProfile(), [refreshTick]);
   const masteredIds = useMemo(() => getMasteredWords(), [refreshTick]);
+  const vagueIds = useMemo(() => getVagueWords(), [refreshTick]);
+  const missCounts = useMemo(() => getWordMissCounts(), [refreshTick]);
+  const weakWords = useMemo(() => getWeakWords(words), [words, refreshTick]);
   const dailyNewMap = useMemo(() => getDailyNewMasteredMap(), [refreshTick]);
 
   const rankInfo = useMemo(() => getLearnerRankInfo(profile.xp || 0), [profile.xp]);
@@ -325,7 +335,6 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
 
           {/* Chart 1: Cumulative Memorized Words Line + Area Trajectory */}
           <section className="relative bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-            <RpgFrameCorners />
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300">
@@ -713,6 +722,68 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
               </div>
             </section>
           </div>
+
+          {/* Row 4: Automatic Weak-Word Extraction Summary */}
+          <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-rose-500" />
+                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  苦手単語の自動抽出（✕回数・△微妙ベース）
+                </h3>
+              </div>
+              <div className="flex items-center gap-3 text-xs font-mono text-[#5D4B7A] dark:text-purple-300/80">
+                <span>抽出合計: <strong className="text-rose-600 dark:text-rose-400">{weakWords.length}語</strong></span>
+                <span>·</span>
+                <span>△微妙: <strong className="text-amber-600 dark:text-amber-400">{vagueIds.size}語</strong></span>
+              </div>
+            </div>
+
+            {weakWords.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[#5D4B7A] dark:text-purple-300/75 bg-purple-50/50 dark:bg-[#251B3D] rounded-2xl border border-dashed border-purple-200 dark:border-purple-800/60">
+                現在、苦手単語はありません。「✕」または「△」を記録すると自動でここに集約されます。
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {weakWords.slice(0, 6).map(w => {
+                  const misses = Number(missCounts[w.id] || 0);
+                  const isVague = vagueIds.has(w.id);
+                  return (
+                    <div
+                      key={w.id}
+                      className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400">
+                            No.{w.id}
+                          </span>
+                          <span className="text-xs font-extrabold text-[#241738] dark:text-white truncate">
+                            {stripWordMarkup(w.word)}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate mt-0.5">
+                          {w.meaning}
+                        </div>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-1 font-mono text-[11px] font-bold">
+                        {misses > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                            ✕{misses}
+                          </span>
+                        )}
+                        {isVague && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                            △
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
 
         {/* Footer */}

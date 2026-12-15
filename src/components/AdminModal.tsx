@@ -24,7 +24,6 @@ import {
   Download,
   Edit2,
   Copy,
-  Flame,
 } from 'lucide-react';
 import { WordItem, TimerSettings } from '../types';
 import {
@@ -42,7 +41,6 @@ import { clearWordbookData, getMasteredWords } from '../utils/wordbook';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { AdminDebugPanel } from './AdminDebugPanel';
 import {
-  DEFAULT_GAS_URL,
   DEFAULT_SHEET_PUB_URL,
   LeaderboardEntry,
   getStoredGasUrl,
@@ -366,11 +364,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     const headers = [
       '順位',
       'ユーザー名',
-      '称号・レベル',
+      'レベル・称号',
       '週間学習秒数',
-      '週間学習時間',
       '習得語数',
-      '連続学習日数',
       '本日学習秒数',
       'クエスト最高点',
       '累計XP',
@@ -381,13 +377,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       `"${r.username.replace(/"/g, '""')}"`,
       `"${(r.rankTitle || (r.level ? `Lv.${r.level}` : '')).replace(/"/g, '""')}"`,
       r.weeklyStudySeconds,
-      `"${Math.floor(r.weeklyStudySeconds / 3600)}時間${Math.floor((r.weeklyStudySeconds % 3600) / 60)}分"`,
       r.masteredCount,
-      r.streakDays || 0,
       r.todayStudySeconds || 0,
       r.quizBestScore || 0,
       r.xp || 0,
-      `"${r.updatedAt}"`,
+      `"${(r.updatedAt || '').replace(/"/g, '""')}"`,
     ]);
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -782,14 +776,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
                 )}
 
-                {/* Rankings Table with Delete & Edit */}
+                {/* Rankings Table with Delete & Edit (Aligned strictly to A–H 8-column sheet) */}
                 <div className="border border-purple-200 dark:border-purple-800/60 rounded-2xl overflow-hidden bg-white dark:bg-[#1E1533] shadow-xs">
                   <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 uppercase tracking-wider">
                     <div className="col-span-1 text-center">順位</div>
-                    <div className="col-span-3">プレイヤー・称号</div>
-                    <div className="col-span-2 text-right">週間時間</div>
+                    <div className="col-span-3">ユーザー名 / 称号</div>
+                    <div className="col-span-2 text-right">週間学習</div>
                     <div className="col-span-2 text-right">習得語数</div>
-                    <div className="col-span-1 text-center">連続</div>
+                    <div className="col-span-1 text-right">本日</div>
                     <div className="col-span-1 text-right">最高点</div>
                     <div className="col-span-1 text-right">XP</div>
                     <div className="col-span-1 text-right">操作</div>
@@ -805,7 +799,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             key={`${r.username}-${idx}`}
                             className="grid grid-cols-12 px-3 sm:px-4 py-2.5 items-center text-xs hover:bg-purple-50/60 dark:hover:bg-[#271C42]/50 transition"
                           >
-                            <div className="col-span-1 text-center font-mono font-bold text-[#5D4B7A] dark:text-purple-400">
+                            <div className="col-span-1 text-center font-mono font-bold text-[#5D4B7A] dark:text-purple-400 tabular-nums">
                               {rankNum}
                             </div>
                             <div className="col-span-3 min-w-0 pr-1">
@@ -814,31 +808,22 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               </div>
                               <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 truncate">
                                 {r.rankTitle || (r.level ? `Lv.${r.level}` : '-')}
+                                {r.updatedAt ? ` · ${r.updatedAt}` : ''}
                               </div>
                             </div>
-                            <div className="col-span-2 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold truncate">
-                              <div>{Math.floor(r.weeklyStudySeconds / 3600)}h {Math.floor((r.weeklyStudySeconds % 3600) / 60)}m</div>
-                              {r.todayStudySeconds !== undefined && r.todayStudySeconds > 0 && (
-                                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                                  本日:{Math.floor(r.todayStudySeconds / 60)}m
-                                </div>
-                              )}
+                            <div className="col-span-2 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold tabular-nums truncate">
+                              {Math.floor(r.weeklyStudySeconds / 3600)}h {Math.floor((r.weeklyStudySeconds % 3600) / 60)}m
                             </div>
-                            <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold truncate">
+                            <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold tabular-nums truncate">
                               {r.masteredCount} 語
                             </div>
-                            <div className="col-span-1 text-center font-mono text-amber-600 dark:text-amber-400 font-bold text-[11px]">
-                              {r.streakDays ? (
-                                <span className="inline-flex items-center gap-0.5">
-                                  <Flame className="w-2.5 h-2.5 text-amber-500" />
-                                  <span>{r.streakDays}</span>
-                                </span>
-                              ) : '-'}
+                            <div className="col-span-1 text-right font-mono text-[#5D4B7A] dark:text-purple-300 font-semibold tabular-nums text-[11px]">
+                              {r.todayStudySeconds ? `${Math.floor(r.todayStudySeconds / 60)}m` : '-'}
                             </div>
-                            <div className="col-span-1 text-right font-mono text-violet-700 dark:text-purple-300 font-bold text-[11px]">
+                            <div className="col-span-1 text-right font-mono text-violet-700 dark:text-purple-300 font-bold tabular-nums text-[11px]">
                               {r.quizBestScore ? `${r.quizBestScore}点` : '-'}
                             </div>
-                            <div className="col-span-1 text-right font-mono text-yellow-600 dark:text-yellow-400 font-bold text-[11px]">
+                            <div className="col-span-1 text-right font-mono text-amber-600 dark:text-amber-400 font-bold tabular-nums text-[11px]">
                               {r.xp ? `${r.xp}` : '-'}
                             </div>
                             <div className="col-span-1 flex items-center justify-end gap-1">

@@ -19,11 +19,13 @@ import {
   ArrowRightLeft,
   Settings,
   Sparkles,
+  Target,
+  FolderHeart,
 } from 'lucide-react';
-import { TimerSettings, WordItem, ThemeMode, LEAP_PARTS } from '../types';
-import { getMasteredWords } from '../utils/wordbook';
+import { TimerSettings, WordItem, ThemeMode, LEAP_PARTS, StudyDirection, JpSpeechMode } from '../types';
+import { getMasteredWords, getWeakWords, getCustomWordLists } from '../utils/wordbook';
 import { playAlertSound } from '../utils/audio';
-import { RpgFrameCorners, RpgSigilDivider } from './RpgDecorations';
+import { RpgSigilDivider } from './RpgDecorations';
 
 interface TimerSetupScreenProps {
   words: WordItem[];
@@ -59,6 +61,11 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
   const maxSec = localSettings.unrestrictedTimeRange ? 60 : 20;
 
   const masteredSet = useMemo(() => getMasteredWords(), [words]);
+  const customLists = useMemo(() => getCustomWordLists(), [words]);
+  const selectedCustomList = useMemo(
+    () => customLists.find(l => l.id === localSettings.customListId) || null,
+    [customLists, localSettings.customListId]
+  );
 
   const rangeValidation = useMemo(() => {
     const rawStart = rangeStartInput.trim();
@@ -101,20 +108,37 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
     return { isValid: true, error: null, startNum: start, endNum: end };
   }, [rangeStartInput, rangeEndInput, totalAvailableWords]);
 
-  const { rangeTotalCount, unmemorizedCount, matchedCount } = useMemo(() => {
-    if (!rangeValidation.isValid || !rangeValidation.startNum || !rangeValidation.endNum) {
-      return { rangeTotalCount: 0, unmemorizedCount: 0, matchedCount: 0 };
+  const { rangeTotalCount, unmemorizedCount, weakCount, matchedCount } = useMemo(() => {
+    let slice: WordItem[];
+    if (selectedCustomList) {
+      const idSet = new Set(selectedCustomList.wordIds);
+      slice = words.filter(w => idSet.has(w.id));
+    } else {
+      if (!rangeValidation.isValid || !rangeValidation.startNum || !rangeValidation.endNum) {
+        return { rangeTotalCount: 0, unmemorizedCount: 0, weakCount: 0, matchedCount: 0 };
+      }
+      const startIdx = Math.max(0, rangeValidation.startNum - 1);
+      const endIdx = Math.min(words.length, rangeValidation.endNum);
+      slice = words.slice(startIdx, endIdx);
     }
-    const startIdx = Math.max(0, rangeValidation.startNum - 1);
-    const endIdx = Math.min(words.length, rangeValidation.endNum);
-    const slice = words.slice(startIdx, endIdx);
     const unmemCount = slice.filter(w => !masteredSet.has(w.id)).length;
+    const weakList = getWeakWords(slice);
+    const weakSet = new Set(weakList.map(w => w.id));
+
+    let filtered = slice;
+    if (localSettings.onlyUnmemorized) {
+      filtered = filtered.filter(w => !masteredSet.has(w.id));
+    }
+    if (localSettings.weakWordsOnly) {
+      filtered = filtered.filter(w => weakSet.has(w.id));
+    }
     return {
       rangeTotalCount: slice.length,
       unmemorizedCount: unmemCount,
-      matchedCount: localSettings.onlyUnmemorized ? unmemCount : slice.length,
+      weakCount: weakList.length,
+      matchedCount: filtered.length,
     };
-  }, [rangeValidation, words, masteredSet, localSettings.onlyUnmemorized]);
+  }, [rangeValidation, words, masteredSet, selectedCustomList, localSettings.onlyUnmemorized, localSettings.weakWordsOnly]);
 
   const totalEstimatedSec =
     matchedCount * (localSettings.intervalSeconds + localSettings.cooldownSeconds);
@@ -135,7 +159,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
     const safeEnd = Math.min(totalAvailableWords, end);
     setRangeStartInput(String(start));
     setRangeEndInput(String(safeEnd));
-    setLocalSettings(prev => ({ ...prev, rangeStart: start, rangeEnd: safeEnd }));
+    setLocalSettings(prev => ({ ...prev, customListId: undefined, rangeStart: start, rangeEnd: safeEnd }));
   };
 
   const handleConfirmStart = () => {
@@ -217,7 +241,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-6 pb-10">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-6 pb-24 md:pb-10">
         {/* Intro Heading */}
         <div className="text-center space-y-1.5 max-w-2xl mx-auto animate-card-enter">
           <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
@@ -235,7 +259,6 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
           <div className="lg:col-span-8 space-y-4 sm:space-y-5">
             {/* 1. 出題範囲・フィルタ */}
             <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
-              <RpgFrameCorners />
               <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
                   <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
@@ -289,6 +312,39 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   );
                 })}
               </div>
+
+              {customLists.length > 0 && (
+                <div className="relative z-10 space-y-1.5 pt-1">
+                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 flex items-center gap-1">
+                    <FolderHeart className="w-3.5 h-3.5 text-purple-500" />
+                    <span>自分専用の単語リストから出題:</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {customLists.map(list => {
+                      const active = localSettings.customListId === list.id;
+                      return (
+                        <button
+                          key={list.id}
+                          type="button"
+                          onClick={() =>
+                            setLocalSettings(prev => ({
+                              ...prev,
+                              customListId: active ? undefined : list.id,
+                            }))
+                          }
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                          }`}
+                        >
+                          {list.name} ({list.wordIds.length}語)
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Custom Start / End Inputs */}
               <div className="relative z-10 grid grid-cols-2 gap-3">
@@ -392,7 +448,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               )}
 
               {/* Toggles */}
-              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1">
                 <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
                   <div className="flex items-center gap-2 min-w-0">
                     <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
@@ -413,13 +469,33 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   />
                 </label>
 
+                <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-rose-200/80 dark:border-rose-800/40 bg-rose-50/40 dark:bg-[#2A192D] cursor-pointer">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Target className="w-4 h-4 text-rose-500 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold truncate">苦手自動抽出</div>
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        対象 {weakCount}語
+                      </div>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={!!localSettings.weakWordsOnly}
+                    onChange={e =>
+                      setLocalSettings(prev => ({ ...prev, weakWordsOnly: e.target.checked }))
+                    }
+                    className="w-4 h-4 accent-rose-500 cursor-pointer shrink-0"
+                  />
+                </label>
+
                 <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
                   <div className="flex items-center gap-2 min-w-0">
                     <Shuffle className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">シャッフル</div>
                       <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                        ランダム順に出題
+                        毎回ランダム順
                       </div>
                     </div>
                   </div>
@@ -593,6 +669,48 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
               {localSettings.displayMode === 'word_and_timer' && (
                 <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                  {/* Study Direction Selector: 英→日 / 日→英 */}
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                      学習方向（赤シートで隠す側）
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          { id: 'en_to_jp', label: '英 → 日', sub: '意味・例文を赤シートで隠す' },
+                          { id: 'jp_to_en', label: '日 → 英', sub: '英単語・発音を赤シートで隠す' },
+                        ] as { id: StudyDirection; label: string; sub: string }[]
+                      ).map(dir => {
+                        const active = (localSettings.studyDirection || 'en_to_jp') === dir.id;
+                        return (
+                          <button
+                            key={dir.id}
+                            type="button"
+                            onClick={() =>
+                              setLocalSettings(prev => ({ ...prev, studyDirection: dir.id }))
+                            }
+                            className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+                              active
+                                ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
+                                : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                            }`}
+                          >
+                            <div className="text-xs font-extrabold">{dir.label}</div>
+                            <div
+                              className={`text-[10px] ${
+                                active
+                                  ? 'text-purple-200 dark:text-[#2D1F4B]'
+                                  : 'text-[#6D5B8A] dark:text-purple-300/75'
+                              }`}
+                            >
+                              {dir.sub}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
                       <span className="text-xs font-bold">意味を表示</span>
@@ -686,14 +804,14 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               )}
 
               {/* Audio Quick Controls */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
                   <div className="flex items-center gap-2 min-w-0">
                     <Volume2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <div className="min-w-0">
                       <div className="text-xs font-bold truncate">アラート音</div>
                       <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                        タイムアップ時に通知
+                        タイムアップ通知
                       </div>
                     </div>
                   </div>
@@ -711,9 +829,9 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   <div className="flex items-center gap-2 min-w-0">
                     <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">英語音声読み上げ</div>
+                      <div className="text-xs font-bold truncate">英語読み上げ</div>
                       <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                        表示時に発音を自動再生
+                        自動で英単語発音
                       </div>
                     </div>
                   </div>
@@ -726,6 +844,37 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     className="w-4 h-4 accent-purple-500 cursor-pointer shrink-0"
                   />
                 </label>
+
+                <div className="p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] flex flex-col justify-between gap-1.5">
+                  <div className="text-xs font-bold text-[#241738] dark:text-white">日本語読み上げ</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        { id: 'off', label: 'OFF' },
+                        { id: 'auto', label: '自動' },
+                        { id: 'manual', label: '手動' },
+                      ] as { id: JpSpeechMode; label: string }[]
+                    ).map(opt => {
+                      const active = (localSettings.jpSpeechMode || 'off') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setLocalSettings(prev => ({ ...prev, jpSpeechMode: opt.id }))
+                          }
+                          className={`py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 text-white'
+                              : 'bg-white dark:bg-[#1B142B] text-[#5D4B7A] dark:text-purple-300 border border-purple-200 dark:border-purple-800/50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
               {localSettings.soundEnabled && (
@@ -767,7 +916,6 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
           {/* Right Column: Sticky Summary + Launch CTA */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
             <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/40 rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
-              <RpgFrameCorners />
 
               <div className="relative z-10 space-y-1">
                 <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
@@ -782,7 +930,9 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
                   <span className="text-[#5D4B7A] dark:text-purple-300/75">出題範囲</span>
                   <span className="font-mono font-bold text-[#241738] dark:text-white">
-                    {rangeValidation.isValid
+                    {selectedCustomList
+                      ? `リスト: ${selectedCustomList.name}`
+                      : rangeValidation.isValid
                       ? `No.${rangeValidation.startNum} 〜 ${rangeValidation.endNum}`
                       : '未確定'}
                   </span>
@@ -800,11 +950,23 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">表示モード</span>
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">表示 / 方向</span>
                   <span className="font-bold text-[#241738] dark:text-white">
                     {localSettings.displayMode === 'timer_only'
                       ? 'タイマーのみ'
-                      : '単語＋意味・例文'}
+                      : (localSettings.studyDirection || 'en_to_jp') === 'jp_to_en'
+                      ? '日 → 英 (単語)'
+                      : '英 → 日 (単語)'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">日本語音声</span>
+                  <span className="font-bold text-[#241738] dark:text-white">
+                    {localSettings.jpSpeechMode === 'auto'
+                      ? '自動読み上げ'
+                      : localSettings.jpSpeechMode === 'manual'
+                      ? '手動ボタン'
+                      : 'OFF'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2">
@@ -818,16 +980,20 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               {rangeValidation.isValid && matchedCount === 0 && (
                 <div className="relative z-10 p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2 text-xs">
                   <p className="font-bold text-[#241738] dark:text-white">
-                    この範囲の単語はすべて暗記済みです
+                    条件に一致する単語がありません
                   </p>
                   <button
                     type="button"
                     onClick={() =>
-                      setLocalSettings(prev => ({ ...prev, onlyUnmemorized: false }))
+                      setLocalSettings(prev => ({
+                        ...prev,
+                        onlyUnmemorized: false,
+                        weakWordsOnly: false,
+                      }))
                     }
                     className="w-full py-2 rounded-xl bg-purple-600 text-white font-bold text-xs cursor-pointer"
                   >
-                    未暗記フィルターを解除する
+                    抽出フィルターを解除する
                   </button>
                 </div>
               )}

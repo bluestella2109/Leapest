@@ -288,6 +288,54 @@
   animation: redSheetSlideIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes pixelConfetti {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+        calc(-50% + cos(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px)),
+        calc(-50% + sin(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px) + 40px)
+      )
+      scale(0.3)
+      rotate(240deg);
+  }
+}
+
+@keyframes comboFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.7);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -65%) scale(1.14);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -85%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -145%) scale(0.95);
+  }
+}
+
+.animate-pixel-confetti {
+  animation: pixelConfetti 0.85s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-combo-float {
+  animation: comboFloat 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
 
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
@@ -323,3 +371,46 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Printable Multi-Page A4 Wordbook Export (PDF Output) */
+#leapest-print-root {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  body > *:not(#leapest-print-root) {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #leapest-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-word-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+

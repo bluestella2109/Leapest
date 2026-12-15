@@ -9,7 +9,6 @@ import {
   Volume2,
   VolumeX,
   CheckCircle2,
-  Circle,
   Star,
   History,
   Eye,
@@ -20,15 +19,33 @@ import {
   BookOpen,
   BarChart3,
   Swords,
+  ArrowLeftRight,
+  SlidersHorizontal,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WordItem, TimerSettings, TimerPhase, ThemeMode } from '../types';
-import { playAlertSound, speakWord } from '../utils/audio';
+import {
+  WordItem,
+  TimerSettings,
+  TimerPhase,
+  ThemeMode,
+  WordStatus,
+  StudyDirection,
+  JpSpeechMode,
+  TimerDisplayPrefs,
+  DEFAULT_TIMER_DISPLAY_PREFS,
+} from '../types';
+import { playAlertSound, speakWord, speakJapanese, stopSpeech, playRedSheetSlideSound } from '../utils/audio';
 import { recordLearningSession, formatDurationHuman, awardLearningXp } from '../utils/history';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import {
   getMasteredWords,
-  toggleWordMastered,
+  getVagueWords,
+  getWordMissCounts,
+  getWordCorrectCounts,
+  isRepeatedlyMissed,
+  setWordStatus,
   getWordBookmarks,
   toggleWordBookmark,
 } from '../utils/wordbook';
@@ -36,7 +53,17 @@ import { RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
-import { RpgFrameCorners, RpgArcaneRing } from './RpgDecorations';
+import { WordStatusButtons } from './WordStatusButtons';
+import { RpgArcaneRing } from './RpgDecorations';
+
+function shuffleWordArray(arr: WordItem[]): WordItem[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
 
 interface TimerScreenProps {
   words: WordItem[];
@@ -47,6 +74,7 @@ interface TimerScreenProps {
   onDisableUnmemorizedFilter: () => void;
   onOpenHistory: () => void;
   onOpenDashboard: () => void;
+  onUpdateDisplayPrefs?: (prefs: TimerDisplayPrefs) => void;
   onSessionRecorded?: () => void;
   onMasteryChanged?: () => void;
 }
@@ -60,20 +88,56 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   onDisableUnmemorizedFilter,
   onOpenHistory,
   onOpenDashboard,
+  onUpdateDisplayPrefs,
   onSessionRecorded,
   onMasteryChanged,
 }) => {
-  const [sessionList] = useState<WordItem[]>(() => words);
+  const [sessionList, setSessionList] = useState<WordItem[]>(() => words);
+
+  useEffect(() => {
+    setSessionList(words);
+  }, [words]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [phase, setPhase] = useState<TimerPhase>('word');
   const [isPaused, setIsPaused] = useState(false);
+
+  const [studyDirection, setStudyDirection] = useState<StudyDirection>(
+    settings.studyDirection || 'en_to_jp'
+  );
+  const [jpSpeechMode, setJpSpeechMode] = useState<JpSpeechMode>(
+    settings.jpSpeechMode || 'off'
+  );
+
+  const [displayPrefs, setDisplayPrefs] = useState<TimerDisplayPrefs>(() => ({
+    ...DEFAULT_TIMER_DISPLAY_PREFS,
+    ...(settings.displayPrefs || {}),
+  }));
+  const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
+
+  useEffect(() => {
+    setDisplayPrefs({
+      ...DEFAULT_TIMER_DISPLAY_PREFS,
+      ...(settings.displayPrefs || {}),
+    });
+  }, [settings.displayPrefs]);
+
+  const updatePref = <K extends keyof TimerDisplayPrefs>(key: K, value: TimerDisplayPrefs[K]) => {
+    setDisplayPrefs(prev => {
+      const next = { ...prev, [key]: value };
+      onUpdateDisplayPrefs?.(next);
+      return next;
+    });
+  };
 
   const speedMultiplier = settings.speedMultiplier || 1;
   const [timeLeftMs, setTimeLeftMs] = useState<number>(Math.round(settings.intervalSeconds * 1000));
   const [manualReveal, setManualReveal] = useState(false);
 
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
+  const [vagueIds, setVagueIds] = useState<Set<number>>(() => getVagueWords());
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
+  const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() => getWordCorrectCounts());
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
   const [masteryFlashId, setMasteryFlashId] = useState<number | null>(null);
   const [xpPopupWordId, setXpPopupWordId] = useState<number | null>(null);
@@ -88,6 +152,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const currentIndexRef = useRef<number>(currentIndex);
   const isPausedRef = useRef<boolean>(isPaused);
   const elapsedAccumulatorRef = useRef<number>(0);
+  const spokenEnKeyRef = useRef<string>('');
+  const spokenJpKeyRef = useRef<string>('');
 
   phaseRef.current = phase;
   currentIndexRef.current = currentIndex;
@@ -96,7 +162,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const currentWord = sessionList[currentIndex] || null;
   const totalWords = sessionList.length;
 
-  const isCurrentMastered = currentWord ? masteredIds.has(currentWord.id) : false;
+  const currentStatus: WordStatus = currentWord
+    ? masteredIds.has(currentWord.id)
+      ? 'mastered'
+      : vagueIds.has(currentWord.id)
+      ? 'vague'
+      : 'unmemorized'
+    : 'unmemorized';
+  const currentMissCount = currentWord ? Number(missCounts[currentWord.id] || 0) : 0;
+  const currentCorrectCount = currentWord ? Number(correctCounts[currentWord.id] || 0) : 0;
+  const isCurrentRepeatedMiss = currentWord ? isRepeatedlyMissed(currentWord.id, missCounts) : false;
   const isCurrentBookmarked = currentWord ? bookmarkIds.has(currentWord.id) : false;
 
   const saveCompletedSession = useCallback(
@@ -123,26 +198,25 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     return (
       <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col items-center justify-center p-6 relative z-10">
         <div className="relative max-w-md w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-8 text-center shadow-xl space-y-5 animate-card-enter overflow-hidden">
-          <RpgFrameCorners />
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center mx-auto shadow-md">
             <CheckCircle2 className="w-7 h-7" />
           </div>
           <div className="space-y-2">
             <h2 className="text-2xl font-extrabold text-[#241738] dark:text-white">
-              未暗記の単語がありません
+              対象の単語がありません
             </h2>
             <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75 leading-relaxed">
-              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）の単語はすべて「暗記済み」になっています。
+              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）に条件へ一致する単語が見つかりませんでした。
             </p>
           </div>
           <div className="flex flex-col gap-2.5">
-            {settings.onlyUnmemorized && (
+            {(settings.onlyUnmemorized || settings.weakWordsOnly) && (
               <button
                 type="button"
                 onClick={onDisableUnmemorizedFilter}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs cursor-pointer"
               >
-                未暗記フィルターを解除してホームに戻る
+                抽出フィルターを解除してホームに戻る
               </button>
             )}
             <button
@@ -158,12 +232,103 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     );
   }
 
-  useEffect(() => {
-    if (phase === 'word' && !isPaused && settings.speechEnabled && settings.displayMode === 'word_and_timer') {
-      speakWord(currentWord.word);
+  const isTargetRevealed = useMemo(() => {
+    if (phase === 'cooldown') return true;
+    if (studyDirection === 'en_to_jp' && !settings.showMeaning) return false;
+    const elapsedWordSec = settings.intervalSeconds - timeLeftMs / 1000;
+    const remainingWordSec = timeLeftMs / 1000;
+    switch (settings.meaningTimingMode) {
+      case 'immediate':
+        return true;
+      case 'after_delay':
+        return elapsedWordSec >= (settings.meaningDelaySeconds || 2);
+      case 'last_seconds':
+        return remainingWordSec <= (settings.meaningDelaySeconds || 2);
+      case 'manual':
+        return manualReveal;
+      default:
+        return true;
     }
+  }, [
+    studyDirection,
+    settings.showMeaning,
+    settings.meaningTimingMode,
+    settings.meaningDelaySeconds,
+    settings.intervalSeconds,
+    timeLeftMs,
+    phase,
+    manualReveal,
+  ]);
+
+  useEffect(() => {
     setManualReveal(false);
-  }, [currentIndex, phase, currentWord.word, isPaused, settings.speechEnabled, settings.displayMode]);
+    spokenEnKeyRef.current = '';
+    spokenJpKeyRef.current = '';
+  }, [currentIndex, currentWord.id, studyDirection]);
+
+  useEffect(() => {
+    return () => {
+      stopSpeech();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isPaused) {
+      stopSpeech();
+    }
+  }, [isPaused]);
+
+  useEffect(() => {
+    if (phase !== 'word' || isPaused || settings.displayMode !== 'word_and_timer') return;
+
+    const speechKey = `${currentIndex}:${currentWord.id}:${studyDirection}`;
+    const needEn =
+      settings.speechEnabled &&
+      spokenEnKeyRef.current !== speechKey &&
+      (studyDirection === 'en_to_jp' || isTargetRevealed);
+    const needJp =
+      jpSpeechMode === 'auto' &&
+      spokenJpKeyRef.current !== speechKey &&
+      (studyDirection === 'jp_to_en' || isTargetRevealed);
+
+    if (!needEn && !needJp) return;
+
+    if (needEn && needJp) {
+      spokenEnKeyRef.current = speechKey;
+      spokenJpKeyRef.current = speechKey;
+      if (studyDirection === 'en_to_jp') {
+        speakWord(currentWord.word, () => {
+          if (!isPausedRef.current) {
+            speakJapanese(currentWord.meaning, undefined, false);
+          }
+        });
+      } else {
+        speakJapanese(currentWord.meaning, () => {
+          if (!isPausedRef.current) {
+            speakWord(currentWord.word);
+          }
+        });
+      }
+    } else if (needEn) {
+      spokenEnKeyRef.current = speechKey;
+      speakWord(currentWord.word);
+    } else if (needJp) {
+      spokenJpKeyRef.current = speechKey;
+      speakJapanese(currentWord.meaning);
+    }
+  }, [
+    currentIndex,
+    currentWord.id,
+    currentWord.word,
+    currentWord.meaning,
+    phase,
+    isPaused,
+    isTargetRevealed,
+    studyDirection,
+    jpSpeechMode,
+    settings.speechEnabled,
+    settings.displayMode,
+  ]);
 
   useEffect(() => {
     lastTickTimeRef.current = Date.now();
@@ -199,6 +364,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
           if (nextIdx >= totalWords) {
             if (settings.loop) {
+              if (settings.shuffle) {
+                setSessionList(prev => shuffleWordArray(prev));
+              }
+              spokenEnKeyRef.current = '';
+              spokenJpKeyRef.current = '';
               setCurrentIndex(0);
               setPhase('word');
               return Math.round(settings.intervalSeconds * 1000);
@@ -230,22 +400,31 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     settings.cooldownSeconds,
     settings.intervalSeconds,
     settings.loop,
+    settings.shuffle,
     totalWords,
     saveCompletedSession,
   ]);
 
-  const handleToggleMasteredCurrent = useCallback(() => {
-    const newState = toggleWordMastered(currentWord.id);
-    setMasteredIds(new Set(getMasteredWords()));
-    if (newState) {
-      awardLearningXp(5);
-      setMasteryFlashId(currentWord.id);
-      setXpPopupWordId(currentWord.id);
-      setTimeout(() => setMasteryFlashId(null), 500);
-      setTimeout(() => setXpPopupWordId(null), 1000);
-    }
-    onMasteryChanged?.();
-  }, [currentWord.id, onMasteryChanged]);
+  const handleSelectWordStatus = useCallback(
+    (wordId: number, status: WordStatus) => {
+      const wasMastered = masteredIds.has(wordId);
+      setWordStatus(wordId, status, { incrementMissIfUnmemorized: true });
+      setMasteredIds(new Set(getMasteredWords()));
+      setVagueIds(new Set(getVagueWords()));
+      setMissCounts({ ...getWordMissCounts() });
+      setCorrectCounts({ ...getWordCorrectCounts() });
+
+      if (status === 'mastered' && !wasMastered) {
+        awardLearningXp(5);
+        setMasteryFlashId(wordId);
+        setXpPopupWordId(wordId);
+        setTimeout(() => setMasteryFlashId(null), 500);
+        setTimeout(() => setXpPopupWordId(null), 1000);
+      }
+      onMasteryChanged?.();
+    },
+    [masteredIds, onMasteryChanged]
+  );
 
   const handleToggleBookmarkCurrent = useCallback(() => {
     toggleWordBookmark(currentWord.id);
@@ -262,6 +441,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const handleNextWord = useCallback(() => {
     if (currentIndex + 1 >= totalWords) {
       if (settings.loop) {
+        if (settings.shuffle) {
+          setSessionList(prev => shuffleWordArray(prev));
+        }
+        spokenEnKeyRef.current = '';
+        spokenJpKeyRef.current = '';
         setCurrentIndex(0);
         setPhase('word');
         setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
@@ -275,9 +459,14 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setSessionWordsDone(d => d + 1);
     setPhase('word');
     setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
-  }, [currentIndex, totalWords, settings.loop, settings.intervalSeconds, saveCompletedSession]);
+  }, [currentIndex, totalWords, settings.loop, settings.shuffle, settings.intervalSeconds, saveCompletedSession]);
 
   const handleRestartSession = () => {
+    if (settings.shuffle) {
+      setSessionList(prev => shuffleWordArray(prev));
+    }
+    spokenEnKeyRef.current = '';
+    spokenJpKeyRef.current = '';
     setCurrentIndex(0);
     setPhase('word');
     setIsPaused(false);
@@ -289,11 +478,20 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   };
 
   const handleExitWithSave = useCallback(() => {
+    stopSpeech();
     if (phase !== 'finished' && elapsedAccumulatorRef.current >= 2000) {
       saveCompletedSession(false);
     }
     onExit();
   }, [phase, saveCompletedSession, onExit]);
+
+  const handleToggleManualReveal = useCallback(() => {
+    setManualReveal(prev => {
+      const next = !prev;
+      playRedSheetSlideSound(next, settings.soundVolume);
+      return next;
+    });
+  }, [settings.soundVolume]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -309,13 +507,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         handlePrevWord();
       } else if (e.code === 'KeyK') {
         e.preventDefault();
-        handleToggleMasteredCurrent();
+        handleSelectWordStatus(currentWord.id, currentStatus === 'mastered' ? 'unmemorized' : 'mastered');
+      } else if (e.code === 'KeyX') {
+        e.preventDefault();
+        handleSelectWordStatus(currentWord.id, 'unmemorized');
+      } else if (e.code === 'KeyC') {
+        e.preventDefault();
+        handleSelectWordStatus(currentWord.id, 'vague');
       } else if (e.code === 'KeyV') {
         e.preventDefault();
-        setManualReveal(r => !r);
+        handleToggleManualReveal();
       } else if (e.code === 'KeyR') {
         e.preventDefault();
         speakWord(currentWord.word);
+      } else if (e.code === 'KeyJ') {
+        e.preventDefault();
+        speakJapanese(currentWord.meaning);
       } else if (e.code === 'Escape') {
         e.preventDefault();
         handleExitWithSave();
@@ -327,36 +534,13 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     phase,
     handleNextWord,
     handlePrevWord,
-    handleToggleMasteredCurrent,
+    handleSelectWordStatus,
+    handleToggleManualReveal,
+    currentWord.id,
     currentWord.word,
+    currentWord.meaning,
+    currentStatus,
     handleExitWithSave,
-  ]);
-
-  const isMeaningRevealed = useMemo(() => {
-    if (!settings.showMeaning) return false;
-    if (phase === 'cooldown') return true;
-    const elapsedWordSec = settings.intervalSeconds - timeLeftMs / 1000;
-    const remainingWordSec = timeLeftMs / 1000;
-    switch (settings.meaningTimingMode) {
-      case 'immediate':
-        return true;
-      case 'after_delay':
-        return elapsedWordSec >= (settings.meaningDelaySeconds || 2);
-      case 'last_seconds':
-        return remainingWordSec <= (settings.meaningDelaySeconds || 2);
-      case 'manual':
-        return manualReveal;
-      default:
-        return true;
-    }
-  }, [
-    settings.showMeaning,
-    settings.meaningTimingMode,
-    settings.meaningDelaySeconds,
-    settings.intervalSeconds,
-    timeLeftMs,
-    phase,
-    manualReveal,
   ]);
 
   const phaseTotalMs =
@@ -416,6 +600,19 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setIsCustomizeOpen(o => !o)}
+              className={`px-2 sm:px-2.5 py-1.5 sm:p-2 rounded-xl border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
+                isCustomizeOpen
+                  ? 'bg-purple-600 border-purple-600 text-white'
+                  : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300'
+              }`}
+              title="画面カスタマイズ"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span className="hidden md:inline">見た目</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setIsSoundMuted(m => !m)}
               className="p-1.5 sm:p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 transition cursor-pointer"
               title={isSoundMuted ? 'サウンドON' : 'ミュート'}
@@ -449,19 +646,109 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           </div>
         </div>
         {/* Session progress line */}
-        <div className="w-full h-1 bg-purple-100 dark:bg-purple-950/70">
-          <div
-            className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500 transition-all duration-300"
-            style={{ width: `${sessionProgressPct}%` }}
-          />
-        </div>
+        {displayPrefs.showProgressBar && (
+          <div className="w-full h-1 bg-purple-100 dark:bg-purple-950/70">
+            <div
+              className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500 transition-all duration-300"
+              style={{ width: `${sessionProgressPct}%` }}
+            />
+          </div>
+        )}
       </header>
+
+      {/* Quick Timer Screen Customize Drawer */}
+      {isCustomizeOpen && (
+        <div className="shrink-0 border-b border-purple-200 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 backdrop-blur-md px-3 sm:px-6 py-3 animate-card-enter">
+          <div className="max-w-6xl mx-auto space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-extrabold text-[#241738] dark:text-white flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span>タイマー画面の見た目カスタマイズ</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCustomizeOpen(false)}
+                className="p-1 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+                aria-label="閉じる"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[11px]">
+              <div className="flex items-center gap-1">
+                <span className="font-bold text-[#5D4B7A] dark:text-purple-300 mr-1">文字サイズ:</span>
+                {([
+                  { id: 'compact', label: '小' },
+                  { id: 'standard', label: '標準' },
+                  { id: 'large', label: '大' },
+                ] as const).map(sz => (
+                  <button
+                    key={sz.id}
+                    type="button"
+                    onClick={() => updatePref('fontScale', sz.id)}
+                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
+                      displayPrefs.fontScale === sz.id
+                        ? 'bg-purple-600 border-purple-600 text-white'
+                        : 'bg-purple-50 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                    }`}
+                  >
+                    {sz.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1">
+                <span className="font-bold text-[#5D4B7A] dark:text-purple-300 mr-1">時計:</span>
+                {([
+                  { id: 'digital', label: '7セグ' },
+                  { id: 'minimal', label: 'シンプル' },
+                  { id: 'hidden', label: '非表示' },
+                ] as const).map(cs => (
+                  <button
+                    key={cs.id}
+                    type="button"
+                    onClick={() => updatePref('clockStyle', cs.id)}
+                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
+                      displayPrefs.clockStyle === cs.id
+                        ? 'bg-purple-600 border-purple-600 text-white'
+                        : 'bg-purple-50 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                    }`}
+                  >
+                    {cs.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  { key: 'showPhonetic', label: '発音記号' },
+                  { key: 'showMemoryTip', label: '覚え方' },
+                  { key: 'showWordStats', label: '○/✕統計' },
+                  { key: 'showProgressBar', label: '進捗バー' },
+                ] as const).map(t => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => updatePref(t.key, !displayPrefs[t.key])}
+                    className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer ${
+                      displayPrefs[t.key]
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-purple-50 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800 text-[#5D4B7A] dark:text-purple-300'
+                    }`}
+                  >
+                    {t.label}: {displayPrefs[t.key] ? 'ON' : 'OFF'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Finished Celebration View */}
       {phase === 'finished' ? (
         <main className="flex-1 min-h-0 max-w-xl w-full mx-auto px-4 py-4 flex items-center justify-center overflow-hidden">
           <div className="relative w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-6 sm:p-7 text-center shadow-2xl space-y-5 animate-pop-spring overflow-hidden">
-            <RpgFrameCorners />
             <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 text-white flex items-center justify-center mx-auto shadow-lg">
               <Sparkles className="w-7 h-7" />
             </div>
@@ -509,12 +796,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         /* Active Study Arena — Single-Screen Fit Layout */
         <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-4 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4 items-stretch overflow-hidden">
           {/* Left: Timer + Word Stage */}
-          <section className="flex-1 min-h-0 relative lg:col-span-8 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col justify-between gap-2 sm:gap-3 animate-card-enter overflow-hidden">
-            <RpgFrameCorners />
-
+          <section
+            className={`flex-1 min-h-0 relative lg:col-span-8 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col justify-between gap-2 sm:gap-3 animate-card-enter overflow-hidden border ${
+              isCurrentRepeatedMiss
+                ? 'bg-rose-50/45 dark:bg-[#231420]/95 border-rose-300 dark:border-rose-700/80'
+                : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/60'
+            }`}
+          >
             {/* Word No. + Direct Memorized Toggle Header */}
             <div className="relative z-10 shrink-0 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-xs sm:text-sm font-extrabold text-purple-700 dark:text-purple-300">
                   No. {currentWord.id}
                 </span>
@@ -527,11 +818,23 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                 >
-                  {isPaused ? 'PAUSED' : phase === 'cooldown' ? 'NEXT STAGE...' : 'BATTLE ACTIVE'}
+                  {isPaused ? 'PAUSED' : phase === 'cooldown' ? 'NEXT STAGE...' : 'ACTIVE'}
                 </span>
+                {displayPrefs.showWordStats && (currentCorrectCount > 0 || currentMissCount > 0) && (
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-[#4B386B] dark:text-purple-200">
+                    · <span className="text-emerald-700 dark:text-emerald-400">○{currentCorrectCount}</span>{' '}
+                    <span className="text-rose-600 dark:text-rose-400">✕{currentMissCount}</span>
+                  </span>
+                )}
+                {isCurrentRepeatedMiss && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-rose-700 dark:text-rose-300">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>要注意</span>
+                  </span>
+                )}
               </div>
 
-              <div className="flex items-center gap-1.5 relative">
+              <div className="flex items-center gap-1.5 relative flex-wrap justify-end">
                 {xpPopupWordId === currentWord.id && (
                   <span className="animate-xp-float absolute -top-6 right-0 text-xs font-mono font-extrabold text-emerald-600 dark:text-emerald-400 pointer-events-none">
                     +5 XP!
@@ -539,14 +842,56 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 )}
 
                 {settings.displayMode === 'word_and_timer' && (
-                  <button
-                    type="button"
-                    onClick={() => speakWord(currentWord.word)}
-                    className="p-1.5 sm:p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
-                    title="英語を発音 (R)"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStudyDirection(d => (d === 'en_to_jp' ? 'jp_to_en' : 'en_to_jp'))
+                      }
+                      className="px-2 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-[11px] font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100 inline-flex items-center gap-1 transition cursor-pointer"
+                      title="出題方向を切り替え (英→日 / 日→英)"
+                    >
+                      <ArrowLeftRight className="w-3 h-3" />
+                      <span>{studyDirection === 'en_to_jp' ? '英→日' : '日→英'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => speakWord(currentWord.word)}
+                      className="px-2 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 inline-flex items-center gap-1 text-[11px] font-bold transition cursor-pointer"
+                      title="英語を発音 (R)"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">英</span>
+                    </button>
+
+                    {jpSpeechMode !== 'off' && (
+                      <button
+                        type="button"
+                        onClick={() => speakJapanese(currentWord.meaning)}
+                        className="px-2 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 inline-flex items-center gap-1 text-[11px] font-bold transition cursor-pointer"
+                        title="日本語訳を読み上げ (J)"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>日</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJpSpeechMode(m => (m === 'off' ? 'auto' : m === 'auto' ? 'manual' : 'off'))
+                      }
+                      className={`px-2 py-1.5 rounded-xl border text-[10px] font-bold transition cursor-pointer ${
+                        jpSpeechMode !== 'off'
+                          ? 'border-purple-400 bg-purple-600 text-white'
+                          : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-[#6D5B8A] dark:text-purple-300'
+                      }`}
+                      title="日本語読み上げモード切替 (OFF → 自動 → 手動)"
+                    >
+                      日音声:{jpSpeechMode === 'auto' ? '自動' : jpSpeechMode === 'manual' ? '手動' : 'OFF'}
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -562,65 +907,62 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   <Star className={`w-4 h-4 ${isCurrentBookmarked ? 'fill-current' : ''}`} />
                 </button>
 
-                {/* Primary Memorized / Unmemorized Toggle */}
-                <button
-                  type="button"
-                  onClick={handleToggleMasteredCurrent}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                    masteryFlashId === currentWord.id ? 'animate-pop-spring' : ''
-                  } ${
-                    isCurrentMastered
-                      ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-600 text-white shadow-sm'
-                      : 'bg-purple-50 dark:bg-[#251B3D] border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-300 hover:border-purple-500'
-                  }`}
-                  title="暗記済み/未暗記を切り替え (Kキー)"
-                >
-                  {isCurrentMastered ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>暗記済み</span>
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="w-3.5 h-3.5" />
-                      <span>未暗記</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Compact 7-Segment Countdown Timer */}
-            <div className="relative z-10 shrink-0 space-y-1.5 text-center">
-              <div className="relative inline-flex items-baseline justify-center gap-2 py-0.5">
-                <div className="absolute inset-0 flex items-center justify-center opacity-35 pointer-events-none">
-                  <RpgArcaneRing className="scale-55" />
+                {/* 3-State Word Status Buttons (✕ / △ / ◯) */}
+                <div className={masteryFlashId === currentWord.id ? 'animate-pop-spring' : ''}>
+                  <WordStatusButtons
+                    wordId={currentWord.id}
+                    status={currentStatus}
+                    missCount={currentMissCount}
+                    correctCount={currentCorrectCount}
+                    onSelectStatus={handleSelectWordStatus}
+                    size="xs"
+                    showLabels={false}
+                  />
                 </div>
-                <span
-                  className={`relative z-10 font-7seg text-4xl sm:text-5xl lg:text-[3.5rem] font-bold italic select-none leading-none transition-colors ${
-                    phase === 'cooldown'
-                      ? 'text-violet-600 dark:text-purple-300 digital-glow-orange'
-                      : 'text-[#241738] dark:text-purple-200 digital-glow-amber'
-                  }`}
-                >
-                  {(Math.max(0, timeLeftMs) / 1000).toFixed(2)}
-                </span>
-                <span className="relative z-10 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80">
-                  SEC
-                </span>
-              </div>
-
-              <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-purple-950/70 overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-75 rounded-full ${
-                    phase === 'cooldown'
-                      ? 'bg-fuchsia-500'
-                      : 'bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500'
-                  }`}
-                  style={{ width: `${timerProgressPct}%` }}
-                />
               </div>
             </div>
+
+            {/* Countdown Timer (respects displayPrefs.clockStyle) */}
+            {displayPrefs.clockStyle !== 'hidden' && (
+              <div className="relative z-10 shrink-0 space-y-1.5 text-center">
+                {displayPrefs.clockStyle === 'digital' ? (
+                  <div className="relative inline-flex items-baseline justify-center gap-2 py-0.5">
+                    <div className="absolute inset-0 flex items-center justify-center opacity-35 pointer-events-none">
+                      <RpgArcaneRing className="scale-55" />
+                    </div>
+                    <span
+                      className={`relative z-10 font-7seg text-4xl sm:text-5xl lg:text-[3.5rem] font-bold italic select-none leading-none transition-colors ${
+                        phase === 'cooldown'
+                          ? 'text-violet-600 dark:text-purple-300 digital-glow-orange'
+                          : 'text-[#241738] dark:text-purple-200 digital-glow-amber'
+                      }`}
+                    >
+                      {(Math.max(0, timeLeftMs) / 1000).toFixed(2)}
+                    </span>
+                    <span className="relative z-10 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80">
+                      SEC
+                    </span>
+                  </div>
+                ) : (
+                  <div className="font-mono font-black text-2xl sm:text-3xl text-[#241738] dark:text-purple-200 tabular-nums">
+                    {(Math.max(0, timeLeftMs) / 1000).toFixed(1)}s
+                  </div>
+                )}
+
+                {displayPrefs.showProgressBar && (
+                  <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-purple-950/70 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-75 rounded-full ${
+                        phase === 'cooldown'
+                          ? 'bg-fuchsia-500'
+                          : 'bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500'
+                      }`}
+                      style={{ width: `${timerProgressPct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Display Content: Timer Only vs Word & Meaning */}
             {settings.displayMode === 'timer_only' ? (
@@ -640,41 +982,121 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 key={currentWord.id}
                 className="relative z-10 flex-1 min-h-0 flex flex-col justify-start gap-2 animate-card-enter overflow-hidden"
               >
-                <div className="shrink-0 text-center">
-                  <h2
-                    onClick={() => speakWord(currentWord.word)}
-                    className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition leading-tight"
-                  >
-                    <RichBoldText
-                      text={currentWord.word}
-                      boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
-                    />
-                  </h2>
-                  <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
-                    {getWordPhonetic(currentWord)}
-                  </div>
-                </div>
+                {studyDirection === 'en_to_jp' ? (
+                  <>
+                    <div className="shrink-0 text-center">
+                      <h2
+                        onClick={() => speakWord(currentWord.word)}
+                        className={`font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition leading-tight ${
+                          displayPrefs.fontScale === 'compact'
+                            ? 'text-xl sm:text-2xl lg:text-3xl'
+                            : displayPrefs.fontScale === 'large'
+                            ? 'text-3xl sm:text-4xl lg:text-5xl'
+                            : 'text-2xl sm:text-3xl lg:text-4xl'
+                        }`}
+                      >
+                        <RichBoldText
+                          text={currentWord.word}
+                          boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
+                        />
+                      </h2>
+                      {displayPrefs.showPhonetic && (
+                        <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
+                          {getWordPhonetic(currentWord)}
+                        </div>
+                      )}
+                    </div>
 
-                {settings.showMeaning && (
-                  <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
-                    <WordEntriesCard
-                      item={currentWord}
-                      showMeaning={true}
-                      showExamples={settings.showExamples !== false}
-                      showInsights={false}
-                      compact={true}
-                      isHidden={!isMeaningRevealed}
-                      onReveal={() => setManualReveal(true)}
-                    />
-                    {isMeaningRevealed && currentInsights && (
-                      <div className="rounded-xl border border-purple-200/75 dark:border-purple-800/50 bg-purple-50/70 dark:bg-[#23193A]/85 px-3 py-2 text-[11px] text-[#4B386B] dark:text-purple-200/85 leading-snug">
-                        <span className="font-bold text-purple-700 dark:text-purple-300 mr-1.5">
-                          [{currentInsights.topic}]
-                        </span>
-                        <span>{currentInsights.memoryTip}</span>
+                    {settings.showMeaning && (
+                      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+                        <WordEntriesCard
+                          item={currentWord}
+                          showMeaning={true}
+                          showExamples={settings.showExamples !== false}
+                          showInsights={false}
+                          compact={true}
+                          isHidden={!isTargetRevealed}
+                          onReveal={() => {
+                            setManualReveal(true);
+                            playRedSheetSlideSound(true, settings.soundVolume);
+                          }}
+                        />
+                        {displayPrefs.showMemoryTip && isTargetRevealed && currentInsights && (
+                          <div className="rounded-xl border border-purple-200/75 dark:border-purple-800/50 bg-purple-50/70 dark:bg-[#23193A]/85 px-3 py-2 text-[11px] text-[#4B386B] dark:text-purple-200/85 leading-snug">
+                            <span className="font-bold text-purple-700 dark:text-purple-300 mr-1.5">
+                              [{currentInsights.topic}]
+                            </span>
+                            <span>{currentInsights.memoryTip}</span>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </>
+                ) : (
+                  /* 日 → 英 モード: 日本語訳を常に先に見せて、英単語＋発音記号を赤シートで隠す */
+                  <>
+                    <div className="shrink-0 text-center">
+                      {!isTargetRevealed ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualReveal(true);
+                            playRedSheetSlideSound(true, settings.soundVolume);
+                          }}
+                          className="relative w-full py-4 px-4 rounded-2xl red-sheet-film text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2.5 overflow-hidden transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] cursor-pointer shadow-md group animate-red-sheet-enter"
+                          title="タップして赤シートをスライドして英単語を表示"
+                        >
+                          <div className="absolute inset-0 red-sheet-sheen pointer-events-none" />
+                          <div className="relative z-10 flex items-center gap-2">
+                            <Eye className="w-4 h-4 transition-transform group-hover:scale-110" />
+                            <span>赤シートで英単語を隠蔽中 — タップしてスライド (Vキー)</span>
+                          </div>
+                        </button>
+                      ) : (
+                        <div className="animate-card-enter">
+                          <h2
+                            onClick={() => speakWord(currentWord.word)}
+                            className={`font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition leading-tight ${
+                              displayPrefs.fontScale === 'compact'
+                                ? 'text-xl sm:text-2xl lg:text-3xl'
+                                : displayPrefs.fontScale === 'large'
+                                ? 'text-3xl sm:text-4xl lg:text-5xl'
+                                : 'text-2xl sm:text-3xl lg:text-4xl'
+                            }`}
+                          >
+                            <RichBoldText
+                              text={currentWord.word}
+                              boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
+                            />
+                          </h2>
+                          {displayPrefs.showPhonetic && (
+                            <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
+                              {getWordPhonetic(currentWord)}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
+                      <WordEntriesCard
+                        item={currentWord}
+                        showMeaning={true}
+                        showExamples={isTargetRevealed && settings.showExamples !== false}
+                        showInsights={false}
+                        compact={true}
+                        isHidden={false}
+                      />
+                      {displayPrefs.showMemoryTip && isTargetRevealed && currentInsights && (
+                        <div className="rounded-xl border border-purple-200/75 dark:border-purple-800/50 bg-purple-50/70 dark:bg-[#23193A]/85 px-3 py-2 text-[11px] text-[#4B386B] dark:text-purple-200/85 leading-snug">
+                          <span className="font-bold text-purple-700 dark:text-purple-300 mr-1.5">
+                            [{currentInsights.topic}]
+                          </span>
+                          <span>{currentInsights.memoryTip}</span>
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             )}
@@ -683,7 +1105,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           {/* Right / Bottom: Ergonomic Single-Screen RPG Command Deck */}
           <aside className="shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col justify-between gap-2.5">
             <div className="relative bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3 sm:p-4 shadow-lg flex flex-col justify-center gap-2 lg:flex-1 overflow-hidden">
-              <RpgFrameCorners />
               <div className="hidden lg:block relative z-10 text-xs font-mono font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                 COMMAND DECK
               </div>
@@ -727,34 +1148,23 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </button>
               </div>
 
-              {/* Quick Memorize Toggle */}
-              <div className="relative z-10 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleToggleMasteredCurrent}
-                  className={`flex-1 py-2.5 lg:py-3 rounded-2xl border-2 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                    isCurrentMastered
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'bg-white dark:bg-[#251B3D] border-purple-400 dark:border-purple-600 text-purple-800 dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40'
-                  }`}
-                >
-                  {isCurrentMastered ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>暗記済み（解除）</span>
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="w-4 h-4 shrink-0" />
-                      <span>暗記済みにする</span>
-                    </>
-                  )}
-                </button>
+              {/* 3-State Mastery Controls (✕ / △ / ◯) */}
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <WordStatusButtons
+                  wordId={currentWord.id}
+                  status={currentStatus}
+                  missCount={currentMissCount}
+                  correctCount={currentCorrectCount}
+                  onSelectStatus={handleSelectWordStatus}
+                  size="md"
+                  showLabels={true}
+                  className="flex-1 justify-between"
+                />
 
                 {settings.displayMode === 'word_and_timer' && settings.meaningTimingMode === 'manual' && (
                   <button
                     type="button"
-                    onClick={() => setManualReveal(r => !r)}
+                    onClick={handleToggleManualReveal}
                     className="px-3 py-2.5 lg:py-3 rounded-2xl border border-purple-200 dark:border-purple-800/60 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center justify-center gap-1 cursor-pointer shrink-0"
                   >
                     {manualReveal ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -766,7 +1176,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
             <div className="hidden lg:block shrink-0 bg-purple-50/85 dark:bg-[#1E1533]/90 border border-purple-200/80 dark:border-purple-900/50 rounded-2xl p-3.5 text-[11px] text-[#5D4B7A] dark:text-purple-200/75 font-mono space-y-0.5">
               <div className="font-bold text-purple-700 dark:text-purple-300">SHORTCUT KEYS</div>
-              <div>Space: 一時停止/再開 · ←/→: 移動 · K: 暗記切替 · R: 発音 · V: 意味</div>
+              <div>Space: 一時停止 · ←/→: 移動 · K: 習得 · C: 微妙 · X: ✕(+1) · R: 英 · J: 日 · V: シート</div>
             </div>
           </aside>
         </main>

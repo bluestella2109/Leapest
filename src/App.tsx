@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode } from './types';
+import {
+  TimerSettings,
+  WordItem,
+  ScreenDisplayMode,
+  ThemeMode,
+  ExamGoal,
+  DEFAULT_TIMER_DISPLAY_PREFS,
+} from './types';
 import { getLeapWords, parseCsv, getLatestRawCsvText } from './utils/csv';
 import {
   getInitialSheetWords,
@@ -17,9 +24,15 @@ import { AdminModal } from './components/AdminModal';
 import { DashboardModal } from './components/DashboardModal';
 import { WordbookScreen } from './components/WordbookScreen';
 import { QuizScreen } from './components/QuizScreen';
+import { ExamModeScreen, ExamScopeInitial } from './components/ExamModeScreen';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { LearnerProfileModal } from './components/LearnerProfileModal';
+import { ExamCountdownModal } from './components/ExamCountdownModal';
+import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
+import { OnboardingGuideModal, ONBOARDING_SEEN_KEY } from './components/OnboardingGuideModal';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
+import { getExamGoal } from './utils/history';
 import {
   getWordOverrides,
   saveWordOverride,
@@ -29,7 +42,7 @@ import {
   WordOverrideMap,
   purgeLegacyMasterWords,
 } from './utils/admin';
-import { getMasteredWords } from './utils/wordbook';
+import { getMasteredWords, getWeakWords, getCustomWordLists } from './utils/wordbook';
 
 const STORAGE_KEY = 'vocatimer_leap_settings_v4';
 const THEME_STORAGE_KEY = 'vocatimer_theme_v1';
@@ -40,10 +53,12 @@ const DEFAULT_SETTINGS: TimerSettings = {
   rangeStart: 1,
   rangeEnd: 100,
   displayMode: 'timer_only',
+  studyDirection: 'en_to_jp',
   soundEnabled: true,
   soundType: 'chime',
   soundVolume: 0.8,
   speechEnabled: false,
+  jpSpeechMode: 'off',
   showMeaning: true,
   showExamples: true,
   meaningTimingMode: 'immediate',
@@ -51,6 +66,8 @@ const DEFAULT_SETTINGS: TimerSettings = {
   shuffle: false,
   loop: false,
   onlyUnmemorized: false,
+  weakWordsOnly: false,
+  displayPrefs: DEFAULT_TIMER_DISPLAY_PREFS,
   fallingAlphabetEnabled: true,
 };
 
@@ -92,8 +109,14 @@ export default function App() {
             : Math.max(5, Math.min(20, parsed.intervalSeconds || 10)),
           cooldownSeconds: parsed.cooldownSeconds ?? 1.0,
           displayMode: parsed.displayMode || 'timer_only',
+          studyDirection: parsed.studyDirection === 'jp_to_en' ? 'jp_to_en' : 'en_to_jp',
+          jpSpeechMode:
+            parsed.jpSpeechMode === 'auto' || parsed.jpSpeechMode === 'manual'
+              ? parsed.jpSpeechMode
+              : 'off',
           showExamples: parsed.showExamples !== false,
           onlyUnmemorized: !!parsed.onlyUnmemorized,
+          weakWordsOnly: !!parsed.weakWordsOnly,
           fallingAlphabetEnabled: parsed.fallingAlphabetEnabled !== false,
         };
       }
@@ -103,18 +126,32 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'timer_setup' | 'timer' | 'wordbook' | 'quiz'>('home');
+  const [view, setView] = useState<'home' | 'timer_setup' | 'timer' | 'wordbook' | 'quiz' | 'exam'>('home');
   const [quizRange, setQuizRange] = useState<{
     start: number;
     end: number;
     onlyUnmemorized?: boolean;
+    customListId?: string;
   } | null>(null);
+  const [examScope, setExamScope] = useState<ExamScopeInitial | null>(null);
+  const [isExamActive, setIsExamActive] = useState(false);
+  const [examGoal, setExamGoal] = useState<ExamGoal | null>(() => getExamGoal());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'display' | 'time' | 'range' | 'audio'>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isExamCountdownOpen, setIsExamCountdownOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem(ONBOARDING_SEEN_KEY);
+    } catch {
+      return false;
+    }
+  });
+  const [sessionShuffleSeed, setSessionShuffleSeed] = useState(0);
 
   // Version counter bumped whenever user marks/unmarks a word as memorized
   const [masteryVersion, setMasteryVersion] = useState(0);
@@ -171,23 +208,37 @@ export default function App() {
     setIsSettingsOpen(true);
   }, []);
 
-  const handleStartWithRange = useCallback((start: number, end: number, onlyUnmem?: boolean) => {
-    setSettings(prev => ({
-      ...prev,
-      rangeStart: start,
-      rangeEnd: end,
-      onlyUnmemorized: onlyUnmem !== undefined ? onlyUnmem : prev.onlyUnmemorized,
-    }));
-    setView('timer_setup');
-  }, []);
+  const handleStartWithRange = useCallback(
+    (start: number, end: number, onlyUnmem?: boolean, customListId?: string) => {
+      setSettings(prev => ({
+        ...prev,
+        rangeStart: start,
+        rangeEnd: end,
+        onlyUnmemorized: onlyUnmem !== undefined ? onlyUnmem : prev.onlyUnmemorized,
+        customListId: customListId || undefined,
+      }));
+      setView('timer_setup');
+    },
+    []
+  );
 
-  const handleOpenQuiz = useCallback((start?: number, end?: number, onlyUnmem?: boolean) => {
-    if (start !== undefined && end !== undefined) {
-      setQuizRange({ start, end, onlyUnmemorized: onlyUnmem });
-    } else {
-      setQuizRange(null);
-    }
-    setView('quiz');
+  const handleOpenQuiz = useCallback(
+    (start?: number, end?: number, onlyUnmem?: boolean, customListId?: string) => {
+      if (start !== undefined && end !== undefined) {
+        setQuizRange({ start, end, onlyUnmemorized: onlyUnmem, customListId });
+      } else if (customListId) {
+        setQuizRange({ start: 1, end: 2300, onlyUnmemorized: onlyUnmem, customListId });
+      } else {
+        setQuizRange(null);
+      }
+      setView('quiz');
+    },
+    []
+  );
+
+  const handleOpenExam = useCallback((scope?: ExamScopeInitial | null) => {
+    setExamScope(scope || null);
+    setView('exam');
   }, []);
 
   useEffect(() => {
@@ -237,17 +288,33 @@ export default function App() {
   }, [masterWords.length, settings.rangeEnd]);
 
   const sessionWords: WordItem[] = useMemo(() => {
-    const startIdx = Math.max(0, settings.rangeStart - 1);
-    const endIdx = Math.min(masterWords.length, settings.rangeEnd);
-    let slice = masterWords.slice(startIdx, endIdx);
+    let slice: WordItem[];
 
-    if (slice.length === 0) {
-      slice = masterWords.slice(0, Math.min(100, masterWords.length));
+    if (settings.customListId) {
+      const targetList = getCustomWordLists().find(l => l.id === settings.customListId);
+      if (targetList && targetList.wordIds.length > 0) {
+        const idSet = new Set(targetList.wordIds);
+        slice = masterWords.filter(w => idSet.has(w.id));
+      } else {
+        slice = [];
+      }
+    } else {
+      const startIdx = Math.max(0, settings.rangeStart - 1);
+      const endIdx = Math.min(masterWords.length, settings.rangeEnd);
+      slice = masterWords.slice(startIdx, endIdx);
+
+      if (slice.length === 0) {
+        slice = masterWords.slice(0, Math.min(100, masterWords.length));
+      }
     }
 
     if (settings.onlyUnmemorized) {
       const mastered = getMasteredWords();
       slice = slice.filter(w => !mastered.has(w.id));
+    }
+
+    if (settings.weakWordsOnly) {
+      slice = getWeakWords(slice);
     }
 
     if (settings.shuffle) {
@@ -264,9 +331,11 @@ export default function App() {
     masterWords,
     settings.rangeStart,
     settings.rangeEnd,
+    settings.customListId,
     settings.shuffle,
     settings.onlyUnmemorized,
-    masteryVersion,
+    settings.weakWordsOnly,
+    sessionShuffleSeed,
   ]);
 
   const handleStart = useCallback(() => {
@@ -311,7 +380,15 @@ export default function App() {
 
   // Keyboard shortcuts on home screen
   useEffect(() => {
-    const isAnyModalOpen = isSettingsOpen || isHistoryOpen || isDashboardOpen || isAdminOpen;
+    const isAnyModalOpen =
+      isSettingsOpen ||
+      isHistoryOpen ||
+      isDashboardOpen ||
+      isAdminOpen ||
+      isLeaderboardOpen ||
+      isProfileOpen ||
+      isExamCountdownOpen ||
+      isGuideOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -321,6 +398,12 @@ export default function App() {
       } else if (e.code === 'KeyQ') {
         e.preventDefault();
         handleOpenQuiz();
+      } else if (e.code === 'KeyE') {
+        e.preventDefault();
+        handleOpenExam();
+      } else if (e.code === 'KeyP') {
+        e.preventDefault();
+        setIsProfileOpen(true);
       } else if (e.code === 'KeyS') {
         e.preventDefault();
         handleOpenSettings('display');
@@ -347,10 +430,31 @@ export default function App() {
     isHistoryOpen,
     isDashboardOpen,
     isAdminOpen,
+    isLeaderboardOpen,
+    isProfileOpen,
+    isExamCountdownOpen,
+    isGuideOpen,
     handleStart,
     handleOpenQuiz,
+    handleOpenExam,
     handleOpenSettings,
   ]);
+
+  const showMobileBottomNav =
+    view === 'home' ||
+    view === 'timer_setup' ||
+    view === 'wordbook' ||
+    (view === 'exam' && !isExamActive);
+
+  const mobileNavActiveTab: MobileNavTab = isProfileOpen
+    ? 'profile'
+    : view === 'timer_setup'
+    ? 'timer_setup'
+    : view === 'wordbook'
+    ? 'wordbook'
+    : view === 'exam'
+    ? 'exam'
+    : 'home';
 
   return (
     <div className="min-h-screen font-sans antialiased relative">
@@ -363,17 +467,23 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onStart={handleStart}
           onOpenQuiz={() => handleOpenQuiz()}
+          onOpenExam={() => handleOpenExam()}
+          onOpenProfile={() => setIsProfileOpen(true)}
           onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={() => setIsHistoryOpen(true)}
           onOpenDashboard={() => setIsDashboardOpen(true)}
           onOpenWordbook={() => setView('wordbook')}
           onOpenAdmin={() => setIsAdminOpen(true)}
+          onOpenGuide={() => setIsGuideOpen(true)}
+          examGoal={examGoal}
+          onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
           onToggleOnlyUnmemorized={handleToggleOnlyUnmemorized}
           onMasteryChanged={bumpMasteryVersion}
+          masteryVersion={masteryVersion}
           isSyncingSheet={isSyncingSheet}
           lastSyncedTime={lastSyncedTime}
           onSyncSheet={() => handleSyncSheet(true)}
@@ -390,6 +500,7 @@ export default function App() {
           onOpenAdvancedSettings={() => handleOpenSettings('display')}
           onStartTimer={newSettings => {
             setSettings(newSettings);
+            setSessionShuffleSeed(s => s + 1);
             setView('timer');
           }}
         />
@@ -403,11 +514,19 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onExit={handleExit}
           onDisableUnmemorizedFilter={() => {
-            setSettings(prev => ({ ...prev, onlyUnmemorized: false }));
+            setSettings(prev => ({
+              ...prev,
+              onlyUnmemorized: false,
+              weakWordsOnly: false,
+              customListId: undefined,
+            }));
             setView('home');
           }}
           onOpenHistory={() => setIsHistoryOpen(true)}
           onOpenDashboard={() => setIsDashboardOpen(true)}
+          onUpdateDisplayPrefs={prefs =>
+            setSettings(prev => ({ ...prev, displayPrefs: prefs }))
+          }
           onMasteryChanged={bumpMasteryVersion}
         />
       )}
@@ -421,6 +540,7 @@ export default function App() {
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
           onStartQuizWithWords={handleOpenQuiz}
+          onOpenExamWithScope={scope => handleOpenExam(scope)}
           onOpenDashboard={() => setIsDashboardOpen(true)}
           onMasteryChanged={bumpMasteryVersion}
           isSyncingSheet={isSyncingSheet}
@@ -441,6 +561,44 @@ export default function App() {
           initialRangeStart={quizRange?.start}
           initialRangeEnd={quizRange?.end}
           initialOnlyUnmemorized={quizRange?.onlyUnmemorized}
+          initialCustomListId={quizRange?.customListId}
+        />
+      )}
+
+      {view === 'exam' && (
+        <ExamModeScreen
+          words={masterWords}
+          theme={theme}
+          soundVolume={settings.soundVolume}
+          onToggleTheme={handleToggleTheme}
+          onBackToHome={() => setView('home')}
+          onExamComplete={bumpMasteryVersion}
+          onMasteryChanged={bumpMasteryVersion}
+          onUpdateExamActive={setIsExamActive}
+          initialScope={examScope}
+        />
+      )}
+
+      {showMobileBottomNav && (
+        <MobileBottomNav
+          activeTab={mobileNavActiveTab}
+          onSelectHome={() => {
+            setIsProfileOpen(false);
+            setView('home');
+          }}
+          onSelectTimer={() => {
+            setIsProfileOpen(false);
+            setView('timer_setup');
+          }}
+          onSelectWordbook={() => {
+            setIsProfileOpen(false);
+            setView('wordbook');
+          }}
+          onSelectExam={() => {
+            setIsProfileOpen(false);
+            handleOpenExam();
+          }}
+          onSelectProfile={() => setIsProfileOpen(true)}
         />
       )}
 
@@ -507,6 +665,50 @@ export default function App() {
         onClose={() => setIsLeaderboardOpen(false)}
         words={masterWords}
         theme={theme}
+      />
+
+      {/* Learner Profile Modal */}
+      <LearnerProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        words={masterWords}
+        examGoal={examGoal}
+        onOpenExamCountdown={() => {
+          setIsProfileOpen(false);
+          setIsExamCountdownOpen(true);
+        }}
+        onOpenDashboard={() => {
+          setIsProfileOpen(false);
+          setIsDashboardOpen(true);
+        }}
+        onStartWeakTimer={() => {
+          setIsProfileOpen(false);
+          setSettings(prev => ({
+            ...prev,
+            rangeStart: 1,
+            rangeEnd: masterWords.length,
+            weakWordsOnly: true,
+            customListId: undefined,
+          }));
+          setSessionShuffleSeed(s => s + 1);
+          setView('timer');
+        }}
+      />
+
+      {/* Exam Countdown Goal Modal */}
+      <ExamCountdownModal
+        isOpen={isExamCountdownOpen}
+        onClose={() => setIsExamCountdownOpen(false)}
+        currentGoal={examGoal}
+        onGoalChanged={goal => setExamGoal(goal)}
+      />
+
+      {/* First-Time Onboarding Guide Modal */}
+      <OnboardingGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        onStartTimer={() => setView('timer_setup')}
+        onOpenQuiz={() => handleOpenQuiz()}
       />
     </div>
   );

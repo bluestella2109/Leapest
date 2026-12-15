@@ -1,14 +1,12 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   ArrowLeft,
-  Gamepad2,
   Award,
   Flame,
   Heart,
   Volume2,
   CheckCircle2,
   XCircle,
-  Circle,
   Sparkles,
   RotateCcw,
   Star,
@@ -29,9 +27,20 @@ import {
   ListOrdered,
   Undo2,
   SlidersHorizontal,
+  Play,
+  Trash2,
+  Shield,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WordItem, TimerSettings, LEAP_PARTS, ThemeMode } from '../types';
+import {
+  WordItem,
+  TimerSettings,
+  LEAP_PARTS,
+  ThemeMode,
+  WordStatus,
+  QuizDifficulty,
+  CustomWordList,
+} from '../types';
 import {
   parseWordEntries,
   stripWordMarkup,
@@ -45,12 +54,25 @@ import {
   getWordBookmarks,
   toggleWordBookmark,
   getMasteredWords,
-  toggleWordMastered,
-  setWordMastered,
+  getVagueWords,
+  getWordMissCounts,
+  incrementWordMissCount,
+  getWordCorrectCounts,
+  incrementWordCorrectCount,
+  isRepeatedlyMissed,
+  getCustomWordLists,
+  setWordStatus,
+  getWeakWords,
 } from '../utils/wordbook';
 import { WordEntriesCard } from './WordEntriesCard';
+import { WordStatusButtons } from './WordStatusButtons';
+import {
+  RetroArcadeConfettiOverlay,
+  ConfettiParticle,
+  ComboNotification,
+} from './RetroArcadeConfettiOverlay';
 import { getWordPhonetic } from '../utils/phonetics';
-import { RpgFrameCorners, RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
+import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 export type QuizMode =
   | 'flashcard'
@@ -102,6 +124,7 @@ interface QuizScreenProps {
   initialRangeStart?: number;
   initialRangeEnd?: number;
   initialOnlyUnmemorized?: boolean;
+  initialCustomListId?: string;
 }
 
 function pickPrimaryMeaningDisplay(item: WordItem): string {
@@ -148,13 +171,142 @@ function extractExampleSentencePuzzle(
   return { tokens, punctuation, cleanSentence: cleaned };
 }
 
+type RangePresetType =
+  | 'current'
+  | 'custom'
+  | 'part1'
+  | 'part2'
+  | 'part3'
+  | 'part4'
+  | 'plusAlpha'
+  | 'all'
+  | 'bookmarked'
+  | 'weak'
+  | 'custom_list';
+
+const QUIZ_RESUME_STORAGE_KEY = 'leapest_quiz_resume_v1';
+
+const DIFFICULTY_CONFIG: Record<
+  QuizDifficulty,
+  {
+    label: string;
+    shortDesc: string;
+    scoreMult: number;
+    noneRatio: number;
+    survivalLives: number;
+    spellingPrefixLen: number;
+  }
+> = {
+  easy: {
+    label: '初級',
+    shortDesc: '「ない」なし · ライフ5 · 3文字ヒント',
+    scoreMult: 0.8,
+    noneRatio: 0,
+    survivalLives: 5,
+    spellingPrefixLen: 3,
+  },
+  normal: {
+    label: '標準',
+    shortDesc: 'バランス型 · ライフ3 · 2文字ヒント',
+    scoreMult: 1.0,
+    noneRatio: 0.28,
+    survivalLives: 3,
+    spellingPrefixLen: 2,
+  },
+  hard: {
+    label: '上級',
+    shortDesc: '類似選択肢 · ライフ2 · 1.4xスコア',
+    scoreMult: 1.4,
+    noneRatio: 0.38,
+    survivalLives: 2,
+    spellingPrefixLen: 0,
+  },
+};
+
+const ARCADE_CONFETTI_COLORS = [
+  '#FFD700',
+  '#FF3E9D',
+  '#00F5D4',
+  '#9D4EDD',
+  '#FF9F1C',
+  '#3A86FF',
+  '#2EC4B6',
+];
+
+interface SavedQuizQuestionData {
+  targetId: number;
+  optionIds: number[];
+  isNoneCorrect: boolean;
+  blankedSentence?: string;
+  exampleSentenceEn?: string;
+  jpHint?: string;
+  primaryMeaning: string;
+  orderedWords?: string[];
+  sentencePunctuation?: string;
+}
+
+interface SavedQuizSnapshot {
+  version: 1;
+  mode: QuizMode;
+  difficulty: QuizDifficulty;
+  rangePreset: RangePresetType;
+  questionCount: number;
+  onlyUnmemorized: boolean;
+  questionsData: SavedQuizQuestionData[];
+  matchRoundsData: {
+    itemIds: number[];
+    leftIds: number[];
+    rightIds: number[];
+  }[];
+  matchRoundIdx: number;
+  matchedIds: number[];
+  matchTotalPairs: number;
+  currentIdx: number;
+  score: number;
+  combo: number;
+  maxCombo: number;
+  lives: number;
+  correctCount: number;
+  missedWordIds: number[];
+  elapsedSeconds: number;
+  savedAt: number;
+}
+
+function loadSavedQuizSnapshot(): SavedQuizSnapshot | null {
+  try {
+    const raw = localStorage.getItem(QUIZ_RESUME_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SavedQuizSnapshot;
+    if (parsed && parsed.version === 1) {
+      const hasContent =
+        parsed.mode === 'match'
+          ? Array.isArray(parsed.matchRoundsData) && parsed.matchRoundsData.length > 0
+          : Array.isArray(parsed.questionsData) && parsed.questionsData.length > 0;
+      if (hasContent) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function persistSavedQuizSnapshot(snapshot: SavedQuizSnapshot | null): void {
+  try {
+    if (!snapshot) {
+      localStorage.removeItem(QUIZ_RESUME_STORAGE_KEY);
+    } else {
+      localStorage.setItem(QUIZ_RESUME_STORAGE_KEY, JSON.stringify(snapshot));
+    }
+  } catch {}
+}
+
 function buildQuestionList(
   pool: WordItem[],
   allWords: WordItem[],
   mode: QuizMode,
-  count: number
+  count: number,
+  difficulty: QuizDifficulty = 'normal'
 ): QuizQuestion[] {
   const shuffledPool = shuffleArray(pool);
+  const diffCfg = DIFFICULTY_CONFIG[difficulty];
 
   let candidates = shuffledPool;
   if (mode === 'example_fill') {
@@ -209,13 +361,13 @@ function buildQuestionList(
 
   const isChoiceMode = CHOICE_BASED_MODES.includes(mode);
   const noneIndices = new Set<number>();
-  if (isChoiceMode && selected.length > 0) {
+  if (isChoiceMode && selected.length > 0 && diffCfg.noneRatio > 0) {
     const targetNoneCount =
       selected.length >= 3
-        ? Math.max(1, Math.round(selected.length * 0.28))
+        ? Math.max(1, Math.round(selected.length * diffCfg.noneRatio))
         : selected.length === 2
         ? 1
-        : Math.random() < 0.3
+        : Math.random() < diffCfg.noneRatio
         ? 1
         : 0;
     const shuffledIndices = shuffleArray(selected.map((_, idx) => idx));
@@ -236,6 +388,26 @@ function buildQuestionList(
     const usedIds = new Set<number>([target.id]);
     const usedLabels = new Set<string>([getOptionDisplayKey(target)]);
     const distractorSource = allWords.length >= 10 ? allWords : pool;
+
+    // On 'hard' difficulty, prefer similar first-letter distractors for trickier choices
+    if (difficulty === 'hard') {
+      const targetFirst = stripWordMarkup(target.word).trim().charAt(0).toLowerCase();
+      const similarCandidates = shuffleArray(
+        distractorSource.filter(
+          c =>
+            c.id !== target.id &&
+            stripWordMarkup(c.word).trim().charAt(0).toLowerCase() === targetFirst
+        )
+      );
+      for (const candidate of similarCandidates) {
+        if (distractors.length >= Math.min(2, neededDistractors)) break;
+        const labelKey = getOptionDisplayKey(candidate);
+        if (usedIds.has(candidate.id) || usedLabels.has(labelKey)) continue;
+        usedIds.add(candidate.id);
+        usedLabels.add(labelKey);
+        distractors.push(candidate);
+      }
+    }
 
     let guard = 0;
     while (distractors.length < neededDistractors && guard < 400) {
@@ -344,12 +516,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   initialRangeStart,
   initialRangeEnd,
   initialOnlyUnmemorized,
+  initialCustomListId,
 }) => {
+  const [customLists] = useState<CustomWordList[]>(() => getCustomWordLists());
+  const [selectedCustomListId, setSelectedCustomListId] = useState<string>(
+    initialCustomListId || customLists[0]?.id || ''
+  );
   const [stage, setStage] = useState<'setup' | 'playing' | 'result'>('setup');
   const [mode, setMode] = useState<QuizMode>('flashcard');
-  const [rangePreset, setRangePreset] = useState<
-    'current' | 'custom' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
-  >('current');
+  const [difficulty, setDifficulty] = useState<QuizDifficulty>('normal');
+  const [rangePreset, setRangePreset] = useState<RangePresetType>(
+    initialCustomListId ? 'custom_list' : 'current'
+  );
   const [customStartInput, setCustomStartInput] = useState<string>(
     String(initialRangeStart ?? settings.rangeStart)
   );
@@ -363,7 +541,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
+  const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
+  const [wordCorrectCounts, setWordCorrectCounts] = useState<Record<number, number>>(() =>
+    getWordCorrectCounts()
+  );
   const [bestScore, setBestScore] = useState<number>(() => getUserProfile().quizBestScore || 0);
+  const [savedResume, setSavedResume] = useState<SavedQuizSnapshot | null>(() =>
+    loadSavedQuizSnapshot()
+  );
+
+  // Retro arcade confetti & combo animations
+  const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
+  const [comboNotifs, setComboNotifs] = useState<ComboNotification[]>([]);
+  const arcadeUidRef = useRef<number>(1);
 
   // Common active gameplay states
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -409,6 +600,85 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const effectiveStart = initialRangeStart ?? settings.rangeStart;
   const effectiveEnd = initialRangeEnd ?? settings.rangeEnd;
 
+  const refreshWordStates = useCallback(() => {
+    setMastered(new Set(getMasteredWords()));
+    setVague(new Set(getVagueWords()));
+    setMissCounts({ ...getWordMissCounts() });
+    setWordCorrectCounts({ ...getWordCorrectCounts() });
+    onMasteryChanged();
+  }, [onMasteryChanged]);
+
+  const getStatusForWord = useCallback(
+    (id: number): WordStatus => {
+      if (mastered.has(id)) return 'mastered';
+      if (vague.has(id)) return 'vague';
+      return 'unmemorized';
+    },
+    [mastered, vague]
+  );
+
+  const weakWords = useMemo(() => {
+    return getWeakWords(words);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [words, mastered, vague, missCounts]);
+
+  const triggerArcadeCelebration = useCallback(
+    (nextCombo: number, originX?: number, originY?: number) => {
+      const cx =
+        originX && originX > 0
+          ? originX
+          : typeof window !== 'undefined'
+          ? window.innerWidth * 0.5
+          : 400;
+      const cy =
+        originY && originY > 0
+          ? originY
+          : typeof window !== 'undefined'
+          ? window.innerHeight * 0.42
+          : 300;
+
+      const count = nextCombo >= 5 ? 36 : nextCombo >= 3 ? 28 : 20;
+      const newParticles: ConfettiParticle[] = [];
+      for (let i = 0; i < count; i++) {
+        newParticles.push({
+          id: arcadeUidRef.current++,
+          x: cx,
+          y: cy,
+          color: ARCADE_CONFETTI_COLORS[i % ARCADE_CONFETTI_COLORS.length],
+          angle: Math.random() * 360,
+          distance: 75 + Math.random() * (nextCombo >= 3 ? 220 : 165),
+        });
+      }
+
+      const notifId = arcadeUidRef.current++;
+      const label =
+        nextCombo >= 5
+          ? `FEVER ${nextCombo}x!`
+          : nextCombo >= 2
+          ? `${nextCombo}x COMBO!`
+          : 'NICE! +1';
+
+      const newNotif: ComboNotification = {
+        id: notifId,
+        x: cx,
+        y: Math.max(72, cy - 28),
+        text: label,
+      };
+
+      setArcadeParticles(prev => [...prev.slice(-60), ...newParticles]);
+      setComboNotifs(prev => [...prev.slice(-6), newNotif]);
+
+      const pIds = new Set(newParticles.map(p => p.id));
+      window.setTimeout(() => {
+        setArcadeParticles(prev => prev.filter(p => !pIds.has(p.id)));
+      }, 920);
+      window.setTimeout(() => {
+        setComboNotifs(prev => prev.filter(n => n.id !== notifId));
+      }, 1150);
+    },
+    []
+  );
+
   const parsedCustomRange = useMemo(() => {
     const maxId = Math.max(words.length, 1);
     const rawS = Number(customStartInput);
@@ -421,9 +691,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     };
   }, [customStartInput, customEndInput, words.length]);
 
-  const applyPresetRange = (
-    presetId: 'current' | 'custom' | 'part1' | 'part2' | 'part3' | 'part4' | 'plusAlpha' | 'all' | 'bookmarked'
-  ) => {
+  const applyPresetRange = (presetId: RangePresetType) => {
     setRangePreset(presetId);
     if (presetId === 'current') {
       setCustomStartInput(String(effectiveStart));
@@ -477,11 +745,29 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return words.filter(w => w.id >= 2001 && w.id <= 2300);
       case 'bookmarked':
         return words.filter(w => bookmarks.has(w.id));
+      case 'weak':
+        return weakWords;
+      case 'custom_list': {
+        const list = customLists.find(l => l.id === selectedCustomListId);
+        if (!list) return [];
+        const idSet = new Set(list.wordIds);
+        return words.filter(w => idSet.has(w.id));
+      }
       case 'all':
       default:
         return words;
     }
-  }, [words, rangePreset, effectiveStart, effectiveEnd, parsedCustomRange, bookmarks]);
+  }, [
+    words,
+    rangePreset,
+    effectiveStart,
+    effectiveEnd,
+    parsedCustomRange,
+    bookmarks,
+    weakWords,
+    customLists,
+    selectedCustomListId,
+  ]);
 
   const unmemorizedCountInPool = useMemo(
     () => baseRangePool.filter(w => !mastered.has(w.id)).length,
@@ -489,11 +775,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   );
 
   const activePool = useMemo(() => {
-    if (onlyUnmemorized) {
+    if (onlyUnmemorized && rangePreset !== 'weak') {
       return baseRangePool.filter(w => !mastered.has(w.id));
     }
     return baseRangePool;
-  }, [baseRangePool, onlyUnmemorized, mastered]);
+  }, [baseRangePool, onlyUnmemorized, rangePreset, mastered]);
 
   const setupScrambleForWord = useCallback((wordText: string) => {
     const lettersOnly = stripWordMarkup(wordText)
@@ -529,15 +815,204 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(null);
   }, []);
 
+  const buildSnapshotFromState = useCallback((): SavedQuizSnapshot | null => {
+    if (stage !== 'playing') return null;
+    if (mode === 'match' && matchRounds.length === 0) return null;
+    if (mode !== 'match' && questions.length === 0) return null;
+
+    const elapsedSeconds = Math.max(0, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
+    return {
+      version: 1,
+      mode,
+      difficulty,
+      rangePreset,
+      questionCount,
+      onlyUnmemorized,
+      questionsData: questions.map(q => ({
+        targetId: q.target.id,
+        optionIds: q.options.map(o => o.id),
+        isNoneCorrect: q.isNoneCorrect,
+        blankedSentence: q.blankedSentence,
+        exampleSentenceEn: q.exampleSentenceEn,
+        jpHint: q.jpHint,
+        primaryMeaning: q.primaryMeaning,
+        orderedWords: q.orderedWords,
+        sentencePunctuation: q.sentencePunctuation,
+      })),
+      matchRoundsData: matchRounds.map(r => ({
+        itemIds: r.items.map(i => i.id),
+        leftIds: r.leftWords.map(i => i.id),
+        rightIds: r.rightMeanings.map(i => i.id),
+      })),
+      matchRoundIdx,
+      matchedIds: Array.from(matchedIds),
+      matchTotalPairs,
+      currentIdx,
+      score,
+      combo,
+      maxCombo,
+      lives,
+      correctCount,
+      missedWordIds: missedWords.map(w => w.id),
+      elapsedSeconds,
+      savedAt: Date.now(),
+    };
+  }, [
+    stage,
+    mode,
+    difficulty,
+    rangePreset,
+    questionCount,
+    onlyUnmemorized,
+    questions,
+    matchRounds,
+    matchRoundIdx,
+    matchedIds,
+    matchTotalPairs,
+    currentIdx,
+    score,
+    combo,
+    maxCombo,
+    lives,
+    correctCount,
+    missedWords,
+  ]);
+
+  // Auto-save snapshot while actively playing so closing/reloading never loses progress
+  useEffect(() => {
+    if (stage !== 'playing') return;
+    const snap = buildSnapshotFromState();
+    if (snap) {
+      persistSavedQuizSnapshot(snap);
+      setSavedResume(snap);
+    }
+  }, [stage, buildSnapshotFromState]);
+
+  const handlePauseAndExitToSetup = () => {
+    const snap = buildSnapshotFromState();
+    if (snap) {
+      persistSavedQuizSnapshot(snap);
+      setSavedResume(snap);
+    }
+    setStage('setup');
+  };
+
+  const handleDiscardSavedQuiz = () => {
+    persistSavedQuizSnapshot(null);
+    setSavedResume(null);
+  };
+
+  const handleResumeSavedQuiz = () => {
+    if (!savedResume) return;
+    const wordMap = new Map(words.map(w => [w.id, w]));
+
+    setMode(savedResume.mode);
+    setDifficulty(savedResume.difficulty);
+    setRangePreset(savedResume.rangePreset);
+    setQuestionCount(savedResume.questionCount);
+    setOnlyUnmemorized(savedResume.onlyUnmemorized);
+    setCurrentIdx(savedResume.currentIdx);
+    setScore(savedResume.score);
+    setCombo(savedResume.combo);
+    setMaxCombo(savedResume.maxCombo);
+    setLives(savedResume.lives);
+    setCorrectCount(savedResume.correctCount);
+    setMissedWords(
+      savedResume.missedWordIds
+        .map(id => wordMap.get(id))
+        .filter((w): w is WordItem => Boolean(w))
+    );
+    setSelectedChoiceKey(null);
+    setSpellingInput('');
+    setSpellingSubmitted(false);
+    setIsCorrectAnswer(null);
+    setIsCardFlipped(false);
+    quizStartTimeRef.current = Date.now() - (savedResume.elapsedSeconds || 0) * 1000;
+
+    if (savedResume.mode === 'match') {
+      const rounds: MatchPairRound[] = savedResume.matchRoundsData
+        .map(r => ({
+          items: r.itemIds.map(id => wordMap.get(id)).filter((w): w is WordItem => Boolean(w)),
+          leftWords: r.leftIds.map(id => wordMap.get(id)).filter((w): w is WordItem => Boolean(w)),
+          rightMeanings: r.rightIds.map(id => wordMap.get(id)).filter((w): w is WordItem => Boolean(w)),
+        }))
+        .filter(r => r.items.length >= 2);
+      if (rounds.length === 0) {
+        handleDiscardSavedQuiz();
+        return;
+      }
+      setMatchRounds(rounds);
+      setMatchRoundIdx(Math.min(savedResume.matchRoundIdx, rounds.length - 1));
+      setMatchedIds(new Set(savedResume.matchedIds));
+      setMatchTotalPairs(savedResume.matchTotalPairs);
+      setSelectedLeftId(null);
+      setSelectedRightId(null);
+      setWrongFlashPair(null);
+      setStage('playing');
+      return;
+    }
+
+    const restoredQuestions: QuizQuestion[] = savedResume.questionsData
+      .map(qd => {
+        const target = wordMap.get(qd.targetId);
+        if (!target) return null;
+        const options = qd.optionIds
+          .map(id => wordMap.get(id))
+          .filter((w): w is WordItem => Boolean(w));
+        return {
+          target,
+          options,
+          isNoneCorrect: qd.isNoneCorrect,
+          blankedSentence: qd.blankedSentence,
+          exampleSentenceEn: qd.exampleSentenceEn,
+          jpHint: qd.jpHint,
+          primaryMeaning: qd.primaryMeaning,
+          orderedWords: qd.orderedWords,
+          sentencePunctuation: qd.sentencePunctuation,
+        } as QuizQuestion;
+      })
+      .filter((q): q is QuizQuestion => Boolean(q));
+
+    if (restoredQuestions.length === 0) {
+      handleDiscardSavedQuiz();
+      return;
+    }
+
+    const safeIdx = Math.min(savedResume.currentIdx, restoredQuestions.length - 1);
+    setQuestions(restoredQuestions);
+    setCurrentIdx(safeIdx);
+    setStage('playing');
+
+    const activeQ = restoredQuestions[safeIdx];
+    if (activeQ) {
+      if (savedResume.mode === 'scramble') {
+        setupScrambleForWord(activeQ.target.word);
+      } else if (savedResume.mode === 'sentence_order') {
+        setupSentenceOrderForQuestion(activeQ.orderedWords);
+      } else if (
+        savedResume.mode === 'en_to_jp' ||
+        savedResume.mode === 'survival' ||
+        savedResume.mode === 'listening' ||
+        savedResume.mode === 'flashcard'
+      ) {
+        speakWord(activeQ.target.word);
+      }
+    }
+  };
+
   const startQuiz = (customPool?: WordItem[]) => {
     const pool = customPool && customPool.length > 0 ? customPool : activePool;
     if (pool.length === 0) return;
 
+    persistSavedQuizSnapshot(null);
+    setSavedResume(null);
+
+    const diffCfg = DIFFICULTY_CONFIG[difficulty];
     setCurrentIdx(0);
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
-    setLives(3);
+    setLives(diffCfg.survivalLives);
     setCorrectCount(0);
     setMissedWords([]);
     setSelectedChoiceKey(null);
@@ -563,7 +1038,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       return;
     }
 
-    const list = buildQuestionList(pool, words, mode, questionCount);
+    const list = buildQuestionList(pool, words, mode, questionCount, difficulty);
     setQuestions(list);
     setStage('playing');
 
@@ -588,6 +1063,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const finishQuiz = useCallback(
     (finalScore: number, practicedCount: number) => {
+      persistSavedQuizSnapshot(null);
+      setSavedResume(null);
+
       const elapsedSeconds = Math.max(5, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
       const updated = recordQuizResult({
         score: finalScore,
@@ -611,8 +1089,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     [onQuizComplete, settings.soundVolume]
   );
 
+  const recordWordMiss = useCallback(
+    (word: WordItem) => {
+      incrementWordMissCount(word.id);
+      refreshWordStates();
+      setMissedWords(prev => (prev.some(w => w.id === word.id) ? prev : [...prev, word]));
+    },
+    [refreshWordStates]
+  );
+
   // Handlers for 5-choice modes ('NONE' or option.id)
-  const handleAnswerMultipleChoice = (choiceKey: string) => {
+  const handleAnswerMultipleChoice = (
+    choiceKey: string,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (!currentQuestion || selectedChoiceKey !== null) return;
     setSelectedChoiceKey(choiceKey);
 
@@ -622,16 +1112,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
+      incrementWordCorrectCount(currentQuestion.target.id);
+      refreshWordStates();
       const nextCombo = combo + 1;
-      const earned = 100 + nextCombo * 20;
+      const earned = Math.round((100 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
       setCombo(nextCombo);
       setMaxCombo(prev => Math.max(prev, nextCombo));
       setScore(prev => prev + earned);
       setCorrectCount(prev => prev + 1);
       playQuizSound('correct', settings.soundVolume);
+      triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
     } else {
       setCombo(0);
-      setMissedWords(prev => [...prev, currentQuestion.target]);
+      recordWordMiss(currentQuestion.target);
       if (mode === 'survival') {
         setLives(prev => Math.max(0, prev - 1));
       }
@@ -651,17 +1144,25 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
+      incrementWordCorrectCount(currentQuestion.target.id);
+      refreshWordStates();
       const nextCombo = combo + 1;
-      const earned = 150 + nextCombo * 25;
+      const earned = Math.round((150 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
       setCombo(nextCombo);
       setMaxCombo(prev => Math.max(prev, nextCombo));
       setScore(prev => prev + earned);
       setCorrectCount(prev => prev + 1);
       playQuizSound('correct', settings.soundVolume);
       speakWord(currentQuestion.target.word);
+      const rect = spellingInputRef.current?.getBoundingClientRect();
+      triggerArcadeCelebration(
+        nextCombo,
+        rect ? rect.left + rect.width / 2 : undefined,
+        rect ? rect.top : undefined
+      );
     } else {
       setCombo(0);
-      setMissedWords(prev => [...prev, currentQuestion.target]);
+      recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
     }
   };
@@ -679,7 +1180,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setScrambleBank(prev => [...prev, tile]);
   };
 
-  const handleCheckScramble = () => {
+  const handleCheckScramble = (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!currentQuestion || scrambleSubmitted) return;
     setScrambleSubmitted(true);
 
@@ -691,17 +1192,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
+      incrementWordCorrectCount(currentQuestion.target.id);
+      refreshWordStates();
       const nextCombo = combo + 1;
-      const earned = 140 + nextCombo * 20;
+      const earned = Math.round((140 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
       setCombo(nextCombo);
       setMaxCombo(prev => Math.max(prev, nextCombo));
       setScore(prev => prev + earned);
       setCorrectCount(prev => prev + 1);
       playQuizSound('correct', settings.soundVolume);
       speakWord(currentQuestion.target.word);
+      triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
     } else {
       setCombo(0);
-      setMissedWords(prev => [...prev, currentQuestion.target]);
+      recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
     }
   };
@@ -726,7 +1230,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSentenceBank(prev => [...prev, last]);
   };
 
-  const handleCheckSentenceOrder = () => {
+  const handleCheckSentenceOrder = (e?: React.MouseEvent<HTMLButtonElement>) => {
     if (!currentQuestion || sentenceSubmitted) return;
     setSentenceSubmitted(true);
 
@@ -739,39 +1243,48 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const fullSentence = `${expected}${currentQuestion.sentencePunctuation || ''}`;
 
     if (isRight) {
+      incrementWordCorrectCount(currentQuestion.target.id);
+      refreshWordStates();
       const nextCombo = combo + 1;
-      const earned = 160 + nextCombo * 25;
+      const earned = Math.round((160 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
       setCombo(nextCombo);
       setMaxCombo(prev => Math.max(prev, nextCombo));
       setScore(prev => prev + earned);
       setCorrectCount(prev => prev + 1);
       playQuizSound('correct', settings.soundVolume);
       if (fullSentence) speakWord(fullSentence);
+      triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
     } else {
       setCombo(0);
-      setMissedWords(prev => [...prev, currentQuestion.target]);
+      recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
       if (fullSentence) speakWord(fullSentence);
     }
   };
 
-  // Flashcard verdict
+  // 3-State Flashcard verdict ('unmemorized' | 'vague' | 'mastered')
   const handleFlashcardVerdict = useCallback(
-    (memorizedVerdict: boolean) => {
+    (verdict: WordStatus, e?: React.MouseEvent<HTMLButtonElement>) => {
       if (!currentQuestion) return;
-      setWordMastered(currentQuestion.target.id, memorizedVerdict);
-      setMastered(new Set(getMasteredWords()));
-      onMasteryChanged();
+      if (verdict === 'mastered') {
+        incrementWordCorrectCount(currentQuestion.target.id);
+      }
+      setWordStatus(currentQuestion.target.id, verdict, {
+        incrementMissIfUnmemorized: verdict === 'unmemorized',
+      });
+      refreshWordStates();
 
-      if (memorizedVerdict) {
+      if (verdict === 'mastered') {
         const nextCombo = combo + 1;
-        const nextScore = score + 80 + nextCombo * 15;
+        const nextScore =
+          score + Math.round((80 + nextCombo * 15) * DIFFICULTY_CONFIG[difficulty].scoreMult);
         setCombo(nextCombo);
         setMaxCombo(prev => Math.max(prev, nextCombo));
         setScore(nextScore);
         setCorrectCount(prev => prev + 1);
         awardLearningXp(8);
         playQuizSound('correct', settings.soundVolume);
+        triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
 
         if (currentIdx + 1 >= questions.length) {
           finishQuiz(nextScore, questions.length);
@@ -779,7 +1292,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         }
       } else {
         setCombo(0);
-        setMissedWords(prev => [...prev, currentQuestion.target]);
+        if (verdict === 'unmemorized') {
+          setMissedWords(prev =>
+            prev.some(w => w.id === currentQuestion.target.id)
+              ? prev
+              : [...prev, currentQuestion.target]
+          );
+          playQuizSound('wrong', settings.soundVolume);
+        }
         if (currentIdx + 1 >= questions.length) {
           finishQuiz(score, questions.length);
           return;
@@ -793,14 +1313,27 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         speakWord(questions[nextIdx].target.word);
       }
     },
-    [currentQuestion, combo, score, currentIdx, questions, settings.soundVolume, onMasteryChanged, finishQuiz]
+    [
+      currentQuestion,
+      combo,
+      score,
+      difficulty,
+      currentIdx,
+      questions,
+      settings.soundVolume,
+      refreshWordStates,
+      triggerArcadeCelebration,
+      finishQuiz,
+    ]
   );
 
   // Pair Match evaluation
   const currentMatchRound = matchRounds[matchRoundIdx];
-  const tryMatchPair = (leftId: number, rightId: number) => {
+  const tryMatchPair = (leftId: number, rightId: number, clientX?: number, clientY?: number) => {
     if (!currentMatchRound) return;
     if (leftId === rightId) {
+      incrementWordCorrectCount(leftId);
+      refreshWordStates();
       const nextMatched = new Set(matchedIds);
       nextMatched.add(leftId);
       setMatchedIds(nextMatched);
@@ -808,12 +1341,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setSelectedRightId(null);
 
       const nextCombo = combo + 1;
-      const nextScore = score + 120 + nextCombo * 20;
+      const nextScore =
+        score + Math.round((120 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
       setCombo(nextCombo);
       setMaxCombo(prev => Math.max(prev, nextCombo));
       setScore(nextScore);
       setCorrectCount(prev => prev + 1);
       playQuizSound('correct', settings.soundVolume);
+      triggerArcadeCelebration(nextCombo, clientX, clientY);
 
       const matchedWord = currentMatchRound.items.find(w => w.id === leftId);
       if (matchedWord) speakWord(matchedWord.word);
@@ -837,7 +1372,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       playQuizSound('wrong', settings.soundVolume);
       const wrongWord = currentMatchRound.items.find(w => w.id === leftId);
       if (wrongWord) {
-        setMissedWords(prev => (prev.some(m => m.id === wrongWord.id) ? prev : [...prev, wrongWord]));
+        recordWordMiss(wrongWord);
       }
       setTimeout(() => {
         setWrongFlashPair(null);
@@ -847,19 +1382,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   };
 
-  const handleSelectLeftTile = (id: number) => {
+  const handleSelectLeftTile = (id: number, e?: React.MouseEvent<HTMLButtonElement>) => {
     if (matchedIds.has(id) || wrongFlashPair) return;
     if (selectedRightId !== null) {
-      tryMatchPair(id, selectedRightId);
+      tryMatchPair(id, selectedRightId, e?.clientX, e?.clientY);
     } else {
       setSelectedLeftId(prev => (prev === id ? null : id));
     }
   };
 
-  const handleSelectRightTile = (id: number) => {
+  const handleSelectRightTile = (id: number, e?: React.MouseEvent<HTMLButtonElement>) => {
     if (matchedIds.has(id) || wrongFlashPair) return;
     if (selectedLeftId !== null) {
-      tryMatchPair(selectedLeftId, id);
+      tryMatchPair(selectedLeftId, id, e?.clientX, e?.clientY);
     } else {
       setSelectedRightId(prev => (prev === id ? null : id));
     }
@@ -916,10 +1451,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         setIsCardFlipped(f => !f);
       } else if (e.code === 'ArrowLeft' || e.code === 'Digit1') {
         e.preventDefault();
-        handleFlashcardVerdict(false);
-      } else if (e.code === 'ArrowRight' || e.code === 'Digit2') {
+        handleFlashcardVerdict('unmemorized');
+      } else if (e.code === 'Digit2') {
         e.preventDefault();
-        handleFlashcardVerdict(true);
+        handleFlashcardVerdict('vague');
+      } else if (e.code === 'ArrowRight' || e.code === 'Digit3') {
+        e.preventDefault();
+        handleFlashcardVerdict('mastered');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -931,10 +1469,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setBookmarks(new Set(getWordBookmarks()));
   };
 
-  const handleToggleMastered = (id: number) => {
-    toggleWordMastered(id);
-    setMastered(new Set(getMasteredWords()));
-    onMasteryChanged();
+  const handleSelectWordStatus = (id: number, status: WordStatus) => {
+    setWordStatus(id, status, { incrementMissIfUnmemorized: status === 'unmemorized' });
+    refreshWordStates();
   };
 
   const hasAnsweredCurrent =
@@ -1018,14 +1555,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
+      <RetroArcadeConfettiOverlay particles={arcadeParticles} notifications={comboNotifs} />
+
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
-              onClick={stage === 'playing' ? () => setStage('setup') : onBackToHome}
+              onClick={stage === 'playing' ? handlePauseAndExitToSetup : onBackToHome}
               className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
-              title="戻る"
+              title={stage === 'playing' ? '中断して保存し戻る' : '戻る'}
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -1070,6 +1609,49 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {/* STAGE 1: SETUP */}
       {stage === 'setup' && (
         <main className="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-7 space-y-5 sm:space-y-7">
+          {savedResume && (
+            <div className="rounded-2xl border-2 border-amber-400/80 dark:border-amber-500/70 bg-gradient-to-r from-amber-50 via-purple-50 to-white dark:from-[#261A3E] dark:via-[#221738] dark:to-[#1B142B] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  <span>中断したクエストがあります</span>
+                </div>
+                <div className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                  {gameModes.find(m => m.id === savedResume.mode)?.title || savedResume.mode} ·{' '}
+                  {DIFFICULTY_CONFIG[savedResume.difficulty]?.label || '標準'}
+                </div>
+                <div className="text-xs font-mono text-[#5D4B7A] dark:text-purple-200/80">
+                  {savedResume.mode === 'match'
+                    ? `Round ${savedResume.matchRoundIdx + 1}/${savedResume.matchRoundsData.length}`
+                    : `Q ${savedResume.currentIdx + 1} / ${savedResume.questionsData.length}`}{' '}
+                  · {savedResume.score.toLocaleString()} pt ·{' '}
+                  {new Date(savedResume.savedAt).toLocaleTimeString('ja-JP', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDiscardSavedQuiz}
+                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold text-[#5D4B7A] dark:text-purple-200 hover:text-rose-600 flex items-center gap-1 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>破棄</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResumeSavedQuiz}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-current" />
+                  <span>続きから再開</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="text-center space-y-1.5 sm:space-y-2 max-w-2xl mx-auto animate-card-enter">
             <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-purple-600 dark:text-purple-400">
               10 ENGAGING RPG QUESTS
@@ -1152,22 +1734,28 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
                   { id: 'current', label: `現在 (${effectiveStart}-${effectiveEnd})` },
                   ...LEAP_PARTS.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
                   { id: 'all', label: `全単語 (${words.length})` },
                   { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
+                  { id: 'weak', label: `苦手自動 (${weakWords.length})` },
                 ].map(opt => {
                   const active = rangePreset === opt.id;
+                  const isWeak = opt.id === 'weak';
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => applyPresetRange(opt.id as typeof rangePreset)}
+                      onClick={() => applyPresetRange(opt.id as RangePresetType)}
                       className={`px-2 sm:px-3 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-bold transition border cursor-pointer truncate ${
                         active
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
+                          ? isWeak
+                            ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
+                            : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
+                          : isWeak
+                          ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
                           : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                       }`}
                     >
@@ -1176,6 +1764,37 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   );
                 })}
               </div>
+
+              {/* Custom Word Lists */}
+              {customLists.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
+                    マイリストから出題
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {customLists.map(list => {
+                      const active = rangePreset === 'custom_list' && selectedCustomListId === list.id;
+                      return (
+                        <button
+                          key={list.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCustomListId(list.id);
+                            setRangePreset('custom_list');
+                          }}
+                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
+                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                          }`}
+                        >
+                          {list.name} ({list.wordIds.length})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Fine-grained custom No. range selector */}
               <div
@@ -1293,42 +1912,91 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </button>
             </section>
 
-            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-6 space-y-4 shadow-sm flex flex-col justify-between">
-              <div className="space-y-3">
-                <h3 className="text-sm font-bold text-[#241738] dark:text-white">
-                  3. 問題数 / カード枚数
-                </h3>
-                {mode === 'survival' ? (
-                  <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-300 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200 font-medium">
-                    サバイバルモードは最大60問・ライフ3つが尽きるまで続きます！
+            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm flex flex-col justify-between">
+              <div className="space-y-4">
+                {/* Difficulty selector */}
+                <div className="space-y-2">
+                  <div className="flex items-center gap-1.5">
+                    <Shield className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+                      3. 難易度を選択
+                    </h3>
                   </div>
-                ) : (
-                  <div className="grid grid-cols-4 gap-2">
-                    {[10, 20, 30, 50].map(cnt => (
-                      <button
-                        key={cnt}
-                        onClick={() => setQuestionCount(cnt)}
-                        className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
-                          questionCount === cnt
-                            ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
-                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
-                        }`}
-                      >
-                        {cnt}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['easy', 'normal', 'hard'] as QuizDifficulty[]).map(levelKey => {
+                      const cfg = DIFFICULTY_CONFIG[levelKey];
+                      const active = difficulty === levelKey;
+                      return (
+                        <button
+                          key={levelKey}
+                          type="button"
+                          onClick={() => setDifficulty(levelKey)}
+                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            active
+                              ? levelKey === 'hard'
+                                ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
+                                : levelKey === 'easy'
+                                ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                                : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
+                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                          }`}
+                        >
+                          {cfg.label}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
+                  <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
+                    {DIFFICULTY_CONFIG[difficulty].shortDesc}
+                  </p>
+                </div>
+
+                {/* Question Count */}
+                <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+                  <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+                    4. 問題数 / カード枚数
+                  </h3>
+                  {mode === 'survival' ? (
+                    <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-300 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200 font-medium">
+                      サバイバルモードは最大60問・ライフ{DIFFICULTY_CONFIG[difficulty].survivalLives}つが尽きるまで続きます！
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2">
+                      {[10, 20, 30, 50].map(cnt => (
+                        <button
+                          key={cnt}
+                          onClick={() => setQuestionCount(cnt)}
+                          className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
+                            questionCount === cnt
+                              ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
+                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                          }`}
+                        >
+                          {cnt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <button
-                onClick={() => startQuiz()}
-                disabled={activePool.length === 0}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-500 via-violet-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 disabled:opacity-40 text-white font-extrabold text-base shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer"
-              >
-                <Zap className="w-5 h-5" />
-                <span>クエストをスタート</span>
-              </button>
+              <div className="space-y-2">
+                {activePool.length === 0 && (
+                  <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 text-center">
+                    {rangePreset === 'weak'
+                      ? 'まだ苦手単語（✕・△・不正解履歴）がありません。'
+                      : 'この範囲に該当する単語がありません。'}
+                  </p>
+                )}
+                <button
+                  onClick={() => startQuiz()}
+                  disabled={activePool.length === 0}
+                  className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-500 via-violet-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 disabled:opacity-40 text-white font-extrabold text-base shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer"
+                >
+                  <Zap className="w-5 h-5" />
+                  <span>クエストをスタート</span>
+                </button>
+              </div>
             </section>
           </div>
         </main>
@@ -1373,20 +2041,33 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden',
                   }}
-                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 border-purple-300/90 dark:border-purple-700/70 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                    isRepeatedlyMissed(currentQuestion.target.id, missCounts)
+                      ? 'border-rose-400 dark:border-rose-600'
+                      : 'border-purple-300/90 dark:border-purple-700/70'
+                  } ${
                     isCardFlipped ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   }`}
                 >
                   <div className="relative w-full h-full min-h-[320px] sm:min-h-[370px] rounded-3xl p-5 sm:p-7 flex flex-col justify-between overflow-hidden">
-                    <RpgFrameCorners />
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                       <RpgArcaneRing className="opacity-30 scale-75" />
                     </div>
 
-                    <div className="relative z-10 flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400">
-                        No. {currentQuestion.target.id}
-                      </span>
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
+                          No. {currentQuestion.target.id}
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+                          ○{wordCorrectCounts[currentQuestion.target.id] || 0} · ✕{missCounts[currentQuestion.target.id] || 0}
+                        </span>
+                        {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                            要注意
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={e => {
@@ -1429,7 +2110,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   }`}
                 >
                   <div className="relative w-full h-full rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3">
-                    <RpgFrameCorners />
                     <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
                       <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
                         <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
@@ -1464,23 +2144,41 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          {/* Verdict Buttons */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 shrink-0">
+          {/* 3-State Verdict Buttons (✕ 未暗記 / △ 微妙 / ◯ 習得) */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => handleFlashcardVerdict(false)}
-              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#4B386B] dark:text-purple-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-sm transition cursor-pointer"
+              onClick={e => handleFlashcardVerdict('unmemorized', e)}
+              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-rose-300 dark:border-rose-700/80 hover:border-rose-500 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              <Circle className="w-4 h-4 shrink-0" />
-              <span>まだ・未暗記</span>
+              <span className="font-black">✕</span>
+              <span>未暗記</span>
+              {(missCounts[currentQuestion.target.id] || 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-[10px] font-mono tabular-nums">
+                  {missCounts[currentQuestion.target.id]}
+                </span>
+              )}
             </button>
             <button
               type="button"
-              onClick={() => handleFlashcardVerdict(true)}
-              className="py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-md transition cursor-pointer"
+              onClick={e => handleFlashcardVerdict('vague', e)}
+              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-amber-300 dark:border-amber-700/80 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-              <span>暗記済み！</span>
+              <span className="font-black">△</span>
+              <span>微妙</span>
+            </button>
+            <button
+              type="button"
+              onClick={e => handleFlashcardVerdict('mastered', e)}
+              className="py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer tabular-nums"
+            >
+              <span className="font-black">◯</span>
+              <span>習得！</span>
+              {(wordCorrectCounts[currentQuestion.target.id] || 0) > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-white/25 text-[10px] font-mono">
+                  {wordCorrectCounts[currentQuestion.target.id]}
+                </span>
+              )}
             </button>
           </div>
         </main>
@@ -1525,7 +2223,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <button
                       key={`l-${w.id}`}
                       disabled={isDone}
-                      onClick={() => handleSelectLeftTile(w.id)}
+                      onClick={e => handleSelectLeftTile(w.id, e)}
                       className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center justify-between gap-1.5 cursor-pointer ${
                         isDone
                           ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
@@ -1569,7 +2267,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <button
                       key={`r-${w.id}`}
                       disabled={isDone}
-                      onClick={() => handleSelectRightTile(w.id)}
+                      onClick={e => handleSelectRightTile(w.id, e)}
                       className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center cursor-pointer ${
                         isDone
                           ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
@@ -1605,7 +2303,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </span>
                 {mode === 'survival' && (
                   <div className="flex items-center gap-1">
-                    {[0, 1, 2].map(i => (
+                    {Array.from({ length: DIFFICULTY_CONFIG[difficulty].survivalLives }).map((_, i) => (
                       <Heart
                         key={i}
                         className={`w-4 h-4 transition ${
@@ -1643,40 +2341,37 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           {/* Prompt Card Centered Vertically */}
           <div className="flex-1 flex flex-col justify-center py-1">
-            <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B] border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter">
-            <RpgFrameCorners />
-
-            <div className="relative z-10 flex items-center justify-between">
-              <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
-                No. {currentQuestion.target.id}
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleToggleMastered(currentQuestion.target.id)}
-                  className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
-                    mastered.has(currentQuestion.target.id)
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300'
-                  }`}
-                  title="暗記済み切替"
-                >
-                  {mastered.has(currentQuestion.target.id) ? (
-                    <>
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>暗記済み</span>
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="w-3.5 h-3.5" />
-                      <span>未暗記</span>
-                    </>
-                  )}
-                </button>
+            <div
+              className={`relative overflow-hidden rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter border ${
+                isRepeatedlyMissed(currentQuestion.target.id, missCounts)
+                  ? 'bg-rose-50/45 dark:bg-[#241220]/95 border-rose-400/90 dark:border-rose-700'
+                  : 'bg-white/95 dark:bg-[#1B142B] border-purple-200/90 dark:border-purple-800/60'
+              }`}
+            >
+            <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
+                  No. {currentQuestion.target.id}
+                </span>
+                {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
+                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                    要注意 · ✕{missCounts[currentQuestion.target.id]}
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <WordStatusButtons
+                  wordId={currentQuestion.target.id}
+                  status={getStatusForWord(currentQuestion.target.id)}
+                  missCount={missCounts[currentQuestion.target.id] || 0}
+                  correctCount={wordCorrectCounts[currentQuestion.target.id] || 0}
+                  onSelectStatus={handleSelectWordStatus}
+                  size="xs"
+                />
 
                 <button
                   onClick={() => handleToggleBookmark(currentQuestion.target.id)}
-                  className={`p-2 rounded-xl border transition cursor-pointer ${
+                  className={`p-1.5 rounded-xl border transition cursor-pointer ${
                     bookmarks.has(currentQuestion.target.id)
                       ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
                       : 'border-purple-200 dark:border-purple-800 text-purple-400'
@@ -1793,7 +2488,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </strong>{' '}
                       （{currentQuestion.primaryMeaning}）
                     </span>
-                    {currentQuestion.orderedWords && currentQuestion.orderedWords.length > 0 && (
+                    {difficulty !== 'hard' && currentQuestion.orderedWords && currentQuestion.orderedWords.length > 0 && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1904,7 +2599,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <button
                         type="button"
                         disabled={sentenceBank.length > 0 || (currentQuestion.orderedWords || []).length === 0}
-                        onClick={handleCheckSentenceOrder}
+                        onClick={e => handleCheckSentenceOrder(e)}
                         className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
                       >
                         解答チェック
@@ -1967,7 +2662,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <button
                         type="button"
                         disabled={scrambleBank.length > 0}
-                        onClick={handleCheckScramble}
+                        onClick={e => handleCheckScramble(e)}
                         className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
                       >
                         解答チェック
@@ -1982,7 +2677,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {mode === 'spelling' && (
               <form onSubmit={handleSpellingSubmit} className="relative z-10 space-y-3">
                 <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
-                  頭文字ヒント: <strong className="text-purple-700 dark:text-purple-300">{stripWordMarkup(currentQuestion.target.word).slice(0, 2)}...</strong> ({stripWordMarkup(currentQuestion.target.word).length}文字)
+                  {DIFFICULTY_CONFIG[difficulty].spellingPrefixLen > 0 ? (
+                    <>
+                      頭文字ヒント:{' '}
+                      <strong className="text-purple-700 dark:text-purple-300">
+                        {stripWordMarkup(currentQuestion.target.word).slice(
+                          0,
+                          DIFFICULTY_CONFIG[difficulty].spellingPrefixLen
+                        )}
+                        ...
+                      </strong>{' '}
+                      ({stripWordMarkup(currentQuestion.target.word).length}文字)
+                    </>
+                  ) : (
+                    <>文字数ヒントのみ: {stripWordMarkup(currentQuestion.target.word).length}文字</>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <input
@@ -2043,7 +2752,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <button
                       key={opt.id}
                       disabled={hasAnsweredCurrent}
-                      onClick={() => handleAnswerMultipleChoice(String(opt.id))}
+                      onClick={e => handleAnswerMultipleChoice(String(opt.id), e)}
                       className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-start gap-2.5 sm:gap-3 cursor-pointer ${btnStyle}`}
                     >
                       <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
@@ -2063,8 +2772,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   );
                 })}
 
-                {/* 5th Option: この中にはない */}
-                {(() => {
+                {/* 5th Option: この中にはない (Hidden on easy difficulty) */}
+                {DIFFICULTY_CONFIG[difficulty].noneRatio > 0 && (() => {
                   const isNoneTarget = currentQuestion.isNoneCorrect;
                   const isNoneChosen = selectedChoiceKey === 'NONE';
                   let noneStyle =
@@ -2087,7 +2796,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <button
                       type="button"
                       disabled={hasAnsweredCurrent}
-                      onClick={() => handleAnswerMultipleChoice('NONE')}
+                      onClick={e => handleAnswerMultipleChoice('NONE', e)}
                       className={`sm:col-span-2 p-3 sm:p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer ${noneStyle}`}
                     >
                       <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 text-purple-700 dark:text-purple-300">
@@ -2188,7 +2897,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {stage === 'result' && (
         <main className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
           <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 text-center shadow-xl space-y-5 sm:space-y-6 animate-pop-spring">
-            <RpgFrameCorners />
 
             <div className="relative z-10 w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-purple-500/25">
               <Award className="w-8 h-8" />
@@ -2273,16 +2981,29 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 復習チェックリスト ({missedWords.length}語)
               </h3>
               <div className="space-y-3">
-                {missedWords.map((mw, i) => (
+                {missedWords.map((mw, i) => {
+                  const mwMiss = missCounts[mw.id] || 0;
+                  const mwCorrect = wordCorrectCounts[mw.id] || 0;
+                  const mwHighMiss = isRepeatedlyMissed(mw.id, missCounts);
+                  return (
                   <div
                     key={`${mw.id}-${i}`}
-                    className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-4 space-y-2 shadow-sm"
+                    className={`rounded-2xl p-4 space-y-2 shadow-sm border ${
+                      mwHighMiss
+                        ? 'bg-rose-50/45 dark:bg-[#241220]/90 border-rose-400/80 dark:border-rose-700/80'
+                        : 'bg-white/95 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50'
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-baseline gap-2 flex-wrap min-w-0">
-                        <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
+                        <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
                           No.{mw.id}
                         </span>
+                        {mwHighMiss && (
+                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                            要注意
+                          </span>
+                        )}
                         <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
                           <RichBoldText text={mw.word} />
                         </span>
@@ -2290,27 +3011,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           {getWordPhonetic(mw)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => handleToggleMastered(mw.id)}
-                          className={`px-2.5 py-1 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer ${
-                            mastered.has(mw.id)
-                              ? 'bg-emerald-600 border-emerald-600 text-white'
-                              : 'border-purple-300 dark:border-purple-700 text-purple-700 dark:text-purple-300'
-                          }`}
-                        >
-                          {mastered.has(mw.id) ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>暗記済み</span>
-                            </>
-                          ) : (
-                            <>
-                              <Circle className="w-3.5 h-3.5" />
-                              <span>未暗記</span>
-                            </>
-                          )}
-                        </button>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <WordStatusButtons
+                          wordId={mw.id}
+                          status={getStatusForWord(mw.id)}
+                          missCount={mwMiss}
+                          correctCount={mwCorrect}
+                          onSelectStatus={handleSelectWordStatus}
+                          size="xs"
+                        />
                         <button
                           onClick={() => handleToggleBookmark(mw.id)}
                           className={`p-1.5 rounded-lg border transition cursor-pointer ${
@@ -2333,7 +3042,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </div>
                     <WordEntriesCard item={mw} showExamples={true} showInsights={true} compact={true} />
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
