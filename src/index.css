@@ -1,6 +1,99 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Dynamic Font Family Customization */
+html[data-font='gothic'],
+html[data-font='gothic'] body,
+html[data-font='gothic'] .font-editorial {
+  font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
+}
+
+html[data-font='rounded'],
+html[data-font='rounded'] body,
+html[data-font='rounded'] .font-editorial {
+  font-family: 'M PLUS Rounded 1c', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+}
+
+html[data-font='serif'],
+html[data-font='serif'] body,
+html[data-font='serif'] .font-editorial {
+  font-family: 'Shippori Mincho', 'Noto Sans JP', 'Yu Mincho', serif;
+  letter-spacing: -0.01em;
+}
+
+/* Global Accent Color Overrides mapped onto Tailwind purple/violet tokens */
+html[data-accent='blue'] {
+  --color-purple-50: #eff6ff;
+  --color-purple-100: #dbeafe;
+  --color-purple-200: #bfdbfe;
+  --color-purple-300: #93c5fd;
+  --color-purple-400: #60a5fa;
+  --color-purple-500: #3b82f6;
+  --color-purple-600: #2563eb;
+  --color-purple-700: #1d4ed8;
+  --color-purple-800: #1e40af;
+  --color-purple-900: #1e3a8a;
+  --color-purple-950: #172554;
+  --color-violet-400: #38bdf8;
+  --color-violet-500: #0284c7;
+  --color-violet-600: #0369a1;
+  --color-violet-700: #075985;
+}
+
+html[data-accent='pink'] {
+  --color-purple-50: #fdf2f8;
+  --color-purple-100: #fce7f3;
+  --color-purple-200: #fbcfe8;
+  --color-purple-300: #f9a8d4;
+  --color-purple-400: #f472b6;
+  --color-purple-500: #ec4899;
+  --color-purple-600: #db2777;
+  --color-purple-700: #be185d;
+  --color-purple-800: #9d174d;
+  --color-purple-900: #831843;
+  --color-purple-950: #500724;
+  --color-violet-400: #fb7185;
+  --color-violet-500: #f43f5e;
+  --color-violet-600: #e11d48;
+  --color-violet-700: #be123c;
+}
+
+html[data-accent='emerald'] {
+  --color-purple-50: #ecfdf5;
+  --color-purple-100: #d1fae5;
+  --color-purple-200: #a7f3d0;
+  --color-purple-300: #6ee7b7;
+  --color-purple-400: #34d399;
+  --color-purple-500: #10b981;
+  --color-purple-600: #059669;
+  --color-purple-700: #047857;
+  --color-purple-800: #065f46;
+  --color-purple-900: #064e3b;
+  --color-purple-950: #022c22;
+  --color-violet-400: #2dd4bf;
+  --color-violet-500: #14b8a6;
+  --color-violet-600: #0d9488;
+  --color-violet-700: #0f766e;
+}
+
+html[data-accent='amber'] {
+  --color-purple-50: #fffbeb;
+  --color-purple-100: #fef3c7;
+  --color-purple-200: #fde68a;
+  --color-purple-300: #fcd34d;
+  --color-purple-400: #d97706;
+  --color-purple-500: #b45309;
+  --color-purple-600: #92400e;
+  --color-purple-700: #78350f;
+  --color-purple-800: #5c2d0c;
+  --color-purple-900: #451a03;
+  --color-purple-950: #291103;
+  --color-violet-400: #ca8a04;
+  --color-violet-500: #a16207;
+  --color-violet-600: #854d0e;
+  --color-violet-700: #713f12;
+}
+
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -15,9 +108,7 @@
   }
 }
 
-/* Gothic Display Heading & English Word Typography (Zero Serif) */
 .font-editorial {
-  font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
   letter-spacing: -0.02em;
 }
 
@@ -36,7 +127,7 @@
   letter-spacing: 0.015em;
 }
 
-/* Pale Purple / Lavender Arcane Canvas Atmospheres */
+/* Base Canvas Atmospheres */
 .warm-canvas-bg,
 .luxury-canvas-bg {
   background-color: #FAF7FF;
@@ -46,6 +137,38 @@
     radial-gradient(ellipse 75% 45% at 50% 100%, rgba(167, 139, 250, 0.16), transparent 65%);
 }
 
+html[data-accent='blue'] .warm-canvas-bg,
+html[data-accent='blue'] .luxury-canvas-bg {
+  background-color: #F4F8FF;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(147, 197, 253, 0.34), transparent 64%),
+    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(125, 211, 252, 0.26), transparent 60%);
+}
+
+html[data-accent='pink'] .warm-canvas-bg,
+html[data-accent='pink'] .luxury-canvas-bg {
+  background-color: #FFF7FB;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(249, 168, 212, 0.32), transparent 64%),
+    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(253, 164, 175, 0.26), transparent 60%);
+}
+
+html[data-accent='emerald'] .warm-canvas-bg,
+html[data-accent='emerald'] .luxury-canvas-bg {
+  background-color: #F4FBF8;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(110, 231, 183, 0.3), transparent 64%),
+    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(94, 234, 212, 0.24), transparent 60%);
+}
+
+html[data-accent='amber'] .warm-canvas-bg,
+html[data-accent='amber'] .luxury-canvas-bg {
+  background-color: #FCF9F2;
+  background-image:
+    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(252, 211, 77, 0.26), transparent 64%),
+    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(253, 186, 116, 0.22), transparent 60%);
+}
+
 .dark .warm-canvas-bg,
 .dark .luxury-canvas-bg {
   background-color: #120D1D;
@@ -53,6 +176,58 @@
     radial-gradient(ellipse 80% 55% at 14% 0%, rgba(139, 92, 246, 0.22), transparent 60%),
     radial-gradient(ellipse 70% 50% at 88% 10%, rgba(168, 85, 247, 0.17), transparent 58%),
     radial-gradient(ellipse 85% 45% at 50% 100%, rgba(109, 40, 217, 0.15), transparent 65%);
+}
+
+html[data-accent='blue'].dark .warm-canvas-bg,
+html[data-accent='blue'].dark .luxury-canvas-bg {
+  background-color: #0B1324;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(59, 130, 246, 0.22), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(14, 165, 233, 0.16), transparent 58%);
+}
+
+html[data-accent='pink'].dark .warm-canvas-bg,
+html[data-accent='pink'].dark .luxury-canvas-bg {
+  background-color: #1B0D18;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(236, 72, 153, 0.2), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(244, 63, 94, 0.16), transparent 58%);
+}
+
+html[data-accent='emerald'].dark .warm-canvas-bg,
+html[data-accent='emerald'].dark .luxury-canvas-bg {
+  background-color: #091713;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(16, 185, 129, 0.2), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(20, 184, 166, 0.15), transparent 58%);
+}
+
+html[data-accent='amber'].dark .warm-canvas-bg,
+html[data-accent='amber'].dark .luxury-canvas-bg {
+  background-color: #17120B;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(217, 119, 6, 0.2), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(180, 83, 9, 0.15), transparent 58%);
+}
+
+/* Design Style Mood Personalities */
+html[data-style='cool'] .rounded-3xl {
+  border-radius: 1rem;
+}
+html[data-style='cool'] .rounded-2xl {
+  border-radius: 0.65rem;
+}
+
+html[data-style='cute'] .rounded-3xl {
+  border-radius: 2rem;
+}
+html[data-style='cute'] .rounded-2xl {
+  border-radius: 1.35rem;
+}
+
+html[data-style='stylish'] .rounded-3xl {
+  border-radius: 1.35rem;
+  box-shadow: 0 10px 30px -12px rgba(36, 23, 56, 0.12), inset 0 1px 0 rgba(217, 175, 96, 0.25);
 }
 
 /* RPG Faint Arcane Grid Backdrop */
@@ -108,6 +283,49 @@
 }
 
 /* Keyframe Animations */
+@keyframes viewSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drawerSlideInRight {
+  from {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-view-slide-in {
+  animation: viewSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-drawer-slide-in {
+  animation: drawerSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-backdrop-fade {
+  animation: backdropFadeIn 0.22s ease-out both;
+}
+
 @keyframes sunDrift {
   0%, 100% {
     transform: translate3d(0, 0, 0) scale(1);

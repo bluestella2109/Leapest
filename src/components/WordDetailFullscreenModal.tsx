@@ -17,19 +17,22 @@ import {
   ArrowLeftRight,
   Puzzle,
   AlertTriangle,
+  Circle,
 } from 'lucide-react';
-import { WordItem, WordStatus, getLeapPart } from '../types';
+import { WordItem, WordStatus, WordPriority, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
 import { WordStatusButtons } from './WordStatusButtons';
+import { WordPriorityControl } from './WordPriorityControl';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 interface WordDetailFullscreenModalProps {
   word: WordItem | null;
   wordsList: WordItem[];
   wordStatus: WordStatus;
+  priority?: WordPriority;
   missCount: number;
   correctCount?: number;
   isBookmarked: boolean;
@@ -37,6 +40,7 @@ interface WordDetailFullscreenModalProps {
   onClose: () => void;
   onSelectWordId: (id: number) => void;
   onSelectStatus: (id: number, status: WordStatus) => void;
+  onChangePriority?: (id: number, priority: WordPriority) => void;
   onToggleBookmark: (id: number) => void;
   onSaveNote: (id: number, note: string) => void;
 }
@@ -45,6 +49,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
   word,
   wordsList,
   wordStatus,
+  priority = 'none',
   missCount,
   correctCount = 0,
   isBookmarked,
@@ -52,6 +57,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
   onClose,
   onSelectWordId,
   onSelectStatus,
+  onChangePriority,
   onToggleBookmark,
   onSaveNote,
 }) => {
@@ -165,7 +171,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               disabled={!prevWord}
               onClick={() => prevWord && onSelectWordId(prevWord.id)}
               className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
-              title="前の単語 (←)"
+              title="前の単語 (左矢印キー)"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">前へ</span>
@@ -178,7 +184,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               disabled={!nextWord}
               onClick={() => nextWord && onSelectWordId(nextWord.id)}
               className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
-              title="次の単語 (→)"
+              title="次の単語 (右矢印キー)"
             >
               <span className="hidden sm:inline">次へ</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -259,10 +265,16 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                     {insights.levelLabel}
                   </span>
                   <span className="text-purple-300 dark:text-purple-700">·</span>
-                  <span className="font-mono font-bold tabular-nums">
-                    <span className="text-emerald-700 dark:text-emerald-400">○正解 {correctCount}</span>
-                    <span className="text-purple-300 dark:text-purple-700 mx-1">/</span>
-                    <span className="text-rose-600 dark:text-rose-400">✕誤答 {missCount}</span>
+                  <span className="inline-flex items-center gap-2 font-mono font-bold tabular-nums">
+                    <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                      <Circle className="w-3 h-3" />
+                      <span>正解 {correctCount}</span>
+                    </span>
+                    <span className="text-purple-300 dark:text-purple-700">/</span>
+                    <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400">
+                      <X className="w-3 h-3" />
+                      <span>誤答 {missCount}</span>
+                    </span>
                   </span>
                   {missCount >= 2 && (
                     <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 font-extrabold">
@@ -288,24 +300,34 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => speakWord(word.word)}
-                  className="px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" />
-                  <span>発音を聞く (R)</span>
-                </button>
-                <WordStatusButtons
-                  wordId={word.id}
-                  status={wordStatus}
-                  missCount={missCount}
-                  correctCount={correctCount}
-                  onSelectStatus={onSelectStatus}
-                  size="md"
-                  showLabels={true}
-                />
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => speakWord(word.word)}
+                    className="px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    <span>発音を聞く (R)</span>
+                  </button>
+                  <WordStatusButtons
+                    wordId={word.id}
+                    status={wordStatus}
+                    missCount={missCount}
+                    correctCount={correctCount}
+                    onSelectStatus={onSelectStatus}
+                    size="md"
+                    showLabels={true}
+                  />
+                </div>
+                {onChangePriority && (
+                  <WordPriorityControl
+                    wordId={word.id}
+                    priority={priority}
+                    onChangePriority={onChangePriority}
+                    size="sm"
+                  />
+                )}
               </div>
             </div>
           </section>
@@ -643,7 +665,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
-            ← / →: 前後の単語 · R: 発音 · K: 習得 · C: 微妙 · X: ✕(+1) · Esc: 単語帳に戻る
+            左右矢印キー: 前後の単語 · R: 発音 · K: 習得 · C: 微妙 · X: 未暗記(+1) · Esc: 単語帳に戻る
           </div>
           <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
             <button

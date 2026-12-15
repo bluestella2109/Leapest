@@ -17,6 +17,9 @@ import {
   Send,
   AlertTriangle,
   Grid,
+  Check,
+  ArrowRight,
+  Star,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -649,13 +652,20 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setOnlyUnmemorized(v => !v)}
-                  className={`ml-auto px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                  className={`ml-auto px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1 ${
                     onlyUnmemorized
                       ? 'bg-purple-600 border-purple-500 text-white'
                       : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                   }`}
                 >
-                  {onlyUnmemorized ? '✓ 未暗記のみ出題' : '未暗記のみに絞る'}
+                  {onlyUnmemorized ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>未暗記のみ出題</span>
+                    </>
+                  ) : (
+                    '未暗記のみに絞る'
+                  )}
                 </button>
               </div>
             </div>
@@ -715,8 +725,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   {(
                     [
                       { id: 'mixed', label: '総合ミックス' },
-                      { id: 'en_to_jp', label: '英 → 日' },
-                      { id: 'jp_to_en', label: '日 → 英' },
+                      { id: 'en_to_jp', from: '英', to: '日' },
+                      { id: 'jp_to_en', from: '日', to: '英' },
                       { id: 'example_fill', label: '例文空所' },
                     ] as const
                   ).map(opt => (
@@ -724,13 +734,21 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       key={opt.id}
                       type="button"
                       onClick={() => setFormatType(opt.id)}
-                      className={`py-2 px-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                      className={`py-2 px-2 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center gap-1 ${
                         formatType === opt.id
                           ? 'bg-purple-600 border-purple-500 text-white'
                           : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50'
                       }`}
                     >
-                      {opt.label}
+                      {'from' in opt ? (
+                        <>
+                          <span>{opt.from}</span>
+                          <ArrowRight className="w-3 h-3" />
+                          <span>{opt.to}</span>
+                        </>
+                      ) : (
+                        opt.label
+                      )}
                     </button>
                   ))}
                 </div>
@@ -840,7 +858,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 flex flex-wrap gap-3">
                 <span>紫: 解答済み</span>
                 <span>白: 未解答</span>
-                <span className="text-amber-600 dark:text-amber-400">★印: 見直しフラグ</span>
+                <span className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
+                  <Star className="w-3 h-3 fill-current" />
+                  <span>印: 見直しフラグ</span>
+                </span>
               </div>
               <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
                 {questions.map((q, idx) => {
@@ -883,12 +904,22 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <div className="flex items-center gap-2 text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
                   <span>Q{currentIdx + 1}</span>
                   <span>·</span>
-                  <span>
-                    {currentQuestion.format === 'en_to_jp'
-                      ? '英単語 → 意味'
-                      : currentQuestion.format === 'jp_to_en'
-                      ? '意味 → 英単語'
-                      : '例文空所補充'}
+                  <span className="inline-flex items-center gap-1">
+                    {currentQuestion.format === 'en_to_jp' ? (
+                      <>
+                        <span>英単語</span>
+                        <ArrowRight className="w-3 h-3" />
+                        <span>意味</span>
+                      </>
+                    ) : currentQuestion.format === 'jp_to_en' ? (
+                      <>
+                        <span>意味</span>
+                        <ArrowRight className="w-3 h-3" />
+                        <span>英単語</span>
+                      </>
+                    ) : (
+                      '例文空所補充'
+                    )}
                   </span>
                 </div>
 
@@ -1037,7 +1068,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   模擬テスト 成績表
                 </h2>
                 <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
-                  各単語の正解数(○)と誤答数(✕)が学習記録に反映されました。
+                  各単語の正解数と誤答数が学習記録に反映されました。
                 </p>
               </div>
 

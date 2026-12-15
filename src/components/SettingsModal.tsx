@@ -20,6 +20,11 @@ import {
   Filter,
   Sparkles,
   Target,
+  Palette,
+  ArrowRight,
+  Type,
+  RotateCcw,
+  Check,
 } from 'lucide-react';
 import {
   TimerSettings,
@@ -28,8 +33,18 @@ import {
   JpSpeechMode,
   TimerDisplayPrefs,
   DEFAULT_TIMER_DISPLAY_PREFS,
+  AppAppearanceSettings,
 } from '../types';
+import {
+  DEFAULT_APPEARANCE,
+  STYLE_MOOD_PRESETS,
+  ACCENT_COLOR_PRESETS,
+  FONT_FAMILY_PRESETS,
+  FONT_SCALE_PRESETS,
+} from '../utils/appearance';
 import { playAlertSound } from '../utils/audio';
+
+type SettingsTabId = 'appearance' | 'display' | 'time' | 'range' | 'audio';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -38,8 +53,10 @@ interface SettingsModalProps {
   onSave: (newSettings: TimerSettings) => void;
   theme: ThemeMode;
   onChangeTheme: (theme: ThemeMode) => void;
+  appearance: AppAppearanceSettings;
+  onChangeAppearance: (next: AppAppearanceSettings) => void;
   totalAvailableWords: number;
-  initialTab?: 'display' | 'time' | 'range' | 'audio';
+  initialTab?: SettingsTabId;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -49,11 +66,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSave,
   theme,
   onChangeTheme,
+  appearance,
+  onChangeAppearance,
   totalAvailableWords,
   initialTab = 'display',
 }) => {
   const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
-  const [activeTab, setActiveTab] = useState<'display' | 'time' | 'range' | 'audio'>(initialTab);
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
 
   const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
   const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
@@ -216,7 +235,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             className="shrink-0 w-[96px] sm:w-48 md:w-52 border-r border-purple-200/80 dark:border-purple-900/50 bg-purple-50/55 dark:bg-[#1E1533] p-1.5 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
           >
             {[
-              { id: 'display', label: '表示・外観', icon: Tv },
+              { id: 'appearance', label: '外観・テーマ', icon: Palette },
+              { id: 'display', label: 'タイマー表示', icon: Tv },
               { id: 'time', label: '時間設定', icon: Clock },
               { id: 'range', label: '単語範囲', icon: BookOpen },
               { id: 'audio', label: 'サウンド', icon: Volume2 },
@@ -227,7 +247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
+                  onClick={() => setActiveTab(tab.id as SettingsTabId)}
                   className={`flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold rounded-xl border transition whitespace-nowrap text-left w-full cursor-pointer ${
                     isActive
                       ? 'bg-white dark:bg-[#2D1F4B] border-purple-300 dark:border-purple-600/70 text-purple-700 dark:text-purple-200 shadow-xs'
@@ -243,7 +263,210 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* Right Scrollable Settings Content */}
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
-          {/* TAB 1: 表示・外観設定 */}
+          {/* TAB 0: 外観・テーマスタジオ */}
+          {activeTab === 'appearance' && (
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-[#241738] dark:text-white text-sm">
+                    全体のデザイン・外観カスタマイズ
+                  </h3>
+                  <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-0.5">
+                    選んだ瞬間に画面全体へリアルタイム反映されます
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeAppearance(DEFAULT_APPEARANCE);
+                    onChangeTheme('light');
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#23193A] text-[11px] font-bold text-[#4B386B] dark:text-purple-200 inline-flex items-center gap-1 hover:border-purple-400 cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>標準に戻す</span>
+                </button>
+              </div>
+
+              {/* 1. デザインテイスト */}
+              <div className="space-y-2">
+                <div className="text-xs font-extrabold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>1. デザインテイスト</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {STYLE_MOOD_PRESETS.map(preset => {
+                    const active = appearance.styleMood === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeAppearance({
+                            ...appearance,
+                            styleMood: preset.id,
+                            accentColor: preset.suggestedAccent,
+                            fontFamily: preset.suggestedFont,
+                          })
+                        }
+                        className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                            : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#241738] dark:text-purple-100 hover:border-purple-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-extrabold">{preset.label}</span>
+                          {active && <Check className="w-4 h-4 shrink-0" />}
+                        </div>
+                        <p
+                          className={`text-[11px] mt-1 leading-snug ${
+                            active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/70'
+                          }`}
+                        >
+                          {preset.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. テーマカラー */}
+              <div className="space-y-2">
+                <div className="text-xs font-extrabold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>2. テーマカラー</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {ACCENT_COLOR_PRESETS.map(color => {
+                    const active = appearance.accentColor === color.id;
+                    return (
+                      <button
+                        key={color.id}
+                        type="button"
+                        onClick={() =>
+                          onChangeAppearance({ ...appearance, accentColor: color.id })
+                        }
+                        className={`p-2.5 rounded-xl border-2 flex items-center gap-2 transition cursor-pointer ${
+                          active
+                            ? 'bg-purple-50 dark:bg-[#2D1F4B] border-purple-500 text-[#241738] dark:text-white shadow-sm'
+                            : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full shrink-0 border border-white/60 shadow-xs flex items-center justify-center"
+                          style={{ backgroundColor: color.swatchHex }}
+                        >
+                          {active && <Check className="w-3 h-3 text-white" />}
+                        </span>
+                        <span className="text-xs font-bold truncate">{color.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. フォント & 文字サイズ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5">
+                    <Type className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                    <span>3. フォント</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {FONT_FAMILY_PRESETS.map(f => {
+                      const active = appearance.fontFamily === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeAppearance({ ...appearance, fontFamily: f.id })
+                          }
+                          className={`w-full p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#241738] dark:text-purple-100'
+                          }`}
+                        >
+                          <div className="text-xs font-bold">{f.label}</div>
+                          <div
+                            className={`text-[10px] ${
+                              active ? 'text-purple-100' : 'text-[#5D4B7A] dark:text-purple-200/70'
+                            }`}
+                          >
+                            {f.sample}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="text-xs font-extrabold text-[#3D2B5A] dark:text-purple-200">
+                    4. アプリ全体の文字の大きさ
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {FONT_SCALE_PRESETS.map(sz => {
+                      const active = appearance.fontScale === sz.id;
+                      return (
+                        <button
+                          key={sz.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeAppearance({ ...appearance, fontScale: sz.id })
+                          }
+                          className={`py-3 rounded-xl border font-bold text-xs transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                          }`}
+                        >
+                          {sz.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-2 space-y-1.5">
+                    <div className="text-xs font-extrabold text-[#3D2B5A] dark:text-purple-200">
+                      5. 明暗モード
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onChangeTheme('light')}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          theme === 'light'
+                            ? 'bg-purple-600 border-purple-600 text-white'
+                            : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                        }`}
+                      >
+                        <Sun className="w-3.5 h-3.5" />
+                        <span>ライト</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChangeTheme('dark')}
+                        className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                          theme === 'dark'
+                            ? 'bg-purple-600 border-purple-600 text-white'
+                            : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                        }`}
+                      >
+                        <Moon className="w-3.5 h-3.5" />
+                        <span>ダーク</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 1: 表示・タイマー外観設定 */}
           {activeTab === 'display' && (
             <div className="space-y-4 sm:space-y-5">
               {/* Theme Switcher */}
@@ -382,13 +605,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {localSettings.displayMode === 'word_and_timer' && (
                 <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-4">
                   <div className="pb-3 border-b border-purple-200/70 dark:border-purple-900/50 space-y-2">
-                    <div className="text-sm font-semibold text-[#241738] dark:text-white">学習方向（英→日 / 日→英）</div>
+                    <div className="text-sm font-semibold text-[#241738] dark:text-white">
+                      学習方向（英語と日本語の向き）
+                    </div>
                     <div className="grid grid-cols-2 gap-2">
                       {(
                         [
-                          { id: 'en_to_jp', label: '英 → 日', desc: '意味を隠して訳を思い出す' },
-                          { id: 'jp_to_en', label: '日 → 英', desc: '英単語を赤シートで隠す' },
-                        ] as { id: StudyDirection; label: string; desc: string }[]
+                          { id: 'en_to_jp', from: '英語', to: '日本語', desc: '意味を隠して訳を思い出す' },
+                          { id: 'jp_to_en', from: '日本語', to: '英語', desc: '英単語を赤シートで隠す' },
+                        ] as { id: StudyDirection; from: string; to: string; desc: string }[]
                       ).map(dir => {
                         const active = (localSettings.studyDirection || 'en_to_jp') === dir.id;
                         return (
@@ -402,7 +627,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
                             }`}
                           >
-                            <div className="text-xs font-bold">{dir.label}</div>
+                            <div className="text-xs font-bold inline-flex items-center gap-1">
+                              <span>{dir.from}</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                              <span>{dir.to}</span>
+                            </div>
                             <div className={`text-[11px] ${active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/70'}`}>
                               {dir.desc}
                             </div>
@@ -594,7 +823,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {([
                           { key: 'showPhonetic', label: '発音記号を表示' },
                           { key: 'showMemoryTip', label: '覚え方・トピックを表示' },
-                          { key: 'showWordStats', label: '単語別○/✕数を表示' },
+                          { key: 'showWordStats', label: '単語別の正解・誤答数を表示' },
                           { key: 'showProgressBar', label: 'プログレスバーを表示' },
                         ] as const).map(item => (
                           <label
@@ -857,7 +1086,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Target className="w-4 h-4 text-rose-500" />
                     <div>
                       <div className="text-sm text-[#241738] dark:text-white font-medium">苦手単語を自動抽出</div>
-                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/70">間違い回数が多い単語や「△ 微妙」の単語を優先出題</div>
+                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/70">間違い回数が多い単語や「微妙」の単語を優先出題</div>
                     </div>
                   </div>
                   <input

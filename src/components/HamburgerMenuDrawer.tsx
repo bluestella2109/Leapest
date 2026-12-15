@@ -20,6 +20,7 @@ import {
   ClipboardCheck,
   UserCircle2,
   Calendar,
+  Palette,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -37,7 +38,7 @@ interface HamburgerMenuDrawerProps {
   onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenHistory: () => void;
-  onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
+  onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
   onSyncSheet?: () => void;
@@ -143,7 +144,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="機能・クエストメニュー"
@@ -151,7 +152,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+        className="relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-drawer-slide-in"
       >
 
         {/* Drawer Header */}
@@ -252,6 +253,16 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             </div>
 
             <div className="grid grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => navigate(() => onOpenSettings('appearance'))}
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                title="外観・テーマ・フォント設定"
+              >
+                <Palette className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <span>外観</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => navigate(() => onOpenSettings('display'))}

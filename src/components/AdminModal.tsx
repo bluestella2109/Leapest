@@ -108,6 +108,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [editScoreWords, setEditScoreWords] = useState(0);
   const [isAddingNewPlayer, setIsAddingNewPlayer] = useState(false);
   const [newPlayerName, setNewPlayerName] = useState('');
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<string | null>(null);
+  const [confirmResetAllRankings, setConfirmResetAllRankings] = useState(false);
 
   // Word Editor states
   const [wordSearch, setWordSearch] = useState('');
@@ -264,7 +266,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   const handleDeleteRankingUser = async (username: string) => {
-    if (!window.confirm(`「${username}」のランキング記録を削除しますか？\n（スプレッドシートからも該当行が削除されます）`)) return;
+    setConfirmDeleteUser(null);
     setIsRankingLoading(true);
     try {
       await deleteLeaderboardUser(username, adminGasUrl);
@@ -278,7 +280,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   const handleResetAllRankings = async () => {
-    if (!window.confirm('【警告】スプレッドシート上の全ランキングデータを一括消去しますか？\nこの操作は取り消せません。')) return;
+    setConfirmResetAllRankings(false);
     setIsRankingLoading(true);
     try {
       await resetAllLeaderboardData(adminGasUrl);
@@ -600,7 +602,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         onClick={() => setShowGasScriptInAdmin(prev => !prev)}
                         className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700 bg-purple-50/70 dark:bg-[#1C142C] text-xs font-bold text-purple-700 dark:text-purple-300 hover:border-purple-400 flex items-center gap-1.5 transition cursor-pointer"
                       >
-                        <span>GASコード・設定</span>
+                        <span>GASスクリプト確認</span>
                       </button>
 
                       <button
@@ -641,7 +643,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         </button>
                       </div>
                       <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed">
-                        ※ 個別削除や全データリセットをスプレッドシート側に反映するため、上記スクリプトをスプレッドシートの「拡張機能 &gt; Apps Script」に貼り付け、<strong>「デプロイ &gt; 新しいデプロイ」で「アクセスできるユーザー：全員 (Anyone)」</strong>にして更新してください。
+                        注意: 個別削除や全データリセットをスプレッドシート側に反映するため、上記スクリプトをスプレッドシートの「拡張機能 &gt; Apps Script」に貼り付け、<strong>「デプロイ &gt; 新しいデプロイ」で「アクセスできるユーザー：全員 (Anyone)」</strong>にして更新してください。
                       </p>
                       <pre className="p-2.5 rounded-lg bg-[#0F0A18] text-[10px] font-mono text-purple-200 overflow-x-auto max-h-44 border border-purple-900">
                         {getGasScriptTemplate()}
@@ -675,7 +677,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                     <button
                       type="button"
-                      onClick={handleResetAllRankings}
+                      onClick={() => setConfirmResetAllRankings(true)}
                       disabled={isRankingLoading || rankingEntries.length === 0}
                       className="px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                     >
@@ -684,6 +686,54 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     </button>
                   </div>
                 </div>
+
+                {confirmResetAllRankings && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-rose-800 dark:text-rose-300">
+                      スプレッドシート上の全ランキングデータを一括消去しますか？（取り消せません）
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmResetAllRankings(false)}
+                        className="px-3 py-1 rounded-lg border border-purple-300 bg-white dark:bg-[#1C142C] font-bold cursor-pointer"
+                      >
+                        キャンセル
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResetAllRankings}
+                        className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
+                      >
+                        完全に消去
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {confirmDeleteUser && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-rose-800 dark:text-rose-300">
+                      「{confirmDeleteUser}」をランキングとスプレッドシートから削除しますか？
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteUser(null)}
+                        className="px-3 py-1 rounded-lg border border-purple-300 bg-white dark:bg-[#1C142C] font-bold cursor-pointer"
+                      >
+                        キャンセル
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRankingUser(confirmDeleteUser)}
+                        className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer"
+                      >
+                        削除する
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Add Player Form Modal/Box */}
                 {isAddingNewPlayer && (
@@ -837,7 +887,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteRankingUser(r.username)}
+                                onClick={() => setConfirmDeleteUser(r.username)}
                                 className="p-1 rounded-lg border border-rose-200 dark:border-rose-900 hover:bg-rose-100 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 transition cursor-pointer"
                                 title="このプレイヤーを削除"
                               >

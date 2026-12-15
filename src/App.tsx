@@ -6,8 +6,14 @@ import {
   ScreenDisplayMode,
   ThemeMode,
   ExamGoal,
+  AppAppearanceSettings,
   DEFAULT_TIMER_DISPLAY_PREFS,
 } from './types';
+import {
+  getStoredAppearance,
+  saveAppearance,
+  applyAppearanceToDocument,
+} from './utils/appearance';
 import { getLeapWords, parseCsv, getLatestRawCsvText } from './utils/csv';
 import {
   getInitialSheetWords,
@@ -92,6 +98,17 @@ export default function App() {
     } catch {}
   }, [theme]);
 
+  const [appearance, setAppearance] = useState<AppAppearanceSettings>(() => {
+    const initial = getStoredAppearance();
+    applyAppearanceToDocument(initial);
+    return initial;
+  });
+
+  useEffect(() => {
+    applyAppearanceToDocument(appearance);
+    saveAppearance(appearance);
+  }, [appearance]);
+
   const handleToggleTheme = useCallback(() => {
     setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
   }, []);
@@ -137,7 +154,7 @@ export default function App() {
   const [isExamActive, setIsExamActive] = useState(false);
   const [examGoal, setExamGoal] = useState<ExamGoal | null>(() => getExamGoal());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'display' | 'time' | 'range' | 'audio'>('display');
+  const [settingsTab, setSettingsTab] = useState<'appearance' | 'display' | 'time' | 'range' | 'audio'>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -203,10 +220,13 @@ export default function App() {
     handleSyncSheet(false);
   }, [handleSyncSheet]);
 
-  const handleOpenSettings = useCallback((tab: 'display' | 'time' | 'range' | 'audio' = 'display') => {
-    setSettingsTab(tab);
-    setIsSettingsOpen(true);
-  }, []);
+  const handleOpenSettings = useCallback(
+    (tab: 'appearance' | 'display' | 'time' | 'range' | 'audio' = 'display') => {
+      setSettingsTab(tab);
+      setIsSettingsOpen(true);
+    },
+    []
+  );
 
   const handleStartWithRange = useCallback(
     (start: number, end: number, onlyUnmem?: boolean, customListId?: string) => {
@@ -459,125 +479,127 @@ export default function App() {
   return (
     <div className="min-h-screen font-sans antialiased relative">
       <FallingAlphabetOverlay enabled={settings.fallingAlphabetEnabled !== false} />
-      {view === 'home' && (
-        <HomeScreen
-          settings={settings}
-          words={masterWords}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onStart={handleStart}
-          onOpenQuiz={() => handleOpenQuiz()}
-          onOpenExam={() => handleOpenExam()}
-          onOpenProfile={() => setIsProfileOpen(true)}
-          onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
-          onOpenSettings={handleOpenSettings}
-          onOpenHistory={() => setIsHistoryOpen(true)}
-          onOpenDashboard={() => setIsDashboardOpen(true)}
-          onOpenWordbook={() => setView('wordbook')}
-          onOpenAdmin={() => setIsAdminOpen(true)}
-          onOpenGuide={() => setIsGuideOpen(true)}
-          examGoal={examGoal}
-          onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
-          onQuickIntervalChange={handleQuickIntervalChange}
-          onQuickRangeChange={handleQuickRangeChange}
-          onDisplayModeChange={handleDisplayModeChange}
-          onToggleOnlyUnmemorized={handleToggleOnlyUnmemorized}
-          onMasteryChanged={bumpMasteryVersion}
-          masteryVersion={masteryVersion}
-          isSyncingSheet={isSyncingSheet}
-          lastSyncedTime={lastSyncedTime}
-          onSyncSheet={() => handleSyncSheet(true)}
-        />
-      )}
+      <div key={view} className="animate-view-slide-in">
+        {view === 'home' && (
+          <HomeScreen
+            settings={settings}
+            words={masterWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onStart={handleStart}
+            onOpenQuiz={() => handleOpenQuiz()}
+            onOpenExam={() => handleOpenExam()}
+            onOpenProfile={() => setIsProfileOpen(true)}
+            onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+            onOpenSettings={handleOpenSettings}
+            onOpenHistory={() => setIsHistoryOpen(true)}
+            onOpenDashboard={() => setIsDashboardOpen(true)}
+            onOpenWordbook={() => setView('wordbook')}
+            onOpenAdmin={() => setIsAdminOpen(true)}
+            onOpenGuide={() => setIsGuideOpen(true)}
+            examGoal={examGoal}
+            onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
+            onQuickIntervalChange={handleQuickIntervalChange}
+            onQuickRangeChange={handleQuickRangeChange}
+            onDisplayModeChange={handleDisplayModeChange}
+            onToggleOnlyUnmemorized={handleToggleOnlyUnmemorized}
+            onMasteryChanged={bumpMasteryVersion}
+            masteryVersion={masteryVersion}
+            isSyncingSheet={isSyncingSheet}
+            lastSyncedTime={lastSyncedTime}
+            onSyncSheet={() => handleSyncSheet(true)}
+          />
+        )}
 
-      {view === 'timer_setup' && (
-        <TimerSetupScreen
-          words={masterWords}
-          settings={settings}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onBack={handleExit}
-          onOpenAdvancedSettings={() => handleOpenSettings('display')}
-          onStartTimer={newSettings => {
-            setSettings(newSettings);
-            setSessionShuffleSeed(s => s + 1);
-            setView('timer');
-          }}
-        />
-      )}
+        {view === 'timer_setup' && (
+          <TimerSetupScreen
+            words={masterWords}
+            settings={settings}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBack={handleExit}
+            onOpenAdvancedSettings={() => handleOpenSettings('display')}
+            onStartTimer={newSettings => {
+              setSettings(newSettings);
+              setSessionShuffleSeed(s => s + 1);
+              setView('timer');
+            }}
+          />
+        )}
 
-      {view === 'timer' && (
-        <TimerScreen
-          words={sessionWords}
-          settings={settings}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onExit={handleExit}
-          onDisableUnmemorizedFilter={() => {
-            setSettings(prev => ({
-              ...prev,
-              onlyUnmemorized: false,
-              weakWordsOnly: false,
-              customListId: undefined,
-            }));
-            setView('home');
-          }}
-          onOpenHistory={() => setIsHistoryOpen(true)}
-          onOpenDashboard={() => setIsDashboardOpen(true)}
-          onUpdateDisplayPrefs={prefs =>
-            setSettings(prev => ({ ...prev, displayPrefs: prefs }))
-          }
-          onMasteryChanged={bumpMasteryVersion}
-        />
-      )}
+        {view === 'timer' && (
+          <TimerScreen
+            words={sessionWords}
+            settings={settings}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onExit={handleExit}
+            onDisableUnmemorizedFilter={() => {
+              setSettings(prev => ({
+                ...prev,
+                onlyUnmemorized: false,
+                weakWordsOnly: false,
+                customListId: undefined,
+              }));
+              setView('home');
+            }}
+            onOpenHistory={() => setIsHistoryOpen(true)}
+            onOpenDashboard={() => setIsDashboardOpen(true)}
+            onUpdateDisplayPrefs={prefs =>
+              setSettings(prev => ({ ...prev, displayPrefs: prefs }))
+            }
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
 
-      {view === 'wordbook' && (
-        <WordbookScreen
-          words={masterWords}
-          settings={settings}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onBackToHome={() => setView('home')}
-          onStartWithRange={handleStartWithRange}
-          onStartQuizWithWords={handleOpenQuiz}
-          onOpenExamWithScope={scope => handleOpenExam(scope)}
-          onOpenDashboard={() => setIsDashboardOpen(true)}
-          onMasteryChanged={bumpMasteryVersion}
-          isSyncingSheet={isSyncingSheet}
-          onSyncSheet={() => handleSyncSheet(true)}
-        />
-      )}
+        {view === 'wordbook' && (
+          <WordbookScreen
+            words={masterWords}
+            settings={settings}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onStartWithRange={handleStartWithRange}
+            onStartQuizWithWords={handleOpenQuiz}
+            onOpenExamWithScope={scope => handleOpenExam(scope)}
+            onOpenDashboard={() => setIsDashboardOpen(true)}
+            onMasteryChanged={bumpMasteryVersion}
+            isSyncingSheet={isSyncingSheet}
+            onSyncSheet={() => handleSyncSheet(true)}
+          />
+        )}
 
-      {view === 'quiz' && (
-        <QuizScreen
-          words={masterWords}
-          settings={settings}
-          theme={theme}
-          onToggleTheme={handleToggleTheme}
-          onBackToHome={() => setView('home')}
-          onOpenDashboard={() => setIsDashboardOpen(true)}
-          onQuizComplete={bumpMasteryVersion}
-          onMasteryChanged={bumpMasteryVersion}
-          initialRangeStart={quizRange?.start}
-          initialRangeEnd={quizRange?.end}
-          initialOnlyUnmemorized={quizRange?.onlyUnmemorized}
-          initialCustomListId={quizRange?.customListId}
-        />
-      )}
+        {view === 'quiz' && (
+          <QuizScreen
+            words={masterWords}
+            settings={settings}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onOpenDashboard={() => setIsDashboardOpen(true)}
+            onQuizComplete={bumpMasteryVersion}
+            onMasteryChanged={bumpMasteryVersion}
+            initialRangeStart={quizRange?.start}
+            initialRangeEnd={quizRange?.end}
+            initialOnlyUnmemorized={quizRange?.onlyUnmemorized}
+            initialCustomListId={quizRange?.customListId}
+          />
+        )}
 
-      {view === 'exam' && (
-        <ExamModeScreen
-          words={masterWords}
-          theme={theme}
-          soundVolume={settings.soundVolume}
-          onToggleTheme={handleToggleTheme}
-          onBackToHome={() => setView('home')}
-          onExamComplete={bumpMasteryVersion}
-          onMasteryChanged={bumpMasteryVersion}
-          onUpdateExamActive={setIsExamActive}
-          initialScope={examScope}
-        />
-      )}
+        {view === 'exam' && (
+          <ExamModeScreen
+            words={masterWords}
+            theme={theme}
+            soundVolume={settings.soundVolume}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onExamComplete={bumpMasteryVersion}
+            onMasteryChanged={bumpMasteryVersion}
+            onUpdateExamActive={setIsExamActive}
+            initialScope={examScope}
+          />
+        )}
+      </div>
 
       {showMobileBottomNav && (
         <MobileBottomNav
@@ -618,6 +640,8 @@ export default function App() {
         onSave={newSettings => setSettings(newSettings)}
         theme={theme}
         onChangeTheme={setTheme}
+        appearance={appearance}
+        onChangeAppearance={setAppearance}
         totalAvailableWords={masterWords.length}
         initialTab={settingsTab}
       />

@@ -15,6 +15,8 @@ import {
   BarChart3,
   Trophy,
   Play,
+  Circle,
+  Triangle,
 } from 'lucide-react';
 import { WordItem, ExamGoal } from '../types';
 import {
@@ -35,9 +37,8 @@ import {
 } from '../utils/wordbook';
 import {
   getStoredUsername,
-  setStoredUsername,
   calculateMyWeeklyStats,
-  autoSyncLeaderboardToSheet,
+  renameAndSyncLeaderboardUser,
 } from '../utils/rankingService';
 import { stripWordMarkup } from '../utils/wordFormat';
 import { RpgHeraldicCrest } from './RpgDecorations';
@@ -90,14 +91,16 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   const xpToNext = Math.max(0, rankInfo.nextLevelXp - (profile.xp || 0));
   const examDays = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
 
-  const handleSaveName = () => {
+  const handleSaveName = async () => {
     const clean = nameDraft.trim() || '冒険者';
+    const prevStored = getStoredUsername() || username;
     setUsername(clean);
-    setStoredUsername(clean);
     setIsEditingName(false);
-    autoSyncLeaderboardToSheet(clean);
     setSavedBanner(true);
     setTimeout(() => setSavedBanner(false), 2000);
+    try {
+      await renameAndSyncLeaderboardUser(prevStored, clean);
+    } catch {}
   };
 
   return (
@@ -288,8 +291,15 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               </div>
               <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
                 {answerStats.accuracyPct !== null ? `${answerStats.accuracyPct}%` : '—'}
-                <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75 ml-1.5">
-                  ○{answerStats.totalCorrect} · ✕{answerStats.totalMiss}
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75 ml-2">
+                  <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+                    <Circle className="w-3 h-3" />
+                    <span>{answerStats.totalCorrect}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                    <X className="w-3 h-3" />
+                    <span>{answerStats.totalMiss}</span>
+                  </span>
                 </span>
               </div>
             </div>
@@ -321,15 +331,15 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold tabular-nums">
               <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-                <span>◯ 習得</span>
+                <span className="inline-flex items-center gap-1"><Circle className="w-3 h-3" />習得</span>
                 <span className="font-mono">{mastered.size}</span>
               </div>
               <div className="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 text-amber-800 dark:text-amber-300 flex items-center justify-between">
-                <span>△ 微妙</span>
+                <span className="inline-flex items-center gap-1"><Triangle className="w-3 h-3" />微妙</span>
                 <span className="font-mono">{vague.size}</span>
               </div>
               <div className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-300 flex items-center justify-between">
-                <span>✕ 未暗記</span>
+                <span className="inline-flex items-center gap-1"><X className="w-3 h-3" />未暗記</span>
                 <span className="font-mono">{unmemorizedCount}</span>
               </div>
               <div className="px-3 py-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-200 flex items-center justify-between">
@@ -396,9 +406,15 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                           {stripWordMarkup(w.meaning)}
                         </div>
                       </div>
-                      <div className="shrink-0 text-right font-mono text-[11px] font-extrabold tabular-nums">
-                        <span className="text-emerald-700 dark:text-emerald-400 mr-1.5">○{corrects}</span>
-                        <span className="text-rose-600 dark:text-rose-400">✕{misses}</span>
+                      <div className="shrink-0 flex items-center gap-2 font-mono text-[11px] font-extrabold tabular-nums">
+                        <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+                          <Circle className="w-3 h-3" />
+                          <span>{corrects}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                          <X className="w-3 h-3" />
+                          <span>{misses}</span>
+                        </span>
                       </div>
                     </div>
                   );

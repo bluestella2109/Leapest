@@ -1,4 +1,5 @@
 import React from 'react';
+import { X, Triangle, Circle } from 'lucide-react';
 import { WordStatus } from '../types';
 
 interface WordStatusButtonsProps {
@@ -29,6 +30,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
       ? 'h-9 sm:h-8 px-2.5 text-xs gap-1.5'
       : 'h-10 sm:h-9 px-3 text-xs sm:text-sm gap-1.5';
 
+  const iconClass = size === 'xs' ? 'w-3.5 h-3.5' : 'w-4 h-4';
   const isHighMiss = missCount >= 2;
 
   return (
@@ -40,7 +42,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
       } ${className}`}
       onClick={e => e.stopPropagation()}
     >
-      {/* ✕ 未暗記 + 過去のバツ回数 */}
+      {/* 未暗記 + 間違い回数 */}
       <button
         type="button"
         onClick={() => onSelectStatus(wordId, 'unmemorized')}
@@ -53,7 +55,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
             : 'text-rose-600 dark:text-rose-400 hover:bg-rose-500/10'
         }`}
       >
-        <span className="leading-none">✕</span>
+        <X className={iconClass} />
         {showLabels && <span className="hidden sm:inline font-semibold">未暗記</span>}
         {missCount > 0 && (
           <span
@@ -70,7 +72,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
         )}
       </button>
 
-      {/* △ 微妙 */}
+      {/* 微妙 */}
       <button
         type="button"
         onClick={() => onSelectStatus(wordId, 'vague')}
@@ -81,11 +83,11 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
             : 'text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
         }`}
       >
-        <span className="leading-none">△</span>
+        <Triangle className={iconClass} />
         {showLabels && <span className="hidden sm:inline font-semibold">微妙</span>}
       </button>
 
-      {/* ◯ 習得 + 正解回数 */}
+      {/* 習得 + 正解回数 */}
       <button
         type="button"
         onClick={() => onSelectStatus(wordId, 'mastered')}
@@ -96,7 +98,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
             : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
         }`}
       >
-        <span className="leading-none">◯</span>
+        <Circle className={iconClass} />
         {showLabels && <span className="hidden sm:inline font-semibold">習得</span>}
         {correctCount > 0 && (
           <span

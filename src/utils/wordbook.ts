@@ -1,8 +1,9 @@
-import { WordItem, WordStatus, CustomWordList } from '../types';
+import { WordItem, WordStatus, WordPriority, CustomWordList } from '../types';
 
 const BOOKMARKS_STORAGE_KEY = 'vocatimer_word_bookmarks_v1';
 const MASTERED_STORAGE_KEY = 'vocatimer_word_mastered_v1';
 const VAGUE_STORAGE_KEY = 'leapest_word_vague_v1';
+const PRIORITY_STORAGE_KEY = 'leapest_word_priorities_v1';
 const MISS_COUNTS_STORAGE_KEY = 'leapest_word_miss_counts_v1';
 const CORRECT_COUNTS_STORAGE_KEY = 'leapest_word_correct_counts_v1';
 const CUSTOM_LISTS_STORAGE_KEY = 'leapest_custom_word_lists_v1';
@@ -513,10 +514,77 @@ export function removeWordFromCustomList(listId: string, wordId: number): Custom
   return updated;
 }
 
+export function getWordPriorities(): Record<number, WordPriority> {
+  try {
+    const raw = localStorage.getItem(PRIORITY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        const clean: Record<number, WordPriority> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          if (v === 'low' || v === 'medium' || v === 'high') {
+            clean[Number(k)] = v;
+          }
+        }
+        return clean;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load word priorities', e);
+  }
+  return {};
+}
+
+export function saveWordPriorities(map: Record<number, WordPriority>): void {
+  try {
+    localStorage.setItem(PRIORITY_STORAGE_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.warn('Failed to save word priorities', e);
+  }
+}
+
+export function getWordPriority(id: number): WordPriority {
+  const map = getWordPriorities();
+  return map[id] || 'none';
+}
+
+export function setWordPriority(id: number, priority: WordPriority): Record<number, WordPriority> {
+  const map = getWordPriorities();
+  if (priority === 'none') {
+    delete map[id];
+  } else {
+    map[id] = priority;
+  }
+  saveWordPriorities(map);
+  return map;
+}
+
+export function bulkSetWordPriority(ids: number[], priority: WordPriority): number {
+  if (ids.length === 0) return 0;
+  const map = getWordPriorities();
+  let changed = 0;
+  for (const id of ids) {
+    const prev = map[id] || 'none';
+    if (prev !== priority) {
+      changed++;
+      if (priority === 'none') {
+        delete map[id];
+      } else {
+        map[id] = priority;
+      }
+    }
+  }
+  if (changed > 0) {
+    saveWordPriorities(map);
+  }
+  return changed;
+}
+
 export function clearWordbookData(): void {
   localStorage.removeItem(BOOKMARKS_STORAGE_KEY);
   localStorage.removeItem(MASTERED_STORAGE_KEY);
   localStorage.removeItem(VAGUE_STORAGE_KEY);
+  localStorage.removeItem(PRIORITY_STORAGE_KEY);
   localStorage.removeItem(MISS_COUNTS_STORAGE_KEY);
   localStorage.removeItem(CORRECT_COUNTS_STORAGE_KEY);
   localStorage.removeItem(CUSTOM_LISTS_STORAGE_KEY);

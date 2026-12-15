@@ -27,15 +27,18 @@ export interface LeaderboardEntry {
 
 export function getStoredGasUrl(): string {
   try {
-    const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
-    if (saved && saved.trim()) return saved.trim();
+    if (typeof localStorage !== 'undefined' && localStorage.getItem(GAS_URL_STORAGE_KEY)) {
+      localStorage.removeItem(GAS_URL_STORAGE_KEY);
+    }
   } catch {}
   return DEFAULT_GAS_URL;
 }
 
-export function setStoredGasUrl(url: string): void {
+export function setStoredGasUrl(_url: string): void {
   try {
-    localStorage.setItem(GAS_URL_STORAGE_KEY, url.trim());
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(GAS_URL_STORAGE_KEY);
+    }
   } catch {}
 }
 
@@ -262,15 +265,12 @@ export async function postMyLeaderboardScore(
         level?: number;
         rankTitle?: string;
         xp?: number;
+        previousUsername?: string;
       },
   legacyMasteredCount?: number,
-  targetGasUrl?: string
+  _targetGasUrl?: string
 ): Promise<void> {
-  const url =
-    typeof statsOrWeeklySec === 'number'
-      ? targetGasUrl || getStoredGasUrl()
-      : (legacyMasteredCount as unknown as string) || targetGasUrl || getStoredGasUrl();
-
+  const url = DEFAULT_GAS_URL;
   if (!url || !username) return;
 
   const nowStr = new Date().toLocaleString('ja-JP');
@@ -282,6 +282,7 @@ export async function postMyLeaderboardScore(
     const combinedTitle = rawTitle.startsWith('Lv.') ? rawTitle : `Lv.${lvl} ${rawTitle}`;
     payload = {
       username,
+      previousUsername: statsOrWeeklySec.previousUsername || undefined,
       rankTitle: combinedTitle,
       level: lvl,
       weeklyStudySeconds: statsOrWeeklySec.weeklyStudySeconds,
@@ -292,7 +293,7 @@ export async function postMyLeaderboardScore(
       updatedAt: nowStr,
     };
   } else {
-    // Backwards-compatible signature: (username, weeklySec, masteredCount, targetUrl)
+    // Backwards-compatible signature: (username, weeklySec, masteredCount)
     const myStats = calculateMyWeeklyStats();
     const combinedTitle = `Lv.${myStats.level} ${myStats.rankTitle}`;
     payload = {
@@ -367,6 +368,66 @@ export function autoSyncLeaderboardToSheet(customName?: string): void {
       console.warn('Auto-sync to Google Sheets failed:', err);
     }
   }, 800);
+}
+
+/**
+ * ユーザー名変更時に、以前の仮名（冒険者〇〇など）をスプレッドシートから上書き・削除して新しい名前で保存する
+ */
+export async function renameAndSyncLeaderboardUser(
+  oldUsername: string,
+  newUsername: string
+): Promise<LeaderboardEntry> {
+  const cleanNew = newUsername.trim();
+  const cleanOld = oldUsername.trim();
+
+  if (typeof window !== 'undefined' && autoSyncDebounceTimer !== null) {
+    window.clearTimeout(autoSyncDebounceTimer);
+    autoSyncDebounceTimer = null;
+  }
+
+  if (cleanNew) {
+    setStoredUsername(cleanNew);
+  }
+
+  if (cleanOld && cleanNew && cleanOld !== cleanNew) {
+    try {
+      await deleteLeaderboardUser(cleanOld);
+      await new Promise(resolve => setTimeout(resolve, 250));
+    } catch (err) {
+      console.warn('Old username cleanup failed:', err);
+    }
+  }
+
+  const stats = calculateMyWeeklyStats();
+  if (cleanNew) {
+    await postMyLeaderboardScore(cleanNew, {
+      ...stats,
+      previousUsername: cleanOld && cleanOld !== cleanNew ? cleanOld : undefined,
+    });
+  }
+
+  const myEntry: LeaderboardEntry = {
+    username: cleanNew || cleanOld,
+    weeklyStudySeconds: stats.weeklyStudySeconds,
+    masteredCount: stats.masteredCount,
+    streakDays: stats.streakDays,
+    todayStudySeconds: stats.todayStudySeconds,
+    quizBestScore: stats.quizBestScore,
+    level: stats.level,
+    rankTitle: `Lv.${stats.level} ${stats.rankTitle}`,
+    xp: stats.xp,
+    updatedAt: new Date().toLocaleString('ja-JP'),
+  };
+
+  const cached = getCachedRankings().filter(
+    c =>
+      c.username.trim() !== cleanNew &&
+      (!cleanOld || c.username.trim() !== cleanOld)
+  );
+  cached.unshift(myEntry);
+  setCachedRankings(cached);
+
+  return myEntry;
 }
 
 /** 管理者: 特定ユーザーのランキング記録を削除 */
@@ -523,10 +584,12 @@ function doPost(e) {
       updatedAt
     ];
 
+    var prevUsername = String(data.previousUsername || "").trim();
     var rows = sheet.getDataRange().getValues();
     var foundRow = -1;
     for (var i = 1; i < rows.length; i++) {
-      if (String(rows[i][0]).trim() === username) {
+      var rowName = String(rows[i][0]).trim();
+      if (rowName === username || (prevUsername && rowName === prevUsername)) {
         foundRow = i + 1;
         break;
       }

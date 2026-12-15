@@ -1,31 +1,31 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Trophy,
-  Settings,
   RefreshCw,
-  Copy,
-  Check,
   ExternalLink,
   X,
-  AlertCircle,
-  HelpCircle,
   Search,
   ArrowUpDown,
+  ChevronRight,
+  Clock,
+  BookOpen,
+  Flame,
+  Gamepad2,
+  Sparkles,
+  Calendar,
+  Award,
 } from 'lucide-react';
 import { WordItem, ThemeMode } from '../types';
 import {
   DEFAULT_GAS_URL,
   DEFAULT_SHEET_PUB_URL,
   LeaderboardEntry,
-  getStoredGasUrl,
-  setStoredGasUrl,
   getStoredUsername,
-  setStoredUsername,
   fetchLeaderboardData,
   postMyLeaderboardScore,
+  renameAndSyncLeaderboardUser,
   getCurrentWeekRange,
   calculateMyWeeklyStats,
-  getGasScriptTemplate,
 } from '../utils/rankingService';
 
 interface LeaderboardModalProps {
@@ -66,15 +66,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [usernameDraft, setUsernameDraft] = useState<string>(username);
   const [isEditingUsername, setIsEditingUsername] = useState<boolean>(!username);
 
-  const [gasUrl, setGasUrl] = useState<string>(() => getStoredGasUrl());
-  const [gasUrlDraft, setGasUrlDraft] = useState<string>(gasUrl);
-  const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
-  const [showGasCodeModal, setShowGasCodeModal] = useState<boolean>(false);
-
   const [rankings, setRankings] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
-  const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<{
+    entry: LeaderboardEntry;
+    rankNum: number;
+  } | null>(null);
 
   // Search & Filter & Sort state
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -82,51 +80,51 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [filterOpt, setFilterOpt] = useState<FilterOption>('all');
 
   const weekRange = useMemo(() => getCurrentWeekRange(), []);
-  const myStats = useMemo(() => calculateMyWeeklyStats(words.length), [words.length]);
+  const myStats = useMemo(() => calculateMyWeeklyStats(words.length), [words.length, isOpen]);
 
-  const handleSaveUsername = (e: React.FormEvent) => {
+  const loadRankings = useCallback(async () => {
+    setIsLoading(true);
+    setSyncStatus('取得中...');
+    try {
+      const list = await fetchLeaderboardData(DEFAULT_GAS_URL);
+      setRankings(list);
+      setSyncStatus(`更新完了 (${list.length}名)`);
+    } catch {
+      setSyncStatus('取得に失敗しました');
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => setSyncStatus(null), 2600);
+    }
+  }, []);
+
+  const handleSaveUsername = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = usernameDraft.trim();
     if (!trimmed) return;
-    setStoredUsername(trimmed);
+    const prevName = (username || getStoredUsername()).trim();
+
     setUsername(trimmed);
     setIsEditingUsername(false);
+    setIsLoading(true);
+    setSyncStatus(prevName && prevName !== trimmed ? '名前を上書き同期中...' : '登録中...');
+    try {
+      const myEntry = await renameAndSyncLeaderboardUser(prevName, trimmed);
+      setRankings(prev => {
+        const filtered = prev.filter(
+          r =>
+            r.username.trim() !== trimmed &&
+            (!prevName || r.username.trim() !== prevName)
+        );
+        return [myEntry, ...filtered];
+      });
+      await loadRankings();
+    } catch {
+      setSyncStatus('登録エラー');
+    } finally {
+      setIsLoading(false);
+      setTimeout(() => setSyncStatus(null), 2600);
+    }
   };
-
-  const handleSaveGasUrl = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = gasUrlDraft.trim() || DEFAULT_GAS_URL;
-    setStoredGasUrl(trimmed);
-    setGasUrl(trimmed);
-    setIsConfigOpen(false);
-    loadRankings(trimmed);
-  };
-
-  const handleResetToDefaultGasUrl = () => {
-    setGasUrlDraft(DEFAULT_GAS_URL);
-    setStoredGasUrl(DEFAULT_GAS_URL);
-    setGasUrl(DEFAULT_GAS_URL);
-    setIsConfigOpen(false);
-    loadRankings(DEFAULT_GAS_URL);
-  };
-
-  const loadRankings = useCallback(
-    async (targetUrl?: string) => {
-      setIsLoading(true);
-      setSyncStatus('取得中...');
-      try {
-        const list = await fetchLeaderboardData(targetUrl || gasUrl);
-        setRankings(list);
-        setSyncStatus(`更新完了 (${list.length}名)`);
-      } catch {
-        setSyncStatus('取得に失敗しました');
-      } finally {
-        setIsLoading(false);
-        setTimeout(() => setSyncStatus(null), 2600);
-      }
-    },
-    [gasUrl]
-  );
 
   const handleSyncMyScore = useCallback(async () => {
     if (!username) {
@@ -137,7 +135,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     setIsLoading(true);
     setSyncStatus('送信中...');
     try {
-      await postMyLeaderboardScore(username, myStats, undefined, gasUrl);
+      await postMyLeaderboardScore(username, myStats);
       await loadRankings();
     } catch {
       setSyncStatus('送信エラー');
@@ -145,19 +143,24 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
       setIsLoading(false);
       setTimeout(() => setSyncStatus(null), 2600);
     }
-  }, [username, myStats, gasUrl, loadRankings]);
+  }, [username, myStats, loadRankings]);
 
   useEffect(() => {
     if (isOpen) {
+      const latestName = getStoredUsername();
+      setUsername(latestName);
+      setUsernameDraft(latestName);
+      setIsEditingUsername(!latestName);
+      setSelectedPlayer(null);
       loadRankings();
-      if (username) {
-        handleSyncMyScore();
+      if (latestName) {
+        postMyLeaderboardScore(latestName, calculateMyWeeklyStats(words.length)).catch(() => {});
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Filtered & Sorted Rankings (aligned strictly with 8-column A–H schema)
+  // Filtered & Sorted Rankings (aligned strictly with 8-column A-H schema)
   const processedRankings = useMemo(() => {
     let list = [...rankings];
 
@@ -233,17 +236,11 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   if (!isOpen) return null;
 
-  const copyGasCodeToClipboard = async () => {
-    try {
-      await navigator.clipboard.writeText(getGasScriptTemplate());
-      setCopiedCode(true);
-      setTimeout(() => setCopiedCode(false), 2500);
-    } catch {}
-  };
+  const totalVocab = words.length || 2300;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/70 dark:bg-black/85 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/70 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="週間学習ランキング"
@@ -253,7 +250,6 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         onClick={e => e.stopPropagation()}
         className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
       >
-
         {/* Clean Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF] dark:bg-[#1C142C] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -265,7 +261,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 週間学習ランキング
               </h2>
               <p className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                {weekRange.label} · Googleスプレッドシート自動同期
+                {weekRange.label} / 自動同期中
               </p>
             </div>
           </div>
@@ -284,17 +280,9 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsConfigOpen(prev => !prev)}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:border-[#C9A45C] transition cursor-pointer"
-              title="GAS連携設定"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
               onClick={onClose}
               className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 text-[#5D4B7A] dark:text-purple-200 transition cursor-pointer"
+              aria-label="閉じる"
             >
               <X className="w-5 h-5" />
             </button>
@@ -303,7 +291,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4">
-          {/* Compact Player Summary Strip (Zero nested box clutter) */}
+          {/* Compact Player Summary Strip */}
           <div className="rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-purple-50/50 dark:bg-[#1E1533] p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
@@ -338,26 +326,33 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             </div>
 
             {isEditingUsername && (
-              <form onSubmit={handleSaveUsername} className="flex gap-2">
-                <input
-                  type="text"
-                  maxLength={20}
-                  value={usernameDraft}
-                  onChange={e => setUsernameDraft(e.target.value)}
-                  placeholder="ユーザー名を入力 (例: アテネの賢者)"
-                  className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  登録
-                </button>
+              <form onSubmit={handleSaveUsername} className="space-y-1.5">
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={20}
+                    value={usernameDraft}
+                    onChange={e => setUsernameDraft(e.target.value)}
+                    placeholder="ユーザー名を入力 (例: アテネの賢者)"
+                    className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                  >
+                    登録・上書き
+                  </button>
+                </div>
+                {username && (
+                  <p className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75">
+                    変更すると「{username}」の記録を上書きし、旧名はランキングに残りません。
+                  </p>
+                )}
               </form>
             )}
 
-            {/* Flat divider-separated stat line matching A–H sheet columns */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-y-2 gap-x-3 pt-2.5 border-t border-purple-200/70 dark:border-purple-800/60 text-xs">
               <div>
                 <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">今週の学習</div>
@@ -402,15 +397,16 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="プレイヤー名・称号で検索..."
-                  className="w-full pl-8 pr-7 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                  className="w-full pl-8 pr-8 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-purple-400 hover:text-purple-600 text-xs font-bold cursor-pointer"
+                    aria-label="検索をクリア"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-purple-400 hover:text-purple-600 cursor-pointer"
                   >
-                    ×
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
@@ -489,92 +485,11 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             </div>
           </div>
 
-          {/* Collapsible GAS URL Config Panel */}
-          {isConfigOpen && (
-            <div className="rounded-2xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/40 p-4 space-y-3 animate-card-enter">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 dark:text-amber-200">
-                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Google Apps Script (GAS) Web App 設定</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGasCodeModal(true)}
-                  className="text-xs font-bold text-amber-800 dark:text-amber-300 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>GAS 8カラム (A〜H) コード表示</span>
-                </button>
-              </div>
-
-              <form onSubmit={handleSaveGasUrl} className="space-y-2">
-                <label className="text-[11px] font-medium text-amber-900/80 dark:text-amber-200/80 block">
-                  Web App URL:
-                </label>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="url"
-                    value={gasUrlDraft}
-                    onChange={e => setGasUrlDraft(e.target.value)}
-                    placeholder="https://script.google.com/macros/s/.../exec"
-                    className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-amber-300 dark:border-amber-700 text-xs text-[#241738] dark:text-white outline-none focus:border-amber-500 font-mono"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      保存
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleResetToDefaultGasUrl}
-                      className="px-3 py-2 rounded-xl border border-amber-400 bg-white dark:bg-[#1E1533] text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
-                    >
-                      初期値
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* GAS Code View Modal */}
-          {showGasCodeModal && (
-            <div className="rounded-2xl border border-[#C9A45C] bg-[#161024] p-4 space-y-3 text-purple-100 animate-card-enter">
-              <div className="flex items-center justify-between">
-                <div className="text-xs font-bold text-[#E4C988]">
-                  Google Apps Script (GAS) 8カラム (A〜H) 対応コード
-                </div>
-                <button
-                  type="button"
-                  onClick={copyGasCodeToClipboard}
-                  className="px-3 py-1.5 rounded-lg bg-[#C9A45C] hover:bg-amber-500 text-[#161024] text-xs font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedCode ? 'コピー完了！' : 'コードをコピー'}</span>
-                </button>
-              </div>
-              <pre className="p-3 rounded-xl bg-[#0F0A18] text-[10px] font-mono text-purple-200 overflow-x-auto max-h-56 border border-purple-900">
-                {getGasScriptTemplate()}
-              </pre>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowGasCodeModal(false)}
-                  className="px-3 py-1.5 rounded-xl border border-purple-700 text-xs font-semibold text-purple-200 cursor-pointer"
-                >
-                  閉じる
-                </button>
-              </div>
-            </div>
-          )}
-
           {/* Clean Rankings Table */}
           <div className="border border-purple-200/90 dark:border-purple-800/70 rounded-2xl overflow-hidden bg-white dark:bg-[#1B142B]">
             <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 border-b border-purple-200/60 dark:border-purple-900/50">
-              <div className="col-span-1 text-center">#</div>
-              <div className="col-span-5 sm:col-span-4">プレイヤー</div>
+              <div className="col-span-1 text-center">順位</div>
+              <div className="col-span-5 sm:col-span-4">プレイヤー (タップで詳細)</div>
               <div className="col-span-3 text-right">週間学習</div>
               <div className="col-span-3 sm:col-span-2 text-right">習得語数</div>
               <div className="hidden sm:block sm:col-span-2 text-right">最高点 / XP</div>
@@ -598,10 +513,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 processedRankings.map((r, idx) => {
                   const isMe = username && r.username.trim() === username.trim();
                   const rankNum = idx + 1;
-                  const wordPct = Math.min(
-                    100,
-                    Math.round((r.masteredCount / (words.length || 2300)) * 100)
-                  );
+                  const wordPct = Math.min(100, Math.round((r.masteredCount / totalVocab) * 100));
                   const title = r.rankTitle || (r.level ? `Lv.${r.level}` : 'Lv.1');
 
                   const rankColorClass =
@@ -614,12 +526,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       : 'text-[#6D5B8A] dark:text-purple-400 font-bold';
 
                   return (
-                    <div
+                    <button
                       key={`${r.username}-${idx}`}
-                      className={`grid grid-cols-12 px-3 sm:px-4 py-3 items-center text-xs transition ${
+                      type="button"
+                      onClick={() => setSelectedPlayer({ entry: r, rankNum })}
+                      className={`w-full text-left grid grid-cols-12 px-3 sm:px-4 py-3 items-center text-xs transition cursor-pointer group ${
                         isMe
-                          ? 'bg-purple-50/90 dark:bg-purple-900/30'
-                          : 'hover:bg-purple-50/40 dark:hover:bg-[#23193A]/40'
+                          ? 'bg-purple-50/90 dark:bg-purple-900/30 hover:bg-purple-100/80 dark:hover:bg-purple-900/45'
+                          : 'hover:bg-purple-50/50 dark:hover:bg-[#23193A]/50'
                       }`}
                     >
                       <div className={`col-span-1 text-center font-mono tabular-nums ${rankColorClass}`}>
@@ -634,6 +548,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                               (あなた)
                             </span>
                           )}
+                          <ChevronRight className="w-3.5 h-3.5 text-purple-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
                         </div>
                         <div className="text-[11px] text-[#6D5B8A] dark:text-purple-300/70 truncate">
                           {title}
@@ -668,13 +583,157 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                           {r.xp ? `${r.xp.toLocaleString()} XP` : ''}
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })
               )}
             </div>
           </div>
         </div>
+
+        {/* Player Detail Sheet Modal inside Leaderboard */}
+        {selectedPlayer && (
+          <div
+            className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#160F24]/55 backdrop-blur-xs animate-backdrop-fade"
+            onClick={() => setSelectedPlayer(null)}
+          >
+            <div
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl bg-[#FAF7FF] dark:bg-[#1B142B] border border-purple-300 dark:border-purple-700 shadow-2xl overflow-hidden animate-card-enter"
+            >
+              <div className="px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-gradient-to-r from-purple-50 to-white dark:from-[#23193A] dark:to-[#1B142B] flex items-center justify-between">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#C9A45C] to-amber-600 text-white font-mono font-black text-base flex items-center justify-center shadow-sm shrink-0">
+                    {selectedPlayer.rankNum}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-base font-extrabold text-[#241738] dark:text-white truncate">
+                        {selectedPlayer.entry.username}
+                      </h3>
+                      {username &&
+                        selectedPlayer.entry.username.trim() === username.trim() && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-600 text-white font-bold shrink-0">
+                            あなた
+                          </span>
+                        )}
+                    </div>
+                    <div className="text-xs font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 truncate">
+                      <Award className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">
+                        {selectedPlayer.entry.rankTitle ||
+                          `Lv.${selectedPlayer.entry.level || 1}`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlayer(null)}
+                  className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+                  aria-label="詳細を閉じる"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                {/* Mastery Progress Bar */}
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-bold">
+                    <span className="inline-flex items-center gap-1.5 text-[#4B386B] dark:text-purple-200">
+                      <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>習得済み単語</span>
+                    </span>
+                    <span className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                      {selectedPlayer.entry.masteredCount.toLocaleString()} /{' '}
+                      {totalVocab.toLocaleString()}語 (
+                      {Math.min(
+                        100,
+                        Math.round((selectedPlayer.entry.masteredCount / totalVocab) * 100)
+                      )}
+                      %)
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#23193A] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round((selectedPlayer.entry.masteredCount / totalVocab) * 100)
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Stats Grid */}
+                <div className="grid grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
+                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-purple-500" />
+                      <span>今週の学習時間</span>
+                    </div>
+                    <div className="text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                      {formatDurationHm(selectedPlayer.entry.weeklyStudySeconds)}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
+                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
+                      <Flame className="w-3.5 h-3.5 text-amber-500" />
+                      <span>本日の学習</span>
+                    </div>
+                    <div className="text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
+                      {Math.floor((selectedPlayer.entry.todayStudySeconds || 0) / 60)}分
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
+                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
+                      <Gamepad2 className="w-3.5 h-3.5 text-violet-500" />
+                      <span>クエスト最高点</span>
+                    </div>
+                    <div className="text-base font-black font-mono text-purple-700 dark:text-purple-300 tabular-nums">
+                      {selectedPlayer.entry.quizBestScore
+                        ? `${selectedPlayer.entry.quizBestScore.toLocaleString()}点`
+                        : '未記録'}
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
+                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
+                      <Sparkles className="w-3.5 h-3.5 text-[#C9A45C]" />
+                      <span>累計XP</span>
+                    </div>
+                    <div className="text-base font-black font-mono text-amber-600 dark:text-amber-400 tabular-nums">
+                      {(selectedPlayer.entry.xp || 0).toLocaleString()} XP
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 pt-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>最終更新</span>
+                  </span>
+                  <span>{selectedPlayer.entry.updatedAt || '記録なし'}</span>
+                </div>
+              </div>
+
+              <div className="px-5 py-3 border-t border-purple-200/70 dark:border-purple-900/50 bg-purple-50/60 dark:bg-[#23193A]/60 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlayer(null)}
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  ランキングに戻る
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

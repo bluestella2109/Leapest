@@ -25,6 +25,7 @@ import {
   Calendar,
   ClipboardCheck,
   UserCircle2,
+  Palette,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -50,7 +51,7 @@ interface HomeScreenProps {
   onOpenProfile: () => void;
   onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
-  onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
+  onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenWordbook: () => void;
   onOpenAdmin: () => void;
@@ -231,6 +232,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span className="hidden md:inline">ガイド</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => onOpenSettings('appearance')}
+              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
+              title="色・デザイン・フォントを変更"
+              aria-label="外観設定"
+            >
+              <Palette className="w-4 h-4 shrink-0" />
+              <span className="hidden md:inline">外観設定</span>
+            </button>
 
             <button
               type="button"
@@ -484,10 +496,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <Target className="w-3 h-3" />
                   <span>苦手 / 要復習</span>
                 </div>
-                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                  {weakWordsCount}
-                  <span className="text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75 ml-1">
-                    · ★{bookmarkIds.size}
+                <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums flex items-center justify-center gap-1">
+                  <span>{weakWordsCount}</span>
+                  <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#6D5B8A] dark:text-purple-300/75">
+                    <span>·</span>
+                    <Star className="w-3 h-3 text-purple-500 fill-current" />
+                    <span>{bookmarkIds.size}</span>
                   </span>
                 </div>
               </div>

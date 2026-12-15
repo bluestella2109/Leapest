@@ -30,6 +30,11 @@ import {
   Play,
   Trash2,
   Shield,
+  ChevronDown,
+  ChevronUp,
+  Circle,
+  X,
+  Triangle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -38,6 +43,7 @@ import {
   LEAP_PARTS,
   ThemeMode,
   WordStatus,
+  WordPriority,
   QuizDifficulty,
   CustomWordList,
 } from '../types';
@@ -63,9 +69,12 @@ import {
   getCustomWordLists,
   setWordStatus,
   getWeakWords,
+  getWordPriorities,
+  setWordPriority,
 } from '../utils/wordbook';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
+import { WordPriorityControl } from './WordPriorityControl';
 import {
   RetroArcadeConfettiOverlay,
   ConfettiParticle,
@@ -546,6 +555,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [wordCorrectCounts, setWordCorrectCounts] = useState<Record<number, number>>(() =>
     getWordCorrectCounts()
   );
+  const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() =>
+    getWordPriorities()
+  );
+  const [isSetupRangeExpanded, setIsSetupRangeExpanded] = useState<boolean>(false);
+  const [isSetupOptionsExpanded, setIsSetupOptionsExpanded] = useState<boolean>(false);
+  const [isExplanationOpen, setIsExplanationOpen] = useState<boolean>(false);
   const [bestScore, setBestScore] = useState<number>(() => getUserProfile().quizBestScore || 0);
   const [savedResume, setSavedResume] = useState<SavedQuizSnapshot | null>(() =>
     loadSavedQuizSnapshot()
@@ -605,8 +620,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setVague(new Set(getVagueWords()));
     setMissCounts({ ...getWordMissCounts() });
     setWordCorrectCounts({ ...getWordCorrectCounts() });
+    setPriorities({ ...getWordPriorities() });
     onMasteryChanged();
   }, [onMasteryChanged]);
+
+  const handleChangeWordPriority = useCallback((id: number, priority: WordPriority) => {
+    setWordPriority(id, priority);
+    setPriorities(getWordPriorities());
+  }, []);
 
   const getStatusForWord = useCallback(
     (id: number): WordStatus => {
@@ -927,6 +948,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setIsCorrectAnswer(null);
     setIsCardFlipped(false);
+    setIsExplanationOpen(false);
     quizStartTimeRef.current = Date.now() - (savedResume.elapsedSeconds || 0) * 1000;
 
     if (savedResume.mode === 'match') {
@@ -1023,6 +1045,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSentenceSubmitted(false);
     setIsCorrectAnswer(null);
     setIsCardFlipped(false);
+    setIsExplanationOpen(false);
     quizStartTimeRef.current = Date.now();
 
     if (mode === 'match') {
@@ -1420,6 +1443,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSentenceBank([]);
     setSentenceSubmitted(false);
     setIsCorrectAnswer(null);
+    setIsExplanationOpen(false);
 
     const nextQ = questions[nextIdx];
     if (nextQ) {
@@ -1518,14 +1542,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'en_to_jp' as QuizMode,
-      title: '英単語 → 意味（5択）',
+      title: '英単語から意味（5択）',
       desc: '正しい日本語の意味を選択。選択肢に答えがない問題も見抜こう。',
       icon: Target,
       badge: '定番',
     },
     {
       id: 'jp_to_en' as QuizMode,
-      title: '意味 → 英単語（5択）',
+      title: '意味から英単語（5択）',
       desc: '意味から対応する英単語を逆引き。「この中にはない」も含む5択勝負。',
       icon: BookOpen,
       badge: '逆引き',
@@ -1729,7 +1753,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <h3 className="text-sm font-bold text-[#241738] dark:text-white">
                   2. 出題範囲（ステージ）を選択
                 </h3>
-                <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300">
+                <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
                   対象: {activePool.length}語 (未暗記 {unmemorizedCountInPool}語)
                 </span>
               </div>
@@ -1765,226 +1789,287 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 })}
               </div>
 
-              {/* Custom Word Lists */}
-              {customLists.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
-                    マイリストから出題
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {customLists.map(list => {
-                      const active = rangePreset === 'custom_list' && selectedCustomListId === list.id;
-                      return (
-                        <button
-                          key={list.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedCustomListId(list.id);
-                            setRangePreset('custom_list');
-                          }}
-                          className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
-                            active
-                              ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
-                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
-                          }`}
-                        >
-                          {list.name} ({list.wordIds.length})
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Fine-grained custom No. range selector */}
-              <div
-                className={`rounded-2xl border p-3 sm:p-3.5 space-y-2.5 transition ${
-                  rangePreset === 'custom'
-                    ? 'bg-purple-50/90 dark:bg-purple-950/45 border-purple-400 dark:border-purple-600'
-                    : 'bg-purple-50/40 dark:bg-[#23193A]/85 border-purple-200/80 dark:border-purple-800/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#241738] dark:text-white">
-                    <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                    <span>単語番号で細かく指定</span>
-                  </div>
-                  <span className="text-[11px] font-mono font-semibold text-purple-700 dark:text-purple-300">
-                    {rangePreset === 'custom'
-                      ? `指定中: No.${parsedCustomRange.start}〜${parsedCustomRange.end} (${parsedCustomRange.end - parsedCustomRange.start + 1}語)`
-                      : `1〜${words.length} の範囲で自由指定`}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
-                    <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">開始 No.</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={words.length}
-                      inputMode="numeric"
-                      value={customStartInput}
-                      onChange={e => {
-                        setRangePreset('custom');
-                        setCustomStartInput(e.target.value);
-                      }}
-                      onBlur={() => {
-                        if (!customStartInput.trim()) setCustomStartInput(String(parsedCustomRange.start));
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
-                    />
-                  </label>
-
-                  <span className="text-xs font-bold text-purple-500">〜</span>
-
-                  <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
-                    <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">終了 No.</span>
-                    <input
-                      type="number"
-                      min={1}
-                      max={words.length}
-                      inputMode="numeric"
-                      value={customEndInput}
-                      onChange={e => {
-                        setRangePreset('custom');
-                        setCustomEndInput(e.target.value);
-                      }}
-                      onBlur={() => {
-                        if (!customEndInput.trim()) setCustomEndInput(String(parsedCustomRange.end));
-                      }}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
-                    />
-                  </label>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {[
-                    { label: '−50移動', action: () => shiftCustomRange(-50) },
-                    { label: '+50移動', action: () => shiftCustomRange(50) },
-                    { label: '−100移動', action: () => shiftCustomRange(-100) },
-                    { label: '+100移動', action: () => shiftCustomRange(100) },
-                    { label: '幅50語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 49) },
-                    { label: '幅100語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 99) },
-                  ].map(btn => (
-                    <button
-                      key={btn.label}
-                      type="button"
-                      onClick={btn.action}
-                      className="px-2 py-1 rounded-lg bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[11px] font-mono font-bold text-[#4B386B] dark:text-purple-200 transition cursor-pointer"
-                    >
-                      {btn.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Unmemorized-only filter inside Game Arena */}
-              <button
-                type="button"
-                onClick={() => setOnlyUnmemorized(prev => !prev)}
-                className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer ${
-                  onlyUnmemorized
-                    ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-[#241738] dark:text-white'
-                    : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200/80 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <div>
-                    <div className="text-xs font-bold">未暗記の単語だけ出題する</div>
-                    <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70">
-                      この範囲の未暗記: {unmemorizedCountInPool}語
-                    </div>
-                  </div>
-                </div>
-                <div
-                  className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
-                    onlyUnmemorized ? 'bg-purple-500' : 'bg-purple-200 dark:bg-purple-900/70'
-                  }`}
+              {/* Collapsible Custom Lists, Numeric Range & Unmemorized Filter */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setIsSetupRangeExpanded(v => !v)}
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/45 dark:bg-[#23193A] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                      onlyUnmemorized ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </div>
-              </button>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
+                    <span className="truncate">番号微調整・マイリスト・未暗記絞り込み</span>
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] font-mono text-purple-700 dark:text-purple-300 hidden sm:inline">
+                      {onlyUnmemorized ? '未暗記のみ · ' : ''}
+                      {rangePreset === 'custom_list'
+                        ? customLists.find(l => l.id === selectedCustomListId)?.name || 'マイリスト'
+                        : `No.${parsedCustomRange.start}〜${parsedCustomRange.end}`}
+                    </span>
+                    {isSetupRangeExpanded ? (
+                      <ChevronUp className="w-4 h-4 text-purple-500" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-purple-500" />
+                    )}
+                  </span>
+                </button>
+
+                {isSetupRangeExpanded && (
+                  <div className="mt-3 space-y-3 pt-2 border-t border-purple-100 dark:border-purple-900/40 animate-card-enter">
+                    {/* Custom Word Lists */}
+                    {customLists.length > 0 && (
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
+                          マイリストから出題
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {customLists.map(list => {
+                            const active = rangePreset === 'custom_list' && selectedCustomListId === list.id;
+                            return (
+                              <button
+                                key={list.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCustomListId(list.id);
+                                  setRangePreset('custom_list');
+                                }}
+                                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
+                                  active
+                                    ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
+                                    : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                                }`}
+                              >
+                                {list.name} ({list.wordIds.length})
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Fine-grained custom No. range selector */}
+                    <div
+                      className={`rounded-2xl border p-3 sm:p-3.5 space-y-2.5 transition ${
+                        rangePreset === 'custom'
+                          ? 'bg-purple-50/90 dark:bg-purple-950/45 border-purple-400 dark:border-purple-600'
+                          : 'bg-purple-50/40 dark:bg-[#23193A]/85 border-purple-200/80 dark:border-purple-800/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#241738] dark:text-white">
+                          <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                          <span>単語番号で細かく指定</span>
+                        </div>
+                        <span className="text-[11px] font-mono font-semibold text-purple-700 dark:text-purple-300">
+                          {rangePreset === 'custom'
+                            ? `指定中: No.${parsedCustomRange.start}〜${parsedCustomRange.end} (${parsedCustomRange.end - parsedCustomRange.start + 1}語)`
+                            : `1〜${words.length} の範囲で自由指定`}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
+                          <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">開始 No.</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={words.length}
+                            inputMode="numeric"
+                            value={customStartInput}
+                            onChange={e => {
+                              setRangePreset('custom');
+                              setCustomStartInput(e.target.value);
+                            }}
+                            onBlur={() => {
+                              if (!customStartInput.trim()) setCustomStartInput(String(parsedCustomRange.start));
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                          />
+                        </label>
+
+                        <span className="text-xs font-bold text-purple-500">〜</span>
+
+                        <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
+                          <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">終了 No.</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={words.length}
+                            inputMode="numeric"
+                            value={customEndInput}
+                            onChange={e => {
+                              setRangePreset('custom');
+                              setCustomEndInput(e.target.value);
+                            }}
+                            onBlur={() => {
+                              if (!customEndInput.trim()) setCustomEndInput(String(parsedCustomRange.end));
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[
+                          { label: '-50移動', action: () => shiftCustomRange(-50) },
+                          { label: '+50移動', action: () => shiftCustomRange(50) },
+                          { label: '-100移動', action: () => shiftCustomRange(-100) },
+                          { label: '+100移動', action: () => shiftCustomRange(100) },
+                          { label: '幅50語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 49) },
+                          { label: '幅100語', action: () => applyCustomBounds(parsedCustomRange.start, parsedCustomRange.start + 99) },
+                        ].map(btn => (
+                          <button
+                            key={btn.label}
+                            type="button"
+                            onClick={btn.action}
+                            className="px-2 py-1 rounded-lg bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[11px] font-mono font-bold text-[#4B386B] dark:text-purple-200 transition cursor-pointer"
+                          >
+                            {btn.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Unmemorized-only filter inside Game Arena */}
+                    <button
+                      type="button"
+                      onClick={() => setOnlyUnmemorized(prev => !prev)}
+                      className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer ${
+                        onlyUnmemorized
+                          ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-[#241738] dark:text-white'
+                          : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200/80 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                        <div>
+                          <div className="text-xs font-bold">未暗記の単語だけ出題する</div>
+                          <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70">
+                            この範囲の未暗記: {unmemorizedCountInPool}語
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
+                          onlyUnmemorized ? 'bg-purple-500' : 'bg-purple-200 dark:bg-purple-900/70'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                            onlyUnmemorized ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </div>
+                    </button>
+                  </div>
+                )}
+              </div>
             </section>
 
             <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm flex flex-col justify-between">
-              <div className="space-y-4">
-                {/* Difficulty selector */}
-                <div className="space-y-2">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Shield className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                     <h3 className="text-sm font-bold text-[#241738] dark:text-white">
-                      3. 難易度を選択
+                      3. 出題オプション
                     </h3>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['easy', 'normal', 'hard'] as QuizDifficulty[]).map(levelKey => {
-                      const cfg = DIFFICULTY_CONFIG[levelKey];
-                      const active = difficulty === levelKey;
-                      return (
-                        <button
-                          key={levelKey}
-                          type="button"
-                          onClick={() => setDifficulty(levelKey)}
-                          className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                            active
-                              ? levelKey === 'hard'
-                                ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
-                                : levelKey === 'easy'
-                                ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                                : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
-                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
-                          }`}
-                        >
-                          {cfg.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
-                    {DIFFICULTY_CONFIG[difficulty].shortDesc}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setIsSetupOptionsExpanded(v => !v)}
+                    className="px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-[#23193A] text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>{isSetupOptionsExpanded ? '簡易表示' : '詳細を変更'}</span>
+                    {isSetupOptionsExpanded ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                 </div>
 
-                {/* Question Count */}
-                <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
-                  <h3 className="text-sm font-bold text-[#241738] dark:text-white">
-                    4. 問題数 / カード枚数
-                  </h3>
-                  {mode === 'survival' ? (
-                    <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-300 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200 font-medium">
-                      サバイバルモードは最大60問・ライフ{DIFFICULTY_CONFIG[difficulty].survivalLives}つが尽きるまで続きます！
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-4 gap-2">
-                      {[10, 20, 30, 50].map(cnt => (
-                        <button
-                          key={cnt}
-                          onClick={() => setQuestionCount(cnt)}
-                          className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
-                            questionCount === cnt
-                              ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
-                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
-                          }`}
-                        >
-                          {cnt}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between text-xs">
+                  <span className="text-[#5D4B7A] dark:text-purple-300/80 font-semibold">現在の設定</span>
+                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                    {DIFFICULTY_CONFIG[difficulty].label} ·{' '}
+                    {mode === 'survival' ? `ライフ${DIFFICULTY_CONFIG[difficulty].survivalLives}` : `${questionCount}問`}
+                  </span>
                 </div>
+
+                {isSetupOptionsExpanded && (
+                  <div className="space-y-4 pt-1 animate-card-enter">
+                    {/* Difficulty selector */}
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-[#241738] dark:text-white">
+                        難易度
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(['easy', 'normal', 'hard'] as QuizDifficulty[]).map(levelKey => {
+                          const cfg = DIFFICULTY_CONFIG[levelKey];
+                          const active = difficulty === levelKey;
+                          return (
+                            <button
+                              key={levelKey}
+                              type="button"
+                              onClick={() => setDifficulty(levelKey)}
+                              className={`py-2 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                                active
+                                  ? levelKey === 'hard'
+                                    ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
+                                    : levelKey === 'easy'
+                                    ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
+                                    : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
+                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                              }`}
+                            >
+                              {cfg.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
+                        {DIFFICULTY_CONFIG[difficulty].shortDesc}
+                      </p>
+                    </div>
+
+                    {/* Question Count */}
+                    <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+                      <div className="text-xs font-bold text-[#241738] dark:text-white">
+                        問題数 / カード枚数
+                      </div>
+                      {mode === 'survival' ? (
+                        <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/50 border border-purple-300 dark:border-purple-800 text-xs text-purple-800 dark:text-purple-200 font-medium">
+                          サバイバルモードは最大60問・ライフ{DIFFICULTY_CONFIG[difficulty].survivalLives}つが尽きるまで続きます！
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-4 gap-2">
+                          {[10, 20, 30, 50].map(cnt => (
+                            <button
+                              key={cnt}
+                              onClick={() => setQuestionCount(cnt)}
+                              className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
+                                questionCount === cnt
+                                  ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
+                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                              }`}
+                            >
+                              {cnt}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
                 {activePool.length === 0 && (
                   <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 text-center">
                     {rangePreset === 'weak'
-                      ? 'まだ苦手単語（✕・△・不正解履歴）がありません。'
+                      ? 'まだ苦手単語（未暗記・微妙・不正解履歴）がありません。'
                       : 'この範囲に該当する単語がありません。'}
                   </p>
                 )}
@@ -2059,8 +2144,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
                           No. {currentQuestion.target.id}
                         </span>
-                        <span className="text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
-                          ○{wordCorrectCounts[currentQuestion.target.id] || 0} · ✕{missCounts[currentQuestion.target.id] || 0}
+                        <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+                          <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+                            <Circle className="w-3 h-3" />
+                            <span>{wordCorrectCounts[currentQuestion.target.id] || 0}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                            <X className="w-3 h-3" />
+                            <span>{missCounts[currentQuestion.target.id] || 0}</span>
+                          </span>
                         </span>
                         {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
                           <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
@@ -2068,16 +2160,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          speakWord(currentQuestion.target.word);
-                        }}
-                        className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                        <WordPriorityControl
+                          wordId={currentQuestion.target.id}
+                          priority={priorities[currentQuestion.target.id] || 'none'}
+                          onChangePriority={handleChangeWordPriority}
+                          size="xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            speakWord(currentQuestion.target.word);
+                          }}
+                          className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
@@ -2144,14 +2244,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          {/* 3-State Verdict Buttons (✕ 未暗記 / △ 微妙 / ◯ 習得) */}
+          {/* 3-State Verdict Buttons */}
           <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={e => handleFlashcardVerdict('unmemorized', e)}
               className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-rose-300 dark:border-rose-700/80 hover:border-rose-500 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              <span className="font-black">✕</span>
+              <X className="w-4 h-4" />
               <span>未暗記</span>
               {(missCounts[currentQuestion.target.id] || 0) > 0 && (
                 <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-[10px] font-mono tabular-nums">
@@ -2164,7 +2264,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               onClick={e => handleFlashcardVerdict('vague', e)}
               className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-amber-300 dark:border-amber-700/80 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
-              <span className="font-black">△</span>
+              <Triangle className="w-4 h-4" />
               <span>微妙</span>
             </button>
             <button
@@ -2172,7 +2272,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               onClick={e => handleFlashcardVerdict('mastered', e)}
               className="py-3 sm:py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer tabular-nums"
             >
-              <span className="font-black">◯</span>
+              <Circle className="w-4 h-4" />
               <span>習得！</span>
               {(wordCorrectCounts[currentQuestion.target.id] || 0) > 0 && (
                 <span className="px-1.5 py-0.5 rounded-md bg-white/25 text-[10px] font-mono">
@@ -2354,8 +2454,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   No. {currentQuestion.target.id}
                 </span>
                 {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
-                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
-                    要注意 · ✕{missCounts[currentQuestion.target.id]}
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                    <span>要注意</span>
+                    <X className="w-3 h-3" />
+                    <span>{missCounts[currentQuestion.target.id]}</span>
                   </span>
                 )}
               </div>
@@ -2366,6 +2468,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   missCount={missCounts[currentQuestion.target.id] || 0}
                   correctCount={wordCorrectCounts[currentQuestion.target.id] || 0}
                   onSelectStatus={handleSelectWordStatus}
+                  size="xs"
+                />
+                <WordPriorityControl
+                  wordId={currentQuestion.target.id}
+                  priority={priorities[currentQuestion.target.id] || 'none'}
+                  onChangePriority={handleChangeWordPriority}
                   size="xs"
                 />
 
@@ -2809,9 +2917,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </div>
             )}
 
-            {/* Explanation after answering */}
+            {/* Explanation after answering (Compact verdict + on-demand detail toggle) */}
             {hasAnsweredCurrent && (
-              <div className="relative z-10 pt-4 border-t border-purple-200/80 dark:border-purple-900/50 space-y-4 animate-card-enter">
+              <div className="relative z-10 pt-4 border-t border-purple-200/80 dark:border-purple-900/50 space-y-3 animate-card-enter">
                 <div
                   className={`flex flex-wrap items-center justify-between gap-2 p-3 sm:p-3.5 rounded-2xl border ${
                     isCorrectAnswer
@@ -2876,16 +2984,39 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-baseline gap-2.5 flex-wrap px-1">
-                  <span className="font-editorial text-lg font-extrabold text-[#241738] dark:text-white">
-                    {stripWordMarkup(currentQuestion.target.word)}
-                  </span>
-                  <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
-                    {getWordPhonetic(currentQuestion.target)}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                  <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
+                    <span className="font-editorial text-lg font-extrabold text-[#241738] dark:text-white">
+                      {stripWordMarkup(currentQuestion.target.word)}
+                    </span>
+                    <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
+                      {getWordPhonetic(currentQuestion.target)}
+                    </span>
+                    <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/85">
+                      {currentQuestion.primaryMeaning}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsExplanationOpen(o => !o)}
+                    className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/70 dark:bg-[#23193A] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>{isExplanationOpen ? '詳細を閉じる' : '解説の詳細を表示'}</span>
+                    {isExplanationOpen ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
                 </div>
 
-                <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
+                {isExplanationOpen && (
+                  <div className="animate-card-enter">
+                    <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
+                  </div>
+                )}
               </div>
             )}
             </div>

@@ -42,6 +42,12 @@ import {
   Trash2,
   Pencil,
   GraduationCap,
+  Triangle,
+  Circle,
+  Plus,
+  SignalLow,
+  SignalMedium,
+  SignalHigh,
 } from 'lucide-react';
 import {
   WordItem,
@@ -50,6 +56,7 @@ import {
   ThemeMode,
   WordbookViewMode,
   WordStatus,
+  WordPriority,
   CustomWordList,
 } from '../types';
 import {
@@ -70,6 +77,9 @@ import {
   deleteCustomWordList,
   toggleWordInCustomList,
   addWordsToCustomList,
+  getWordPriorities,
+  setWordPriority,
+  bulkSetWordPriority,
 } from '../utils/wordbook';
 import { speakWord, playRedSheetSlideSound, playSheetModeSound } from '../utils/audio';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
@@ -80,13 +90,15 @@ import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 import { WordStatusButtons } from './WordStatusButtons';
+import { WordPriorityControl, WordPriorityBadge } from './WordPriorityControl';
 import { WordbookPrintModal } from './WordbookPrintModal';
 
 const VIEW_MODE_STORAGE_KEY = 'leapest_wordbook_view_mode_v1';
 
 type ConcealMode = 'none' | 'meaning' | 'word';
-type WordbookSortMode = 'id_asc' | 'id_desc' | 'alpha' | 'random' | 'most_missed';
+type WordbookSortMode = 'id_asc' | 'id_desc' | 'alpha' | 'random' | 'most_missed' | 'priority_desc';
 type StatusFilterMode = 'all' | 'unmemorized' | 'vague' | 'mastered' | 'weak';
+type PriorityFilterMode = 'all' | 'high' | 'medium' | 'low';
 type PosFilterMode = 'all' | 'verb' | 'noun' | 'adj' | 'other';
 
 interface WordbookScreenProps {
@@ -125,6 +137,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterMode>('all');
+  const [priorityFilter, setPriorityFilter] = useState<PriorityFilterMode>('all');
   const [onlyWithNotes, setOnlyWithNotes] = useState<boolean>(false);
   const [posFilter, setPosFilter] = useState<PosFilterMode>('all');
   const [sortMode, setSortMode] = useState<WordbookSortMode>('id_asc');
@@ -146,6 +159,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
   const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
+  const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() => getWordPriorities());
   const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
   const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() =>
     getWordCorrectCounts()
@@ -177,6 +191,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setBookmarks(getWordBookmarks());
     setMastered(getMasteredWords());
     setVague(getVagueWords());
+    setPriorities(getWordPriorities());
     setMissCounts(getWordMissCounts());
     setCorrectCounts(getWordCorrectCounts());
     setCustomLists(getCustomWordLists());
@@ -236,6 +251,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     },
     [onMasteryChanged]
   );
+
+  const handleChangePriority = useCallback((id: number, nextPriority: WordPriority) => {
+    const updated = setWordPriority(id, nextPriority);
+    setPriorities({ ...updated });
+  }, []);
 
   const handleOpenNoteEditor = (id: number) => {
     setEditingNoteId(id);
@@ -367,6 +387,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       list = list.filter(w => isWeakWord(w.id, vague, missCounts, mastered));
     }
 
+    if (priorityFilter !== 'all') {
+      list = list.filter(w => (priorities[w.id] || 'none') === priorityFilter);
+    }
+
     if (onlyWithNotes) {
       list = list.filter(w => Boolean(userNotes[w.id]?.trim()));
     }
@@ -419,6 +443,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         (a, b) => Number(missCounts[b.id] || 0) - Number(missCounts[a.id] || 0) || a.id - b.id
       );
     }
+    if (sortMode === 'priority_desc') {
+      const rank = (p?: WordPriority) => (p === 'high' ? 3 : p === 'medium' ? 2 : p === 'low' ? 1 : 0);
+      return [...list].sort(
+        (a, b) => rank(priorities[b.id]) - rank(priorities[a.id]) || a.id - b.id
+      );
+    }
     if (sortMode === 'random') {
       // Deterministic Fisher-Yates using shuffleSeed so list stays stable while toggling mastery
       const arr = [...list];
@@ -431,7 +461,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       return arr;
     }
     return list;
-  }, [partBaseWords, statusFilter, onlyWithNotes, posFilter, searchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed]);
+  }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, searchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed]);
 
   // Stop & clean up continuous audio player
   const stopAutoPlay = useCallback(() => {
@@ -515,8 +545,26 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setVague(new Set(getVagueWords()));
     onMasteryChanged();
     autoSyncLeaderboardToSheet();
-    const label = targetStatus === 'mastered' ? '◯ 習得済' : targetStatus === 'vague' ? '△ 微妙' : '✕ 未暗記';
-    showToast(changed > 0 ? `${changed}語を ${label} に更新しました` : `すでにすべて ${label} です`);
+    const label = targetStatus === 'mastered' ? '習得済' : targetStatus === 'vague' ? '微妙' : '未暗記';
+    showToast(changed > 0 ? `${changed}語を「${label}」に更新しました` : `すでにすべて「${label}」です`);
+  };
+
+  const handleBulkPriority = (targetPriority: WordPriority) => {
+    const ids = filteredWords.map(w => w.id);
+    if (ids.length === 0) return;
+    const changed = bulkSetWordPriority(ids, targetPriority);
+    setPriorities(getWordPriorities());
+    const label =
+      targetPriority === 'high'
+        ? '重要度・高'
+        : targetPriority === 'medium'
+        ? '重要度・中'
+        : targetPriority === 'low'
+        ? '重要度・低'
+        : '重要度を解除';
+    showToast(
+      changed > 0 ? `${changed}語を「${label}」に設定しました` : `すでにすべて「${label}」です`
+    );
   };
 
   const handleBulkBookmark = () => {
@@ -563,6 +611,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const activeFilterCount =
     (selectedPart !== 'all' ? 1 : 0) +
     (statusFilter !== 'all' ? 1 : 0) +
+    (priorityFilter !== 'all' ? 1 : 0) +
     (onlyWithNotes ? 1 : 0) +
     (posFilter !== 'all' ? 1 : 0) +
     (sortMode !== 'id_asc' ? 1 : 0);
@@ -934,9 +983,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                   >
-                    + 作成
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>作成</span>
                   </button>
                 </form>
               </div>
@@ -1000,13 +1050,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               type="button"
                               onClick={() => handleBulkAddToCustomList(list.id)}
                               title={`表示中の ${filteredWords.length}語 をこのリストに追加`}
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-0.5 cursor-pointer ${
                                 active
                                   ? 'bg-white/20 hover:bg-white/30 text-white'
                                   : 'bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 hover:bg-purple-200'
                               }`}
                             >
-                              +一括追加
+                              <Plus className="w-3 h-3" />
+                              <span>一括追加</span>
                             </button>
                             <button
                               type="button"
@@ -1065,9 +1116,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   {(
                     [
                       { id: 'all', label: 'すべて' },
-                      { id: 'unmemorized', label: `✕ 未暗記 (${partUnmemorizedCount - partVagueCount})` },
-                      { id: 'vague', label: `△ 微妙 (${partVagueCount})` },
-                      { id: 'mastered', label: `◯ 習得 (${partMasteredCount})` },
+                      { id: 'unmemorized', label: `未暗記 (${partUnmemorizedCount - partVagueCount})` },
+                      { id: 'vague', label: `微妙 (${partVagueCount})` },
+                      { id: 'mastered', label: `習得 (${partMasteredCount})` },
                       { id: 'weak', label: `苦手自動抽出 (${partWeakCount})` },
                     ] as const
                   ).map(opt => {
@@ -1089,6 +1140,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         }`}
                       >
                         {opt.id === 'weak' && <Target className="w-3.5 h-3.5" />}
+                        {opt.id === 'unmemorized' && <X className="w-3.5 h-3.5" />}
+                        {opt.id === 'vague' && <Triangle className="w-3.5 h-3.5" />}
+                        {opt.id === 'mastered' && <Circle className="w-3.5 h-3.5" />}
                         <span>{opt.label}</span>
                       </button>
                     );
@@ -1117,6 +1171,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     onClick={() => {
                       setSelectedPart('all');
                       setStatusFilter('all');
+                      setPriorityFilter('all');
                       setOnlyWithNotes(false);
                       setPosFilter('all');
                       setSortMode('id_asc');
@@ -1126,6 +1181,49 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     条件をリセット
                   </button>
                 )}
+              </div>
+
+              {/* Row 1.5: Custom Priority Filter */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 mr-1">
+                  マイ重要度:
+                </span>
+                {(
+                  [
+                    { id: 'all', label: 'すべて' },
+                    { id: 'high', label: '重要度: 高' },
+                    { id: 'medium', label: '重要度: 中' },
+                    { id: 'low', label: '重要度: 低' },
+                  ] as const
+                ).map(opt => {
+                  const active = priorityFilter === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setPriorityFilter(opt.id);
+                        setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                      }}
+                      className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${
+                        active
+                          ? opt.id === 'high'
+                            ? 'bg-rose-600 border-rose-600 text-white'
+                            : opt.id === 'medium'
+                            ? 'bg-amber-500 border-amber-500 text-white'
+                            : opt.id === 'low'
+                            ? 'bg-sky-600 border-sky-600 text-white'
+                            : 'bg-purple-600 border-purple-600 text-white'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      {opt.id === 'high' && <SignalHigh className="w-3 h-3" />}
+                      {opt.id === 'medium' && <SignalMedium className="w-3 h-3" />}
+                      {opt.id === 'low' && <SignalLow className="w-3 h-3" />}
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Row 2: Part Filter */}
@@ -1195,7 +1293,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       [
                         { id: 'id_asc', label: 'No.昇順' },
                         { id: 'id_desc', label: 'No.降順' },
-                        { id: 'alpha', label: 'A→Z順' },
+                        { id: 'alpha', label: 'A-Z順' },
+                        { id: 'priority_desc', label: '重要度順' },
                         { id: 'most_missed', label: '間違い回数順' },
                         { id: 'random', label: 'シャッフル' },
                       ] as const
@@ -1230,25 +1329,28 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={() => handleBulkStatus('mastered')}
-                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-200 inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
-                    ◯ 一括習得 ({filteredWords.length})
+                    <Circle className="w-3 h-3" />
+                    <span>一括習得 ({filteredWords.length})</span>
                   </button>
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={() => handleBulkStatus('vague')}
-                    className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 text-[11px] font-bold text-amber-800 dark:text-amber-200 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700/70 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 text-[11px] font-bold text-amber-800 dark:text-amber-200 inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
-                    △ 一括微妙
+                    <Triangle className="w-3 h-3" />
+                    <span>一括微妙</span>
                   </button>
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={() => handleBulkStatus('unmemorized')}
-                    className="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/30 hover:border-rose-400 text-[11px] font-bold text-rose-700 dark:text-rose-300 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800/60 bg-rose-50/60 dark:bg-rose-950/30 hover:border-rose-400 text-[11px] font-bold text-rose-700 dark:text-rose-300 inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
-                    ✕ 一括未暗記
+                    <X className="w-3 h-3" />
+                    <span>一括未暗記</span>
                   </button>
                   <button
                     type="button"
@@ -1259,6 +1361,27 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     <Star className="w-3.5 h-3.5" />
                     <span>一括スター</span>
                   </button>
+                  <div className="inline-flex items-center gap-1 pl-1">
+                    <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">一括重要度:</span>
+                    {(
+                      [
+                        { id: 'high', label: '高' },
+                        { id: 'medium', label: '中' },
+                        { id: 'low', label: '低' },
+                        { id: 'none', label: '解除' },
+                      ] as const
+                    ).map(p => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={filteredWords.length === 0}
+                        onClick={() => handleBulkPriority(p.id)}
+                        className="px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1E1533] text-[10px] font-bold text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400 disabled:opacity-40 cursor-pointer"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -1333,10 +1456,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   {statusFilter === 'weak'
                     ? '苦手抽出'
                     : statusFilter === 'vague'
-                    ? '△微妙のみ'
+                    ? '微妙のみ'
                     : statusFilter === 'mastered'
-                    ? '◯習得のみ'
-                    : '✕未暗記のみ'}
+                    ? '習得のみ'
+                    : '未暗記のみ'}
+                </span>
+              )}
+              {priorityFilter !== 'all' && (
+                <span className="font-bold text-purple-700 dark:text-purple-300 shrink-0">
+                  · 重要度:{priorityFilter === 'high' ? '高' : priorityFilter === 'medium' ? '中' : '低'}
                 </span>
               )}
             </div>
@@ -1421,7 +1549,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     className="px-3 sm:px-5 py-2.5 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-center cursor-pointer"
                   >
                     <div className="sm:col-span-4 min-w-0 flex items-center justify-between sm:justify-start gap-2.5">
-                      <div className="flex flex-col items-start shrink-0 w-12">
+                      <div className="flex flex-col items-start gap-0.5 shrink-0 w-16">
                         <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-400 tabular-nums">
                           {w.id}
                         </span>
@@ -1430,6 +1558,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             要注意
                           </span>
                         )}
+                        <WordPriorityBadge priority={priorities[w.id] || 'none'} />
                       </div>
                       <div className="min-w-0 flex-1">
                         {hideWord ? (
@@ -1588,29 +1717,38 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             key={list.id}
                             type="button"
                             onClick={() => handleToggleWordInList(list.id, w.id)}
-                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
                                 : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
-                            {inList ? '✓ ' : '+ '}
-                            {list.name}
+                            {inList ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                            <span>{list.name}</span>
                           </button>
                         );
                       })}
                       <button
                         type="button"
                         onClick={() => handleQuickCreateAndAddWord(w.id)}
-                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 inline-flex items-center gap-1 cursor-pointer"
                       >
-                        + 新規リスト作成
+                        <Plus className="w-3 h-3" />
+                        <span>新規リスト作成</span>
                       </button>
                     </div>
                   )}
 
                   {isExpanded && (
-                    <div className="px-4 sm:px-6 pb-4 pt-1 bg-purple-50/35 dark:bg-[#161024]">
+                    <div className="px-4 sm:px-6 pb-4 pt-2 bg-purple-50/35 dark:bg-[#161024] space-y-2.5">
+                      <div className="flex justify-end">
+                        <WordPriorityControl
+                          wordId={w.id}
+                          priority={priorities[w.id] || 'none'}
+                          onChangePriority={handleChangePriority}
+                          size="xs"
+                        />
+                      </div>
                       <WordEntriesCard
                         item={w}
                         showMeaning={true}
@@ -1667,13 +1805,21 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           No. {w.id}
                         </span>
                         {isHighMiss && (
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
-                            要注意 · ✕{missCount}
+                          <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
+                            <span>要注意 · 誤答</span>
+                            <span>{missCount}</span>
                           </span>
                         )}
                         {(wordCorrect > 0 || missCount > 0) && (
-                          <span className="font-mono text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85 tabular-nums">
-                            ○{wordCorrect} · ✕{missCount}
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85 tabular-nums">
+                            <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+                              <Circle className="w-3 h-3" />
+                              <span>{wordCorrect}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                              <X className="w-3 h-3" />
+                              <span>{missCount}</span>
+                            </span>
                           </span>
                         )}
                         <span className="text-purple-300 dark:text-purple-700">·</span>
@@ -1805,26 +1951,37 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             key={list.id}
                             type="button"
                             onClick={() => handleToggleWordInList(list.id, w.id)}
-                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
                                 : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
-                            {inList ? '✓ ' : '+ '}
-                            {list.name}
+                            {inList ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                            <span>{list.name}</span>
                           </button>
                         );
                       })}
                       <button
                         type="button"
                         onClick={() => handleQuickCreateAndAddWord(w.id)}
-                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                        className="px-2 py-1 rounded-lg border border-dashed border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 inline-flex items-center gap-1 cursor-pointer"
                       >
-                        + 新規リスト作成
+                        <Plus className="w-3 h-3" />
+                        <span>新規リスト作成</span>
                       </button>
                     </div>
                   )}
+
+                  {/* Per-word Custom Priority Row (Detailed View) */}
+                  <div className="relative z-10 flex items-center justify-end">
+                    <WordPriorityControl
+                      wordId={w.id}
+                      priority={priorities[w.id] || 'none'}
+                      onChangePriority={handleChangePriority}
+                      size="xs"
+                    />
+                  </div>
 
                   {/* Full Meaning, Examples, Topic, Memory Tip, Grammar Notes */}
                   <div className="relative z-10">
@@ -2047,29 +2204,38 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             key={list.id}
                             type="button"
                             onClick={() => handleToggleWordInList(list.id, w.id)}
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer ${
+                            className={`px-2 py-0.5 rounded-md border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
                                 : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700'
                             }`}
                           >
-                            {inList ? '✓ ' : '+ '}
-                            {list.name}
+                            {inList ? <Check className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}
+                            <span>{list.name}</span>
                           </button>
                         );
                       })}
                       <button
                         type="button"
                         onClick={() => handleQuickCreateAndAddWord(w.id)}
-                        className="px-2 py-0.5 rounded-md border border-dashed border-purple-400 text-[10px] font-bold text-purple-700 dark:text-purple-300 cursor-pointer"
+                        className="px-2 py-0.5 rounded-md border border-dashed border-purple-400 text-[10px] font-bold text-purple-700 dark:text-purple-300 inline-flex items-center gap-1 cursor-pointer"
                       >
-                        + 新規作成
+                        <Plus className="w-2.5 h-2.5" />
+                        <span>新規作成</span>
                       </button>
                     </div>
                   )}
 
-                  {/* Bottom 3-state status bar */}
-                  <div className="pt-1 border-t border-purple-100/80 dark:border-purple-900/40 flex justify-end" onClick={e => e.stopPropagation()}>
+                  {/* Priority + 3-state status bar */}
+                  <div className="pt-1 border-t border-purple-100/80 dark:border-purple-900/40 space-y-1.5" onClick={e => e.stopPropagation()}>
+                    <div className="flex items-center justify-between gap-1">
+                      <WordPriorityControl
+                        wordId={w.id}
+                        priority={priorities[w.id] || 'none'}
+                        onChangePriority={handleChangePriority}
+                        size="xs"
+                      />
+                    </div>
                     <WordStatusButtons
                       wordId={w.id}
                       status={wordStatus}
@@ -2116,6 +2282,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               : 'unmemorized'
             : 'unmemorized'
         }
+        priority={selectedDetailWordId !== null ? priorities[selectedDetailWordId] || 'none' : 'none'}
         missCount={selectedDetailWordId !== null ? Number(missCounts[selectedDetailWordId] || 0) : 0}
         correctCount={
           selectedDetailWordId !== null ? Number(correctCounts[selectedDetailWordId] || 0) : 0
@@ -2125,6 +2292,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         onClose={() => setSelectedDetailWordId(null)}
         onSelectWordId={id => setSelectedDetailWordId(id)}
         onSelectStatus={handleSelectStatus}
+        onChangePriority={handleChangePriority}
         onToggleBookmark={handleToggleBookmark}
         onSaveNote={(id, note) => {
           const next = saveUserWordNote(id, note);

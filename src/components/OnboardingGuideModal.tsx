@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   CheckCircle2,
   Target,
+  ArrowRight,
 } from 'lucide-react';
 
 export const ONBOARDING_SEEN_KEY = 'leapest_onboarding_seen_v1';
@@ -35,9 +36,9 @@ const GUIDE_STEPS: GuideStep[] = [
     title: 'リズミカルに回すタイマー学習',
     subtitle: 'STEP 1 · TIMER & RED SHEET',
     description:
-      '1単語5〜20秒のテンポで2,300語をテンポよく回転。赤シート隠蔽と日→英／英→日の切り替え、さらに英語＋日本語の読み上げに対応しています。',
+      '1単語5〜20秒のテンポで2,300語をテンポよく回転。赤シート隠蔽と英和／和英の切り替え、さらに英語＋日本語の読み上げに対応しています。',
     highlights: [
-      { label: '英→日 / 日→英', detail: '日→英モードでは英単語と発音記号を赤シートで隠して思い出す練習ができます' },
+      { label: '英和 / 和英の学習方向', detail: '和英モードでは英単語と発音記号を赤シートで隠して思い出す練習ができます' },
       { label: '日本語読み上げ', detail: 'タイマー画面から「自動」「手動」「OFF」をワンタップで切り替え可能' },
       { label: '毎回ランダムシャッフル', detail: 'シャッフルONなら毎回ちがう順番で出題され、順番暗記を防ぎます' },
     ],
@@ -47,11 +48,11 @@ const GUIDE_STEPS: GuideStep[] = [
     title: '3段階チェック＆苦手単語を自動抽出',
     subtitle: 'STEP 2 · 3-STATE MASTERY',
     description:
-      'すべての画面で「✕ 未暗記」「△ 微妙」「◯ 習得」の3ボタンで習熟度を記録。「✕」を押した回数も単語ごとに蓄積され、苦手単語だけを自動で抜き出せます。',
+      'すべての画面で「未暗記」「微妙」「習得」の3ボタンで習熟度を記録。「未暗記」を押した回数も単語ごとに蓄積され、苦手単語だけを自動で抜き出せます。',
     highlights: [
-      { label: '✕（未暗記）＋回数表示', detail: '押すたびに間違い回数がカウントされ、忘れやすい単語がひと目で分かります' },
-      { label: '△（微妙）と ◯（習得）', detail: 'あと一歩の単語と完全に覚えた単語を分けて管理できます' },
-      { label: '苦手自動抽出', detail: '間違い回数が多い単語や△の単語をタイマー・単語帳・クエストで即復習' },
+      { label: '未暗記チェック＋回数表示', detail: '押すたびに間違い回数がカウントされ、忘れやすい単語がひと目で分かります' },
+      { label: '微妙と習得の記録', detail: 'あと一歩の単語と完全に覚えた単語を分けて管理できます' },
+      { label: '苦手自動抽出', detail: '間違い回数が多い単語や微妙の単語をタイマー・単語帳・クエストで即復習' },
     ],
     icon: <Target className="w-6 h-6 text-rose-600 dark:text-rose-300" />,
   },
@@ -187,9 +188,13 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
 
           {stepIdx === 0 && (
             <div className="flex items-center gap-4 text-xs text-purple-600 dark:text-purple-300 px-1">
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                英→日 / 日→英 切替対応
+                <span>英</span>
+                <ArrowRight className="w-3 h-3" />
+                <span>日 / 日</span>
+                <ArrowRight className="w-3 h-3" />
+                <span>英 切替対応</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Volume2 className="w-3.5 h-3.5" />

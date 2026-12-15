@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
   AlertTriangle,
   X,
+  Circle,
+  ArrowRight,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -31,6 +33,7 @@ import {
   TimerPhase,
   ThemeMode,
   WordStatus,
+  WordPriority,
   StudyDirection,
   JpSpeechMode,
   TimerDisplayPrefs,
@@ -48,12 +51,15 @@ import {
   setWordStatus,
   getWordBookmarks,
   toggleWordBookmark,
+  getWordPriorities,
+  setWordPriority,
 } from '../utils/wordbook';
 import { RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
+import { WordPriorityControl } from './WordPriorityControl';
 import { RpgArcaneRing } from './RpgDecorations';
 
 function shuffleWordArray(arr: WordItem[]): WordItem[] {
@@ -139,6 +145,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
   const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() => getWordCorrectCounts());
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
+  const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() => getWordPriorities());
   const [masteryFlashId, setMasteryFlashId] = useState<number | null>(null);
   const [xpPopupWordId, setXpPopupWordId] = useState<number | null>(null);
 
@@ -430,6 +437,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     toggleWordBookmark(currentWord.id);
     setBookmarkIds(new Set(getWordBookmarks()));
   }, [currentWord.id]);
+
+  const handleChangePriority = useCallback((wordId: number, priority: WordPriority) => {
+    const next = setWordPriority(wordId, priority);
+    setPriorities({ ...next });
+  }, []);
 
   const handlePrevWord = useCallback(() => {
     if (currentIndex <= 0) return;
@@ -723,7 +735,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 {([
                   { key: 'showPhonetic', label: '発音記号' },
                   { key: 'showMemoryTip', label: '覚え方' },
-                  { key: 'showWordStats', label: '○/✕統計' },
+                  { key: 'showWordStats', label: '正解・誤答統計' },
                   { key: 'showProgressBar', label: '進捗バー' },
                 ] as const).map(t => (
                   <button
@@ -821,9 +833,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   {isPaused ? 'PAUSED' : phase === 'cooldown' ? 'NEXT STAGE...' : 'ACTIVE'}
                 </span>
                 {displayPrefs.showWordStats && (currentCorrectCount > 0 || currentMissCount > 0) && (
-                  <span className="font-mono text-[11px] font-bold tabular-nums text-[#4B386B] dark:text-purple-200">
-                    · <span className="text-emerald-700 dark:text-emerald-400">○{currentCorrectCount}</span>{' '}
-                    <span className="text-rose-600 dark:text-rose-400">✕{currentMissCount}</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tabular-nums text-[#4B386B] dark:text-purple-200">
+                    <span className="text-purple-300 dark:text-purple-700">·</span>
+                    <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
+                      <Circle className="w-3 h-3" />
+                      <span>{currentCorrectCount}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                      <X className="w-3 h-3" />
+                      <span>{currentMissCount}</span>
+                    </span>
                   </span>
                 )}
                 {isCurrentRepeatedMiss && (
@@ -849,10 +868,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                         setStudyDirection(d => (d === 'en_to_jp' ? 'jp_to_en' : 'en_to_jp'))
                       }
                       className="px-2 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-[11px] font-bold text-purple-700 dark:text-purple-200 hover:bg-purple-100 inline-flex items-center gap-1 transition cursor-pointer"
-                      title="出題方向を切り替え (英→日 / 日→英)"
+                      title="出題方向を切り替え (英から日 / 日から英)"
                     >
                       <ArrowLeftRight className="w-3 h-3" />
-                      <span>{studyDirection === 'en_to_jp' ? '英→日' : '日→英'}</span>
+                      {studyDirection === 'en_to_jp' ? (
+                        <span className="inline-flex items-center gap-0.5">
+                          <span>英</span>
+                          <ArrowRight className="w-3 h-3" />
+                          <span>日</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-0.5">
+                          <span>日</span>
+                          <ArrowRight className="w-3 h-3" />
+                          <span>英</span>
+                        </span>
+                      )}
                     </button>
 
                     <button
@@ -887,7 +918,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                           ? 'border-purple-400 bg-purple-600 text-white'
                           : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-[#6D5B8A] dark:text-purple-300'
                       }`}
-                      title="日本語読み上げモード切替 (OFF → 自動 → 手動)"
+                      title="日本語読み上げモード切替 (OFF / 自動 / 手動)"
                     >
                       日音声:{jpSpeechMode === 'auto' ? '自動' : jpSpeechMode === 'manual' ? '手動' : 'OFF'}
                     </button>
@@ -1148,7 +1179,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </button>
               </div>
 
-              {/* 3-State Mastery Controls (✕ / △ / ◯) */}
+              {/* 3-State Mastery & Priority Controls */}
               <div className="relative z-10 flex items-center justify-between gap-2">
                 <WordStatusButtons
                   wordId={currentWord.id}
@@ -1172,11 +1203,20 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   </button>
                 )}
               </div>
+
+              <div className="relative z-10 flex items-center justify-between gap-2 pt-1 border-t border-purple-100 dark:border-purple-900/40">
+                <WordPriorityControl
+                  wordId={currentWord.id}
+                  priority={priorities[currentWord.id] || 'none'}
+                  onChangePriority={handleChangePriority}
+                  size="xs"
+                />
+              </div>
             </div>
 
             <div className="hidden lg:block shrink-0 bg-purple-50/85 dark:bg-[#1E1533]/90 border border-purple-200/80 dark:border-purple-900/50 rounded-2xl p-3.5 text-[11px] text-[#5D4B7A] dark:text-purple-200/75 font-mono space-y-0.5">
               <div className="font-bold text-purple-700 dark:text-purple-300">SHORTCUT KEYS</div>
-              <div>Space: 一時停止 · ←/→: 移動 · K: 習得 · C: 微妙 · X: ✕(+1) · R: 英 · J: 日 · V: シート</div>
+              <div>Space: 一時停止 · 左右矢印: 移動 · K: 習得 · C: 微妙 · X: 未暗記(+1) · R: 英 · J: 日 · V: シート</div>
             </div>
           </aside>
         </main>

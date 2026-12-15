@@ -32,6 +32,20 @@ export type WordbookViewMode = 'detailed' | 'standard' | 'list';
 
 export type WordStatus = 'unmemorized' | 'vague' | 'mastered';
 
+export type WordPriority = 'none' | 'low' | 'medium' | 'high';
+
+export type AppStyleMood = 'standard' | 'cool' | 'cute' | 'stylish';
+export type AppAccentColor = 'purple' | 'blue' | 'pink' | 'emerald' | 'amber';
+export type AppFontFamily = 'gothic' | 'rounded' | 'serif';
+export type AppFontScale = 'sm' | 'md' | 'lg';
+
+export interface AppAppearanceSettings {
+  styleMood: AppStyleMood;
+  accentColor: AppAccentColor;
+  fontFamily: AppFontFamily;
+  fontScale: AppFontScale;
+}
+
 export type StudyDirection = 'en_to_jp' | 'jp_to_en';
 
 export type JpSpeechMode = 'off' | 'auto' | 'manual';

@@ -398,7 +398,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     {
                       checked: showCheckboxes,
                       toggle: () => setShowCheckboxes(v => !v),
-                      label: '習得チェック欄 (□□□) を印字',
+                      label: '習得チェック欄を印字',
                       Icon: CheckSquare,
                     },
                     {
