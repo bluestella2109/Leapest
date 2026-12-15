@@ -24,10 +24,30 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  Bookmark,
+  Plus,
+  X,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react';
-import { TimerSettings, WordItem, ThemeMode, LEAP_PARTS, StudyDirection, JpSpeechMode } from '../types';
+import {
+  TimerSettings,
+  WordItem,
+  ThemeMode,
+  LEAP_PARTS,
+  StudyDirection,
+  JpSpeechMode,
+  TimerCustomPreset,
+  SavedTimerSnapshot,
+} from '../types';
 import { getMasteredWords, getWeakWords, getCustomWordLists } from '../utils/wordbook';
 import { playAlertSound } from '../utils/audio';
+import { formatDateNice, formatDurationHuman } from '../utils/history';
+import {
+  getTimerCustomPresets,
+  saveTimerCustomPreset,
+  deleteTimerCustomPreset,
+} from '../utils/timer';
 import { RpgSigilDivider } from './RpgDecorations';
 
 interface TimerSetupScreenProps {
@@ -38,6 +58,9 @@ interface TimerSetupScreenProps {
   onBack: () => void;
   onOpenAdvancedSettings: () => void;
   onStartTimer: (updatedSettings: TimerSettings) => void;
+  savedTimerResume?: SavedTimerSnapshot | null;
+  onResumeTimer?: (snapshot: SavedTimerSnapshot) => void;
+  onDiscardTimerResume?: () => void;
 }
 
 export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
@@ -48,12 +71,18 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
   onBack,
   onOpenAdvancedSettings,
   onStartTimer,
+  savedTimerResume,
+  onResumeTimer,
+  onDiscardTimerResume,
 }) => {
   const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
   const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
   const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
   const [showRangeDetails, setShowRangeDetails] = useState<boolean>(false);
   const [showMediaOptions, setShowMediaOptions] = useState<boolean>(false);
+  const [customPresets, setCustomPresets] = useState<TimerCustomPreset[]>(() => getTimerCustomPresets());
+  const [isAddingPreset, setIsAddingPreset] = useState<boolean>(false);
+  const [presetNameInput, setPresetNameInput] = useState<string>('');
 
   useEffect(() => {
     setLocalSettings({ ...settings });
@@ -258,6 +287,56 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
         </div>
 
         <RpgSigilDivider label="CONFIGURE SESSION" />
+
+        {savedTimerResume && onResumeTimer && (
+          <section className="rounded-3xl border-2 border-[#C9A45C]/70 dark:border-[#C9A45C]/45 bg-gradient-to-r from-purple-50 via-white to-amber-50/70 dark:from-[#23193A] dark:via-[#1B142B] dark:to-[#241A2E] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="p-2.5 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-sm shrink-0">
+                <RotateCcw className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white">
+                  途中保存されたタイマーを再開できます
+                </div>
+                <div className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-200/80 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                  <span>
+                    進捗: {savedTimerResume.currentIndex + 1} / {savedTimerResume.wordIds.length} 語目
+                  </span>
+                  <span>·</span>
+                  <span>
+                    経過: {formatDurationHuman(Math.round(savedTimerResume.elapsedMsTotal / 1000))}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    No.{savedTimerResume.settings.rangeStart}〜{savedTimerResume.settings.rangeEnd}
+                  </span>
+                  <span>·</span>
+                  <span>保存: {formatDateNice(savedTimerResume.savedAt)}</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {onDiscardTimerResume && (
+                <button
+                  type="button"
+                  onClick={onDiscardTimerResume}
+                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#161024] hover:border-rose-400 hover:text-rose-600 text-xs font-bold text-[#5D4B7A] dark:text-purple-300 flex items-center gap-1 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>破棄</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onResumeTimer(savedTimerResume)}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:brightness-110 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                <span>前回の続きから再開</span>
+              </button>
+            </div>
+          </section>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Left Column: Range + Speed + Display + Audio */}
@@ -636,6 +715,131 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Custom Timer Presets Bar */}
+              <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#4B386B] dark:text-purple-200">
+                    <Bookmark className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                    <span>カスタムプリセット (1タップ切替)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddingPreset(v => !v);
+                      setPresetNameInput('');
+                    }}
+                    className="px-2.5 py-1 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/80 dark:bg-[#251B3D] hover:border-purple-500 text-[11px] font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>今の秒数・間隔を保存</span>
+                  </button>
+                </div>
+
+                {isAddingPreset && (
+                  <div className="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800 flex flex-wrap items-center gap-2 animate-card-enter">
+                    <input
+                      type="text"
+                      maxLength={24}
+                      value={presetNameInput}
+                      onChange={e => setPresetNameInput(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const next = saveTimerCustomPreset(
+                            presetNameInput,
+                            localSettings.intervalSeconds,
+                            localSettings.cooldownSeconds
+                          );
+                          setCustomPresets(next);
+                          setIsAddingPreset(false);
+                          setPresetNameInput('');
+                        }
+                      }}
+                      placeholder={`例: 朝テスト (${localSettings.intervalSeconds.toFixed(1)}秒 / ${localSettings.cooldownSeconds.toFixed(1)}s)`}
+                      className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = saveTimerCustomPreset(
+                          presetNameInput,
+                          localSettings.intervalSeconds,
+                          localSettings.cooldownSeconds
+                        );
+                        setCustomPresets(next);
+                        setIsAddingPreset(false);
+                        setPresetNameInput('');
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      保存
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddingPreset(false)}
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#5D4B7A] dark:text-purple-300 cursor-pointer"
+                    >
+                      閉じる
+                    </button>
+                  </div>
+                )}
+
+                {customPresets.length === 0 ? (
+                  <p className="text-[11px] text-[#6D5B8A] dark:text-purple-300/70">
+                    よく使う秒数とクールタイムの組み合わせを保存すると、ここから1タップで呼び出せます。
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {customPresets.map(preset => {
+                      const isCurrent =
+                        Math.abs(localSettings.intervalSeconds - preset.intervalSeconds) < 0.05 &&
+                        Math.abs(localSettings.cooldownSeconds - preset.cooldownSeconds) < 0.05;
+                      return (
+                        <div
+                          key={preset.id}
+                          className={`inline-flex items-center rounded-xl border transition overflow-hidden ${
+                            isCurrent
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-purple-50/70 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleTimeChange(preset.intervalSeconds);
+                              handleCooldownChange(preset.cooldownSeconds);
+                            }}
+                            className="px-2.5 py-1.5 text-left flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <span className="text-[11px] font-bold">{preset.name}</span>
+                            <span
+                              className={`text-[10px] font-mono tabular-nums ${
+                                isCurrent ? 'text-purple-100' : 'text-[#6D5B8A] dark:text-purple-300/80'
+                              }`}
+                            >
+                              {preset.intervalSeconds.toFixed(1)}s/{preset.cooldownSeconds.toFixed(1)}s
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCustomPresets(deleteTimerCustomPreset(preset.id))}
+                            aria-label={`${preset.name}を削除`}
+                            className={`pr-2 pl-1 py-1.5 transition cursor-pointer ${
+                              isCurrent
+                                ? 'text-purple-100 hover:text-white'
+                                : 'text-[#6D5B8A] hover:text-rose-600 dark:text-purple-300/70 dark:hover:text-rose-400'
+                            }`}
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </section>
 

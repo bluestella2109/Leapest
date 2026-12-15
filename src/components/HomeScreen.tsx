@@ -26,6 +26,9 @@ import {
   ClipboardCheck,
   UserCircle2,
   Palette,
+  Puzzle,
+  ArrowLeftRight,
+  Table2,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -54,6 +57,9 @@ interface HomeScreenProps {
   onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenWordbook: () => void;
+  onOpenEtymology?: () => void;
+  onOpenConfusable?: () => void;
+  onOpenIrregularVerbs?: () => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
   examGoal: ExamGoal | null;
@@ -82,6 +88,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSettings,
   onOpenHistory,
   onOpenWordbook,
+  onOpenEtymology,
+  onOpenConfusable,
+  onOpenIrregularVerbs,
   onOpenAdmin,
   onOpenGuide,
   examGoal,
@@ -564,6 +573,66 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               );
             })}
           </div>
+
+          {/* Dedicated Lexical Reference Portals */}
+          <div className="relative z-10 pt-2 border-t border-[#C9A45C]/30 grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={onOpenEtymology}
+              className="group p-3 sm:p-3.5 rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/75 dark:bg-[#241A3B]/90 hover:border-[#C9A45C] flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#161024] border border-[#C9A45C]/45 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Puzzle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                  語源・接辞一覧
+                </div>
+                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                  接頭辞・語根・接尾辞を関連表示
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenConfusable}
+              className="group p-3 sm:p-3.5 rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/75 dark:bg-[#241A3B]/90 hover:border-[#C9A45C] flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#161024] border border-[#C9A45C]/45 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <ArrowLeftRight className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                  似た単語の比較帳
+                </div>
+                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                  似た意味・似た綴りを並べて整理
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenIrregularVerbs}
+              className="group p-3 sm:p-3.5 rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/75 dark:bg-[#241A3B]/90 hover:border-[#C9A45C] flex items-center gap-3 text-left transition cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#161024] border border-[#C9A45C]/45 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Table2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                  不規則動詞 活用表
+                </div>
+                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                  過去・過去分詞・ing形を一覧確認
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-purple-400 shrink-0" />
+            </button>
+          </div>
         </section>
       </main>
 
@@ -587,6 +656,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onToggleTheme={onToggleTheme}
         onStartTimer={onStart}
         onOpenWordbook={onOpenWordbook}
+        onOpenEtymology={onOpenEtymology}
+        onOpenConfusable={onOpenConfusable}
+        onOpenIrregularVerbs={onOpenIrregularVerbs}
         onOpenQuiz={onOpenQuiz}
         onOpenExam={onOpenExam}
         onOpenProfile={onOpenProfile}

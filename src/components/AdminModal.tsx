@@ -36,7 +36,7 @@ import {
   getSystemNotice,
   WordOverrideMap,
 } from '../utils/admin';
-import { clearAllStoredSessions, getStoredSessions } from '../utils/history';
+import { clearAllStoredSessions, getStoredSessions, formatDurationHuman } from '../utils/history';
 import { clearWordbookData, getMasteredWords } from '../utils/wordbook';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { AdminDebugPanel } from './AdminDebugPanel';
@@ -556,8 +556,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
                   <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
                     <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">今週の全学習時間</span>
-                    <div className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1">
-                      {Math.floor(rankingEntries.reduce((a, b) => a + (b.weeklyStudySeconds || 0), 0) / 3600)}時間
+                    <div className="text-lg sm:text-xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
+                      {formatDurationHuman(rankingEntries.reduce((a, b) => a + (b.weeklyStudySeconds || 0), 0))}
                     </div>
                   </div>
                   <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
@@ -862,13 +862,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               </div>
                             </div>
                             <div className="col-span-2 text-right font-mono text-purple-700 dark:text-purple-300 font-semibold tabular-nums truncate">
-                              {Math.floor(r.weeklyStudySeconds / 3600)}h {Math.floor((r.weeklyStudySeconds % 3600) / 60)}m
+                              {formatDurationHuman(r.weeklyStudySeconds)}
                             </div>
                             <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold tabular-nums truncate">
                               {r.masteredCount} 語
                             </div>
-                            <div className="col-span-1 text-right font-mono text-[#5D4B7A] dark:text-purple-300 font-semibold tabular-nums text-[11px]">
-                              {r.todayStudySeconds ? `${Math.floor(r.todayStudySeconds / 60)}m` : '-'}
+                            <div className="col-span-1 text-right font-mono text-[#5D4B7A] dark:text-purple-300 font-semibold tabular-nums text-[11px] truncate">
+                              {r.todayStudySeconds ? formatDurationHuman(r.todayStudySeconds) : '-'}
                             </div>
                             <div className="col-span-1 text-right font-mono text-violet-700 dark:text-purple-300 font-bold tabular-nums text-[11px]">
                               {r.quizBestScore ? `${r.quizBestScore}点` : '-'}

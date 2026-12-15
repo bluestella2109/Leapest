@@ -38,9 +38,11 @@ import {
   JpSpeechMode,
   TimerDisplayPrefs,
   DEFAULT_TIMER_DISPLAY_PREFS,
+  SavedTimerSnapshot,
 } from '../types';
 import { playAlertSound, speakWord, speakJapanese, stopSpeech, playRedSheetSlideSound } from '../utils/audio';
 import { recordLearningSession, formatDurationHuman, awardLearningXp } from '../utils/history';
+import { persistSavedTimerSnapshot, clearSavedTimerSnapshot } from '../utils/timer';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import {
   getMasteredWords,
@@ -83,6 +85,8 @@ interface TimerScreenProps {
   onUpdateDisplayPrefs?: (prefs: TimerDisplayPrefs) => void;
   onSessionRecorded?: () => void;
   onMasteryChanged?: () => void;
+  resumeSnapshot?: SavedTimerSnapshot | null;
+  onSavedSnapshotChange?: (snapshot: SavedTimerSnapshot | null) => void;
 }
 
 export const TimerScreen: React.FC<TimerScreenProps> = ({
@@ -97,6 +101,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   onUpdateDisplayPrefs,
   onSessionRecorded,
   onMasteryChanged,
+  resumeSnapshot,
+  onSavedSnapshotChange,
 }) => {
   const [sessionList, setSessionList] = useState<WordItem[]>(() => words);
 
@@ -104,15 +110,19 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setSessionList(words);
   }, [words]);
 
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [phase, setPhase] = useState<TimerPhase>('word');
+  const initialIdx =
+    resumeSnapshot && words.length > 0
+      ? Math.max(0, Math.min(words.length - 1, resumeSnapshot.currentIndex))
+      : 0;
+  const [currentIndex, setCurrentIndex] = useState(initialIdx);
+  const [phase, setPhase] = useState<TimerPhase>(resumeSnapshot ? resumeSnapshot.phase : 'word');
   const [isPaused, setIsPaused] = useState(false);
 
   const [studyDirection, setStudyDirection] = useState<StudyDirection>(
-    settings.studyDirection || 'en_to_jp'
+    resumeSnapshot?.studyDirection || settings.studyDirection || 'en_to_jp'
   );
   const [jpSpeechMode, setJpSpeechMode] = useState<JpSpeechMode>(
-    settings.jpSpeechMode || 'off'
+    resumeSnapshot?.jpSpeechMode || settings.jpSpeechMode || 'off'
   );
 
   const [displayPrefs, setDisplayPrefs] = useState<TimerDisplayPrefs>(() => ({
@@ -137,7 +147,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   };
 
   const speedMultiplier = settings.speedMultiplier || 1;
-  const [timeLeftMs, setTimeLeftMs] = useState<number>(Math.round(settings.intervalSeconds * 1000));
+  const [timeLeftMs, setTimeLeftMs] = useState<number>(
+    resumeSnapshot && resumeSnapshot.timeLeftMs > 0
+      ? resumeSnapshot.timeLeftMs
+      : Math.round(settings.intervalSeconds * 1000)
+  );
   const [manualReveal, setManualReveal] = useState(false);
 
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
@@ -150,21 +164,36 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const [xpPopupWordId, setXpPopupWordId] = useState<number | null>(null);
 
   const [isSoundMuted, setIsSoundMuted] = useState(!settings.soundEnabled);
-  const [sessionWordsDone, setSessionWordsDone] = useState(0);
-  const [sessionElapsedSec, setSessionElapsedSec] = useState(0);
+  const [sessionWordsDone, setSessionWordsDone] = useState(
+    resumeSnapshot ? resumeSnapshot.sessionWordsDone : 0
+  );
+  const [sessionElapsedSec, setSessionElapsedSec] = useState(
+    resumeSnapshot ? Math.floor(resumeSnapshot.elapsedMsTotal / 1000) : 0
+  );
   const [sessionSaved, setSessionSaved] = useState(false);
 
   const lastTickTimeRef = useRef<number>(Date.now());
   const phaseRef = useRef<TimerPhase>(phase);
   const currentIndexRef = useRef<number>(currentIndex);
   const isPausedRef = useRef<boolean>(isPaused);
-  const elapsedAccumulatorRef = useRef<number>(0);
+  const timeLeftMsRef = useRef<number>(timeLeftMs);
+  const sessionListRef = useRef<WordItem[]>(sessionList);
+  const sessionWordsDoneRef = useRef<number>(sessionWordsDone);
+  const studyDirectionRef = useRef<StudyDirection>(studyDirection);
+  const jpSpeechModeRef = useRef<JpSpeechMode>(jpSpeechMode);
+  const elapsedAccumulatorRef = useRef<number>(resumeSnapshot ? resumeSnapshot.elapsedMsTotal : 0);
+  const flushedSecondsRef = useRef<number>(resumeSnapshot ? resumeSnapshot.flushedSeconds : 0);
   const spokenEnKeyRef = useRef<string>('');
   const spokenJpKeyRef = useRef<string>('');
 
   phaseRef.current = phase;
   currentIndexRef.current = currentIndex;
   isPausedRef.current = isPaused;
+  timeLeftMsRef.current = timeLeftMs;
+  sessionListRef.current = sessionList;
+  sessionWordsDoneRef.current = sessionWordsDone;
+  studyDirectionRef.current = studyDirection;
+  jpSpeechModeRef.current = jpSpeechMode;
 
   const currentWord = sessionList[currentIndex] || null;
   const totalWords = sessionList.length;
@@ -181,24 +210,69 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const isCurrentRepeatedMiss = currentWord ? isRepeatedlyMissed(currentWord.id, missCounts) : false;
   const isCurrentBookmarked = currentWord ? bookmarkIds.has(currentWord.id) : false;
 
+  const buildCurrentSnapshot = useCallback((): SavedTimerSnapshot | null => {
+    if (sessionListRef.current.length === 0 || phaseRef.current === 'finished') return null;
+    const snapPhase: 'word' | 'cooldown' = phaseRef.current === 'cooldown' ? 'cooldown' : 'word';
+    return {
+      wordIds: sessionListRef.current.map(w => w.id),
+      currentIndex: Math.max(0, Math.min(sessionListRef.current.length - 1, currentIndexRef.current)),
+      phase: snapPhase,
+      timeLeftMs: Math.max(100, timeLeftMsRef.current),
+      sessionWordsDone: sessionWordsDoneRef.current,
+      elapsedMsTotal: elapsedAccumulatorRef.current,
+      flushedSeconds: flushedSecondsRef.current,
+      settings,
+      studyDirection: studyDirectionRef.current,
+      jpSpeechMode: jpSpeechModeRef.current,
+      savedAt: Date.now(),
+    };
+  }, [settings]);
+
+  const flushUnrecordedTime = useCallback(
+    (completed: boolean, countOverride?: number) => {
+      const totalSec = Math.round(elapsedAccumulatorRef.current / 1000);
+      const delta = Math.max(0, totalSec - flushedSecondsRef.current);
+      if (completed) {
+        clearSavedTimerSnapshot();
+        onSavedSnapshotChange?.(null);
+      }
+      if (sessionSaved) return;
+      if (delta < 2 && !completed) return;
+
+      const recordSec = Math.max(completed ? 2 : 0, delta);
+      if (recordSec > 0) {
+        const count = countOverride ?? Math.max(1, sessionWordsDoneRef.current + (completed ? 1 : 0));
+        recordLearningSession({
+          durationSeconds: recordSec,
+          wordsCount: count,
+          rangeStart: settings.rangeStart,
+          rangeEnd: settings.rangeEnd,
+          displayMode: settings.displayMode,
+          completed,
+        });
+        flushedSecondsRef.current = totalSec;
+        onSessionRecorded?.();
+        autoSyncLeaderboardToSheet();
+      }
+      if (completed) {
+        setSessionSaved(true);
+      }
+    },
+    [
+      sessionSaved,
+      settings.rangeStart,
+      settings.rangeEnd,
+      settings.displayMode,
+      onSessionRecorded,
+      onSavedSnapshotChange,
+    ]
+  );
+
   const saveCompletedSession = useCallback(
     (completed: boolean, countOverride?: number) => {
-      if (sessionSaved) return;
-      const count = countOverride ?? Math.max(1, sessionWordsDone + 1);
-      const elapsed = Math.max(2, Math.round(elapsedAccumulatorRef.current / 1000));
-      recordLearningSession({
-        durationSeconds: elapsed,
-        wordsCount: count,
-        rangeStart: settings.rangeStart,
-        rangeEnd: settings.rangeEnd,
-        displayMode: settings.displayMode,
-        completed,
-      });
-      setSessionSaved(true);
-      onSessionRecorded?.();
-      autoSyncLeaderboardToSheet();
+      flushUnrecordedTime(completed, countOverride);
     },
-    [sessionSaved, sessionWordsDone, settings.rangeStart, settings.rangeEnd, settings.displayMode, onSessionRecorded]
+    [flushUnrecordedTime]
   );
 
   if (totalWords === 0 || !currentWord) {
@@ -278,6 +352,27 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       stopSpeech();
     };
   }, []);
+
+  useEffect(() => {
+    if (phase === 'finished' || sessionList.length === 0) return;
+    const snap = buildCurrentSnapshot();
+    if (snap) {
+      persistSavedTimerSnapshot(snap);
+      onSavedSnapshotChange?.(snap);
+    }
+  }, [currentIndex, isPaused, studyDirection, jpSpeechMode, phase, sessionList.length, buildCurrentSnapshot, onSavedSnapshotChange]);
+
+  useEffect(() => {
+    if (phase === 'finished') return;
+    const id = setInterval(() => {
+      if (isPausedRef.current || phaseRef.current === 'finished') return;
+      const snap = buildCurrentSnapshot();
+      if (snap) {
+        persistSavedTimerSnapshot(snap);
+      }
+    }, 5000);
+    return () => clearInterval(id);
+  }, [phase, buildCurrentSnapshot]);
 
   useEffect(() => {
     if (isPaused) {
@@ -474,6 +569,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   }, [currentIndex, totalWords, settings.loop, settings.shuffle, settings.intervalSeconds, saveCompletedSession]);
 
   const handleRestartSession = () => {
+    clearSavedTimerSnapshot();
+    onSavedSnapshotChange?.(null);
     if (settings.shuffle) {
       setSessionList(prev => shuffleWordArray(prev));
     }
@@ -486,16 +583,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setSessionWordsDone(0);
     setSessionElapsedSec(0);
     elapsedAccumulatorRef.current = 0;
+    flushedSecondsRef.current = 0;
     setSessionSaved(false);
   };
 
   const handleExitWithSave = useCallback(() => {
     stopSpeech();
-    if (phase !== 'finished' && elapsedAccumulatorRef.current >= 2000) {
+    if (phaseRef.current !== 'finished') {
       saveCompletedSession(false);
+      const snap = buildCurrentSnapshot();
+      if (snap) {
+        persistSavedTimerSnapshot(snap);
+        onSavedSnapshotChange?.(snap);
+      }
     }
     onExit();
-  }, [phase, saveCompletedSession, onExit]);
+  }, [saveCompletedSession, buildCurrentSnapshot, onSavedSnapshotChange, onExit]);
 
   const handleToggleManualReveal = useCallback(() => {
     setManualReveal(prev => {
@@ -577,8 +680,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[11px] sm:text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1 sm:gap-1.5 transition cursor-pointer"
             >
               <Home className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-              <span className="hidden sm:inline">終了して戻る</span>
-              <span className="sm:hidden">戻る</span>
+              <span className="hidden sm:inline">保存して中断</span>
+              <span className="sm:hidden">中断保存</span>
             </button>
             <div className="hidden sm:flex items-center gap-2">
               <img

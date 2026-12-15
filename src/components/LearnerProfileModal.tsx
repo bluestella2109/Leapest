@@ -270,7 +270,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                 <span>今週の学習時間</span>
               </div>
               <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {formatDurationShort(weeklyStats.weeklyStudySeconds)}
+                {formatDurationHuman(weeklyStats.weeklyStudySeconds)}
               </div>
             </div>
 
@@ -280,7 +280,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                 <span>本日の学習</span>
               </div>
               <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {formatDurationShort(profile.todayStudySeconds)}
+                {formatDurationHuman(weeklyStats.todayStudySeconds)}
               </div>
             </div>
 

@@ -1,4 +1,9 @@
-import { getStoredSessions, getUserProfile, getLearnerRankInfo } from './history';
+import {
+  getUserProfile,
+  getLearnerRankInfo,
+  getCurrentWeekStudySeconds,
+  getTodayStudySeconds,
+} from './history';
 import { getMasteredWords } from './wordbook';
 
 export const DEFAULT_GAS_URL =
@@ -110,11 +115,8 @@ export function getCurrentWeekRange() {
 
 /** 自身の学習総合スタッツ（今週の累計秒数・習得語数・ストリーク・称号・本日学習時間など）を算出 */
 export function calculateMyWeeklyStats(totalMasterWords = 2300) {
-  const history = getStoredSessions();
-  const { start, end } = getCurrentWeekRange();
-  const weeklySec = history
-    .filter(h => h.timestamp >= start && h.timestamp <= end)
-    .reduce((acc, h) => acc + (h.durationSeconds || 0), 0);
+  const todaySec = getTodayStudySeconds();
+  const weeklySec = Math.max(getCurrentWeekStudySeconds(), todaySec);
 
   const masteredSet = getMasteredWords();
   const masteredCount = Math.min(totalMasterWords, masteredSet.size);
@@ -126,7 +128,7 @@ export function calculateMyWeeklyStats(totalMasterWords = 2300) {
     weeklyStudySeconds: weeklySec,
     masteredCount,
     streakDays: profile.streakDays || 0,
-    todayStudySeconds: profile.todayStudySeconds || 0,
+    todayStudySeconds: todaySec,
     quizBestScore: profile.quizBestScore || 0,
     level: rankInfo.level,
     rankTitle: rankInfo.title,
@@ -145,13 +147,15 @@ function parseLevelFromRankTitle(rankTitle?: string, explicitLevel?: number): nu
 
 function normalizeLeaderboardEntry(raw: Partial<LeaderboardEntry>): LeaderboardEntry {
   const level = parseLevelFromRankTitle(raw.rankTitle, raw.level);
+  const todayStudySeconds = Math.max(0, Math.round(Number(raw.todayStudySeconds) || 0));
+  const weeklyStudySeconds = Math.max(todayStudySeconds, Math.round(Number(raw.weeklyStudySeconds) || 0));
   return {
     username: String(raw.username || '').trim(),
     rankTitle: raw.rankTitle ? String(raw.rankTitle) : `Lv.${level}`,
     level,
-    weeklyStudySeconds: Number(raw.weeklyStudySeconds) || 0,
+    weeklyStudySeconds,
     masteredCount: Number(raw.masteredCount) || 0,
-    todayStudySeconds: Number(raw.todayStudySeconds) || 0,
+    todayStudySeconds,
     quizBestScore: Number(raw.quizBestScore) || 0,
     xp: Number(raw.xp) || 0,
     streakDays: raw.streakDays !== undefined ? Number(raw.streakDays) || 0 : undefined,

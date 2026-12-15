@@ -1,5 +1,5 @@
 import { WordItem, LearningSessionRecord } from '../types';
-import { getUserProfile, saveUserProfile, getTodayKey, formatDateNice } from './history';
+import { getUserProfile, saveUserProfile, getTodayKey, formatDateNice, addDailyStudySeconds } from './history';
 
 // SHA-256 hash of admin passphrase so plaintext password is never embedded in UI or source
 const ADMIN_PASS_HASH = 'ce3d89a65e6e2fc856714186eae2a3338b09ae025657246c98da616f0f922695';
@@ -282,11 +282,17 @@ export function injectSampleLearningData(): void {
 }
 
 export function addBonusStudyTime(bonusSeconds: number): void {
+  const todayKey = getTodayKey();
   const profile = getUserProfile();
+  const unifiedToday =
+    bonusSeconds > 0
+      ? addDailyStudySeconds(todayKey, bonusSeconds)
+      : Math.max(0, profile.todayStudySeconds + bonusSeconds);
   const updated = {
     ...profile,
     totalStudySeconds: Math.max(0, profile.totalStudySeconds + bonusSeconds),
-    todayStudySeconds: Math.max(0, profile.todayStudySeconds + bonusSeconds),
+    todayStudySeconds: unifiedToday,
+    lastStudyDate: todayKey,
   };
   saveUserProfile(updated);
 }

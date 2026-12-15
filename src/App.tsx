@@ -7,8 +7,10 @@ import {
   ThemeMode,
   ExamGoal,
   AppAppearanceSettings,
+  SavedTimerSnapshot,
   DEFAULT_TIMER_DISPLAY_PREFS,
 } from './types';
+import { getSavedTimerSnapshot, clearSavedTimerSnapshot } from './utils/timer';
 import {
   getStoredAppearance,
   saveAppearance,
@@ -37,6 +39,9 @@ import { ExamCountdownModal } from './components/ExamCountdownModal';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { OnboardingGuideModal, ONBOARDING_SEEN_KEY } from './components/OnboardingGuideModal';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
+import { EtymologyReferenceScreen } from './components/EtymologyReferenceScreen';
+import { ConfusableWordsScreen } from './components/ConfusableWordsScreen';
+import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import { getExamGoal } from './utils/history';
 import {
@@ -143,7 +148,17 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'timer_setup' | 'timer' | 'wordbook' | 'quiz' | 'exam'>('home');
+  const [view, setView] = useState<
+    | 'home'
+    | 'timer_setup'
+    | 'timer'
+    | 'wordbook'
+    | 'quiz'
+    | 'exam'
+    | 'etymology'
+    | 'confusable'
+    | 'irregular_verbs'
+  >('home');
   const [quizRange, setQuizRange] = useState<{
     start: number;
     end: number;
@@ -169,6 +184,10 @@ export default function App() {
     }
   });
   const [sessionShuffleSeed, setSessionShuffleSeed] = useState(0);
+  const [savedTimerResume, setSavedTimerResume] = useState<SavedTimerSnapshot | null>(() =>
+    getSavedTimerSnapshot()
+  );
+  const [activeTimerResume, setActiveTimerResume] = useState<SavedTimerSnapshot | null>(null);
 
   // Version counter bumped whenever user marks/unmarks a word as memorized
   const [masteryVersion, setMasteryVersion] = useState(0);
@@ -358,11 +377,26 @@ export default function App() {
     sessionShuffleSeed,
   ]);
 
+  const timerSessionWords: WordItem[] = useMemo(() => {
+    if (activeTimerResume && activeTimerResume.wordIds.length > 0) {
+      const byId = new Map<number, WordItem>();
+      for (const w of masterWords) {
+        byId.set(w.id, w);
+      }
+      const mapped = activeTimerResume.wordIds
+        .map(id => byId.get(id))
+        .filter((w): w is WordItem => Boolean(w));
+      if (mapped.length > 0) return mapped;
+    }
+    return sessionWords;
+  }, [activeTimerResume, masterWords, sessionWords]);
+
   const handleStart = useCallback(() => {
     setView('timer_setup');
   }, []);
 
   const handleExit = useCallback(() => {
+    setActiveTimerResume(null);
     setView('home');
   }, []);
 
@@ -464,6 +498,9 @@ export default function App() {
     view === 'home' ||
     view === 'timer_setup' ||
     view === 'wordbook' ||
+    view === 'etymology' ||
+    view === 'confusable' ||
+    view === 'irregular_verbs' ||
     (view === 'exam' && !isExamActive);
 
   const mobileNavActiveTab: MobileNavTab = isProfileOpen
@@ -495,6 +532,9 @@ export default function App() {
             onOpenHistory={() => setIsHistoryOpen(true)}
             onOpenDashboard={() => setIsDashboardOpen(true)}
             onOpenWordbook={() => setView('wordbook')}
+            onOpenEtymology={() => setView('etymology')}
+            onOpenConfusable={() => setView('confusable')}
+            onOpenIrregularVerbs={() => setView('irregular_verbs')}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
             examGoal={examGoal}
@@ -519,7 +559,21 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             onBack={handleExit}
             onOpenAdvancedSettings={() => handleOpenSettings('display')}
+            savedTimerResume={savedTimerResume}
+            onResumeTimer={snapshot => {
+              setSettings(snapshot.settings);
+              setActiveTimerResume(snapshot);
+              setView('timer');
+            }}
+            onDiscardTimerResume={() => {
+              clearSavedTimerSnapshot();
+              setSavedTimerResume(null);
+              setActiveTimerResume(null);
+            }}
             onStartTimer={newSettings => {
+              clearSavedTimerSnapshot();
+              setSavedTimerResume(null);
+              setActiveTimerResume(null);
               setSettings(newSettings);
               setSessionShuffleSeed(s => s + 1);
               setView('timer');
@@ -529,12 +583,14 @@ export default function App() {
 
         {view === 'timer' && (
           <TimerScreen
-            words={sessionWords}
+            key={activeTimerResume ? `resume-${activeTimerResume.savedAt}` : `fresh-${sessionShuffleSeed}`}
+            words={timerSessionWords}
             settings={settings}
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onExit={handleExit}
             onDisableUnmemorizedFilter={() => {
+              setActiveTimerResume(null);
               setSettings(prev => ({
                 ...prev,
                 onlyUnmemorized: false,
@@ -549,6 +605,8 @@ export default function App() {
               setSettings(prev => ({ ...prev, displayPrefs: prefs }))
             }
             onMasteryChanged={bumpMasteryVersion}
+            resumeSnapshot={activeTimerResume}
+            onSavedSnapshotChange={setSavedTimerResume}
           />
         )}
 
@@ -597,6 +655,36 @@ export default function App() {
             onMasteryChanged={bumpMasteryVersion}
             onUpdateExamActive={setIsExamActive}
             initialScope={examScope}
+          />
+        )}
+
+        {view === 'etymology' && (
+          <EtymologyReferenceScreen
+            words={masterWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'confusable' && (
+          <ConfusableWordsScreen
+            words={masterWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'irregular_verbs' && (
+          <IrregularVerbsScreen
+            words={masterWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onMasteryChanged={bumpMasteryVersion}
           />
         )}
       </div>
@@ -707,6 +795,7 @@ export default function App() {
         }}
         onStartWeakTimer={() => {
           setIsProfileOpen(false);
+          setActiveTimerResume(null);
           setSettings(prev => ({
             ...prev,
             rangeStart: 1,

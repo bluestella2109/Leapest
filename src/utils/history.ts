@@ -3,7 +3,15 @@ import { getDailyNewMasteredMap, syncTodayMasterySnapshot } from './wordbook';
 
 const SESSIONS_STORAGE_KEY = 'vocatimer_sessions_history_v1';
 const PROFILE_STORAGE_KEY = 'vocatimer_user_profile_v1';
+const DAILY_STUDY_SECONDS_KEY = 'vocatimer_daily_study_seconds_v1';
 const EXAM_GOAL_STORAGE_KEY = 'leapest_exam_goal_v1';
+
+export function formatLocalDateKey(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export function getTodayKey(): string {
   const d = new Date();
@@ -149,6 +157,140 @@ export function saveUserProfile(profile: UserLearningProfile): void {
   }
 }
 
+/** 日別学習秒数マップ（タイマー・クエスト・模試すべての合算）を取得 */
+export function getDailyStudySecondsMap(): Record<string, number> {
+  const map: Record<string, number> = {};
+  try {
+    const raw = localStorage.getItem(DAILY_STUDY_SECONDS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed)) {
+          const n = Number(v);
+          if (Number.isFinite(n) && n > 0) {
+            map[k] = Math.round(n);
+          }
+        }
+      }
+    }
+  } catch {}
+
+  // Backfill from stored sessions so historical timer sessions are always included
+  try {
+    const sessions = getStoredSessions();
+    const sessByDate: Record<string, number> = {};
+    for (const s of sessions) {
+      if (s.dateKey && s.durationSeconds > 0) {
+        sessByDate[s.dateKey] = (sessByDate[s.dateKey] || 0) + Math.round(s.durationSeconds);
+      }
+    }
+    for (const [k, sum] of Object.entries(sessByDate)) {
+      if ((map[k] || 0) < sum) {
+        map[k] = sum;
+      }
+    }
+  } catch {}
+
+  // Reconcile with profile.todayStudySeconds if it already recorded quiz/exam time today
+  try {
+    const todayKey = getTodayKey();
+    const rawProfile = localStorage.getItem(PROFILE_STORAGE_KEY);
+    if (rawProfile) {
+      const p: Partial<UserLearningProfile> = JSON.parse(rawProfile);
+      if (p.lastStudyDate === todayKey && (p.todayStudySeconds || 0) > (map[todayKey] || 0)) {
+        map[todayKey] = Math.round(p.todayStudySeconds || 0);
+      }
+    }
+  } catch {}
+
+  return map;
+}
+
+/** 指定日の学習秒数を加算して保存し、更新後の合計秒数を返す */
+export function addDailyStudySeconds(dateKey: string, deltaSeconds: number): number {
+  const delta = Math.max(0, Math.round(deltaSeconds));
+  const map = getDailyStudySecondsMap();
+  const nextVal = (map[dateKey] || 0) + delta;
+  if (nextVal > 0) {
+    map[dateKey] = nextVal;
+  }
+  try {
+    localStorage.setItem(DAILY_STUDY_SECONDS_KEY, JSON.stringify(map));
+  } catch (e) {
+    console.warn('Failed to save daily study seconds map:', e);
+  }
+  return nextVal;
+}
+
+/** 今週（月曜0:00〜日曜23:59）の日付キー一覧を取得 */
+export function getCurrentWeekDateKeys(): string[] {
+  const now = new Date();
+  const day = now.getDay(); // 0(日) - 6(土)
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(now);
+  mon.setDate(now.getDate() + diffToMon);
+  mon.setHours(0, 0, 0, 0);
+
+  const keys: string[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mon);
+    d.setDate(mon.getDate() + i);
+    keys.push(formatLocalDateKey(d));
+  }
+  return keys;
+}
+
+/** 本日の統合学習秒数（タイマー＋クエスト＋模試）を取得 */
+export function getTodayStudySeconds(): number {
+  const todayKey = getTodayKey();
+  const map = getDailyStudySecondsMap();
+  const profile = getUserProfile();
+  return Math.max(map[todayKey] || 0, profile.todayStudySeconds || 0);
+}
+
+/** 今週（月曜〜日曜）の統合学習秒数を取得（必ず本日学習秒数以上） */
+export function getCurrentWeekStudySeconds(): number {
+  const map = getDailyStudySecondsMap();
+  const weekKeys = getCurrentWeekDateKeys();
+  const weekSum = weekKeys.reduce((acc, k) => acc + (map[k] || 0), 0);
+  const todaySec = getTodayStudySeconds();
+  return Math.max(weekSum, todaySec);
+}
+
+/** 連続日数を日付セットから計算 */
+function calculateStreakFromActivity(sessions: LearningSessionRecord[], dailyMap: Record<string, number>): number {
+  const dateSet = new Set<string>();
+  for (const s of sessions) {
+    if (s.dateKey) dateSet.add(s.dateKey);
+  }
+  for (const [k, sec] of Object.entries(dailyMap)) {
+    if (sec > 0) dateSet.add(k);
+  }
+  if (dateSet.size === 0) return 0;
+
+  const today = getTodayKey();
+  const todayIncluded = dateSet.has(today);
+  const checkDate = new Date();
+  if (!todayIncluded) {
+    checkDate.setDate(checkDate.getDate() - 1);
+    if (!dateSet.has(formatLocalDateKey(checkDate))) {
+      return 0;
+    }
+  }
+
+  let streak = 0;
+  for (let i = 0; i < 365; i++) {
+    const cur = new Date();
+    cur.setDate(cur.getDate() - (todayIncluded ? i : i + 1));
+    if (dateSet.has(formatLocalDateKey(cur))) {
+      streak++;
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
 /** 経験値 XP 加算（暗記チェックやフラッシュカード用） */
 export function awardLearningXp(amount: number): UserLearningProfile {
   const profile = getUserProfile();
@@ -172,19 +314,19 @@ export function recordQuizResult(data: {
 }): UserLearningProfile {
   const profile = getUserProfile();
   const todayKey = getTodayKey();
-  const wasDifferentDay = profile.lastStudyDate !== todayKey;
-  const prevToday = wasDifferentDay ? 0 : profile.todayStudySeconds;
   const dur = Math.max(1, Math.round(data.durationSeconds));
+  const unifiedTodaySec = addDailyStudySeconds(todayKey, dur);
   const earnedXp = Math.max(10, Math.round(data.score / 15) + data.wordsPracticed * 5);
+  const streak = Math.max(1, calculateStreakFromActivity(getStoredSessions(), getDailyStudySecondsMap()));
 
   const updated: UserLearningProfile = {
     ...profile,
     totalStudySeconds: profile.totalStudySeconds + dur,
-    todayStudySeconds: prevToday + dur,
+    todayStudySeconds: unifiedTodaySec,
     totalWordsLearned: profile.totalWordsLearned + Math.max(0, data.wordsPracticed),
     quizBestScore: Math.max(profile.quizBestScore || 0, Math.round(data.score)),
     xp: (profile.xp || 0) + earnedXp,
-    streakDays: Math.max(1, profile.streakDays),
+    streakDays: streak,
     lastActiveTimestamp: Date.now(),
     lastStudyDate: todayKey,
   };
@@ -242,15 +384,14 @@ export function recordLearningSession(data: {
   }
 
   const profile = getUserProfile();
-  const wasDifferentDay = profile.lastStudyDate !== todayKey;
-  const prevToday = wasDifferentDay ? 0 : profile.todayStudySeconds;
-  const streak = calculateStreak(updatedSessions);
+  const unifiedTodaySec = addDailyStudySeconds(todayKey, duration);
+  const streak = calculateStreakFromActivity(updatedSessions, getDailyStudySecondsMap());
   const earnedXp = Math.max(5, data.wordsCount * 4 + (data.completed ? 30 : 5));
 
   const updatedProfile: UserLearningProfile = {
     ...profile,
     totalStudySeconds: profile.totalStudySeconds + duration,
-    todayStudySeconds: prevToday + duration,
+    todayStudySeconds: unifiedTodaySec,
     totalWordsLearned: profile.totalWordsLearned + data.wordsCount,
     xp: (profile.xp || 0) + earnedXp,
     streakDays: streak,
@@ -308,6 +449,7 @@ export interface DailySummary {
 export function getLast7DaysSummary(sessions: LearningSessionRecord[]): DailySummary[] {
   const result: DailySummary[] = [];
   const todayKey = getTodayKey();
+  const dailyMap = getDailyStudySecondsMap();
 
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -322,7 +464,8 @@ export function getLast7DaysSummary(sessions: LearningSessionRecord[]): DailySum
     const label = `${Number(month)}/${Number(day)} (${dayOfWeek})`;
 
     const daysSessions = sessions.filter(s => s.dateKey === key);
-    const durationSeconds = daysSessions.reduce((acc, cur) => acc + cur.durationSeconds, 0);
+    const sessionDuration = daysSessions.reduce((acc, cur) => acc + cur.durationSeconds, 0);
+    const durationSeconds = Math.max(sessionDuration, dailyMap[key] || 0);
     const wordsCount = daysSessions.reduce((acc, cur) => acc + cur.wordsCount, 0);
 
     result.push({
@@ -354,6 +497,7 @@ export function deleteStoredSession(id: string): LearningSessionRecord[] {
 export function clearAllStoredSessions(): void {
   try {
     localStorage.removeItem(SESSIONS_STORAGE_KEY);
+    localStorage.removeItem(DAILY_STUDY_SECONDS_KEY);
     const profile = getUserProfile();
     saveUserProfile({
       ...profile,
@@ -490,6 +634,8 @@ export function getDashboardProgressionSeries(
     });
   }
 
+  const dailyMap = getDailyStudySecondsMap();
+
   return keys.map(k => {
     const snapVal = snapshots[k.dateKey];
     if (snapVal !== undefined) {
@@ -499,7 +645,8 @@ export function getDashboardProgressionSeries(
     }
     const newly = dailyNew[k.dateKey] || 0;
     const sess = sessionMap.get(k.dateKey);
-    const durationMinutes = sess ? Math.round((sess.durationSec / 60) * 10) / 10 : 0;
+    const totalSec = Math.max(sess ? sess.durationSec : 0, dailyMap[k.dateKey] || 0);
+    const durationMinutes = totalSec > 0 ? Math.round((totalSec / 60) * 10) / 10 : 0;
     const wordsPracticed = sess ? sess.words : 0;
 
     return {

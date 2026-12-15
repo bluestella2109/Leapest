@@ -21,6 +21,9 @@ import {
   UserCircle2,
   Calendar,
   Palette,
+  Puzzle,
+  ArrowLeftRight,
+  Table2,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -31,6 +34,9 @@ interface HamburgerMenuDrawerProps {
   onToggleTheme: () => void;
   onStartTimer: () => void;
   onOpenWordbook: () => void;
+  onOpenEtymology?: () => void;
+  onOpenConfusable?: () => void;
+  onOpenIrregularVerbs?: () => void;
   onOpenQuiz: () => void;
   onOpenExam: () => void;
   onOpenProfile: () => void;
@@ -57,6 +63,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onToggleTheme,
   onStartTimer,
   onOpenWordbook,
+  onOpenEtymology,
+  onOpenConfusable,
+  onOpenIrregularVerbs,
   onOpenQuiz,
   onOpenExam,
   onOpenProfile,
@@ -245,6 +254,47 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               })}
             </div>
           </div>
+
+          {/* Lexical Reference Pages */}
+          {(onOpenEtymology || onOpenConfusable || onOpenIrregularVerbs) && (
+            <div className="space-y-2.5 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988] px-0.5">
+                語彙リファレンス
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {onOpenEtymology && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(onOpenEtymology)}
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                  >
+                    <Puzzle className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span>語源・接辞</span>
+                  </button>
+                )}
+                {onOpenConfusable && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(onOpenConfusable)}
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                  >
+                    <ArrowLeftRight className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span>似た単語比較</span>
+                  </button>
+                )}
+                {onOpenIrregularVerbs && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(onOpenIrregularVerbs)}
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-center"
+                  >
+                    <Table2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                    <span>不規則動詞</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Compact System & Admin Icon Row */}
           <div className="space-y-2.5 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">

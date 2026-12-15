@@ -50,11 +50,14 @@ type FilterOption =
   | 'active_this_week'
   | 'me_only';
 
-function formatDurationHm(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  if (h > 0) return `${h}時間 ${m}分`;
-  return `${m}分`;
+function formatDurationHms(sec: number): string {
+  const total = Math.max(0, Math.round(sec));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}時間${m}分${s}秒`;
+  if (m > 0) return `${m}分${s}秒`;
+  return `${s}秒`;
 }
 
 export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
@@ -357,7 +360,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               <div>
                 <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">今週の学習</div>
                 <div className="font-mono font-bold text-[#241738] dark:text-white tabular-nums">
-                  {formatDurationHm(myStats.weeklyStudySeconds)}
+                  {formatDurationHms(myStats.weeklyStudySeconds)}
                 </div>
               </div>
               <div>
@@ -369,7 +372,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               <div>
                 <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">本日の学習</div>
                 <div className="font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
-                  {Math.floor(myStats.todayStudySeconds / 60)}分
+                  {formatDurationHms(myStats.todayStudySeconds)}
                 </div>
               </div>
               <div>
@@ -557,11 +560,11 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
                       <div className="col-span-3 text-right font-mono tabular-nums truncate">
                         <div className="font-semibold text-[#241738] dark:text-purple-100">
-                          {formatDurationHm(r.weeklyStudySeconds)}
+                          {formatDurationHms(r.weeklyStudySeconds)}
                         </div>
                         {r.todayStudySeconds !== undefined && r.todayStudySeconds > 0 && (
                           <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                            本日 {Math.floor(r.todayStudySeconds / 60)}分
+                            本日 {formatDurationHms(r.todayStudySeconds)}
                           </div>
                         )}
                       </div>
@@ -676,7 +679,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       <span>今週の学習時間</span>
                     </div>
                     <div className="text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                      {formatDurationHm(selectedPlayer.entry.weeklyStudySeconds)}
+                      {formatDurationHms(selectedPlayer.entry.weeklyStudySeconds)}
                     </div>
                   </div>
 
@@ -686,7 +689,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       <span>本日の学習</span>
                     </div>
                     <div className="text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                      {Math.floor((selectedPlayer.entry.todayStudySeconds || 0) / 60)}分
+                      {formatDurationHms(selectedPlayer.entry.todayStudySeconds || 0)}
                     </div>
                   </div>
 

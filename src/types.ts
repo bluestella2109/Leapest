@@ -196,3 +196,26 @@ export const LEAP_PARTS: LeapPartDefinition[] = [
 export function getLeapPart(id: number): LeapPartDefinition | undefined {
   return LEAP_PARTS.find(p => id >= p.start && id <= p.end);
 }
+
+export interface TimerCustomPreset {
+  id: string;
+  name: string;
+  intervalSeconds: number;
+  cooldownSeconds: number;
+  createdAt: number;
+}
+
+export interface SavedTimerSnapshot {
+  wordIds: number[];
+  currentIndex: number;
+  phase: 'word' | 'cooldown';
+  timeLeftMs: number;
+  sessionWordsDone: number;
+  elapsedMsTotal: number;
+  flushedSeconds: number;
+  settings: TimerSettings;
+  studyDirection: StudyDirection;
+  jpSpeechMode: JpSpeechMode;
+  savedAt: number;
+}
+
