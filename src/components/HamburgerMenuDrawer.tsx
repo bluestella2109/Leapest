@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Play,
@@ -11,10 +11,7 @@ import {
   RefreshCw,
   Sun,
   Moon,
-  Clock,
   Crown,
-  ChevronRight,
-  Sparkles,
   Trophy,
   HelpCircle,
   ClipboardCheck,
@@ -25,6 +22,8 @@ import {
   ArrowLeftRight,
   Table2,
   Users,
+  Search,
+  Zap,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -35,6 +34,8 @@ interface HamburgerMenuDrawerProps {
   onToggleTheme: () => void;
   onStartTimer: () => void;
   onOpenWordbook: () => void;
+  onOpenQuickSearch?: () => void;
+  onOpenSpeedReview?: () => void;
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
@@ -65,6 +66,8 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onToggleTheme,
   onStartTimer,
   onOpenWordbook,
+  onOpenQuickSearch,
+  onOpenSpeedReview,
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
@@ -87,6 +90,23 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   masteredCount,
   totalWordsCount,
 }) => {
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isClosing, setIsClosing] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      setIsClosing(false);
+    } else if (shouldRender) {
+      setIsClosing(true);
+      const timer = setTimeout(() => {
+        setShouldRender(false);
+        setIsClosing(false);
+      }, 420);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, shouldRender]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -98,7 +118,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   const navigate = (fn: () => void) => {
     onClose();
@@ -156,7 +176,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm animate-backdrop-fade"
+      className={`fixed inset-0 z-50 flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm ${
+        isClosing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label="機能・クエストメニュー"
@@ -164,11 +186,12 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden animate-drawer-slide-in"
+        className={`relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden ${
+          isClosing ? 'animate-drawer-slide-out' : 'animate-drawer-slide-in'
+        }`}
       >
-
         {/* Drawer Header */}
-        <div className="relative z-10 flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/85 dark:bg-[#1B1330]/90">
+        <div className="relative z-10 flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/95 dark:bg-[#1B1330]/95">
           <div className="flex items-center gap-2.5">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
@@ -197,10 +220,10 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="relative z-10 flex-1 overflow-y-auto p-4 space-y-5">
-          {/* Adventurer Summary Card */}
-          <div className="rounded-2xl border border-[#C9A45C]/45 bg-gradient-to-br from-white via-purple-50/70 to-violet-100/50 dark:from-[#1E1535] dark:via-[#24193E] dark:to-[#19112C] p-3.5 shadow-sm flex items-center justify-between">
+          {/* Adventurer Summary Card (Solid Color) */}
+          <div className="rounded-2xl border border-[#C9A45C]/45 bg-white dark:bg-[#1E1535] p-3.5 shadow-sm flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-[#C9A45C] to-[#9E7B34] text-white">
+              <div className="p-2 rounded-xl bg-[#B89042] text-white">
                 <Crown className="w-4 h-4" />
               </div>
               <div>
@@ -220,6 +243,32 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             </div>
           </div>
 
+          {/* Quick Utility Actions (Quick Lookup + Speed Review) */}
+          {(onOpenQuickSearch || onOpenSpeedReview) && (
+            <div className="grid grid-cols-2 gap-2">
+              {onOpenQuickSearch && (
+                <button
+                  type="button"
+                  onClick={() => navigate(onOpenQuickSearch)}
+                  className="p-2.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-[#23193A] hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-800 dark:text-purple-100 flex items-center justify-center gap-1.5 text-xs font-extrabold transition cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span>単語即検索</span>
+                </button>
+              )}
+              {onOpenSpeedReview && (
+                <button
+                  type="button"
+                  onClick={() => navigate(onOpenSpeedReview)}
+                  className="p-2.5 rounded-xl border border-amber-400/70 dark:border-amber-600/70 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 flex items-center justify-center gap-1.5 text-xs font-extrabold transition cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5 shrink-0" />
+                  <span>10問復習</span>
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Icon-Driven Primary Features Grid */}
           <div className="space-y-2.5">
             <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988] px-0.5">
@@ -236,14 +285,14 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                     onClick={item.onClick}
                     className={`p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition cursor-pointer ${
                       item.highlight
-                        ? 'bg-gradient-to-br from-purple-600 via-violet-600 to-indigo-600 border-[#D6B46C]/60 text-white shadow-md hover:opacity-95'
-                        : 'bg-white/95 dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
+                        ? 'bg-purple-600 hover:bg-purple-500 border-[#D6B46C]/70 text-white shadow-md'
+                        : 'bg-white dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                         item.highlight
-                          ? 'bg-white/15 text-white'
+                          ? 'bg-white/20 text-white'
                           : 'bg-purple-50 dark:bg-[#271C42] text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/50'
                       }`}
                     >
@@ -269,7 +318,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenEtymology)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
                     <Puzzle className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>語源・接辞</span>
@@ -279,7 +328,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenConfusable)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
                     <ArrowLeftRight className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>似た単語比較</span>
@@ -289,7 +338,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenIrregularVerbs)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
                     <Table2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>不規則動詞</span>
@@ -299,7 +348,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => navigate(onOpenPronouns)}
-                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                    className="p-2.5 rounded-xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] hover:border-[#C9A45C] flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
                   >
                     <Users className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>人称代名詞</span>
@@ -319,7 +368,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => navigate(() => onOpenSettings('appearance'))}
-                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 title="外観・テーマ・フォント設定"
               >
                 <Palette className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -329,7 +378,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => navigate(() => onOpenSettings('display'))}
-                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 title="詳細設定"
               >
                 <Settings className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -341,7 +390,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   type="button"
                   onClick={onSyncSheet}
                   disabled={isSyncingSheet}
-                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                   title="スプレッドシート同期"
                 >
                   <RefreshCw className={`w-4 h-4 text-purple-600 dark:text-purple-400 ${isSyncingSheet ? 'animate-spin' : ''}`} />
@@ -352,7 +401,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 title="テーマ切替"
               >
                 {theme === 'light' ? (
@@ -367,7 +416,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => navigate(onOpenGuide)}
-                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                   title="初回利用ガイド"
                 >
                   <HelpCircle className="w-4 h-4 text-purple-600 dark:text-purple-400" />
@@ -378,7 +427,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => navigate(onOpenAdmin)}
-                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white/90 dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 transition cursor-pointer"
+                className="p-2.5 rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1535] hover:border-purple-400 flex flex-col items-center gap-1.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 transition cursor-pointer"
                 title="管理者コンソール"
               >
                 <Shield className="w-4 h-4 text-purple-500 dark:text-purple-400" />

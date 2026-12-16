@@ -204,8 +204,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#241738]/60 dark:bg-black/80 backdrop-blur-md">
-      <div className="relative w-full max-w-3xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-[#241738]/60 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade">
+      <div className="relative w-full max-w-3xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -265,7 +265,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 space-y-5 sm:space-y-6">
           {/* TAB 0: 外観・テーマスタジオ */}
           {activeTab === 'appearance' && (
-            <div className="space-y-5">
+            <div className="space-y-5 animate-view-slide-in">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-[#241738] dark:text-white text-sm">
@@ -311,7 +311,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         }
                         className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
                           active
-                            ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                            ? 'bg-purple-600 border-purple-600 text-white shadow-md'
                             : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#241738] dark:text-purple-100 hover:border-purple-400'
                         }`}
                       >
@@ -468,7 +468,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* TAB 1: 表示・タイマー外観設定 */}
           {activeTab === 'display' && (
-            <div className="space-y-4 sm:space-y-5">
+            <div className="space-y-4 sm:space-y-5 animate-view-slide-in">
               {/* Theme Switcher */}
               <div className="space-y-2">
                 <h3 className="font-bold text-[#241738] dark:text-white text-sm">画面テーマ（淡紫・視認性設定）</h3>
@@ -482,7 +482,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                     }`}
                   >
-                    <div className="p-2 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 text-white">
+                    <div className="p-2 rounded-xl bg-purple-600 text-white">
                       <Sun className="w-4 h-4" />
                     </div>
                     <div>
@@ -513,7 +513,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               {/* Falling Alphabet Animation Toggle */}
               <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-4 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 text-white shrink-0">
+                  <div className="p-2 rounded-xl bg-purple-600 text-white shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
@@ -547,7 +547,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setLocalSettings(prev => ({ ...prev, displayMode: 'timer_only' }))}
                   className={`text-left p-4 rounded-2xl border-2 transition flex items-start gap-3.5 cursor-pointer ${
                     localSettings.displayMode === 'timer_only'
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      ? 'bg-purple-600 border-purple-600 text-white shadow-md'
                       : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
                   }`}
                 >
@@ -576,7 +576,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   onClick={() => setLocalSettings(prev => ({ ...prev, displayMode: 'word_and_timer' }))}
                   className={`text-left p-4 rounded-2xl border-2 transition flex items-start gap-3.5 cursor-pointer ${
                     localSettings.displayMode === 'word_and_timer'
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      ? 'bg-purple-600 border-purple-600 text-white shadow-md'
                       : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
                   }`}
                 >
@@ -623,7 +623,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                             onClick={() => setLocalSettings(prev => ({ ...prev, studyDirection: dir.id }))}
                             className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                               active
-                                ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                                ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
                                 : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
                             }`}
                           >
@@ -696,7 +696,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                               }
                               className={`p-3 rounded-xl border text-left transition flex items-start gap-2.5 cursor-pointer ${
                                 active
-                                  ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                                  ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
                                   : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
                               }`}
                             >
@@ -849,7 +849,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* TAB 2: 時間設定 */}
           {activeTab === 'time' && (
-            <div className="space-y-6">
+            <div className="space-y-6 animate-view-slide-in">
               <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -883,7 +883,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => handleTimeChange(sec)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         localSettings.intervalSeconds === sec
-                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white'
+                          ? 'bg-purple-600 text-white'
                           : 'bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
@@ -916,7 +916,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       onClick={() => handleCooldownChange(cd)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                         localSettings.cooldownSeconds === cd
-                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white'
+                          ? 'bg-purple-600 text-white'
                           : 'bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
@@ -937,7 +937,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* TAB 3: 単語範囲設定 */}
           {activeTab === 'range' && (
-            <div className="space-y-6">
+            <div className="space-y-6 animate-view-slide-in">
               <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-5">
                 <div>
                   <h3 className="font-semibold text-[#241738] dark:text-white text-base">やる単語範囲設定</h3>
@@ -1134,7 +1134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {/* TAB 4: サウンド */}
           {activeTab === 'audio' && (
-            <div className="space-y-6">
+            <div className="space-y-6 animate-view-slide-in">
               <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1168,7 +1168,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           }}
                           className={`px-3 py-2.5 rounded-xl text-xs font-semibold border flex items-center justify-between transition cursor-pointer ${
                             localSettings.soundType === id
-                              ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                              ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
                               : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
                           }`}
                         >
@@ -1231,7 +1231,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onClick={() => setLocalSettings(prev => ({ ...prev, jpSpeechMode: opt.id }))}
                         className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                           active
-                            ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                            ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
                             : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
@@ -1269,7 +1269,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className={`px-4 sm:px-6 py-2 rounded-xl text-xs font-bold transition shadow-md cursor-pointer ${
                 !rangeValidation.isValid
                   ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                  : 'bg-gradient-to-r from-purple-500 to-violet-600 text-white hover:opacity-95'
+                  : 'bg-purple-600 hover:bg-purple-500 text-white'
               }`}
             >
               設定を保存
@@ -1279,8 +1279,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Contradiction Alert Modal */}
         {contradictionAlert && (
-          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#241738]/70 dark:bg-black/85 backdrop-blur-md">
-            <div className="w-full max-w-md bg-white dark:bg-[#1B142B] border border-rose-500 rounded-2xl p-6 shadow-2xl space-y-4">
+          <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-[#241738]/70 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade">
+            <div className="w-full max-w-md bg-white dark:bg-[#1B142B] border border-rose-500 rounded-2xl p-6 shadow-2xl space-y-4 animate-modal-enter">
               <div className="flex items-start gap-3.5">
                 <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-500/20 text-rose-500 border border-rose-200 dark:border-rose-500/40 shrink-0">
                   <AlertCircle className="w-6 h-6" />
@@ -1325,7 +1325,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setLocalSettings(prev => ({ ...prev, rangeStart: s, rangeEnd: e }));
                       setContradictionAlert(null);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs transition cursor-pointer"
+                    className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs transition cursor-pointer"
                   >
                     <span>有効な範囲（1〜{totalAvailableWords}）内に調整</span>
                   </button>

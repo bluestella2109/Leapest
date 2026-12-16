@@ -20,6 +20,7 @@ import {
   Check,
   ArrowRight,
   Star,
+  Menu,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -95,6 +96,7 @@ interface ExamModeScreenProps {
   onMasteryChanged: () => void;
   onUpdateExamActive?: (active: boolean) => void;
   initialScope?: ExamScopeInitial | null;
+  onOpenMenu?: () => void;
 }
 
 function shuffleArr<T>(arr: T[]): T[] {
@@ -202,6 +204,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   onMasteryChanged,
   onUpdateExamActive,
   initialScope,
+  onOpenMenu,
 }) => {
   const [customLists] = useState<CustomWordList[]>(() => getCustomWordLists());
 
@@ -496,7 +499,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
-              <div className="p-2 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shrink-0">
+              <div className="p-2 rounded-xl bg-purple-600 text-white shrink-0">
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -533,13 +536,24 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden sm:inline">メニュー</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {/* STAGE 1: EXAM SETUP */}
       {stage === 'setup' && (
-        <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 pb-24 md:pb-10 space-y-5">
+        <main key="exam-setup" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 pb-24 md:pb-10 space-y-5">
           <div className="text-center space-y-1.5 max-w-2xl mx-auto">
             <div className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-purple-600 dark:text-purple-400">
               MOCK EXAMINATION MODE
@@ -765,7 +779,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               type="button"
               disabled={scopePool.length === 0}
               onClick={() => startExamWithPool()}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-500 via-violet-500 to-indigo-600 hover:opacity-95 disabled:opacity-40 text-white font-extrabold text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-4 rounded-2xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-base shadow-lg flex items-center justify-center gap-2 cursor-pointer"
             >
               <Play className="w-5 h-5 fill-current" />
               <span>
@@ -779,7 +793,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
       {/* STAGE 2: ACTIVE TESTING */}
       {stage === 'testing' && currentQuestion && (
-        <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+        <main key="exam-testing" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
           {/* Exam Progress & Controls Bar */}
           <div className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
             <div className="flex items-center gap-3">
@@ -809,7 +823,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmSubmitOpen(true)}
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>採点提出</span>
@@ -844,7 +858,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <button
                   type="button"
                   onClick={submitExam}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-extrabold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold cursor-pointer"
                 >
                   提出して結果を見る
                 </button>
@@ -996,7 +1010,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       }
                       className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer min-h-[56px] ${
                         isSelected
-                          ? 'bg-gradient-to-r from-purple-600 to-indigo-600 border-purple-500 text-white shadow-md'
+                          ? 'bg-purple-600 border-purple-500 text-white shadow-md'
                           : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
                       }`}
                     >
@@ -1042,7 +1056,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmSubmitOpen(true)}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>採点して提出</span>
@@ -1056,7 +1070,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
       {/* STAGE 3: FORMAL SCORE REPORT */}
       {stage === 'result' && examReport && (
-        <main className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-24 md:pb-10 space-y-6">
+        <main key="exam-result" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-24 md:pb-10 space-y-6">
           {/* Score Card */}
           <section className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 shadow-xl space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -1073,7 +1087,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               </div>
 
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white flex flex-col items-center justify-center shadow-lg">
+                <div className="w-16 h-16 rounded-2xl bg-purple-600 text-white flex flex-col items-center justify-center shadow-lg">
                   <span className="text-[10px] font-mono uppercase opacity-80">RANK</span>
                   <span className="text-2xl font-black leading-none">{examReport.grade}</span>
                 </div>
@@ -1137,7 +1151,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => startExamWithPool()}
-                className="px-4 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
+                className="px-4 py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>同じ条件でもう一度</span>

@@ -105,8 +105,8 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-white dark:bg-[#1E1730] border border-purple-200 dark:border-purple-800/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-fade">
+      <div className="w-full max-w-xl bg-white dark:bg-[#1E1730] border border-purple-200 dark:border-purple-800/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-modal-enter">
         {/* Header */}
         <div className="px-6 py-4 border-b border-purple-100 dark:border-purple-800/60 flex items-center justify-between bg-purple-50/70 dark:bg-[#231B38]">
           <div className="flex items-center gap-2.5">
@@ -152,7 +152,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="p-6 overflow-y-auto space-y-5">
+        <div key={stepIdx} className="p-6 overflow-y-auto space-y-5 animate-card-enter">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-purple-100/90 dark:bg-purple-900/50 border border-purple-200 dark:border-purple-700/60 flex items-center justify-center shrink-0">
               {step.icon}

@@ -78,7 +78,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="試験日カウントダウン設定"
@@ -86,7 +86,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden animate-card-enter"
+        className="w-full max-w-md bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
           <div className="flex items-center gap-2">
@@ -168,7 +168,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
 
           {/* Live Countdown Preview */}
           {previewDays !== null && (
-            <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-violet-100/60 dark:from-[#23193A] dark:to-[#1C1330] border border-purple-200 dark:border-purple-800/60 p-4 flex items-center justify-between">
+            <div className="rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60 p-4 flex items-center justify-between">
               <div className="space-y-0.5 min-w-0">
                 <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -224,7 +224,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer transition"
               >
                 <Check className="w-4 h-4" />
                 <span>保存する</span>

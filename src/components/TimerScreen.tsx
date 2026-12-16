@@ -279,7 +279,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     return (
       <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col items-center justify-center p-6 relative z-10">
         <div className="relative max-w-md w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-8 text-center shadow-xl space-y-5 animate-card-enter overflow-hidden">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white flex items-center justify-center mx-auto shadow-md">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-md">
             <CheckCircle2 className="w-7 h-7" />
           </div>
           <div className="space-y-2">
@@ -295,7 +295,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               <button
                 type="button"
                 onClick={onDisableUnmemorizedFilter}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs cursor-pointer"
+                className="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer"
               >
                 抽出フィルターを解除してホームに戻る
               </button>
@@ -864,7 +864,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       {phase === 'finished' ? (
         <main className="flex-1 min-h-0 max-w-xl w-full mx-auto px-4 py-4 flex items-center justify-center overflow-hidden">
           <div className="relative w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-6 sm:p-7 text-center shadow-2xl space-y-5 animate-pop-spring overflow-hidden">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 text-white flex items-center justify-center mx-auto shadow-lg">
+            <div className="w-14 h-14 rounded-2xl bg-purple-600 text-white flex items-center justify-center mx-auto shadow-lg">
               <Sparkles className="w-7 h-7" />
             </div>
             <div className="space-y-1">
@@ -883,7 +883,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               <button
                 type="button"
                 onClick={handleRestartSession}
-                className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="flex-1 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>もう1周スタート</span>
@@ -1252,7 +1252,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsPaused(p => !p)}
-                  className="col-span-2 lg:col-span-2 py-2.5 lg:py-3.5 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="col-span-2 lg:col-span-2 py-2.5 lg:py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   {isPaused ? (
                     <>

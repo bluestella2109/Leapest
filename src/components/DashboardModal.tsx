@@ -196,8 +196,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
     hoveredIdx !== null && series[hoveredIdx] ? series[hoveredIdx] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1B112B]/65 dark:bg-black/85 backdrop-blur-md">
-      <div className="relative w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1B112B]/65 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade">
+      <div className="relative w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-7 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80 backdrop-blur-sm gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -228,7 +228,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     rangeDays === d
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-xs'
+                      ? 'bg-purple-600 text-white shadow-xs'
                       : 'text-[#5D4B7A] dark:text-purple-200/75 hover:text-[#241738] dark:hover:text-white'
                   }`}
                 >
@@ -262,7 +262,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     rangeDays === d
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white'
+                      ? 'bg-purple-600 text-white'
                       : 'text-[#5D4B7A] dark:text-purple-200/75'
                   }`}
                 >
@@ -696,14 +696,14 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                       key={ach.id}
                       className={`p-3 rounded-2xl border flex items-center gap-3 transition ${
                         ach.unlocked
-                          ? 'bg-gradient-to-br from-purple-50 to-violet-100/70 dark:from-purple-950/60 dark:to-violet-950/60 border-purple-300 dark:border-purple-700'
+                          ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700'
                           : 'bg-purple-50/35 dark:bg-[#19122B] border-purple-200/60 dark:border-purple-900/40 opacity-60'
                       }`}
                     >
                       <div
                         className={`p-2 rounded-xl shrink-0 ${
                           ach.unlocked
-                            ? 'bg-gradient-to-br from-purple-500 to-violet-600 text-white shadow-xs'
+                            ? 'bg-purple-600 text-white shadow-xs'
                             : 'bg-purple-100 dark:bg-[#271C3F] text-purple-400 dark:text-purple-500'
                         }`}
                       >
@@ -803,7 +803,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 text-white text-xs font-bold transition shadow cursor-pointer shrink-0"
+            className="px-4 sm:px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow cursor-pointer shrink-0"
           >
             閉じる
           </button>

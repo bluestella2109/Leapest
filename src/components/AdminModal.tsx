@@ -406,8 +406,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade">
+      <div className="w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80 gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -486,7 +486,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               <button
                 type="submit"
                 disabled={isVerifying}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 disabled:opacity-50 text-white font-bold text-sm transition shadow-md cursor-pointer"
+                className="w-full py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-sm transition shadow-md cursor-pointer"
               >
                 {isVerifying ? '確認中...' : 'ログインして管理画面を開く'}
               </button>
@@ -669,7 +669,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsAddingNewPlayer(true)}
-                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>プレイヤー追加</span>
@@ -1030,7 +1030,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleAddNewWord}
-                      className="px-3 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>新規追加</span>
@@ -1199,7 +1199,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         onClick={() => setSpeedMultiplier(multiplier)}
                         className={`px-4 py-2 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
                           speedMultiplier === multiplier
-                            ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500 shadow-sm'
+                            ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
                             : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                         }`}
                       >
@@ -1252,7 +1252,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 <div>
                   <button
                     onClick={handleSaveSystemTweaks}
-                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs flex items-center gap-2 transition shadow-md cursor-pointer"
+                    className="px-6 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center gap-2 transition shadow-md cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
                     <span>システム設定を保存</span>
@@ -1271,7 +1271,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:opacity-95 text-white text-xs font-bold transition shadow cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition shadow cursor-pointer"
           >
             閉じる
           </button>

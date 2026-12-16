@@ -29,6 +29,7 @@ import {
   X,
   RotateCcw,
   Trash2,
+  Menu,
 } from 'lucide-react';
 import {
   TimerSettings,
@@ -58,6 +59,7 @@ interface TimerSetupScreenProps {
   onBack: () => void;
   onOpenAdvancedSettings: () => void;
   onStartTimer: (updatedSettings: TimerSettings) => void;
+  onOpenMenu?: () => void;
   savedTimerResume?: SavedTimerSnapshot | null;
   onResumeTimer?: (snapshot: SavedTimerSnapshot) => void;
   onDiscardTimerResume?: () => void;
@@ -71,6 +73,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
   onBack,
   onOpenAdvancedSettings,
   onStartTimer,
+  onOpenMenu,
   savedTimerResume,
   onResumeTimer,
   onDiscardTimerResume,
@@ -270,6 +273,17 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden sm:inline">メニュー</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -289,9 +303,9 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
         <RpgSigilDivider label="CONFIGURE SESSION" />
 
         {savedTimerResume && onResumeTimer && (
-          <section className="rounded-3xl border-2 border-[#C9A45C]/70 dark:border-[#C9A45C]/45 bg-gradient-to-r from-purple-50 via-white to-amber-50/70 dark:from-[#23193A] dark:via-[#1B142B] dark:to-[#241A2E] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
+          <section className="rounded-3xl border-2 border-[#C9A45C]/70 dark:border-[#C9A45C]/45 bg-purple-50/90 dark:bg-[#1F1735] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <div className="p-2.5 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-sm shrink-0">
+              <div className="p-2.5 rounded-2xl bg-purple-600 text-white shadow-sm shrink-0">
                 <RotateCcw className="w-5 h-5" />
               </div>
               <div className="min-w-0 space-y-0.5">
@@ -329,7 +343,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onResumeTimer(savedTimerResume)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:brightness-110 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>前回の続きから再開</span>
@@ -687,7 +701,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       onClick={() => handleTimeChange(sec)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                         localSettings.intervalSeconds === sec
-                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-xs'
+                          ? 'bg-purple-600 text-white shadow-xs'
                           : 'bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
@@ -862,7 +876,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   }
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
                     localSettings.displayMode === 'word_and_timer'
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      ? 'bg-purple-600 border-purple-500 text-white shadow-md'
                       : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
                   }`}
                 >
@@ -888,7 +902,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   }
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
                     localSettings.displayMode === 'timer_only'
-                      ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-md'
+                      ? 'bg-purple-600 border-purple-500 text-white shadow-md'
                       : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
                   }`}
                 >
@@ -1180,7 +1194,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             }}
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                               localSettings.soundType === id
-                                ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white border-purple-500'
+                                ? 'bg-purple-600 text-white border-purple-500'
                                 : 'bg-purple-50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
@@ -1294,7 +1308,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 type="button"
                 disabled={!rangeValidation.isValid || matchedCount === 0}
                 onClick={handleConfirmStart}
-                className="relative z-10 w-full py-4 rounded-2xl bg-gradient-to-r from-[#2D1F4B] via-[#3E2A66] to-[#2D1F4B] dark:from-[#E4C988] dark:to-[#C9A45C] text-white dark:text-[#160D28] disabled:opacity-40 font-extrabold text-sm sm:text-base shadow-lg hover:brightness-110 transition flex items-center justify-center gap-2 cursor-pointer"
+                className="relative z-10 w-full py-4 rounded-2xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-[#E4C988] dark:hover:bg-[#D5B670] text-white dark:text-[#160D28] disabled:opacity-40 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
                 <span>この設定でタイマーを開始</span>

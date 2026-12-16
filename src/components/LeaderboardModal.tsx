@@ -251,12 +251,12 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+        className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal-enter"
       >
         {/* Clean Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF] dark:bg-[#1C142C] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="p-2 rounded-xl bg-gradient-to-br from-[#C9A45C] to-amber-600 text-white shadow-sm shrink-0">
+            <div className="p-2 rounded-xl bg-[#C9A45C] text-white shadow-sm shrink-0">
               <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
@@ -602,11 +602,11 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           >
             <div
               onClick={e => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl bg-[#FAF7FF] dark:bg-[#1B142B] border border-purple-300 dark:border-purple-700 shadow-2xl overflow-hidden animate-card-enter"
+              className="w-full max-w-md rounded-3xl bg-[#FAF7FF] dark:bg-[#1B142B] border border-purple-300 dark:border-purple-700 shadow-2xl overflow-hidden animate-modal-enter"
             >
-              <div className="px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-gradient-to-r from-purple-50 to-white dark:from-[#23193A] dark:to-[#1B142B] flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50 dark:bg-[#23193A] flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#C9A45C] to-amber-600 text-white font-mono font-black text-base flex items-center justify-center shadow-sm shrink-0">
+                  <div className="w-10 h-10 rounded-2xl bg-[#C9A45C] text-white font-mono font-black text-base flex items-center justify-center shadow-sm shrink-0">
                     {selectedPlayer.rankNum}
                   </div>
                   <div className="min-w-0">

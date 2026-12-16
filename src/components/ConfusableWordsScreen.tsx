@@ -13,6 +13,7 @@ import {
   Lightbulb,
   Sparkles,
   BookOpen,
+  Menu,
 } from 'lucide-react';
 import { WordItem, ThemeMode, WordStatus, WordPriority } from '../types';
 import { CONFUSABLE_GROUPS, ConfusableCategory } from '../data/referenceData';
@@ -38,6 +39,7 @@ interface ConfusableWordsScreenProps {
   onToggleTheme: () => void;
   onBackToHome: () => void;
   onMasteryChanged: () => void;
+  onOpenMenu?: () => void;
 }
 
 function cleanLookupKey(raw: string): string {
@@ -50,6 +52,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
   onToggleTheme,
   onBackToHome,
   onMasteryChanged,
+  onOpenMenu,
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<'all' | ConfusableCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -194,6 +197,17 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden sm:inline">メニュー</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -203,7 +217,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
         <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
                 <ArrowLeftRight className="w-5 h-5" />
               </div>
               <div>
@@ -259,7 +273,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                     onClick={() => setCategoryFilter(tab.id)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap tabular-nums ${
                       active
-                        ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white shadow-xs'
+                        ? 'bg-purple-600 text-white shadow-xs'
                         : 'text-[#4B386B] dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#1B142B]'
                     }`}
                   >
@@ -426,7 +440,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                     </div>
 
                     {/* Distinction Summary Callout */}
-                    <div className="rounded-xl bg-gradient-to-r from-purple-50 to-violet-50/70 dark:from-[#261B3E] dark:to-[#1F1533] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 flex items-start gap-2.5">
+                    <div className="rounded-xl bg-purple-50/90 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 flex items-start gap-2.5">
                       <Lightbulb className="w-4 h-4 text-[#B89042] dark:text-[#E4C988] shrink-0 mt-0.5" />
                       <div className="text-xs text-[#362552] dark:text-purple-100 leading-relaxed flex-1">
                         <span className="font-extrabold text-purple-800 dark:text-purple-200 mr-1.5">

@@ -17,7 +17,10 @@ import {
   Play,
   Circle,
   Triangle,
+  Download,
+  Upload,
 } from 'lucide-react';
+import { downloadBackupFile, restoreBackupFromJson } from '../utils/backup';
 import { WordItem, ExamGoal } from '../types';
 import {
   getUserProfile,
@@ -66,6 +69,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(username);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const profile = useMemo(() => getUserProfile(), [isOpen]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
@@ -105,7 +109,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="マイ学習プロフィール"
@@ -113,7 +117,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[90vh] bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-card-enter"
+        className="w-full max-w-3xl max-h-[90vh] bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal-enter"
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/75 dark:bg-[#23193A]/75">
@@ -213,7 +217,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           </section>
 
           {/* Exam Goal Countdown Row */}
-          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-gradient-to-r from-purple-50/90 via-white to-violet-50/90 dark:from-[#23193A] dark:via-[#1E1533] dark:to-[#24193E] p-4 flex flex-wrap items-center justify-between gap-3">
+          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-purple-50 dark:bg-[#23193A] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-xl bg-purple-600 text-white shrink-0">
                 <Calendar className="w-5 h-5" />
@@ -422,6 +426,70 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               </div>
             )}
           </section>
+
+          {/* Backup & Restore across devices */}
+          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  学習データのバックアップ・引き継ぎ
+                </h3>
+                <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 mt-0.5">
+                  暗記状況・メモ・マイリスト・XPをファイルに保存してPC・iPad・スマホ間で引き継げます。
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadBackupFile();
+                    setBackupMessage({ ok: true, text: 'バックアップファイルを保存しました。' });
+                    setTimeout(() => setBackupMessage(null), 3500);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>保存する</span>
+                </button>
+                <label className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-[#251B3D] hover:bg-purple-100 dark:hover:bg-purple-900/50 text-purple-800 dark:text-purple-100 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>復元する</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={async e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const text = await file.text();
+                      const res = restoreBackupFromJson(text);
+                      if (res.ok) {
+                        setBackupMessage({
+                          ok: true,
+                          text: `${res.count}項目の学習データを復元しました。ページを再読み込みします...`,
+                        });
+                        setTimeout(() => window.location.reload(), 900);
+                      } else {
+                        setBackupMessage({ ok: false, text: res.error || '復元に失敗しました。' });
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+            {backupMessage && (
+              <div
+                className={`text-xs font-bold px-3 py-2 rounded-xl border ${
+                  backupMessage.ok
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                }`}
+              >
+                {backupMessage.text}
+              </div>
+            )}
+          </section>
         </div>
 
         {/* Footer */}
@@ -440,7 +508,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 text-white text-xs font-extrabold cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold cursor-pointer transition"
           >
             閉じる
           </button>

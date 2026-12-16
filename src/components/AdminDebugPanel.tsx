@@ -227,7 +227,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 text-white flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center">
                 <Cpu className="w-4 h-4" />
               </div>
               <h3 className="text-base font-bold text-[#241738] dark:text-white tracking-tight">
@@ -242,7 +242,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
           <button
             onClick={() => onForceSyncWithCsv()}
             disabled={isSyncingSheet}
-            className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shrink-0 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 transition shadow-sm shrink-0 cursor-pointer"
           >
             <RotateCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
             <span>{isSyncingSheet ? 'CSV取得中...' : 'CSVリアルタイム再同期'}</span>
@@ -563,7 +563,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               <div className="flex items-center justify-between gap-2 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
                 <button
                   onClick={handleSaveCurrentWord}
-                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>この単語を保存</span>

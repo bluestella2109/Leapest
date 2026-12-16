@@ -43,8 +43,10 @@ import { EtymologyReferenceScreen } from './components/EtymologyReferenceScreen'
 import { ConfusableWordsScreen } from './components/ConfusableWordsScreen';
 import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
 import { PronounsReferenceScreen } from './components/PronounsReferenceScreen';
+import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
+import { QuickDictionaryModal } from './components/QuickDictionaryModal';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
-import { getExamGoal } from './utils/history';
+import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
   saveWordOverride,
@@ -178,6 +180,8 @@ export default function App() {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isExamCountdownOpen, setIsExamCountdownOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(ONBOARDING_SEEN_KEY);
@@ -197,6 +201,10 @@ export default function App() {
     setMasteryVersion(v => v + 1);
     autoSyncLeaderboardToSheet();
   }, []);
+
+  const userProfile = useMemo(() => getUserProfile(), [masteryVersion, isProfileOpen]);
+  const rankInfo = useMemo(() => getLearnerRankInfo(userProfile.xp || 0), [userProfile.xp]);
+  const masteredCount = useMemo(() => getMasteredWords().size, [masteryVersion]);
 
   // Background auto-sync of stats to Google Sheets on start
   useEffect(() => {
@@ -280,6 +288,11 @@ export default function App() {
   const handleOpenExam = useCallback((scope?: ExamScopeInitial | null) => {
     setExamScope(scope || null);
     setView('exam');
+  }, []);
+
+  const handleOpenSpeedReview = useCallback(() => {
+    setQuizRange({ start: 1, end: 2300, onlyUnmemorized: true });
+    setView('quiz');
   }, []);
 
   useEffect(() => {
@@ -435,6 +448,18 @@ export default function App() {
   }, []);
 
   // Keyboard shortcuts on home screen
+  // Global Ctrl+K / Cmd+K Quick Dictionary Shortcut
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickSearchOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
+
   useEffect(() => {
     const isAnyModalOpen =
       isSettingsOpen ||
@@ -444,7 +469,9 @@ export default function App() {
       isLeaderboardOpen ||
       isProfileOpen ||
       isExamCountdownOpen ||
-      isGuideOpen;
+      isGuideOpen ||
+      isMenuOpen ||
+      isQuickSearchOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -490,6 +517,8 @@ export default function App() {
     isProfileOpen,
     isExamCountdownOpen,
     isGuideOpen,
+    isMenuOpen,
+    isQuickSearchOpen,
     handleStart,
     handleOpenQuiz,
     handleOpenExam,
@@ -541,6 +570,9 @@ export default function App() {
             onOpenPronouns={() => setView('pronouns')}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
+            onOpenMenu={() => setIsMenuOpen(true)}
+            onOpenQuickSearch={() => setIsQuickSearchOpen(true)}
+            onOpenSpeedReview={handleOpenSpeedReview}
             examGoal={examGoal}
             onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
             onQuickIntervalChange={handleQuickIntervalChange}
@@ -562,6 +594,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBack={handleExit}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onOpenAdvancedSettings={() => handleOpenSettings('display')}
             savedTimerResume={savedTimerResume}
             onResumeTimer={snapshot => {
@@ -621,6 +654,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onStartWithRange={handleStartWithRange}
             onStartQuizWithWords={handleOpenQuiz}
             onOpenExamWithScope={scope => handleOpenExam(scope)}
@@ -638,6 +672,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onOpenDashboard={() => setIsDashboardOpen(true)}
             onQuizComplete={bumpMasteryVersion}
             onMasteryChanged={bumpMasteryVersion}
@@ -655,6 +690,7 @@ export default function App() {
             soundVolume={settings.soundVolume}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onExamComplete={bumpMasteryVersion}
             onMasteryChanged={bumpMasteryVersion}
             onUpdateExamActive={setIsExamActive}
@@ -668,6 +704,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -678,6 +715,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -688,6 +726,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -698,6 +737,7 @@ export default function App() {
             theme={theme}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -836,6 +876,101 @@ export default function App() {
         onClose={() => setIsGuideOpen(false)}
         onStartTimer={() => setView('timer_setup')}
         onOpenQuiz={() => handleOpenQuiz()}
+      />
+
+      {/* Global Hamburger Menu Drawer across all screens & devices */}
+      <HamburgerMenuDrawer
+        isOpen={isMenuOpen}
+        onClose={() => setIsMenuOpen(false)}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onStartTimer={() => {
+          setIsMenuOpen(false);
+          setView('timer_setup');
+        }}
+        onOpenWordbook={() => {
+          setIsMenuOpen(false);
+          setView('wordbook');
+        }}
+        onOpenQuickSearch={() => {
+          setIsMenuOpen(false);
+          setIsQuickSearchOpen(true);
+        }}
+        onOpenSpeedReview={() => {
+          setIsMenuOpen(false);
+          handleOpenSpeedReview();
+        }}
+        onOpenEtymology={() => {
+          setIsMenuOpen(false);
+          setView('etymology');
+        }}
+        onOpenConfusable={() => {
+          setIsMenuOpen(false);
+          setView('confusable');
+        }}
+        onOpenIrregularVerbs={() => {
+          setIsMenuOpen(false);
+          setView('irregular_verbs');
+        }}
+        onOpenPronouns={() => {
+          setIsMenuOpen(false);
+          setView('pronouns');
+        }}
+        onOpenQuiz={() => {
+          setIsMenuOpen(false);
+          handleOpenQuiz();
+        }}
+        onOpenExam={() => {
+          setIsMenuOpen(false);
+          handleOpenExam();
+        }}
+        onOpenProfile={() => {
+          setIsMenuOpen(false);
+          setIsProfileOpen(true);
+        }}
+        onOpenExamCountdown={() => {
+          setIsMenuOpen(false);
+          setIsExamCountdownOpen(true);
+        }}
+        onOpenLeaderboard={() => {
+          setIsMenuOpen(false);
+          setIsLeaderboardOpen(true);
+        }}
+        onOpenDashboard={() => {
+          setIsMenuOpen(false);
+          setIsDashboardOpen(true);
+        }}
+        onOpenHistory={() => {
+          setIsMenuOpen(false);
+          setIsHistoryOpen(true);
+        }}
+        onOpenSettings={tab => {
+          setIsMenuOpen(false);
+          handleOpenSettings(tab);
+        }}
+        onOpenAdmin={() => {
+          setIsMenuOpen(false);
+          setIsAdminOpen(true);
+        }}
+        onOpenGuide={() => {
+          setIsMenuOpen(false);
+          setIsGuideOpen(true);
+        }}
+        onSyncSheet={() => handleSyncSheet(true)}
+        isSyncingSheet={isSyncingSheet}
+        rankTitle={rankInfo.title}
+        level={rankInfo.level}
+        xp={userProfile.xp || 0}
+        masteredCount={masteredCount}
+        totalWordsCount={masterWords.length}
+      />
+
+      {/* Global Quick Dictionary Search Modal */}
+      <QuickDictionaryModal
+        isOpen={isQuickSearchOpen}
+        onClose={() => setIsQuickSearchOpen(false)}
+        words={masterWords}
+        onMasteryChanged={bumpMasteryVersion}
       />
     </div>
   );

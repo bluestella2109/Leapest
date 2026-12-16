@@ -126,7 +126,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
 
   return (
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-card-enter"
+      className="fixed inset-0 z-50 w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-modal-enter"
       role="dialog"
       aria-modal="true"
       aria-label={`${stripWordMarkup(word.word)} の詳細`}
@@ -306,7 +306,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   <button
                     type="button"
                     onClick={() => speakWord(word.word)}
-                    className="px-4 py-3 rounded-2xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
+                    className="px-4 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
                   >
                     <Volume2 className="w-4 h-4" />
                     <span>発音を聞く (R)</span>
@@ -379,7 +379,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   }
 
                   return (
-                    <div className="rounded-2xl border-2 border-amber-300/90 dark:border-amber-600/70 bg-gradient-to-r from-amber-50/90 via-purple-50/70 to-amber-50/90 dark:from-[#2B1B22] dark:via-[#221636] dark:to-[#2B1B22] p-3.5 sm:p-4 shadow-sm space-y-2.5">
+                    <div className="rounded-2xl border-2 border-amber-300/90 dark:border-amber-600/70 bg-amber-50/90 dark:bg-[#2B1B22] p-3.5 sm:p-4 shadow-sm space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="inline-flex items-center gap-1 font-black text-xs sm:text-sm text-amber-900 dark:text-amber-200 tracking-wide">
@@ -393,7 +393,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                         <button
                           type="button"
                           onClick={() => speakWord(`${verbConjugation.base}. ${verbConjugation.past}. ${verbConjugation.pp}. ${verbConjugation.ing}`)}
-                          className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:opacity-95 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs transition shrink-0"
+                          className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shadow-xs transition shrink-0"
                           title="原形・過去形・過去分詞・ing形を連続発音"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
@@ -544,7 +544,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   </div>
 
                   {/* Memory Tip */}
-                  <div className="rounded-2xl bg-gradient-to-br from-purple-50 to-violet-50/80 dark:from-[#261B3E] dark:to-[#1E1533] border border-purple-200 dark:border-purple-800/60 p-4 space-y-1.5">
+                  <div className="rounded-2xl bg-purple-50 dark:bg-[#261B3E] border border-purple-200 dark:border-purple-800/60 p-4 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-purple-300">
                       <Lightbulb className="w-4 h-4" />
                       <span>覚え方・語源攻略</span>
@@ -593,7 +593,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   <button
                     type="button"
                     onClick={handleSave}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>マイメモを保存</span>
@@ -741,7 +741,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   {insights.contrasts.map((ct, idx) => (
                     <div
                       key={idx}
-                      className="rounded-2xl bg-gradient-to-br from-purple-50 to-violet-50/75 dark:from-[#261B3E] dark:to-[#1E1533] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 space-y-1"
+                      className="rounded-2xl bg-purple-50 dark:bg-[#261B3E] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 space-y-1"
                     >
                       <div className="text-sm font-extrabold text-[#241738] dark:text-white">
                         {ct.pair}
@@ -778,7 +778,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               type="button"
               disabled={!nextWord}
               onClick={() => nextWord && onSelectWordId(nextWord.id)}
-              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
             >
               <span className="truncate">{nextWord ? `次: ${stripWordMarkup(nextWord.word)}` : '最後です'}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />

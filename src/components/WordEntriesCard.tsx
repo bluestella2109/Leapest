@@ -135,7 +135,7 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
 
       {/* Memory Tip, Topic, Grammar/Usage Notes & Lexical Breakdown */}
       {showInsights && insights && (
-        <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-gradient-to-br from-purple-50/95 to-violet-50/75 dark:from-[#261B3E] dark:to-[#1E1533] p-3.5 space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-purple-50/90 dark:bg-[#23193A] p-3.5 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-purple-700 dark:text-purple-300">
             <span className="inline-flex items-center gap-1">
               <Tag className="w-3.5 h-3.5" />

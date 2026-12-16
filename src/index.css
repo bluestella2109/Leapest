@@ -291,46 +291,95 @@ html[data-style='stylish'] .rounded-3xl {
 
 /* Keyframe Animations */
 @keyframes viewSlideIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translate3d(18px, 6px, 0);
+    transform: translate3d(48px, 8px, 0);
   }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes drawerSlideInRight {
-  from {
-    opacity: 0;
-    transform: translate3d(100%, 0, 0);
-  }
-  to {
+  100% {
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
 }
 
+@keyframes drawerSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawerSlideOutRight {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 @keyframes backdropFadeIn {
-  from {
+  0% {
     opacity: 0;
   }
-  to {
+  100% {
     opacity: 1;
   }
 }
 
+@keyframes backdropFadeOut {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes modalSlideUpIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .animate-view-slide-in {
-  animation: viewSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: viewSlideIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .animate-drawer-slide-in {
-  animation: drawerSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: drawerSlideInRight 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-drawer-slide-out {
+  animation: drawerSlideOutRight 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+  will-change: transform, opacity;
 }
 
 .animate-backdrop-fade {
-  animation: backdropFadeIn 0.22s ease-out both;
+  animation: backdropFadeIn 0.48s ease-out both;
+  will-change: opacity;
+}
+
+.animate-backdrop-fade-out {
+  animation: backdropFadeOut 0.4s ease-in both;
+  will-change: opacity;
+}
+
+.animate-modal-enter {
+  animation: modalSlideUpIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 @keyframes sunDrift {
@@ -446,7 +495,7 @@ html[data-style='stylish'] .rounded-3xl {
 }
 
 .animate-card-enter {
-  animation: cardRiseIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: cardRiseIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-pop-spring {
@@ -589,13 +638,6 @@ html[data-style='stylish'] .rounded-3xl {
   background: rgba(196, 181, 253, 0.45);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
 
 /* Printable Multi-Page A4 Wordbook Export (PDF Output) */
 #leapest-print-root {

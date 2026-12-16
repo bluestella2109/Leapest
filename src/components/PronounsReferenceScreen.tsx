@@ -12,6 +12,7 @@ import {
   EyeOff,
   Sparkles,
   RotateCcw,
+  Menu,
 } from 'lucide-react';
 import { WordItem, ThemeMode } from '../types';
 import { speakWord } from '../utils/audio';
@@ -22,6 +23,7 @@ interface PronounsReferenceScreenProps {
   onToggleTheme: () => void;
   onBackToHome: () => void;
   onMasteryChanged: () => void;
+  onOpenMenu?: () => void;
 }
 
 type PronounCase = 'subject' | 'possessive' | 'object' | 'possessivePronoun' | 'reflexive';
@@ -128,6 +130,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
   theme,
   onToggleTheme,
   onBackToHome,
+  onOpenMenu,
 }) => {
   const [activeTab, setActiveTab] = useState<'table' | 'tips'>('table');
   const [concealedColumns, setConcealedColumns] = useState<Set<PronounCase>>(new Set());
@@ -321,6 +324,17 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden sm:inline">メニュー</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -329,7 +343,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
         {/* Intro Banner */}
         <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-2">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -344,7 +358,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
         </section>
 
         {activeTab === 'table' ? (
-          <div className="space-y-3.5">
+          <div key="pronouns-table" className="space-y-3.5 animate-view-slide-in">
             {/* Memorization Mask Controls */}
             <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">

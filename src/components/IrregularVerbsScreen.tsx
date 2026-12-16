@@ -12,6 +12,7 @@ import {
   ArrowUpRight,
   Info,
   RotateCcw,
+  Menu,
 } from 'lucide-react';
 import { WordItem, ThemeMode, WordStatus, WordPriority } from '../types';
 import {
@@ -42,6 +43,7 @@ interface IrregularVerbsScreenProps {
   onToggleTheme: () => void;
   onBackToHome: () => void;
   onMasteryChanged: () => void;
+  onOpenMenu?: () => void;
 }
 
 type ConcealColumn = 'past' | 'pp' | 'ing' | 'meaning';
@@ -72,6 +74,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
   onToggleTheme,
   onBackToHome,
   onMasteryChanged,
+  onOpenMenu,
 }) => {
   const [patternFilter, setPatternFilter] = useState<'all' | IrregularVerbPattern>('all');
   const [ingRuleFilter, setIngRuleFilter] = useState<'all' | IngSpellingRule>('all');
@@ -264,14 +267,27 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
-            aria-label="テーマ切替"
-          >
-            {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
+              aria-label="テーマ切替"
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden sm:inline">メニュー</span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -280,7 +296,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
         <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
                 <Table2 className="w-5 h-5" />
               </div>
               <div>
@@ -346,7 +362,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                   onClick={() => setPatternFilter(pat)}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer tabular-nums ${
                     active
-                      ? 'bg-gradient-to-r from-purple-600 to-violet-600 border-purple-500 text-white shadow-xs'
+                      ? 'bg-purple-600 border-purple-500 text-white shadow-xs'
                       : 'bg-purple-50/70 dark:bg-[#23193A] border-purple-200/80 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                   }`}
                 >

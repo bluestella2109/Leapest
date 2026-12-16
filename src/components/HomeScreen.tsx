@@ -30,6 +30,8 @@ import {
   ArrowLeftRight,
   Table2,
   Users,
+  Search,
+  Zap,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -64,6 +66,9 @@ interface HomeScreenProps {
   onOpenPronouns?: () => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
+  onOpenMenu?: () => void;
+  onOpenQuickSearch?: () => void;
+  onOpenSpeedReview?: () => void;
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
   onQuickIntervalChange: (sec: number) => void;
@@ -96,6 +101,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenPronouns,
   onOpenAdmin,
   onOpenGuide,
+  onOpenMenu,
+  onOpenQuickSearch,
+  onOpenSpeedReview,
   examGoal,
   onOpenExamCountdown,
   masteryVersion = 0,
@@ -266,10 +274,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
 
+            {onOpenQuickSearch && (
+              <button
+                type="button"
+                onClick={onOpenQuickSearch}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/55 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
+                title="2,300語をどこからでも即検索 (Ctrl+K)"
+                aria-label="単語即検索"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">即検索</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setIsMenuOpen(true)}
-              className="p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/75 bg-gradient-to-r from-[#2D1F4B] to-[#3B2863] dark:from-[#271B42] dark:to-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm hover:opacity-95 transition cursor-pointer"
+              onClick={onOpenMenu || (() => setIsMenuOpen(true))}
+              className="p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/75 bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-[#271B42] dark:hover:bg-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition cursor-pointer"
               aria-label="メニューを開く"
               aria-expanded={isMenuOpen}
             >
@@ -283,7 +304,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Optional Admin Notice */}
       {noticeText && (
         <div className="relative z-10 max-w-6xl mx-auto w-full px-3.5 sm:px-6 pt-3 sm:pt-4">
-          <div className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-100 via-[#FAF3E3] to-violet-100 dark:from-purple-950/70 dark:via-[#261B3B] dark:to-violet-950/70 border border-[#C9A45C]/60 text-xs font-semibold text-purple-950 dark:text-purple-100 flex items-center justify-center gap-2 shadow-xs">
+          <div className="px-4 py-2.5 rounded-2xl bg-purple-100/90 dark:bg-[#24193D] border border-[#C9A45C]/60 text-xs font-semibold text-purple-950 dark:text-purple-100 flex items-center justify-center gap-2 shadow-xs">
             <Bell className="w-3.5 h-3.5 text-[#A88438] dark:text-[#E4C988] shrink-0" />
             <span className="truncate">{noticeText}</span>
           </div>
@@ -297,7 +318,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Exam Countdown Banner Card */}
         <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 bg-white/95 dark:bg-[#1B142B]/95 px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -343,7 +364,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <section className="relative animate-card-enter rounded-3xl sm:rounded-[2rem] border-2 border-[#C9A45C]/75 dark:border-[#C9A45C]/45 bg-white/95 dark:bg-[#181128]/95 shadow-2xl shadow-purple-950/15 dark:shadow-black/65 overflow-hidden">
 
           {/* Gilded Renaissance Picture Matte Framing around School of Athens */}
-          <div className="p-2.5 sm:p-4 bg-gradient-to-br from-[#F4E6C8]/55 via-[#FAF7FF] to-[#EDE2FB]/65 dark:from-[#2C1F42] dark:via-[#19112A] dark:to-[#241838] border-b-2 border-[#C9A45C]/65">
+          <div className="p-2.5 sm:p-4 bg-[#FAF4E8] dark:bg-[#221738] border-b-2 border-[#C9A45C]/65">
             <figure className="relative w-full h-56 sm:h-80 lg:h-[380px] rounded-2xl sm:rounded-[1.35rem] bg-[#160D28] overflow-hidden border-2 border-[#C9A45C]/80 shadow-inner">
               <img
                 src={academyPainting}
@@ -396,7 +417,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onStart}
-                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-purple-600 via-violet-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-purple-600/25 border-2 border-[#E4C988]/65 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-purple-600/25 border-2 border-[#E4C988]/65 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 sm:w-5 sm:h-5 fill-current shrink-0 text-[#F4E6C8]" />
                 <span>タイマー学習</span>
@@ -405,11 +426,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuiz}
-                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-gradient-to-r from-[#2D1F4B] to-[#432C70] dark:from-purple-400 dark:to-violet-300 hover:opacity-95 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-sm shadow-lg border-2 border-[#C9A45C]/70 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
+                className="py-3.5 sm:py-4 px-3 sm:px-5 rounded-2xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-purple-400 dark:hover:bg-purple-300 text-purple-50 dark:text-[#160F24] font-extrabold text-xs sm:text-sm shadow-lg border-2 border-[#C9A45C]/70 flex items-center justify-center gap-2 transition cursor-pointer whitespace-nowrap"
               >
                 <Gamepad2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#E4C988] dark:text-[#2D1F4B]" />
                 <span>クエスト挑戦</span>
               </button>
+
+              {onOpenSpeedReview && (
+                <button
+                  type="button"
+                  onClick={onOpenSpeedReview}
+                  className="col-span-2 py-2.5 px-4 rounded-xl bg-purple-50 hover:bg-purple-100 dark:bg-[#261B3E] dark:hover:bg-[#30234D] border border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-100 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <Zap className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+                  <span>10問スピード復習（苦手・未暗記を即出題）</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -427,7 +459,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               onOpenProfile();
             }
           }}
-          className="relative group rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 bg-gradient-to-br from-white via-[#FAF7FF] to-[#F5ECFF] dark:from-[#1B142B] dark:via-[#1E1533] dark:to-[#24193D] p-4 sm:p-6 shadow-xl hover:border-[#C9A45C] transition cursor-pointer overflow-hidden"
+          className="relative group rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 bg-white dark:bg-[#1B142B] p-4 sm:p-6 shadow-xl hover:border-[#C9A45C] transition cursor-pointer overflow-hidden"
         >
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
@@ -549,8 +581,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   onClick={item.onClick}
                   className={`group relative p-3 sm:p-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer overflow-hidden ${
                     item.accent
-                      ? 'bg-gradient-to-br from-purple-600 via-violet-600 to-indigo-600 border-[#E4C988]/80 text-white shadow-md hover:-translate-y-0.5'
-                      : 'bg-gradient-to-b from-purple-50/80 to-white dark:from-[#251B3E] dark:to-[#1B142B] border-[#C9A45C]/45 dark:border-[#C9A45C]/30 hover:border-[#C9A45C] hover:-translate-y-0.5 text-[#241738] dark:text-white shadow-xs'
+                      ? 'bg-purple-600 hover:bg-purple-500 border-[#E4C988]/80 text-white shadow-md hover:-translate-y-0.5'
+                      : 'bg-purple-50/90 dark:bg-[#22183A] border-[#C9A45C]/45 dark:border-[#C9A45C]/30 hover:border-[#C9A45C] hover:-translate-y-0.5 text-[#241738] dark:text-white shadow-xs'
                   }`}
                 >
                   <span
@@ -672,8 +704,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </span>
       </footer>
 
-      {/* Hamburger Menu Drawer */}
-      <HamburgerMenuDrawer
+      {/* Hamburger Menu Drawer (fallback if not wrapped globally) */}
+      {!onOpenMenu && (
+        <HamburgerMenuDrawer
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
         theme={theme}
@@ -702,6 +735,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         masteredCount={masteredIds.size}
         totalWordsCount={words.length}
       />
+      )}
     </div>
   );
 };

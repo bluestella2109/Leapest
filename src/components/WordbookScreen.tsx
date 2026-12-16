@@ -48,6 +48,7 @@ import {
   SignalLow,
   SignalMedium,
   SignalHigh,
+  Menu,
 } from 'lucide-react';
 import {
   WordItem,
@@ -119,6 +120,7 @@ interface WordbookScreenProps {
   onMasteryChanged: () => void;
   isSyncingSheet?: boolean;
   onSyncSheet?: () => void;
+  onOpenMenu?: () => void;
 }
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
@@ -133,6 +135,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onMasteryChanged,
   isSyncingSheet = false,
   onSyncSheet,
+  onOpenMenu,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
@@ -716,7 +719,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   activeCustomList?.id
                 )
               }
-              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-400 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
               title={statusFilter === 'unmemorized' ? '未暗記タイマー開始' : 'タイマー開始'}
               aria-label="タイマー開始"
             >
@@ -732,6 +735,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
+
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                aria-label="メニューを開く"
+              >
+                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <span className="hidden lg:inline">メニュー</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -774,7 +789,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 aria-expanded={isFilterOpen}
                 className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                   isFilterOpen || activeFilterCount > 0
-                    ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                    ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
                     : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                 }`}
               >
@@ -809,7 +824,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       onClick={() => handleChangeViewMode(id)}
                       className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 transition cursor-pointer ${
                         active
-                          ? 'bg-gradient-to-r from-purple-500 to-violet-600 text-white shadow-xs'
+                          ? 'bg-purple-600 text-white shadow-xs'
                           : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
                       }`}
                     >
@@ -916,7 +931,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <span>連続リスニング ({filteredWords.length}語)</span>
                 </button>
               ) : (
-                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-[11px] font-bold shadow-xs">
+                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-purple-600 text-white text-[11px] font-bold shadow-xs">
                   <button
                     type="button"
                     onClick={() => setAutoPlayIndex(prev => Math.max(0, prev - 1))}
@@ -983,7 +998,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   />
                   <button
                     type="submit"
-                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>作成</span>
@@ -1135,7 +1150,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           active
                             ? opt.id === 'weak'
                               ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
-                              : 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                              : 'bg-purple-600 border-purple-500 text-white shadow-sm'
                             : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                         }`}
                       >
@@ -1156,7 +1171,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     }}
                     className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                       onlyWithNotes
-                        ? 'bg-gradient-to-r from-purple-500 to-violet-600 border-purple-500 text-white shadow-sm'
+                        ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
                         : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                     }`}
                   >
@@ -1492,7 +1507,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer"
               >
                 すべて表示する
               </button>
@@ -2022,7 +2037,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSaveNote(w.id)}
-                            className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-violet-600 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                           >
                             <Save className="w-3.5 h-3.5" />
                             <span>保存</span>
