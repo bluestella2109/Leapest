@@ -57,8 +57,8 @@ interface PdfPreviewModalProps {
 }
 
 const SVG_FONT_FAMILY: Record<PdfFontRole, string> = {
-  en: "'LeapestPdfEn', 'Plus Jakarta Sans', sans-serif",
-  jp: "'LeapestPdfJp', 'IBM Plex Sans JP', 'Noto Sans JP', sans-serif",
+  en: "'LeapestPdfEn', 'Inter', sans-serif",
+  jp: "'LeapestPdfJp', 'Noto Sans JP', sans-serif",
   ipa: "'LeapestPdfIpa', 'DejaVu Sans', 'Noto Sans', sans-serif",
 };
 

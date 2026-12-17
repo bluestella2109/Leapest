@@ -69,9 +69,9 @@ export const FONT_FAMILY_PRESETS: Array<{
   label: string;
   sample: string;
 }> = [
-  { id: 'gothic', label: 'モダン・ゴシック', sample: '読みやすくシャープな標準書体' },
-  { id: 'rounded', label: '丸文字ソフト', sample: '親しみやすくやさしい丸ゴシック' },
-  { id: 'serif', label: 'クラシカル明朝', sample: '上品で書籍のような知的書体' },
+  { id: 'gothic', label: '標準 (Inter × Noto Sans JP)', sample: '英語 Inter・日本語 Noto Sans JP に統一' },
+  { id: 'rounded', label: '標準ゴシック', sample: '英語 Inter・日本語 Noto Sans JP で統一表示' },
+  { id: 'serif', label: 'すっきり表示', sample: '英語 Inter・日本語 Noto Sans JP で統一表示' },
 ];
 
 export const FONT_SCALE_PRESETS: Array<{

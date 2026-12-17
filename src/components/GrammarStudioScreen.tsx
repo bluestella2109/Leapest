@@ -110,6 +110,7 @@ type SortMode = 'id_asc' | 'id_desc' | 'most_missed' | 'random';
 type QuizScopeMode =
   | 'filtered'
   | 'all'
+  | 'chapter'
   | 'range'
   | 'unmemorized'
   | 'weak'
@@ -248,6 +249,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
   // Quiz setup & session state
   const [quizMode, setQuizMode] = useState<GrammarQuizMode>('mixed');
   const [quizScope, setQuizScope] = useState<QuizScopeMode>('all');
+  const [quizChapterId, setQuizChapterId] = useState<GrammarTopicId>('ch07_infinitives');
   const [quizRangeStart, setQuizRangeStart] = useState(1);
   const [quizRangeEnd, setQuizRangeEnd] = useState(100);
   const [quizCount, setQuizCount] = useState(10);
@@ -416,18 +418,21 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     [filteredItems, displayLimit]
   );
 
-  const hasActiveFilter =
-    selectedTopicId !== 'all' ||
-    selectedPatternId !== 'all' ||
-    selectedRangeKey !== 'all' ||
-    statusFilter !== 'all' ||
-    searchQuery.trim() !== '';
+  const activeFilterCount =
+    (selectedTopicId !== 'all' ? 1 : 0) +
+    (selectedPatternId !== 'all' ? 1 : 0) +
+    (selectedRangeKey !== 'all' ? 1 : 0) +
+    (statusFilter !== 'all' ? 1 : 0) +
+    (sortMode !== 'id_asc' ? 1 : 0);
+
+  const hasActiveFilter = activeFilterCount > 0 || searchQuery.trim() !== '';
 
   const handleResetAllFilters = useCallback(() => {
     setSelectedTopicId('all');
     setSelectedPatternId('all');
     setSelectedRangeKey('all');
     setStatusFilter('all');
+    setSortMode('id_asc');
     setSearchQuery('');
     setDisplayLimit(60);
   }, []);
@@ -590,6 +595,9 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
   const quizCandidatePool = useMemo(() => {
     if (quizScope === 'filtered') return filteredItems;
+    if (quizScope === 'chapter') {
+      return items.filter(it => classifyGrammarTopic(it).id === quizChapterId);
+    }
     if (quizScope === 'range') {
       const s = Math.min(quizRangeStart, quizRangeEnd);
       const e = Math.max(quizRangeStart, quizRangeEnd);
@@ -610,6 +618,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     return items;
   }, [
     quizScope,
+    quizChapterId,
     filteredItems,
     items,
     quizRangeStart,
@@ -999,9 +1008,9 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
         {/* ================= TAB 1: WORDBOOK-STYLE GRAMMAR LIST ================= */}
         {activeTab === 'list' && (
           <>
-            {/* Search & Quick Controls Card (Compact so sentence list dominates viewport) */}
-            <section className="rounded-2xl border border-[#C9A45C]/55 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-3 sm:p-4 shadow-sm space-y-3">
-              <div className="flex flex-col sm:flex-row gap-2">
+            {/* Search & Quick Controls Card (Uncluttered: Filter Drawer opens on button click) */}
+            <section className="rounded-2xl border border-[#C9A45C]/55 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-3 sm:p-4 shadow-sm space-y-2.5">
+              <div className="flex flex-col md:flex-row gap-2">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -1011,7 +1020,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       setSearchQuery(e.target.value);
                       setDisplayLimit(60);
                     }}
-                    placeholder="No.・英語例文・日本語訳・文法項目・構文で検索..."
+                    placeholder="No.・英語例文・日本語訳・章・構文で検索..."
                     className="w-full pl-10 pr-9 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/50 dark:bg-[#130D21] text-sm focus:outline-none focus:border-purple-500"
                   />
                   {searchQuery && (
@@ -1026,199 +1035,218 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    value={selectedRangeKey}
-                    onChange={e => {
-                      setSelectedRangeKey(e.target.value);
-                      setDisplayLimit(60);
-                    }}
-                    className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#130D21] text-xs font-bold cursor-pointer"
-                    aria-label="番号範囲"
-                  >
-                    <option value="all">全範囲 (1〜{maxId})</option>
-                    {rangeBuckets.map(b => (
-                      <option key={b.key} value={b.key}>
-                        No.{b.label}
-                      </option>
-                    ))}
-                  </select>
-
+                <div className="flex items-center justify-between md:justify-end gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsFilterOpen(o => !o)}
+                    aria-expanded={isFilterOpen}
                     className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
-                      isFilterOpen || statusFilter !== 'all' || sortMode !== 'id_asc'
-                        ? 'bg-purple-600 border-purple-600 text-white'
-                        : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                      isFilterOpen || activeFilterCount > 0
+                        ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
+                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                     }`}
                   >
                     <Filter className="w-3.5 h-3.5" />
-                    <span>詳細絞込</span>
+                    <span>絞り込み</span>
+                    {activeFilterCount > 0 && (
+                      <span className="tabular-nums text-[10px] px-1.5 py-0.5 rounded-md bg-white/25 text-white font-extrabold">
+                        {activeFilterCount}
+                      </span>
+                    )}
                     <ChevronDown
                       className={`w-3.5 h-3.5 transition-transform ${isFilterOpen ? 'rotate-180' : ''}`}
                     />
                   </button>
 
-                  {hasActiveFilter && (
+                  {/* View Style Switcher */}
+                  <div className="inline-flex rounded-xl border border-purple-200 dark:border-purple-800 overflow-hidden bg-purple-50/70 dark:bg-[#130D21] p-0.5">
                     <button
                       type="button"
-                      onClick={handleResetAllFilters}
-                      className="px-2.5 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                      onClick={() => setViewStyle('card')}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${
+                        viewStyle === 'card'
+                          ? 'bg-purple-600 text-white shadow-xs'
+                          : 'text-[#4B386B] dark:text-purple-200'
+                      }`}
+                      title="カード表示"
                     >
-                      <X className="w-3.5 h-3.5" />
-                      <span>すべて解除</span>
+                      <LayoutGrid className="w-3.5 h-3.5" />
+                      <span>カード</span>
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => setViewStyle('compact')}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition ${
+                        viewStyle === 'compact'
+                          ? 'bg-purple-600 text-white shadow-xs'
+                          : 'text-[#4B386B] dark:text-purple-200'
+                      }`}
+                      title="一覧表示"
+                    >
+                      <List className="w-3.5 h-3.5" />
+                      <span>一覧</span>
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {/* Grammar Topic & Pattern Filters */}
-              <div className="pt-2.5 border-t border-purple-100 dark:border-purple-900/60 space-y-2.5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-extrabold text-[#5D4B7A] dark:text-purple-300 whitespace-nowrap shrink-0">
-                      文法項目:
-                    </span>
-                    <select
-                      value={selectedTopicId}
-                      onChange={e => {
-                        setSelectedTopicId(e.target.value as 'all' | GrammarTopicId);
-                        setDisplayLimit(60);
-                      }}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#130D21] text-xs font-bold cursor-pointer"
-                      aria-label="文法項目で絞り込む"
-                    >
-                      <option value="all">すべての文法項目 ({items.length}文)</option>
-                      {GRAMMAR_TOPICS.map(t => (
-                        <option key={t.id} value={t.id}>
-                          {t.label} ({topicCounts.get(t.id) || 0}文)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-extrabold text-[#5D4B7A] dark:text-purple-300 whitespace-nowrap shrink-0">
-                      パターン:
-                    </span>
-                    <select
-                      value={selectedPatternId}
-                      onChange={e => {
-                        setSelectedPatternId(e.target.value as 'all' | GrammarPatternId);
-                        setDisplayLimit(60);
-                      }}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#130D21] text-xs font-bold cursor-pointer"
-                      aria-label="構文パターンで絞り込む"
-                    >
-                      <option value="all">すべての表現パターン</option>
-                      {GRAMMAR_PATTERNS.map(p => (
-                        <option key={p.id} value={p.id}>
-                          {p.label} ({patternCounts.get(p.id) || 0}文)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Quick Topic Selector Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedTopicId('all');
-                      setDisplayLimit(60);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                      selectedTopicId === 'all'
-                        ? 'bg-purple-600 border-purple-600 text-white'
-                        : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
-                    }`}
-                  >
-                    すべて
-                  </button>
-                  {(
-                    [
-                      'infinitives',
-                      'gerunds',
-                      'participles',
-                      'relatives',
-                      'comparison',
-                      'subjunctive',
-                      'passive',
-                      'modals',
-                      'perfect',
-                      'conjunctions',
-                      'prepositions',
-                      'tenses',
-                    ] as GrammarTopicId[]
-                  ).map(tid => {
-                    const topic = GRAMMAR_TOPICS.find(t => t.id === tid);
-                    if (!topic) return null;
-                    const active = selectedTopicId === tid;
-                    return (
-                      <button
-                        key={tid}
-                        type="button"
-                        onClick={() => {
-                          setSelectedTopicId(prev => (prev === tid ? 'all' : tid));
-                          setDisplayLimit(60);
-                        }}
-                        className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
-                          active
-                            ? 'bg-purple-600 border-purple-600 text-white'
-                            : 'bg-purple-50/70 dark:bg-[#23193B] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
-                        }`}
-                      >
-                        {topic.shortLabel} ({topicCounts.get(tid) || 0})
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Quick Pattern Toggle Chips */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                  <span className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] whitespace-nowrap shrink-0 mr-0.5">
-                    よく使うパターン:
-                  </span>
-                  {(
-                    [
-                      'to_infinitive',
-                      'ing_form',
-                      'relative_clause',
-                      'dialogue',
-                      'rewrite',
-                      'bold_marked',
-                    ] as GrammarPatternId[]
-                  ).map(pid => {
-                    const pat = GRAMMAR_PATTERNS.find(p => p.id === pid);
-                    if (!pat) return null;
-                    const active = selectedPatternId === pid;
-                    return (
-                      <button
-                        key={pid}
-                        type="button"
-                        onClick={() => {
-                          setSelectedPatternId(prev => (prev === pid ? 'all' : pid));
-                          setDisplayLimit(60);
-                        }}
-                        className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                          active
-                            ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
-                            : 'bg-white dark:bg-[#130D21] border-[#C9A45C]/55 dark:border-purple-800 text-[#4B386B] dark:text-purple-200 hover:border-[#C9A45C]'
-                        }`}
-                      >
-                        {pat.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Expandable Filter & Sort Drawer */}
+              {/* Collapsible Filter Drawer (Chapters 1-24, Patterns, Range, Status, Sort, Batch Actions) */}
               {isFilterOpen && (
-                <div className="pt-3 border-t border-purple-100 dark:border-purple-900/60 space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                <div className="pt-3 border-t border-purple-100 dark:border-purple-900/60 space-y-3.5 animate-card-enter">
+                  {/* Chapter Filter (1-24) */}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-extrabold text-[#5D4B7A] dark:text-purple-300">
+                        章で絞り込む（全24章）:
+                      </span>
+                      {hasActiveFilter && (
+                        <button
+                          type="button"
+                          onClick={handleResetAllFilters}
+                          className="text-xs font-bold text-rose-600 dark:text-rose-300 hover:underline cursor-pointer flex items-center gap-1"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>絞り込みをすべて解除</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <select
+                        value={selectedTopicId}
+                        onChange={e => {
+                          setSelectedTopicId(e.target.value as 'all' | GrammarTopicId);
+                          setDisplayLimit(60);
+                        }}
+                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#130D21] text-xs font-bold cursor-pointer"
+                        aria-label="章を選択"
+                      >
+                        <option value="all">すべての章 ({items.length}文)</option>
+                        {GRAMMAR_TOPICS.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.label} ({t.rangeText} / {topicCounts.get(t.id) || 0}文)
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={selectedPatternId}
+                        onChange={e => {
+                          setSelectedPatternId(e.target.value as 'all' | GrammarPatternId);
+                          setDisplayLimit(60);
+                        }}
+                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#130D21] text-xs font-bold cursor-pointer"
+                        aria-label="表現パターンを選択"
+                      >
+                        <option value="all">すべての表現パターン</option>
+                        {GRAMMAR_PATTERNS.map(p => (
+                          <option key={p.id} value={p.id}>
+                            {p.label} ({patternCounts.get(p.id) || 0}文)
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={selectedRangeKey}
+                        onChange={e => {
+                          setSelectedRangeKey(e.target.value);
+                          setDisplayLimit(60);
+                        }}
+                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/40 dark:bg-[#130D21] text-xs font-bold cursor-pointer"
+                        aria-label="番号範囲"
+                      >
+                        <option value="all">全番号範囲 (1〜{maxId})</option>
+                        {rangeBuckets.map(b => (
+                          <option key={b.key} value={b.key}>
+                            No.{b.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* All 24 Chapter Quick Buttons */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedTopicId('all');
+                          setDisplayLimit(60);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                          selectedTopicId === 'all'
+                            ? 'bg-purple-600 border-purple-600 text-white'
+                            : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                        }`}
+                      >
+                        全章
+                      </button>
+                      {GRAMMAR_TOPICS.map(topic => {
+                        const active = selectedTopicId === topic.id;
+                        return (
+                          <button
+                            key={topic.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedTopicId(prev => (prev === topic.id ? 'all' : topic.id));
+                              setDisplayLimit(60);
+                            }}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                              active
+                                ? 'bg-purple-600 border-purple-600 text-white'
+                                : 'bg-purple-50/70 dark:bg-[#23193B] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                            }`}
+                            title={`${topic.label} (No.${topic.rangeText})`}
+                          >
+                            {topic.shortLabel} ({topic.rangeText})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Quick Pattern Chips */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
+                    <span className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] whitespace-nowrap shrink-0 mr-1">
+                      表現パターン:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPatternId('all');
+                        setDisplayLimit(60);
+                      }}
+                      className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                        selectedPatternId === 'all'
+                          ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                          : 'bg-white dark:bg-[#130D21] border-[#C9A45C]/55 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      すべて
+                    </button>
+                    {GRAMMAR_PATTERNS.map(pat => {
+                      const active = selectedPatternId === pat.id;
+                      return (
+                        <button
+                          key={pat.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedPatternId(prev => (prev === pat.id ? 'all' : pat.id));
+                            setDisplayLimit(60);
+                          }}
+                          className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                            active
+                              ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                              : 'bg-white dark:bg-[#130D21] border-[#C9A45C]/55 dark:border-purple-800 text-[#4B386B] dark:text-purple-200 hover:border-[#C9A45C]'
+                          }`}
+                        >
+                          {pat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Status Filter */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
                     <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 mr-1">
                       状態:
                     </span>
@@ -1239,7 +1267,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           setStatusFilter(opt.id);
                           setDisplayLimit(60);
                         }}
-                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                        className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                           statusFilter === opt.id
                             ? 'bg-purple-600 border-purple-600 text-white'
                             : 'bg-purple-50 dark:bg-[#23193B] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
@@ -1250,7 +1278,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Sort Order & Batch Actions */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 mr-1">
                         並び順:
@@ -1270,7 +1299,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             if (opt.id === 'random') setRandomSeed(s => s + 1);
                             setSortMode(opt.id);
                           }}
-                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
+                          className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                             sortMode === opt.id
                               ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
                               : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
@@ -1285,14 +1314,14 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       <button
                         type="button"
                         onClick={handleBulkMasterFiltered}
-                        className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-2.5 py-1 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
                       >
                         表示範囲を習得済みにする
                       </button>
                       <button
                         type="button"
                         onClick={handleExportCsv}
-                        className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#130D21] text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#130D21] text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>CSV</span>
@@ -1302,7 +1331,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                 </div>
               )}
 
-              {/* Memorization Red-Sheet + View Style + Auto-Play + Print/Quiz Toolbar */}
+              {/* Memorization Red-Sheet + Auto-Play + Print/Quiz Toolbar */}
               <div className="pt-2.5 border-t border-purple-100 dark:border-purple-900/60 flex flex-wrap items-center justify-between gap-2.5">
                 {/* Red Sheet Modes */}
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1337,37 +1366,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   ))}
                 </div>
 
-                {/* Right Controls: View Toggle, Auto Play, PDF Print, Start Quiz */}
+                {/* Right Controls: Auto Play, PDF Print, Start Quiz */}
                 <div className="flex flex-wrap items-center gap-2 ml-auto">
-                  <div className="inline-flex rounded-lg border border-purple-200 dark:border-purple-800 overflow-hidden bg-white dark:bg-[#130D21]">
-                    <button
-                      type="button"
-                      onClick={() => setViewStyle('card')}
-                      className={`px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                        viewStyle === 'card'
-                          ? 'bg-purple-600 text-white'
-                          : 'text-[#4B386B] dark:text-purple-200'
-                      }`}
-                      title="カード表示"
-                    >
-                      <LayoutGrid className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">カード</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setViewStyle('compact')}
-                      className={`px-2.5 py-1.5 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                        viewStyle === 'compact'
-                          ? 'bg-purple-600 text-white'
-                          : 'text-[#4B386B] dark:text-purple-200'
-                      }`}
-                      title="一覧表示"
-                    >
-                      <List className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">一覧</span>
-                    </button>
-                  </div>
-
                   <button
                     type="button"
                     onClick={handleToggleAutoPlay}
@@ -1430,16 +1430,31 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
             {/* Count / Legend bar */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#5D4B7A] dark:text-purple-300/85">
-              <div className="font-mono tabular-nums flex flex-wrap items-center gap-2">
+              <div className="tabular-nums flex flex-wrap items-center gap-2">
                 <span>
                   表示中 <strong className="text-[#241738] dark:text-white">{visibleItems.length}</strong> /{' '}
                   {filteredItems.length} 文
                 </span>
                 <span>·</span>
                 <span>太字マーカー付き {boldCount} 文</span>
+                {hasActiveFilter && (
+                  <>
+                    <span>·</span>
+                    <span className="font-bold text-purple-700 dark:text-purple-300">
+                      絞込: {activeScopeLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResetAllFilters}
+                      className="text-rose-600 dark:text-rose-300 font-bold hover:underline cursor-pointer"
+                    >
+                      解除
+                    </button>
+                  </>
+                )}
                 <span>·</span>
-                <span className="font-sans text-[#7C5D24] dark:text-[#E4C988] font-bold">
-                  例文カードをタップで詳細・解説を表示
+                <span className="text-[#7C5D24] dark:text-[#E4C988] font-bold">
+                  タップで詳細・解説を表示
                 </span>
               </div>
               {isAutoPlaying && filteredItems[autoPlayIndex] && (
@@ -1775,6 +1790,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     {(
                       [
                         { id: 'all', label: `全例文 (${items.length})` },
+                        { id: 'chapter', label: '章を指定 (全24章)' },
                         { id: 'filtered', label: `リスト絞込 (${filteredItems.length})` },
                         { id: 'range', label: '番号範囲を指定' },
                         { id: 'unmemorized', label: '未習得のみ' },
@@ -1798,6 +1814,23 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     ))}
                   </div>
 
+                  {quizScope === 'chapter' && (
+                    <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-bold">
+                      <span>出題する章:</span>
+                      <select
+                        value={quizChapterId}
+                        onChange={e => setQuizChapterId(e.target.value as GrammarTopicId)}
+                        className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold cursor-pointer"
+                      >
+                        {GRAMMAR_TOPICS.map(t => (
+                          <option key={t.id} value={t.id}>
+                            {t.label} (No.{t.rangeText} / {topicCounts.get(t.id) || 0}文)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
                   {quizScope === 'range' && (
                     <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-bold">
                       <span>No.</span>
@@ -1807,7 +1840,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         max={maxId}
                         value={quizRangeStart}
                         onChange={e => setQuizRangeStart(Math.max(1, Number(e.target.value) || 1))}
-                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center font-mono"
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center tabular-nums"
                       />
                       <span>〜 No.</span>
                       <input
@@ -1816,7 +1849,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         max={maxId}
                         value={quizRangeEnd}
                         onChange={e => setQuizRangeEnd(Math.min(maxId, Number(e.target.value) || maxId))}
-                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center font-mono"
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center tabular-nums"
                       />
                     </div>
                   )}

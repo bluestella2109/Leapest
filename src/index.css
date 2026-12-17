@@ -1,24 +1,24 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Dynamic Font Family Customization */
+@theme {
+  --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
+}
+
+/* Unified Font Family: English = Inter, Japanese = Noto Sans JP */
+html,
+body,
+.font-editorial,
 html[data-font='gothic'],
 html[data-font='gothic'] body,
-html[data-font='gothic'] .font-editorial {
-  font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', sans-serif;
-}
-
+html[data-font='gothic'] .font-editorial,
 html[data-font='rounded'],
 html[data-font='rounded'] body,
-html[data-font='rounded'] .font-editorial {
-  font-family: 'M PLUS Rounded 1c', 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-}
-
+html[data-font='rounded'] .font-editorial,
 html[data-font='serif'],
 html[data-font='serif'] body,
 html[data-font='serif'] .font-editorial {
-  font-family: 'Shippori Mincho', 'Noto Sans JP', 'Yu Mincho', serif;
-  letter-spacing: -0.01em;
+  font-family: 'Inter', 'Noto Sans JP', sans-serif;
 }
 
 /* Global Accent Color Overrides mapped onto Tailwind purple/violet tokens */
@@ -96,7 +96,7 @@ html[data-accent='amber'] {
 
 @layer base {
   body {
-    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'M PLUS 1p', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: 'Inter', 'Noto Sans JP', sans-serif;
     background-color: #FAF7FF;
     color: #241738;
     transition: background-color 0.25s ease, color 0.25s ease;

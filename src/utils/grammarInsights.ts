@@ -2,26 +2,30 @@ import { GrammarSentenceItem } from '../types';
 import { splitByBackslash, stripWordMarkup } from './wordFormat';
 
 export type GrammarTopicId =
-  | 'sentence_types'
-  | 'sentence_patterns'
-  | 'tenses'
-  | 'perfect'
-  | 'modals'
-  | 'passive'
-  | 'infinitives'
-  | 'gerunds'
-  | 'participles'
-  | 'relatives'
-  | 'comparison'
-  | 'subjunctive'
-  | 'speech_agreement'
-  | 'negation'
-  | 'emphasis_inversion'
-  | 'inanimate_subject'
-  | 'conjunctions'
-  | 'prepositions'
-  | 'nouns_articles'
-  | 'pronouns_modifiers';
+  | 'ch01_sentence_types'
+  | 'ch02_sentence_structure'
+  | 'ch03_tenses_basic'
+  | 'ch04_perfect'
+  | 'ch05_modals'
+  | 'ch06_passive'
+  | 'ch07_infinitives'
+  | 'ch08_gerunds'
+  | 'ch09_participles'
+  | 'ch10_relatives'
+  | 'ch11_comparison'
+  | 'ch12_subjunctive'
+  | 'ch13_tense_speech'
+  | 'ch14_negation'
+  | 'ch15_emphasis_inversion'
+  | 'ch16_inanimate_nominal'
+  | 'ch17_conjunctions'
+  | 'ch18_prepositions'
+  | 'ch19_interrogatives'
+  | 'ch20_nouns'
+  | 'ch21_articles'
+  | 'ch22_pronouns'
+  | 'ch23_adjectives'
+  | 'ch24_adverbs';
 
 export type GrammarPatternId =
   | 'bold_marked'
@@ -39,32 +43,39 @@ export type GrammarPatternId =
 
 export interface GrammarTopicMeta {
   id: GrammarTopicId;
+  chapterNumber: number;
   label: string;
   shortLabel: string;
+  start: number;
+  end: number;
   rangeText: string;
 }
 
 export const GRAMMAR_TOPICS: GrammarTopicMeta[] = [
-  { id: 'sentence_types', label: '文の種類（疑問・命令・感嘆）', shortLabel: '文の種類', rangeText: '1〜20, 468〜486' },
-  { id: 'sentence_patterns', label: '基本5文型（SV〜SVOC）', shortLabel: '基本5文型', rangeText: '21〜42' },
-  { id: 'tenses', label: '時制（現在・過去・未来・進行形）', shortLabel: '時制', rangeText: '43〜63, 567〜570' },
-  { id: 'perfect', label: '完了形（現在・過去・未来完了）', shortLabel: '完了形', rangeText: '64〜77' },
-  { id: 'modals', label: '助動詞', shortLabel: '助動詞', rangeText: '78〜119' },
-  { id: 'passive', label: '受動態（受け身）', shortLabel: '受動態', rangeText: '120〜137' },
-  { id: 'infinitives', label: '不定詞', shortLabel: '不定詞', rangeText: '138〜180, 571〜572' },
-  { id: 'gerunds', label: '動名詞', shortLabel: '動名詞', rangeText: '181〜208' },
-  { id: 'participles', label: '分詞・分詞構文', shortLabel: '分詞', rangeText: '209〜233' },
-  { id: 'relatives', label: '関係詞（関係代名詞・副詞）', shortLabel: '関係詞', rangeText: '234〜275' },
-  { id: 'comparison', label: '比較（原級・比較級・最上級）', shortLabel: '比較', rangeText: '276〜317' },
-  { id: 'subjunctive', label: '仮定法', shortLabel: '仮定法', rangeText: '318〜334' },
-  { id: 'speech_agreement', label: '時制の一致・話法', shortLabel: '話法・時制一致', rangeText: '335〜344' },
-  { id: 'negation', label: '否定表現', shortLabel: '否定', rangeText: '345〜361' },
-  { id: 'emphasis_inversion', label: '強調・倒置・省略・同格', shortLabel: '強調・倒置', rangeText: '362〜381' },
-  { id: 'inanimate_subject', label: '無生物主語', shortLabel: '無生物主語', rangeText: '382〜391' },
-  { id: 'conjunctions', label: '接続詞', shortLabel: '接続詞', rangeText: '392〜432, 566' },
-  { id: 'prepositions', label: '前置詞', shortLabel: '前置詞', rangeText: '433〜467' },
-  { id: 'nouns_articles', label: '名詞・冠詞', shortLabel: '名詞・冠詞', rangeText: '487〜513' },
-  { id: 'pronouns_modifiers', label: '代名詞・形容詞・副詞', shortLabel: '代名詞・修飾語', rangeText: '514〜565' },
+  { id: 'ch01_sentence_types', chapterNumber: 1, label: '第1章 文の種類', shortLabel: '1章 文の種類', start: 1, end: 20, rangeText: '1〜20' },
+  { id: 'ch02_sentence_structure', chapterNumber: 2, label: '第2章 文の構造', shortLabel: '2章 文の構造', start: 21, end: 42, rangeText: '21〜42' },
+  { id: 'ch03_tenses_basic', chapterNumber: 3, label: '第3章 時制(1)―現在・過去・未来', shortLabel: '3章 時制(1)', start: 43, end: 63, rangeText: '43〜63' },
+  { id: 'ch04_perfect', chapterNumber: 4, label: '第4章 時制(2)―完了形', shortLabel: '4章 時制(2)完了形', start: 64, end: 77, rangeText: '64〜77' },
+  { id: 'ch05_modals', chapterNumber: 5, label: '第5章 助動詞', shortLabel: '5章 助動詞', start: 78, end: 119, rangeText: '78〜119' },
+  { id: 'ch06_passive', chapterNumber: 6, label: '第6章 動詞の態', shortLabel: '6章 動詞の態', start: 120, end: 137, rangeText: '120〜137' },
+  { id: 'ch07_infinitives', chapterNumber: 7, label: '第7章 不定詞', shortLabel: '7章 不定詞', start: 138, end: 180, rangeText: '138〜180' },
+  { id: 'ch08_gerunds', chapterNumber: 8, label: '第8章 動名詞', shortLabel: '8章 動名詞', start: 181, end: 208, rangeText: '181〜208' },
+  { id: 'ch09_participles', chapterNumber: 9, label: '第9章 分詞', shortLabel: '9章 分詞', start: 209, end: 233, rangeText: '209〜233' },
+  { id: 'ch10_relatives', chapterNumber: 10, label: '第10章 関係詞', shortLabel: '10章 関係詞', start: 234, end: 275, rangeText: '234〜275' },
+  { id: 'ch11_comparison', chapterNumber: 11, label: '第11章 比較', shortLabel: '11章 比較', start: 276, end: 317, rangeText: '276〜317' },
+  { id: 'ch12_subjunctive', chapterNumber: 12, label: '第12章 仮定法', shortLabel: '12章 仮定法', start: 318, end: 334, rangeText: '318〜334' },
+  { id: 'ch13_tense_speech', chapterNumber: 13, label: '第13章 時制の一致と話法', shortLabel: '13章 時制一致・話法', start: 335, end: 343, rangeText: '335〜343' },
+  { id: 'ch14_negation', chapterNumber: 14, label: '第14章 否定', shortLabel: '14章 否定', start: 344, end: 361, rangeText: '344〜361' },
+  { id: 'ch15_emphasis_inversion', chapterNumber: 15, label: '第15章 強調・倒置・省略・挿入・同格', shortLabel: '15章 強調・倒置等', start: 362, end: 381, rangeText: '362〜381' },
+  { id: 'ch16_inanimate_nominal', chapterNumber: 16, label: '第16章 無生物主語・名詞を中心とした表現（名詞構文）', shortLabel: '16章 無生物主語・名詞構文', start: 382, end: 391, rangeText: '382〜391' },
+  { id: 'ch17_conjunctions', chapterNumber: 17, label: '第17章 接続詞', shortLabel: '17章 接続詞', start: 392, end: 432, rangeText: '392〜432' },
+  { id: 'ch18_prepositions', chapterNumber: 18, label: '第18章 前置詞', shortLabel: '18章 前置詞', start: 433, end: 467, rangeText: '433〜467' },
+  { id: 'ch19_interrogatives', chapterNumber: 19, label: '第19章 疑問詞', shortLabel: '19章 疑問詞', start: 468, end: 486, rangeText: '468〜486' },
+  { id: 'ch20_nouns', chapterNumber: 20, label: '第20章 名詞', shortLabel: '20章 名詞', start: 487, end: 497, rangeText: '487〜497' },
+  { id: 'ch21_articles', chapterNumber: 21, label: '第21章 冠詞', shortLabel: '21章 冠詞', start: 498, end: 513, rangeText: '498〜513' },
+  { id: 'ch22_pronouns', chapterNumber: 22, label: '第22章 代名詞', shortLabel: '22章 代名詞', start: 514, end: 545, rangeText: '514〜545' },
+  { id: 'ch23_adjectives', chapterNumber: 23, label: '第23章 形容詞', shortLabel: '23章 形容詞', start: 546, end: 560, rangeText: '546〜560' },
+  { id: 'ch24_adverbs', chapterNumber: 24, label: '第24章 副詞', shortLabel: '24章 副詞', start: 561, end: 572, rangeText: '561〜572' },
 ];
 
 export const GRAMMAR_PATTERNS: Array<{ id: GrammarPatternId; label: string }> = [
@@ -112,52 +123,29 @@ export function saveUserGrammarNote(id: number, note: string): Record<number, st
 
 export function classifyGrammarTopic(item: GrammarSentenceItem): GrammarTopicMeta {
   const id = item.id;
-  let topicId: GrammarTopicId = 'sentence_types';
-
-  if (id >= 1 && id <= 20) topicId = 'sentence_types';
-  else if (id >= 21 && id <= 42) topicId = 'sentence_patterns';
-  else if (id >= 43 && id <= 63) topicId = 'tenses';
-  else if (id >= 64 && id <= 77) topicId = 'perfect';
-  else if (id >= 78 && id <= 119) topicId = 'modals';
-  else if (id >= 120 && id <= 137) topicId = 'passive';
-  else if (id >= 138 && id <= 180) topicId = 'infinitives';
-  else if (id >= 181 && id <= 208) topicId = 'gerunds';
-  else if (id >= 209 && id <= 233) topicId = 'participles';
-  else if (id >= 234 && id <= 275) topicId = 'relatives';
-  else if (id >= 276 && id <= 317) topicId = 'comparison';
-  else if (id >= 318 && id <= 334) topicId = 'subjunctive';
-  else if (id >= 335 && id <= 344) topicId = 'speech_agreement';
-  else if (id >= 345 && id <= 361) topicId = 'negation';
-  else if (id >= 362 && id <= 381) topicId = 'emphasis_inversion';
-  else if (id >= 382 && id <= 391) topicId = 'inanimate_subject';
-  else if (id >= 392 && id <= 432) topicId = 'conjunctions';
-  else if (id >= 433 && id <= 467) topicId = 'prepositions';
-  else if (id >= 468 && id <= 486) topicId = 'sentence_types';
-  else if (id >= 487 && id <= 513) topicId = 'nouns_articles';
-  else if (id >= 514 && id <= 565) topicId = 'pronouns_modifiers';
-  else if (id === 566) topicId = 'conjunctions';
-  else if (id >= 567 && id <= 570) topicId = 'tenses';
-  else if (id >= 571 && id <= 572) topicId = 'infinitives';
-  else {
-    // Fallback heuristic for any rows appended beyond 572 in Google Sheets
-    const plain = stripWordMarkup(item.exampleEn).toLowerCase();
-    if (/\b(if|wish|as if|had i|were)\b/.test(plain) && /\b(would|could|might)\b/.test(plain)) {
-      topicId = 'subjunctive';
-    } else if (/\b(who|whom|whose|which|where|when|whoever|whatever|whichever)\b/.test(plain) && !plain.endsWith('?')) {
-      topicId = 'relatives';
-    } else if (/\b(have|has|had)\s+[a-z]+(ed|en)\b/.test(plain)) {
-      topicId = 'perfect';
-    } else if (/\b(am|is|are|was|were|be|been)\s+[a-z]+(ed|en|t)\b/.test(plain)) {
-      topicId = 'passive';
-    } else if (/\bto\s+[a-z]+\b/.test(plain)) {
-      topicId = 'infinitives';
-    } else if (/\b[a-z]{3,}ing\b/.test(plain)) {
-      topicId = 'gerunds';
-    } else if (/\b(than|as\s+\w+\s+as|most\s+\w+|\w+est)\b/.test(plain)) {
-      topicId = 'comparison';
-    } else {
-      topicId = 'conjunctions';
+  for (const topic of GRAMMAR_TOPICS) {
+    if (id >= topic.start && id <= topic.end) {
+      return topic;
     }
+  }
+
+  // Fallback heuristic for any rows appended beyond 572 in Google Sheets
+  const plain = stripWordMarkup(item.exampleEn).toLowerCase();
+  let topicId: GrammarTopicId = 'ch17_conjunctions';
+  if (/\b(if|wish|as if|had i|were)\b/.test(plain) && /\b(would|could|might)\b/.test(plain)) {
+    topicId = 'ch12_subjunctive';
+  } else if (/\b(who|whom|whose|which|where|when|whoever|whatever|whichever)\b/.test(plain) && !plain.endsWith('?')) {
+    topicId = 'ch10_relatives';
+  } else if (/\b(have|has|had)\s+[a-z]+(ed|en)\b/.test(plain)) {
+    topicId = 'ch04_perfect';
+  } else if (/\b(am|is|are|was|were|be|been)\s+[a-z]+(ed|en|t)\b/.test(plain)) {
+    topicId = 'ch06_passive';
+  } else if (/\bto\s+[a-z]+\b/.test(plain)) {
+    topicId = 'ch07_infinitives';
+  } else if (/\b[a-z]{3,}ing\b/.test(plain)) {
+    topicId = 'ch08_gerunds';
+  } else if (/\b(than|as\s+\w+\s+as|most\s+\w+|\w+est)\b/.test(plain)) {
+    topicId = 'ch11_comparison';
   }
 
   return TOPIC_MAP.get(topicId)!;
@@ -176,7 +164,7 @@ export function detectGrammarPatterns(item: GrammarSentenceItem): Set<GrammarPat
   if (rawEn.includes('→') || rawEn.includes('(=') || rawEn.includes(' = ')) patterns.add('rewrite');
 
   if (
-    topic.id === 'infinitives' ||
+    topic.id === 'ch07_infinitives' ||
     /\bto\s+(be|have|do|get|make|go|come|take|see|find|read|write|study|learn|work|buy|win|hear|solve|visit|push|sit|call|help|live|say|tell|ask|know|wait)\b/.test(lower) ||
     /\bin order to\b|\bso as to\b|\benough\b.*\bto\b|\btoo\b.*\bto\b/.test(lower)
   ) {
@@ -184,22 +172,22 @@ export function detectGrammarPatterns(item: GrammarSentenceItem): Set<GrammarPat
   }
 
   if (
-    topic.id === 'gerunds' ||
-    topic.id === 'participles' ||
+    topic.id === 'ch08_gerunds' ||
+    topic.id === 'ch09_participles' ||
     /\b[a-z]{2,}ing\b/.test(lower)
   ) {
     patterns.add('ing_form');
   }
 
   if (
-    topic.id === 'passive' ||
+    topic.id === 'ch06_passive' ||
     /\b(is|are|am|was|were|be|been|being)\s+(widely\s+|usually\s+|well\s+|severely\s+)?(painted|spoken|killed|invited|found|given|said|covered|surprised|known|told|asked|rescued|scolded|built|made|written|born|used|published|held|updated)\b/.test(lower)
   ) {
     patterns.add('passive_voice');
   }
 
   if (
-    topic.id === 'perfect' ||
+    topic.id === 'ch04_perfect' ||
     /\b(have|has|had|'ve|'d)\s+(just\s+|already\s+|never\s+|ever\s+|not\s+|been\s+)?[a-z]+(ed|en|t)\b/.test(lower) ||
     /\b(have|has|had)\s+(had|seen|lost|visited|lived|been|finished|known|bought|read)\b/.test(lower)
   ) {
@@ -207,30 +195,28 @@ export function detectGrammarPatterns(item: GrammarSentenceItem): Set<GrammarPat
   }
 
   if (
-    topic.id === 'relatives' ||
+    topic.id === 'ch10_relatives' ||
     /\b(who|whom|whose|which|whoever|whichever|whatever|wherever|whenever|however)\b/.test(lower)
   ) {
     patterns.add('relative_clause');
   }
 
   if (
-    topic.id === 'comparison' ||
+    topic.id === 'ch11_comparison' ||
     /\b(as\s+[a-z]+\s+as|than|the\s+most|the\s+[a-z]+est|no\s+more|no\s+less)\b/.test(lower)
   ) {
     patterns.add('comparison_pattern');
   }
 
   if (
-    topic.id === 'subjunctive' ||
-    /\b(if|wish|as if|would|could|might)\b/.test(lower)
+    topic.id === 'ch12_subjunctive' ||
+    /\bif\b|\bwish\b|\bas if\b/.test(lower)
   ) {
-    if (topic.id === 'subjunctive' || /\bif\b|\bwish\b|\bas if\b/.test(lower)) {
-      patterns.add('subjunctive_if');
-    }
+    patterns.add('subjunctive_if');
   }
 
   if (
-    topic.id === 'negation' ||
+    topic.id === 'ch14_negation' ||
     /\b(not|n't|never|no|none|nothing|neither|nor|hardly|scarcely|rarely|seldom|without)\b/.test(lower)
   ) {
     patterns.add('negative_pattern');
@@ -274,7 +260,7 @@ function buildPatternAndExplanation(
   const lower = plain.toLowerCase();
 
   // Priority: if spreadsheet provides `syntax` / `note`, incorporate them first
-  if (topic.id === 'sentence_types') {
+  if (topic.id === 'ch01_sentence_types') {
     if (lower.includes("isn't it") || lower.includes('does he') || lower.includes("aren't they")) {
       return {
         formula: '肯定文, 否定の付加疑問？ / 否定文, 肯定の付加疑問？',
@@ -300,27 +286,17 @@ function buildPatternAndExplanation(
         keyPoints: ['不可算名詞や複数名詞のときは a / an を付けない（例: What nice weather!）'],
       };
     }
-    if (lower.startsWith("let's") || lower.startsWith("don't") || /^[A-Z][a-z]+\s/.test(plain) && !plain.includes('?') && (item.id >= 14 && item.id <= 18)) {
+    if (lower.startsWith("let's") || lower.startsWith("don't") || (/^[A-Z][a-z]+\s/.test(plain) && !plain.includes('?') && item.id >= 14 && item.id <= 18)) {
       return {
         formula: '動詞の原形〜 / Don’t + 動詞の原形〜 / Let’s + 動詞の原形〜',
         explanation: '動詞の原形で始める命令文・禁止文（Don’t + 原形）・勧誘（Let’s + 原形）です。be動詞の禁止は Don’t be 〜 の形になります。',
         keyPoints: ['be動詞でも命令・禁止は Don’t be 〜 と do を使う', 'Let’s ~. への返答は Sure. / Sounds good. / Sorry, I can’t.'],
       };
     }
-    if (item.id >= 468 && item.id <= 486) {
-      return {
-        formula: '疑問詞 (Who / Whose / What / Which / When / Where / Why / How) + 疑問文',
-        explanation: '疑問詞で始まる疑問文と、間接疑問文・慣用疑問表現（How come ~? など）です。Yes/No でなく問われた情報で答えます。',
-        keyPoints: [
-          '疑問詞自体が主語のとき（Who teaches ~?）は do/does を使わずそのまま動詞が続く',
-          '間接疑問（Do you know what this is?）では「疑問詞 + S + V」の平叙文の語順になる',
-        ],
-      };
-    }
     return {
       formula: 'be動詞 / 一般動詞の肯定文・否定文・疑問文',
       explanation:
-        '英語の基本となる文構造です。be動詞（am/is/are/was/were）は直後に not を置き疑問文では主語の前に出しますが、一般動詞は do / does / did を使って否定・疑問を作ります。',
+        '英語の基本となる文の種類です。be動詞（am/is/are/was/were）は直後に not を置き疑問文では主語の前に出しますが、一般動詞は do / does / did を使って否定・疑問を作ります。',
       keyPoints: [
         '主語が3人称単数現在のときは does / doesn’t（動詞は原形に戻す）',
         '否定疑問文（Didn’t you ~?）への Yes / No は「日本語訳」ではなく「事実が肯定なら Yes・否定なら No」',
@@ -328,19 +304,19 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'sentence_patterns') {
+  if (topic.id === 'ch02_sentence_structure') {
     return {
       formula: '第1〜第5文型 (SV / SVC / SVO / SVOO / SVOC) · 自動詞と他動詞',
       explanation:
-        '動詞の後ろに何を置くかで文の意味が決まります。SVC は「S = C」、SVOO は「人に物を〜する」、SVOC は「O = C（または O が C する）」という関係が成り立ちます。',
+        '動詞の後ろに何を置くかで文の構造が決まります。SVC は「S = C」、SVOO は「人に物を〜する」、SVOC は「O = C（または O が C する）」という関係が成り立ちます。',
       keyPoints: [
-        '自動詞（discuss などではない wait/listen/smile/arrive）と他動詞（discuss/explain の区別）に注意',
-        'find / make / keep / call + O + C では O と C に「〜が…だ」のネクサス関係が成立する',
+        '自動詞（wait/listen/smile/arrive 等）と他動詞（discuss/explain/enter 等）の使い分けに注意',
+        'find / make / keep / call + O + C では O と C に「〜が…だ」の関係が成立する',
       ],
     };
   }
 
-  if (topic.id === 'tenses') {
+  if (topic.id === 'ch03_tenses_basic') {
     return {
       formula: '現在形 / 過去形 / 未来表現 (will / be going to) / 進行形 (be + V-ing)',
       explanation:
@@ -352,7 +328,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'perfect') {
+  if (topic.id === 'ch04_perfect') {
     return {
       formula: 'have / had / will have + 過去分詞 (完了・結果・経験・継続)',
       explanation:
@@ -364,7 +340,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'modals') {
+  if (topic.id === 'ch05_modals') {
     return {
       formula: '助動詞 + 動詞の原形 / 助動詞 + have + 過去分詞 (過去への推量・後悔)',
       explanation:
@@ -376,11 +352,11 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'passive') {
+  if (topic.id === 'ch06_passive') {
     return {
       formula: 'be動詞 + 過去分詞 (+ by 動作主)',
       explanation:
-        '「〜される」という受け身を表します。能動態の目的語が主語になります。SVOO（第4文型）の文は、人も物も主語にして2通りの受動態が作れます。',
+        '「〜される」という受け身（態）を表します。能動態の目的語が主語になります。SVOO（第4文型）の文は、人も物も主語にして2通りの受動態が作れます。',
       keyPoints: [
         '「by」以外の前置詞を使う受動態（be covered with / be surprised at / be known to 等）に注意',
         '群動詞（speak to / look after 等）を受動態にするときは前置詞を落とさない',
@@ -388,7 +364,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'infinitives') {
+  if (topic.id === 'ch07_infinitives') {
     return {
       formula: 'to + 動詞の原形 (名詞的・形容詞的・副詞的用法 / SVO + to不定詞)',
       explanation:
@@ -400,7 +376,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'gerunds') {
+  if (topic.id === 'ch08_gerunds') {
     return {
       formula: '動詞の -ing 形（〜すること） / 前置詞 + V-ing / 意味上の主語（所有格・目的格 + V-ing）',
       explanation:
@@ -412,7 +388,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'participles') {
+  if (topic.id === 'ch09_participles') {
     return {
       formula: '現在分詞 (V-ing: 〜している) / 過去分詞 (V-ed: 〜される) / 分詞構文',
       explanation:
@@ -424,7 +400,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'relatives') {
+  if (topic.id === 'ch10_relatives') {
     return {
       formula: '先行詞 + 関係代名詞 (who / whom / whose / which / that) / 関係副詞 (where / when / why / how) / what',
       explanation:
@@ -436,7 +412,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'comparison') {
+  if (topic.id === 'ch11_comparison') {
     return {
       formula: 'as ~ as / 比較級 + than / the + 最上級 (+ in / of)',
       explanation:
@@ -448,7 +424,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'subjunctive') {
+  if (topic.id === 'ch12_subjunctive') {
     return {
       formula: '仮定法過去 (If S + 過去形, S + would/could + V) · 仮定法過去完了 (If S + had p.p., S + would have p.p.)',
       explanation:
@@ -460,7 +436,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'speech_agreement') {
+  if (topic.id === 'ch13_tense_speech') {
     return {
       formula: '主節が過去形 → 従属節も過去/過去完了 (時制の一致) / 直接話法 ↔ 間接話法',
       explanation:
@@ -472,7 +448,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'negation') {
+  if (topic.id === 'ch14_negation') {
     return {
       formula: '準否定 (hardly / rarely / seldom) / 部分否定 (not always・all・every) / 全体否定 (no・none・neither)',
       explanation:
@@ -484,35 +460,35 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'emphasis_inversion') {
+  if (topic.id === 'ch15_emphasis_inversion') {
     return {
-      formula: '強調構文 (It is ~ that ...) / 否定語の文頭倒置 (Never have I ~) / 同格 that',
+      formula: '強調構文 (It is ~ that ...) / 否定語の文頭倒置 / 省略・挿入・同格 that',
       explanation:
-        '文の一部を強調したり（It is A that ~）、否定語（Never / Little / Hardly）を文頭に置いて「助動詞 + S + V」の倒置を起こしたりして、強いニュアンスを出します。',
+        '文の一部を強調したり（It is A that ~）、否定語（Never / Little / Hardly）や副詞句を文頭に置いて倒置を起こしたり、対話の省略・挿入・同格で自然な表現を作ります。',
       keyPoints: [
-        '強調構文（It is ~ that ...）は It is と that を取り除いても元の文が成立する（形式主語との見分け方）',
-        '否定語・only 副詞句が文頭に出ると疑問文と同じ語順（倒置）になる',
+        '強調構文（It is ~ that ...）は It is と that を取り除いても元の文が成立する',
+        '否定語・only 副詞句が文頭に出ると疑問文と同じ語順（助動詞 + S + V）になる',
       ],
     };
   }
 
-  if (topic.id === 'inanimate_subject') {
+  if (topic.id === 'ch16_inanimate_nominal') {
     return {
-      formula: 'モノ・事柄（無生物主語）+ enable / prevent / make / remind / take + 人 ...',
+      formula: '無生物主語 + enable / prevent / make / remind / take + 人 ... · 名詞構文',
       explanation:
-        '英語は「原因となるモノ・出来事」を主語にする表現を好みます。日本語では「（主語）のおかげで〜できる／（主語）のせいで〜できない」のように副詞的に訳すと自然になります。',
+        '英語は「原因となるモノ・出来事」を主語にしたり、動詞の内容を名詞で表す名詞構文を好みます。日本語では「（主語）のおかげで〜できる／（主語）のせいで〜できない」のように訳すと自然になります。',
       keyPoints: [
         'prevent A from V-ing（Aのせいで〜できない）、enable A to V（Aのおかげで〜できる）',
-        'remind A of B（Aを見るとBを思い出す）',
+        'make a speech / take a look / give a sigh など動詞+名詞の自然な結びつきも頻出',
       ],
     };
   }
 
-  if (topic.id === 'conjunctions') {
+  if (topic.id === 'ch17_conjunctions') {
     return {
       formula: '等位接続詞 (and / but / or / for) / 従属接続詞 (that / when / if / because / although / so ~ that)',
       explanation:
-        '語と語、節と節をつなぎ、原因・理由、条件、逆接、結果・目的などの論理関係を示します。so ~ that / such ~ that や「命令文, and / or」などもこの単元の重要です。',
+        '語と語、節と節をつなぎ、原因・理由、条件、逆接、結果・目的などの論理関係を示します。so ~ that / such ~ that や「命令文, and / or」なども重要です。',
       keyPoints: [
         'although / though（接続詞: 後ろに S+V）と despite / in spite of（前置詞: 後ろに名詞句）の違い',
         '相関接続詞（both A and B / either A or B / neither A nor B / not only A but also B）',
@@ -520,7 +496,7 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'prepositions') {
+  if (topic.id === 'ch18_prepositions') {
     return {
       formula: '場所・時間・手段・原因を表す前置詞 + 名詞 / 代名詞 / 動名詞',
       explanation:
@@ -532,25 +508,73 @@ function buildPatternAndExplanation(
     };
   }
 
-  if (topic.id === 'nouns_articles') {
+  if (topic.id === 'ch19_interrogatives') {
     return {
-      formula: '可算名詞・不可算名詞 (information / advice / furniture) / 冠詞 (a / an / the / 無冠詞)',
+      formula: '疑問詞 (Who / Whose / What / Which / When / Where / Why / How) + 疑問文 / 間接疑問',
       explanation:
-        '数えられる名詞と数えられない名詞の区別、集合名詞（family 等）の単数・複数扱い、そして定冠詞 the と不定冠詞 a/an の使い分けを押さえます。',
+        '具体的な情報（人・物・時・場所・理由・方法など）を尋ねる疑問詞の文と、疑問詞節が文の一部に組み込まれる間接疑問文（Do you know what this is?）を整理します。',
       keyPoints: [
-        'information / advice / furniture / news / luggage は不可算名詞なので -s を付けない',
+        '疑問詞自体が主語のとき（Who teaches ~?）は do/does を使わずそのまま動詞が続く',
+        '間接疑問（S + V + 疑問詞 + S + V）は平叙文の語順になる点に注意（think/believe 挿入時は疑問詞が文頭へ）',
+      ],
+    };
+  }
+
+  if (topic.id === 'ch20_nouns') {
+    return {
+      formula: '可算名詞・不可算名詞 (information / advice / furniture) / 集合名詞 / 所有格',
+      explanation:
+        '数えられる名詞（可算）と数えられない名詞（不可算）の区別、単複同形や常に複数形の名詞（glasses / scissors）、集合名詞の扱いを押さえます。',
+      keyPoints: [
+        'information / advice / furniture / news / luggage は不可算名詞なので a や -s を付けない',
+        'a piece of advice / two cups of coffee のように単位を表す語で数を数える',
+      ],
+    };
+  }
+
+  if (topic.id === 'ch21_articles') {
+    return {
+      formula: '不定冠詞 (a / an) / 定冠詞 (the) / 無冠詞の慣用表現',
+      explanation:
+        '「1つの〜（聞き手が特定できない）」を表す a / an、「お互いに特定できるその〜」を表す the、そして施設の本来の目的や食事・スポーツ・交通手段で冠詞を付けない無冠詞表現を使い分けます。',
+      keyPoints: [
+        'go to school（勉強に行く）vs go to the school（用事があってその校舎に行く）の差',
         'the + 形容詞（the young / the elderly）は「〜な人々」という複数扱いになる',
       ],
     };
   }
 
+  if (topic.id === 'ch22_pronouns') {
+    return {
+      formula: '人称代名詞 / it・one・that / another・the other / 不定代名詞 (some / any / all / both / none / neither)',
+      explanation:
+        '前の名詞を受ける代名詞の使い分け（同じモノ＝it vs 同種の不特定＝one vs 比較を受ける＝that）や、数・存在範囲を表す another / the other / others の整理がポイントです。',
+      keyPoints: [
+        '「2つ」なら one 〜, the other、「3つ以上/残りのすべて」なら the others / others',
+        '再帰代名詞（myself 等）を使った重要熟語（enjoy oneself / by oneself / help oneself to）',
+      ],
+    };
+  }
+
+  if (topic.id === 'ch23_adjectives') {
+    return {
+      formula: '限定用法・叙述用法 / 数量形容詞 (many・much / few・a few / little・a little) / 語順',
+      explanation:
+        '名詞を修飾する形容詞の働きと、「数えられる・数えられない」に応じた数量表現（few / a few / little / a little）、叙述用法のみ（afraid / asleep / alive）の形容詞を整理します。',
+      keyPoints: [
+        'a few / a little（少しある）と few / little（ほとんどない）の肯定・否定の差',
+        '-thing / -body / -one で終わる代名詞を修飾するときは後ろに置く（something cold）',
+      ],
+    };
+  }
+
   return {
-    formula: '代名詞 (one / it / that / another / the other) · 数量形容詞 (few / a few / little / a little)',
+    formula: '時・場所・頻度・程度の副詞 / 語順と位置 (already / yet / still / enough / ago vs before)',
     explanation:
-      '前の名詞を受ける代名詞の使い分け（同じモノ＝it vs 同種の不特定＝one vs 比較を受ける＝that）や、数・量のニュアンス（few/little の準否定 vs a few/a little の肯定）を整理します。',
+      '動詞・形容詞・他の副詞・文全体を修飾する副詞の働きと置く位置、意味の紛らわしい副詞ペア（already vs yet / ago vs before / very vs much / hard vs hardly）を整理します。',
     keyPoints: [
-      '「2つ」なら one 〜, the other、「3つ以上/残りのすべて」なら the others / others',
-      'a few / a little（少しある）と few / little（ほとんどない）の肯定・否定の差',
+      'enough は形容詞・副詞を後ろから修飾する（old enough to ~）、名詞の前にも置ける',
+      '頻度を表す副詞（always / usually / often 等）は「be動詞・助動詞の後ろ、一般動詞の前」',
     ],
   };
 }

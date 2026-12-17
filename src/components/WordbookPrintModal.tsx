@@ -246,7 +246,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
       ? 'filtered'
       : 'all'
   );
-  const [grammarTopicId, setGrammarTopicId] = useState<GrammarTopicId>('infinitives');
+  const [grammarTopicId, setGrammarTopicId] = useState<GrammarTopicId>('ch07_infinitives');
   const [grammarRangeStart, setGrammarRangeStart] = useState<string>('1');
   const [grammarRangeEnd, setGrammarRangeEnd] = useState<string>('100');
 

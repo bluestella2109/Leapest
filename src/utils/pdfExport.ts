@@ -161,20 +161,20 @@ const HEX_TO_RGB = new Map<string, readonly [number, number, number]>(
 
 // ============================================================================
 // TRUE-TYPE VECTOR FONT LOADER & CACHING
-// - English: Plus Jakarta Sans (exact same English font used in Wordbook UI)
-// - Japanese: IBM Plex Sans JP (clean straight Japanese Kaku-Gothic)
+// - English: Inter (unified English font across app & PDF)
+// - Japanese: Noto Sans JP (unified Japanese font across app & PDF)
 // - IPA / Fallback: DejaVu Sans (complete IPA symbols & special glyphs)
 // ============================================================================
 
 const FONT_URLS = {
-  enReg: '/fonts/PlusJakartaSans-Regular.ttf',
-  enBold: '/fonts/PlusJakartaSans-Bold.ttf',
-  jpReg: '/fonts/IBMPlexSansJP-Regular.ttf',
-  jpBold: '/fonts/IBMPlexSansJP-Bold.ttf',
+  enReg: '/fonts/Inter-Regular.ttf',
+  enBold: '/fonts/Inter-Bold.ttf',
+  jpReg: '/fonts/NotoSansJP-Regular.ttf',
+  jpBold: '/fonts/NotoSansJP-Bold.ttf',
   ipaReg: '/fonts/DejaVuSans.ttf',
 } as const;
 
-const FONT_CACHE_NAME = 'leapest-pdf-fonts-v2';
+const FONT_CACHE_NAME = 'leapest-pdf-fonts-v3';
 
 interface CachedFontPayload {
   enRegBuf: ArrayBuffer;
@@ -297,15 +297,15 @@ export async function ensureBrowserPreviewFonts(): Promise<void> {
 }
 
 function registerFontsOnPdf(pdf: jsPDF, fonts: CachedFontPayload): void {
-  pdf.addFileToVFS('PlusJakartaSans-Regular.ttf', fonts.enRegB64);
-  pdf.addFont('PlusJakartaSans-Regular.ttf', 'PdfEn', 'normal');
-  pdf.addFileToVFS('PlusJakartaSans-Bold.ttf', fonts.enBoldB64);
-  pdf.addFont('PlusJakartaSans-Bold.ttf', 'PdfEn', 'bold');
+  pdf.addFileToVFS('Inter-Regular.ttf', fonts.enRegB64);
+  pdf.addFont('Inter-Regular.ttf', 'PdfEn', 'normal');
+  pdf.addFileToVFS('Inter-Bold.ttf', fonts.enBoldB64);
+  pdf.addFont('Inter-Bold.ttf', 'PdfEn', 'bold');
 
-  pdf.addFileToVFS('IBMPlexSansJP-Regular.ttf', fonts.jpRegB64);
-  pdf.addFont('IBMPlexSansJP-Regular.ttf', 'PdfJp', 'normal');
-  pdf.addFileToVFS('IBMPlexSansJP-Bold.ttf', fonts.jpBoldB64);
-  pdf.addFont('IBMPlexSansJP-Bold.ttf', 'PdfJp', 'bold');
+  pdf.addFileToVFS('NotoSansJP-Regular.ttf', fonts.jpRegB64);
+  pdf.addFont('NotoSansJP-Regular.ttf', 'PdfJp', 'normal');
+  pdf.addFileToVFS('NotoSansJP-Bold.ttf', fonts.jpBoldB64);
+  pdf.addFont('NotoSansJP-Bold.ttf', 'PdfJp', 'bold');
 
   pdf.addFileToVFS('DejaVuSans.ttf', fonts.ipaRegB64);
   pdf.addFont('DejaVuSans.ttf', 'PdfIpa', 'normal');
@@ -327,19 +327,20 @@ async function getMeasureContext(): Promise<PdfMeasurer> {
 }
 
 // ============================================================================
-// PER-CHARACTER FONT SPLITTER (Plus Jakarta Sans EN / IBM Plex Sans JP / DejaVu IPA)
+// PER-CHARACTER FONT SPLITTER (Inter EN / Noto Sans JP / DejaVu IPA)
 // ============================================================================
 
 const DEJAVU_ONLY_CODEPOINTS = new Set([
   0x2082, // ₂
   0x014d, // ō
+  0x014b, // ŋ
   0x2194, // ↔
   0x00e6, // æ
   0x00f0, // ð
   0x03b8, // θ
 ]);
 
-const PLUS_JAKARTA_EXTRA_PUNCT = new Set([
+const INTER_EXTRA_PUNCT = new Set([
   0x2018, // ‘
   0x2019, // ’
   0x201c, // “
@@ -359,7 +360,7 @@ function classifyCharFont(cp: number): PdfFontRole {
   }
   if (
     (cp >= 0x21 && cp <= 0x7e) ||
-    PLUS_JAKARTA_EXTRA_PUNCT.has(cp)
+    INTER_EXTRA_PUNCT.has(cp)
   ) {
     return 'en';
   }
