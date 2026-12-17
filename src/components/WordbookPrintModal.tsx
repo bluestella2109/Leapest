@@ -34,6 +34,7 @@ import {
   QuizPdfOptions,
   generateWordbookPdf,
   generateQuizPdf,
+  prefetchPdfFonts,
 } from '../utils/pdfExport';
 
 type ExportMode = 'wordbook' | 'quiz';
@@ -141,6 +142,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setExportMode(initialMode);
+      prefetchPdfFonts();
     }
   }, [isOpen, initialMode]);
 
@@ -325,7 +327,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 高速 PDF作成 · 単語帳 & 小テストジェネレーター
               </h2>
               <p className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75 truncate">
-                自由な項目選択 · 太字連動赤シート · 多彩な小テスト形式＆独立解答ページを瞬時に生成
+                くっきり高精細テキスト出力 · 太字連動赤シート · 大きめ解答欄の小テスト＆独立解答ページを瞬時に生成
               </p>
             </div>
           </div>
@@ -1164,8 +1166,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             {pdfProgress
               ? `${pdfProgress.stage || 'PDFを作成中'}... (${pdfProgress.current} / ${pdfProgress.total} ページ)`
               : exportMode === 'wordbook'
-              ? `高速レンダリングで ${targetWords.length}語 の単語帳PDFを直接保存します。`
-              : `全 ${effectiveQuizCount}問の小テストPDF${includeAnswerPage ? '（別紙解答付き）' : ''}を直接保存します。`}
+              ? `高精細テキストPDFとして ${targetWords.length}語 の単語帳を直接保存します。`
+              : `全 ${effectiveQuizCount}問の小テストPDF${includeAnswerPage ? '（大きめ解答欄・別紙解答付き）' : '（大きめ解答欄）'}を直接保存します。`}
           </div>
           <div className="flex items-center gap-2 ml-auto">
             <button
