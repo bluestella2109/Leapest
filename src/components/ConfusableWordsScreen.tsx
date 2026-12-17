@@ -297,7 +297,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div key={`conf-${categoryFilter}`} className="space-y-4 animate-view-slide-in">
             {filteredGroups.map(group => {
               const isHidden = concealDetails && !revealedGroupIds.has(group.id);
               const gridColsClass =

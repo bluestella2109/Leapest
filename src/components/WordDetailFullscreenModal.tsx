@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   ArrowLeft,
@@ -63,11 +64,22 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
 }) => {
   const [noteInput, setNoteInput] = useState(customNote || '');
   const [noteSavedFlash, setNoteSavedFlash] = useState(false);
+  const mainScrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setNoteInput(customNote || '');
     setNoteSavedFlash(false);
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [word?.id, customNote]);
+
+  useEffect(() => {
+    if (!word || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [word !== null]);
 
   const currentIdx = word ? wordsList.findIndex(w => w.id === word.id) : -1;
   const prevWord = currentIdx > 0 ? wordsList[currentIdx - 1] : null;
@@ -111,7 +123,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
     return () => window.removeEventListener('keydown', handleKey);
   }, [word, wordStatus, prevWord, nextWord, onClose, onSelectWordId, onSelectStatus]);
 
-  if (!word) return null;
+  if (!word || typeof document === 'undefined') return null;
 
   const entries = parseWordEntries(word);
   const insights = getWordInsights(word);
@@ -124,16 +136,16 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
     setTimeout(() => setNoteSavedFlash(false), 1800);
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-modal-enter"
+      className="fixed inset-0 z-[85] w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-modal-enter"
       role="dialog"
       aria-modal="true"
       aria-label={`${stripWordMarkup(word.word)} の詳細`}
     >
       {/* Fullscreen Top Bar */}
       <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-15 flex items-center justify-between gap-1.5 sm:gap-4">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -214,30 +226,35 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             >
               <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
             </button>
-            <WordStatusButtons
-              wordId={word.id}
-              status={wordStatus}
-              missCount={missCount}
-              correctCount={correctCount}
-              onSelectStatus={onSelectStatus}
-              size="xs"
-              showLabels={false}
-            />
+            <div className="hidden sm:flex">
+              <WordStatusButtons
+                wordId={word.id}
+                status={wordStatus}
+                missCount={missCount}
+                correctCount={correctCount}
+                onSelectStatus={onSelectStatus}
+                size="xs"
+                showLabels={false}
+              />
+            </div>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
               aria-label="閉じる"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Fullscreen Content Area */}
-      <main className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-7">
-        <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+      <main
+        ref={mainScrollRef}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3.5 sm:px-6 lg:px-8 py-4 sm:py-7"
+      >
+        <div key={word.id} className="max-w-6xl mx-auto space-y-5 sm:space-y-6 animate-card-enter">
           {/* Hero Word Banner */}
           <section
             className={`relative rounded-3xl border p-4 sm:p-8 shadow-xl overflow-hidden ${
@@ -759,8 +776,8 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       </main>
 
       {/* Bottom Sticky Navigation Bar */}
-      <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
+      <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom,0px)]">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
           <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
             左右矢印キー: 前後の単語 · R: 発音 · K: 習得 · C: 微妙 · X: 未暗記(+1) · Esc: 単語帳に戻る
           </div>
@@ -786,6 +803,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           </div>
         </div>
       </footer>
-    </div>
+    </div>,
+    document.body
   );
 };

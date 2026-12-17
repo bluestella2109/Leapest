@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Play,
@@ -24,6 +25,7 @@ import {
   Users,
   Search,
   Zap,
+  FileDown,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -36,6 +38,7 @@ interface HamburgerMenuDrawerProps {
   onOpenWordbook: () => void;
   onOpenQuickSearch?: () => void;
   onOpenSpeedReview?: () => void;
+  onOpenPdfQuiz?: () => void;
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
@@ -68,6 +71,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenWordbook,
   onOpenQuickSearch,
   onOpenSpeedReview,
+  onOpenPdfQuiz,
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
@@ -102,7 +106,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       const timer = setTimeout(() => {
         setShouldRender(false);
         setIsClosing(false);
-      }, 420);
+      }, 520);
       return () => clearTimeout(timer);
     }
   }, [isOpen, shouldRender]);
@@ -118,7 +122,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!shouldRender) return null;
+  if (!shouldRender || typeof document === 'undefined') return null;
 
   const navigate = (fn: () => void) => {
     onClose();
@@ -174,9 +178,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     },
   ];
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm ${
+      className={`fixed inset-0 z-[70] flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm ${
         isClosing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
       }`}
       role="dialog"
@@ -243,8 +247,8 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             </div>
           </div>
 
-          {/* Quick Utility Actions (Quick Lookup + Speed Review) */}
-          {(onOpenQuickSearch || onOpenSpeedReview) && (
+          {/* Quick Utility Actions (Quick Lookup + Speed Review + PDF/Quiz) */}
+          {(onOpenQuickSearch || onOpenSpeedReview || onOpenPdfQuiz) && (
             <div className="grid grid-cols-2 gap-2">
               {onOpenQuickSearch && (
                 <button
@@ -264,6 +268,16 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 >
                   <Zap className="w-3.5 h-3.5 shrink-0" />
                   <span>10問復習</span>
+                </button>
+              )}
+              {onOpenPdfQuiz && (
+                <button
+                  type="button"
+                  onClick={() => navigate(onOpenPdfQuiz)}
+                  className="col-span-2 p-2.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1E1535] hover:border-purple-500 text-purple-800 dark:text-purple-100 flex items-center justify-center gap-1.5 text-xs font-extrabold transition cursor-pointer"
+                >
+                  <FileDown className="w-3.5 h-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+                  <span>PDF作成（単語帳 / 小テスト）</span>
                 </button>
               )}
             </div>
@@ -437,6 +451,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
           </div>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -45,6 +45,7 @@ import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
 import { PronounsReferenceScreen } from './components/PronounsReferenceScreen';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { QuickDictionaryModal } from './components/QuickDictionaryModal';
+import { WordbookPrintModal } from './components/WordbookPrintModal';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
@@ -182,6 +183,7 @@ export default function App() {
   const [isExamCountdownOpen, setIsExamCountdownOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(ONBOARDING_SEEN_KEY);
@@ -471,7 +473,8 @@ export default function App() {
       isExamCountdownOpen ||
       isGuideOpen ||
       isMenuOpen ||
-      isQuickSearchOpen;
+      isQuickSearchOpen ||
+      isPdfModalOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -519,6 +522,7 @@ export default function App() {
     isGuideOpen,
     isMenuOpen,
     isQuickSearchOpen,
+    isPdfModalOpen,
     handleStart,
     handleOpenQuiz,
     handleOpenExam,
@@ -900,6 +904,10 @@ export default function App() {
           setIsMenuOpen(false);
           handleOpenSpeedReview();
         }}
+        onOpenPdfQuiz={() => {
+          setIsMenuOpen(false);
+          setIsPdfModalOpen(true);
+        }}
         onOpenEtymology={() => {
           setIsMenuOpen(false);
           setView('etymology');
@@ -971,6 +979,17 @@ export default function App() {
         onClose={() => setIsQuickSearchOpen(false)}
         words={masterWords}
         onMasteryChanged={bumpMasteryVersion}
+      />
+
+      {/* Global Wordbook & Mini-Quiz PDF Generator Modal */}
+      <WordbookPrintModal
+        isOpen={isPdfModalOpen}
+        onClose={() => setIsPdfModalOpen(false)}
+        allWords={masterWords}
+        filteredWords={masterWords}
+        customLists={getCustomWordLists()}
+        initialScopeLabel={`全単語 (${masterWords.length}語)`}
+        initialMode="quiz"
       />
     </div>
   );

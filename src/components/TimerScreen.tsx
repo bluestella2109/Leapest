@@ -912,6 +912,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-4 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4 items-stretch overflow-hidden">
           {/* Left: Timer + Word Stage */}
           <section
+            key={`timer-card-${currentWord.id}-${currentIndex}`}
             className={`flex-1 min-h-0 relative lg:col-span-8 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col justify-between gap-2 sm:gap-3 animate-card-enter overflow-hidden border ${
               isCurrentRepeatedMiss
                 ? 'bg-rose-50/45 dark:bg-[#231420]/95 border-rose-300 dark:border-rose-700/80'

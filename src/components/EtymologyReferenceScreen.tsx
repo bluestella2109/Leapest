@@ -357,7 +357,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
             </p>
           </div>
         ) : (
-          <div className="space-y-3.5">
+          <div key={`ety-${categoryFilter}`} className="space-y-3.5 animate-view-slide-in">
             {filteredEntries.map(entry => {
               const matchedWords = matchedMap.get(entry.id) || [];
               const isExpanded = expandedIds.has(entry.id) || Boolean(searchQuery.trim());
