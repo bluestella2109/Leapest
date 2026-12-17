@@ -3,6 +3,7 @@ import { CheckCircle2 } from 'lucide-react';
 import {
   TimerSettings,
   WordItem,
+  GrammarSentenceItem,
   ScreenDisplayMode,
   ThemeMode,
   ExamGoal,
@@ -23,6 +24,11 @@ import {
   fetchRealtimeGoogleSheetWords,
   getStoredRawCsvText,
 } from './utils/googleSheets';
+import {
+  getInitialGrammarSentences,
+  getLastGrammarSyncTimestamp,
+  fetchRealtimeGrammarSentences,
+} from './utils/grammarSheets';
 import { HomeScreen } from './components/HomeScreen';
 import { TimerSetupScreen } from './components/TimerSetupScreen';
 import { TimerScreen } from './components/TimerScreen';
@@ -43,6 +49,7 @@ import { EtymologyReferenceScreen } from './components/EtymologyReferenceScreen'
 import { ConfusableWordsScreen } from './components/ConfusableWordsScreen';
 import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
 import { PronounsReferenceScreen } from './components/PronounsReferenceScreen';
+import { GrammarStudioScreen } from './components/GrammarStudioScreen';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { QuickDictionaryModal } from './components/QuickDictionaryModal';
 import { WordbookPrintModal } from './components/WordbookPrintModal';
@@ -163,6 +170,7 @@ export default function App() {
     | 'confusable'
     | 'irregular_verbs'
     | 'pronouns'
+    | 'grammar'
   >('home');
   const [quizRange, setQuizRange] = useState<{
     start: number;
@@ -219,27 +227,62 @@ export default function App() {
   // Raw CSV text & Real-time Google Sheet sync
   const [rawCsvText, setRawCsvText] = useState<string>(() => getStoredRawCsvText() || getLatestRawCsvText());
   const [sheetWords, setSheetWords] = useState<WordItem[]>(() => getInitialSheetWords());
+  const [grammarItems, setGrammarItems] = useState<GrammarSentenceItem[]>(() =>
+    getInitialGrammarSentences()
+  );
   const [isSyncingSheet, setIsSyncingSheet] = useState(false);
   const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(() => getLastSyncTimestamp());
+  const [grammarLastSyncedTime, setGrammarLastSyncedTime] = useState<number | null>(() =>
+    getLastGrammarSyncTimestamp()
+  );
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  // Google Spreadsheet real-time CSV sync
+  // Google Spreadsheet real-time CSV sync (LEAP words + 論表例文データ)
   const handleSyncSheet = useCallback(async (isManual = true) => {
     setIsSyncingSheet(true);
     try {
-      const result = await fetchRealtimeGoogleSheetWords();
-      setSheetWords(result.words);
-      setLastSyncedTime(result.timestamp);
-      setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
-      if (isManual) {
-        setSyncFeedback(`スプレッドシートから最新 ${result.words.length} 単語を取得しました`);
-        setTimeout(() => setSyncFeedback(null), 3500);
+      const [wordsRes, grammarRes] = await Promise.allSettled([
+        fetchRealtimeGoogleSheetWords(),
+        fetchRealtimeGrammarSentences(),
+      ]);
+
+      let syncedWordsCount: number | null = null;
+      let syncedGrammarCount: number | null = null;
+
+      if (wordsRes.status === 'fulfilled') {
+        setSheetWords(wordsRes.value.words);
+        setLastSyncedTime(wordsRes.value.timestamp);
+        setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
+        syncedWordsCount = wordsRes.value.words.length;
+      } else {
+        console.warn('Realtime LEAP Google Sheet fetch error:', wordsRes.reason);
       }
-    } catch (err) {
-      console.warn('Realtime Google Sheet fetch error:', err);
+
+      if (grammarRes.status === 'fulfilled') {
+        setGrammarItems(grammarRes.value.items);
+        setGrammarLastSyncedTime(grammarRes.value.timestamp);
+        syncedGrammarCount = grammarRes.value.items.length;
+      } else {
+        console.warn('Realtime Grammar Google Sheet fetch error:', grammarRes.reason);
+      }
+
       if (isManual) {
-        setSyncFeedback('スプレッドシートの取得に失敗しました。ローカルデータを使用します。');
-        setTimeout(() => setSyncFeedback(null), 4000);
+        if (syncedWordsCount !== null && syncedGrammarCount !== null) {
+          setSyncFeedback(
+            `最新データ取得完了（単語 ${syncedWordsCount}語 / 論表例文 ${syncedGrammarCount}文）`
+          );
+          setTimeout(() => setSyncFeedback(null), 3500);
+        } else if (syncedWordsCount !== null || syncedGrammarCount !== null) {
+          setSyncFeedback(
+            syncedGrammarCount !== null
+              ? `論表例文 ${syncedGrammarCount}文を取得しました`
+              : `単語 ${syncedWordsCount}語を取得しました`
+          );
+          setTimeout(() => setSyncFeedback(null), 3500);
+        } else {
+          setSyncFeedback('スプレッドシートの取得に失敗しました。ローカルデータを使用します。');
+          setTimeout(() => setSyncFeedback(null), 4000);
+        }
       }
     } finally {
       setIsSyncingSheet(false);
@@ -537,6 +580,7 @@ export default function App() {
     view === 'confusable' ||
     view === 'irregular_verbs' ||
     view === 'pronouns' ||
+    view === 'grammar' ||
     (view === 'exam' && !isExamActive);
 
   const mobileNavActiveTab: MobileNavTab = isProfileOpen
@@ -572,6 +616,8 @@ export default function App() {
             onOpenConfusable={() => setView('confusable')}
             onOpenIrregularVerbs={() => setView('irregular_verbs')}
             onOpenPronouns={() => setView('pronouns')}
+            onOpenGrammar={() => setView('grammar')}
+            grammarCount={grammarItems.length}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
             onOpenMenu={() => setIsMenuOpen(true)}
@@ -742,6 +788,21 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
             onOpenMenu={() => setIsMenuOpen(true)}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'grammar' && (
+          <GrammarStudioScreen
+            items={grammarItems}
+            theme={theme}
+            soundVolume={settings.soundVolume}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
+            isSyncingSheet={isSyncingSheet}
+            lastSyncedTime={grammarLastSyncedTime}
+            onSyncSheet={() => handleSyncSheet(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -923,6 +984,10 @@ export default function App() {
         onOpenPronouns={() => {
           setIsMenuOpen(false);
           setView('pronouns');
+        }}
+        onOpenGrammar={() => {
+          setIsMenuOpen(false);
+          setView('grammar');
         }}
         onOpenQuiz={() => {
           setIsMenuOpen(false);

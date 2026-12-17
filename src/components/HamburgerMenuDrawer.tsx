@@ -26,6 +26,7 @@ import {
   Search,
   Zap,
   FileDown,
+  BookOpenCheck,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -43,6 +44,7 @@ interface HamburgerMenuDrawerProps {
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
   onOpenPronouns?: () => void;
+  onOpenGrammar?: () => void;
   onOpenQuiz: () => void;
   onOpenExam: () => void;
   onOpenProfile: () => void;
@@ -76,6 +78,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenConfusable,
   onOpenIrregularVerbs,
   onOpenPronouns,
+  onOpenGrammar,
   onOpenQuiz,
   onOpenExam,
   onOpenProfile,
@@ -366,6 +369,16 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   >
                     <Users className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>人称代名詞</span>
+                  </button>
+                )}
+                {onOpenGrammar && (
+                  <button
+                    type="button"
+                    onClick={() => navigate(onOpenGrammar)}
+                    className="col-span-2 p-2.5 rounded-xl border border-[#C9A45C]/65 bg-purple-50 dark:bg-[#24193E] hover:border-purple-500 flex items-center gap-2 text-[11px] font-extrabold text-[#241738] dark:text-white transition cursor-pointer text-left"
+                  >
+                    <BookOpenCheck className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+                    <span>論表例文リスト・文法演習</span>
                   </button>
                 )}
               </div>

@@ -9,6 +9,17 @@ export interface WordItem {
   rawCsvLine?: string;
 }
 
+export interface GrammarSentenceItem {
+  id: number;
+  exampleEn: string;
+  meaningJp: string;
+  syntax?: string;
+  note?: string;
+  rawCsvLine?: string;
+}
+
+export type GrammarStatus = 'unmemorized' | 'vague' | 'mastered';
+
 export type SoundType = 'chime' | 'bell' | 'marimba' | 'beep' | 'ping' | 'whistle';
 
 export type ThemeMode = 'light' | 'dark';

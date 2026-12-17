@@ -32,6 +32,7 @@ import {
   Users,
   Search,
   Zap,
+  BookOpenCheck,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -64,6 +65,8 @@ interface HomeScreenProps {
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
   onOpenPronouns?: () => void;
+  onOpenGrammar?: () => void;
+  grammarCount?: number;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
   onOpenMenu?: () => void;
@@ -99,6 +102,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenConfusable,
   onOpenIrregularVerbs,
   onOpenPronouns,
+  onOpenGrammar,
+  grammarCount = 572,
   onOpenAdmin,
   onOpenGuide,
   onOpenMenu,
@@ -689,6 +694,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </button>
             )}
           </div>
+
+          {onOpenGrammar && (
+            <button
+              type="button"
+              onClick={onOpenGrammar}
+              className="relative z-10 w-full group p-3.5 sm:p-4 rounded-2xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/45 bg-[#FAF4E8] dark:bg-[#261A3F] hover:border-purple-500 flex items-center gap-3.5 text-left transition cursor-pointer"
+            >
+              <div className="w-11 h-11 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <BookOpenCheck className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white flex items-center gap-2">
+                  <span>論表例文リスト &amp; 文法問題演習</span>
+                  <span className="text-[10px] font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                    · {grammarCount}例文 / 6種演習
+                  </span>
+                </div>
+                <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                  太字マーカー＆赤シート対応の例文帳と、並び替え・空欄補充・英作文問題に挑戦
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+            </button>
+          )}
         </section>
       </main>
 
@@ -717,6 +746,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onOpenConfusable={onOpenConfusable}
         onOpenIrregularVerbs={onOpenIrregularVerbs}
         onOpenPronouns={onOpenPronouns}
+        onOpenGrammar={onOpenGrammar}
         onOpenQuiz={onOpenQuiz}
         onOpenExam={onOpenExam}
         onOpenProfile={onOpenProfile}
