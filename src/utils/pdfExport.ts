@@ -61,52 +61,138 @@ export interface PdfGenerationCallbacks {
   isCancelled?: () => boolean;
 }
 
+export type PdfFontRole = 'en' | 'jp' | 'ipa';
+
+export type PdfDrawOp =
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      r: number;
+      fill?: string;
+      stroke?: string;
+      lineWidth: number;
+    }
+  | {
+      kind: 'line';
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      stroke: string;
+      lineWidth: number;
+    }
+  | {
+      kind: 'text';
+      text: string;
+      x: number;
+      baselineY: number;
+      fontSizePt: number;
+      bold: boolean;
+      fontRole: PdfFontRole;
+      color: string;
+    };
+
+export interface PdfBuiltPage {
+  pageIndex: number;
+  sectionKind: 'wordbook' | 'quiz_questions' | 'quiz_answers';
+  ops: PdfDrawOp[];
+}
+
 // ============================================================================
 // VECTOR PAGE CONSTANTS (A4 in millimeters: 210 x 297 mm)
 // ============================================================================
 
-const PAGE_W = 210;
-const PAGE_H = 297;
+export const PDF_PAGE_W = 210;
+export const PDF_PAGE_H = 297;
+export const PDF_MM_PER_PT = 25.4 / 72; // ~0.352778
+
 const MARGIN_X = 10.5;
 const MARGIN_TOP = 10.5;
 const MARGIN_BOTTOM = 10;
-const CONTENT_W = PAGE_W - MARGIN_X * 2; // 189 mm
-const MM_PER_PT = 25.4 / 72; // ~0.352778
+const CONTENT_W = PDF_PAGE_W - MARGIN_X * 2; // 189 mm
 
-type RgbColor = readonly [number, number, number];
+interface PaletteEntry {
+  hex: string;
+  rgb: readonly [number, number, number];
+}
 
-const RGB_WHITE: RgbColor = [255, 255, 255];
-const RGB_RED: RgbColor = [225, 29, 72];       // #e11d48 (red-sheet compatible)
-const RGB_CRIMSON: RgbColor = [190, 18, 60];   // #be123c
-const RGB_DARK: RgbColor = [17, 24, 39];       // #111827
-const RGB_BODY: RgbColor = [31, 41, 55];       // #1f2937
-const RGB_MUTED: RgbColor = [75, 85, 99];      // #4b5563
-const RGB_LIGHT: RgbColor = [107, 114, 128];   // #6b7280
-const RGB_ACCENT: RgbColor = [91, 33, 182];    // #5b21b6
-const RGB_AMBER: RgbColor = [180, 83, 9];      // #b45309
-const RGB_BORDER_GRAY: RgbColor = [209, 213, 219]; // #d1d5db
-const RGB_BORDER_SOFT: RgbColor = [229, 231, 235]; // #e5e7eb
-const RGB_BOX_BORDER: RgbColor = [156, 163, 175];  // #9ca3af
-const RGB_BG_SOFT: RgbColor = [249, 250, 251];     // #f9fafb
-const RGB_BG_ANSWER_BOX: RgbColor = [252, 252, 253];
-const RGB_SEC_BG: RgbColor = [243, 240, 255];      // #f3f0ff
-const RGB_SEC_BORDER: RgbColor = [196, 181, 253];  // #c4b5fd
+const C_WHITE: PaletteEntry = { hex: '#ffffff', rgb: [255, 255, 255] };
+const C_RED: PaletteEntry = { hex: '#e11d48', rgb: [225, 29, 72] };
+const C_CRIMSON: PaletteEntry = { hex: '#be123c', rgb: [190, 18, 60] };
+const C_DARK: PaletteEntry = { hex: '#111827', rgb: [17, 24, 39] };
+const C_BODY: PaletteEntry = { hex: '#1f2937', rgb: [31, 41, 55] };
+const C_MUTED: PaletteEntry = { hex: '#4b5563', rgb: [75, 85, 99] };
+const C_LIGHT: PaletteEntry = { hex: '#6b7280', rgb: [107, 114, 128] };
+const C_ACCENT: PaletteEntry = { hex: '#5b21b6', rgb: [91, 33, 182] };
+const C_AMBER: PaletteEntry = { hex: '#b45309', rgb: [180, 83, 9] };
+const C_BORDER_GRAY: PaletteEntry = { hex: '#d1d5db', rgb: [209, 213, 219] };
+const C_BORDER_SOFT: PaletteEntry = { hex: '#e5e7eb', rgb: [229, 231, 235] };
+const C_BOX_BORDER: PaletteEntry = { hex: '#9ca3af', rgb: [156, 163, 175] };
+const C_BG_SOFT: PaletteEntry = { hex: '#f9fafb', rgb: [249, 250, 251] };
+const C_BG_ANSWER_BOX: PaletteEntry = { hex: '#fcfcfd', rgb: [252, 252, 253] };
+const C_SEC_BG: PaletteEntry = { hex: '#f3f0ff', rgb: [243, 240, 255] };
+const C_SEC_BORDER: PaletteEntry = { hex: '#c4b5fd', rgb: [196, 181, 253] };
+
+const HEX_TO_RGB = new Map<string, readonly [number, number, number]>(
+  [
+    C_WHITE,
+    C_RED,
+    C_CRIMSON,
+    C_DARK,
+    C_BODY,
+    C_MUTED,
+    C_LIGHT,
+    C_ACCENT,
+    C_AMBER,
+    C_BORDER_GRAY,
+    C_BORDER_SOFT,
+    C_BOX_BORDER,
+    C_BG_SOFT,
+    C_BG_ANSWER_BOX,
+    C_SEC_BG,
+    C_SEC_BORDER,
+  ].map(c => [c.hex, c.rgb])
+);
 
 // ============================================================================
-// TRUE-TYPE VECTOR FONT LOADER & CACHING (M PLUS 1p: JP + Latin + IPA + ①②③)
+// TRUE-TYPE VECTOR FONT LOADER & CACHING
+// - English: Plus Jakarta Sans (exact same English font used in Wordbook UI)
+// - Japanese: IBM Plex Sans JP (clean straight Japanese Kaku-Gothic)
+// - IPA / Fallback: DejaVu Sans (complete IPA symbols & special glyphs)
 // ============================================================================
 
-const FONT_REGULAR_URL = '/fonts/MPLUS1p-Regular.ttf';
-const FONT_BOLD_URL = '/fonts/MPLUS1p-Bold.ttf';
-const FONT_CACHE_NAME = 'leapest-pdf-fonts-v1';
+const FONT_URLS = {
+  enReg: '/fonts/PlusJakartaSans-Regular.ttf',
+  enBold: '/fonts/PlusJakartaSans-Bold.ttf',
+  jpReg: '/fonts/IBMPlexSansJP-Regular.ttf',
+  jpBold: '/fonts/IBMPlexSansJP-Bold.ttf',
+  ipaReg: '/fonts/DejaVuSans.ttf',
+} as const;
+
+const FONT_CACHE_NAME = 'leapest-pdf-fonts-v2';
 
 interface CachedFontPayload {
-  regB64: string;
-  boldB64: string;
+  enRegBuf: ArrayBuffer;
+  enBoldBuf: ArrayBuffer;
+  jpRegBuf: ArrayBuffer;
+  jpBoldBuf: ArrayBuffer;
+  ipaRegBuf: ArrayBuffer;
+  enRegB64: string;
+  enBoldB64: string;
+  jpRegB64: string;
+  jpBoldB64: string;
+  ipaRegB64: string;
 }
 
 let cachedFontPayload: CachedFontPayload | null = null;
 let fontLoadPromise: Promise<CachedFontPayload> | null = null;
+let browserFontsRegistered = false;
+let browserFontsPromise: Promise<void> | null = null;
+let sharedMeasurePdf: jsPDF | null = null;
+const sharedWidthCache = new Map<string, number>();
 
 function arrayBufferToBase64(buffer: ArrayBuffer): string {
   const bytes = new Uint8Array(buffer);
@@ -132,7 +218,7 @@ async function fetchFontBuffer(url: string): Promise<ArrayBuffer> {
       await cache.put(url, res.clone());
       return await res.arrayBuffer();
     } catch {
-      // Fallback to direct fetch if Cache API is blocked in private mode
+      // Fallback to direct fetch
     }
   }
   const res = await fetch(url);
@@ -144,13 +230,24 @@ async function loadFontPayload(): Promise<CachedFontPayload> {
   if (cachedFontPayload) return cachedFontPayload;
   if (!fontLoadPromise) {
     fontLoadPromise = Promise.all([
-      fetchFontBuffer(FONT_REGULAR_URL),
-      fetchFontBuffer(FONT_BOLD_URL),
+      fetchFontBuffer(FONT_URLS.enReg),
+      fetchFontBuffer(FONT_URLS.enBold),
+      fetchFontBuffer(FONT_URLS.jpReg),
+      fetchFontBuffer(FONT_URLS.jpBold),
+      fetchFontBuffer(FONT_URLS.ipaReg),
     ])
-      .then(([regBuf, boldBuf]) => {
+      .then(([enRegBuf, enBoldBuf, jpRegBuf, jpBoldBuf, ipaRegBuf]) => {
         const payload: CachedFontPayload = {
-          regB64: arrayBufferToBase64(regBuf),
-          boldB64: arrayBufferToBase64(boldBuf),
+          enRegBuf,
+          enBoldBuf,
+          jpRegBuf,
+          jpBoldBuf,
+          ipaRegBuf,
+          enRegB64: arrayBufferToBase64(enRegBuf),
+          enBoldB64: arrayBufferToBase64(enBoldBuf),
+          jpRegB64: arrayBufferToBase64(jpRegBuf),
+          jpBoldB64: arrayBufferToBase64(jpBoldBuf),
+          ipaRegB64: arrayBufferToBase64(ipaRegBuf),
         };
         cachedFontPayload = payload;
         return payload;
@@ -163,86 +260,234 @@ async function loadFontPayload(): Promise<CachedFontPayload> {
   return fontLoadPromise;
 }
 
-/** Pre-warm font cache when user opens the PDF modal for instant export */
+/** Pre-warm font cache when user opens PDF settings/preview modal */
 export function prefetchPdfFonts(): void {
   if (cachedFontPayload || typeof window === 'undefined') return;
   void loadFontPayload().catch(() => {
-    // Will retry explicitly on download if needed
+    // Retry on action
   });
 }
 
+/** Register exact same TTF files into document.fonts so browser SVG preview is 1:1 with exported PDF */
+export async function ensureBrowserPreviewFonts(): Promise<void> {
+  if (browserFontsRegistered || typeof document === 'undefined' || typeof FontFace === 'undefined') {
+    return;
+  }
+  if (!browserFontsPromise) {
+    browserFontsPromise = (async () => {
+      const fonts = await loadFontPayload();
+      const faces = [
+        new FontFace('LeapestPdfEn', fonts.enRegBuf, { weight: '400', style: 'normal' }),
+        new FontFace('LeapestPdfEn', fonts.enBoldBuf, { weight: '700', style: 'normal' }),
+        new FontFace('LeapestPdfJp', fonts.jpRegBuf, { weight: '400', style: 'normal' }),
+        new FontFace('LeapestPdfJp', fonts.jpBoldBuf, { weight: '700', style: 'normal' }),
+        new FontFace('LeapestPdfIpa', fonts.ipaRegBuf, { weight: '400', style: 'normal' }),
+      ];
+      const loaded = await Promise.all(faces.map(f => f.load()));
+      loaded.forEach(f => document.fonts.add(f));
+      browserFontsRegistered = true;
+    })().catch(err => {
+      browserFontsPromise = null;
+      throw err;
+    });
+  }
+  return browserFontsPromise;
+}
+
 function registerFontsOnPdf(pdf: jsPDF, fonts: CachedFontPayload): void {
-  pdf.addFileToVFS('MPLUS1p-Regular.ttf', fonts.regB64);
-  pdf.addFont('MPLUS1p-Regular.ttf', 'MPlus', 'normal');
-  pdf.addFileToVFS('MPLUS1p-Bold.ttf', fonts.boldB64);
-  pdf.addFont('MPLUS1p-Bold.ttf', 'MPlus', 'bold');
+  pdf.addFileToVFS('PlusJakartaSans-Regular.ttf', fonts.enRegB64);
+  pdf.addFont('PlusJakartaSans-Regular.ttf', 'PdfEn', 'normal');
+  pdf.addFileToVFS('PlusJakartaSans-Bold.ttf', fonts.enBoldB64);
+  pdf.addFont('PlusJakartaSans-Bold.ttf', 'PdfEn', 'bold');
+
+  pdf.addFileToVFS('IBMPlexSansJP-Regular.ttf', fonts.jpRegB64);
+  pdf.addFont('IBMPlexSansJP-Regular.ttf', 'PdfJp', 'normal');
+  pdf.addFileToVFS('IBMPlexSansJP-Bold.ttf', fonts.jpBoldB64);
+  pdf.addFont('IBMPlexSansJP-Bold.ttf', 'PdfJp', 'bold');
+
+  pdf.addFileToVFS('DejaVuSans.ttf', fonts.ipaRegB64);
+  pdf.addFont('DejaVuSans.ttf', 'PdfIpa', 'normal');
+}
+
+async function getMeasureContext(): Promise<PdfMeasurer> {
+  const fonts = await loadFontPayload();
+  if (!sharedMeasurePdf) {
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+      compress: true,
+    });
+    registerFontsOnPdf(pdf, fonts);
+    sharedMeasurePdf = pdf;
+  }
+  return new PdfMeasurer(sharedMeasurePdf);
 }
 
 // ============================================================================
-// HIGH-SPEED VECTOR CONTEXT WITH WIDTH CACHE & LINE WRAPPER
+// PER-CHARACTER FONT SPLITTER (Plus Jakarta Sans EN / IBM Plex Sans JP / DejaVu IPA)
 // ============================================================================
 
-class VectorPdfContext {
-  readonly pdf: jsPDF;
-  private widthCache = new Map<string, number>();
+const DEJAVU_ONLY_CODEPOINTS = new Set([
+  0x2082, // ₂
+  0x014d, // ō
+  0x2194, // ↔
+  0x00e6, // æ
+  0x00f0, // ð
+  0x03b8, // θ
+]);
+
+const PLUS_JAKARTA_EXTRA_PUNCT = new Set([
+  0x2018, // ‘
+  0x2019, // ’
+  0x201c, // “
+  0x201d, // ”
+  0x2013, // –
+  0x2014, // —
+  0x00b7, // ·
+  0x2026, // …
+]);
+
+function classifyCharFont(cp: number): PdfFontRole {
+  if (
+    DEJAVU_ONLY_CODEPOINTS.has(cp) ||
+    (cp >= 0x0250 && cp <= 0x02ff) // IPA extensions & modifier letters (əˈɡːʊɪʌɑɔʒɛˌʃɜ)
+  ) {
+    return 'ipa';
+  }
+  if (
+    (cp >= 0x21 && cp <= 0x7e) ||
+    PLUS_JAKARTA_EXTRA_PUNCT.has(cp)
+  ) {
+    return 'en';
+  }
+  return 'jp';
+}
+
+interface FontSplitSegment {
+  text: string;
+  fontRole: PdfFontRole;
+}
+
+function splitTextByFontRole(
+  text: string,
+  forceRole?: PdfFontRole
+): FontSplitSegment[] {
+  if (!text) return [];
+  if (forceRole === 'ipa') {
+    return [{ text, fontRole: 'ipa' }];
+  }
+
+  const segs: FontSplitSegment[] = [];
+  let curRole: PdfFontRole | null = null;
+  let buf = '';
+
+  // Pre-scan first non-space character so leading spaces attach cleanly
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const cp = ch.codePointAt(0) ?? 0x20;
+    if (ch === ' ' || ch === '\t') {
+      if (curRole === null) {
+        // Peek next non-space
+        let peekRole: PdfFontRole = 'en';
+        for (let j = i + 1; j < text.length; j++) {
+          if (text[j] !== ' ' && text[j] !== '\t') {
+            peekRole = classifyCharFont(text[j].codePointAt(0) ?? 0x20);
+            break;
+          }
+        }
+        curRole = peekRole;
+      }
+      buf += ch;
+      continue;
+    }
+
+    const role = classifyCharFont(cp);
+    if (curRole === null) {
+      curRole = role;
+      buf = ch;
+    } else if (role === curRole) {
+      buf += ch;
+    } else {
+      segs.push({ text: buf, fontRole: curRole });
+      curRole = role;
+      buf = ch;
+    }
+  }
+
+  if (buf && curRole) {
+    segs.push({ text: buf, fontRole: curRole });
+  }
+  return segs;
+}
+
+function jsPdfFamilyName(role: PdfFontRole): string {
+  if (role === 'en') return 'PdfEn';
+  if (role === 'ipa') return 'PdfIpa';
+  return 'PdfJp';
+}
+
+class PdfMeasurer {
+  private readonly pdf: jsPDF;
+  private curFamily: string | null = null;
   private curBold: boolean | null = null;
   private curSizePt: number | null = null;
-  private curTextColor: RgbColor | null = null;
 
   constructor(pdf: jsPDF) {
     this.pdf = pdf;
   }
 
-  private ensureFont(fontSizePt: number, bold: boolean): void {
-    if (this.curBold !== bold) {
-      this.pdf.setFont('MPlus', bold ? 'bold' : 'normal');
-      this.curBold = bold;
+  measureRaw(
+    text: string,
+    fontSizePt: number,
+    bold: boolean,
+    fontRole: PdfFontRole
+  ): number {
+    if (!text) return 0;
+    const effectiveBold = fontRole === 'ipa' ? false : bold;
+    const key = `${fontRole}:${effectiveBold ? 1 : 0}:${fontSizePt}:${text}`;
+    const cached = sharedWidthCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const fam = jsPdfFamilyName(fontRole);
+    if (this.curFamily !== fam || this.curBold !== effectiveBold) {
+      this.pdf.setFont(fam, effectiveBold ? 'bold' : 'normal');
+      this.curFamily = fam;
+      this.curBold = effectiveBold;
     }
     if (this.curSizePt !== fontSizePt) {
       this.pdf.setFontSize(fontSizePt);
       this.curSizePt = fontSizePt;
     }
-  }
 
-  private ensureTextColor(color: RgbColor): void {
-    if (
-      this.curTextColor &&
-      this.curTextColor[0] === color[0] &&
-      this.curTextColor[1] === color[1] &&
-      this.curTextColor[2] === color[2]
-    ) {
-      return;
-    }
-    this.pdf.setTextColor(color[0], color[1], color[2]);
-    this.curTextColor = color;
-  }
-
-  measureText(text: string, fontSizePt: number, bold: boolean): number {
-    if (!text) return 0;
-    const key = `${bold ? 1 : 0}:${fontSizePt}:${text}`;
-    const cached = this.widthCache.get(key);
-    if (cached !== undefined) return cached;
-
-    this.ensureFont(fontSizePt, bold);
     const w = this.pdf.getTextWidth(text);
-    if (this.widthCache.size < 25000) {
-      this.widthCache.set(key, w);
+    if (sharedWidthCache.size < 35000) {
+      sharedWidthCache.set(key, w);
     }
     return w;
   }
 
-  drawText(
+  measureMixed(
     text: string,
-    x: number,
-    baselineY: number,
     fontSizePt: number,
     bold: boolean,
-    color: RgbColor
-  ): void {
-    if (!text) return;
-    this.ensureFont(fontSizePt, bold);
-    this.ensureTextColor(color);
-    this.pdf.text(text, x, baselineY);
+    forceRole?: PdfFontRole
+  ): number {
+    const segs = splitTextByFontRole(text, forceRole);
+    let total = 0;
+    for (const seg of segs) {
+      total += this.measureRaw(seg.text, fontSizePt, bold, seg.fontRole);
+    }
+    return total;
+  }
+}
+
+class OpRecorder {
+  readonly ops: PdfDrawOp[] = [];
+  readonly measurer: PdfMeasurer;
+
+  constructor(measurer: PdfMeasurer) {
+    this.measurer = measurer;
   }
 
   drawRoundRect(
@@ -251,24 +496,21 @@ class VectorPdfContext {
     w: number,
     h: number,
     r: number,
-    fill?: RgbColor,
-    stroke?: RgbColor,
+    fill?: PaletteEntry,
+    stroke?: PaletteEntry,
     lineWidthMm = 0.25
   ): void {
-    const radius = Math.min(r, w / 2, h / 2);
-    let style: 'F' | 'S' | 'FD' = 'S';
-    if (fill && stroke) style = 'FD';
-    else if (fill) style = 'F';
-    else if (!stroke) return;
-
-    if (fill) {
-      this.pdf.setFillColor(fill[0], fill[1], fill[2]);
-    }
-    if (stroke) {
-      this.pdf.setDrawColor(stroke[0], stroke[1], stroke[2]);
-      this.pdf.setLineWidth(lineWidthMm);
-    }
-    this.pdf.roundedRect(x, y, w, h, radius, radius, style);
+    this.ops.push({
+      kind: 'rect',
+      x,
+      y,
+      w,
+      h,
+      r: Math.min(r, w / 2, h / 2),
+      fill: fill?.hex,
+      stroke: stroke?.hex,
+      lineWidth: lineWidthMm,
+    });
   }
 
   drawLine(
@@ -276,12 +518,48 @@ class VectorPdfContext {
     y1: number,
     x2: number,
     y2: number,
-    stroke: RgbColor,
+    stroke: PaletteEntry,
     lineWidthMm = 0.22
   ): void {
-    this.pdf.setDrawColor(stroke[0], stroke[1], stroke[2]);
-    this.pdf.setLineWidth(lineWidthMm);
-    this.pdf.line(x1, y1, x2, y2);
+    this.ops.push({
+      kind: 'line',
+      x1,
+      y1,
+      x2,
+      y2,
+      stroke: stroke.hex,
+      lineWidth: lineWidthMm,
+    });
+  }
+
+  drawText(
+    text: string,
+    x: number,
+    baselineY: number,
+    fontSizePt: number,
+    bold: boolean,
+    color: PaletteEntry,
+    forceRole?: PdfFontRole
+  ): void {
+    if (!text) return;
+    const segs = splitTextByFontRole(text, forceRole);
+    let cx = x;
+    for (const seg of segs) {
+      const effectiveBold = seg.fontRole === 'ipa' ? false : bold;
+      this.ops.push({
+        kind: 'text',
+        text: seg.text,
+        x: cx,
+        baselineY,
+        fontSizePt,
+        bold: effectiveBold,
+        fontRole: seg.fontRole,
+        color: color.hex,
+      });
+      if (segs.length > 1) {
+        cx += this.measurer.measureRaw(seg.text, fontSizePt, effectiveBold, seg.fontRole);
+      }
+    }
   }
 }
 
@@ -344,15 +622,17 @@ function getDensityMetrics(density: PdfDensity): DensityMetrics {
 export interface TextRun {
   text: string;
   bold?: boolean;
-  color?: RgbColor;
+  color?: PaletteEntry;
   fontSizePt?: number;
+  fontRoleHint?: PdfFontRole;
 }
 
 interface PositionedRun {
   text: string;
   bold: boolean;
-  color: RgbColor;
+  color: PaletteEntry;
   fontSizePt: number;
+  fontRoleHint?: PdfFontRole;
   width: number;
 }
 
@@ -417,23 +697,20 @@ function splitIntoAtomicChunks(text: string): string[] {
 }
 
 function layoutRuns(
-  vctx: VectorPdfContext,
+  measurer: PdfMeasurer,
   runs: TextRun[],
   maxWidth: number,
   defaultFontSizePt: number,
   lineHeightRatio: number,
-  defaultColor: RgbColor = RGB_BODY
+  defaultColor: PaletteEntry = C_BODY
 ): WrappedLine[] {
   const lines: WrappedLine[] = [];
   let currentLine: PositionedRun[] = [];
   let currentWidth = 0;
 
   const pushLine = () => {
-    const maxPt = currentLine.reduce(
-      (mx, r) => Math.max(mx, r.fontSizePt),
-      defaultFontSizePt
-    );
-    const lh = maxPt * MM_PER_PT * lineHeightRatio;
+    const maxPt = currentLine.reduce((mx, r) => Math.max(mx, r.fontSizePt), defaultFontSizePt);
+    const lh = maxPt * PDF_MM_PER_PT * lineHeightRatio;
     lines.push({ runs: currentLine, height: lh, maxFontSizePt: maxPt });
     currentLine = [];
     currentWidth = 0;
@@ -445,6 +722,7 @@ function layoutRuns(
     const bold = Boolean(run.bold);
     const color = run.color || defaultColor;
     const fPt = run.fontSizePt ?? defaultFontSizePt;
+    const hint = run.fontRoleHint;
 
     const paragraphs = text.split(/\r?\n/);
     for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
@@ -456,7 +734,7 @@ function layoutRuns(
         if (currentWidth === 0 && /^[ \t]+$/.test(chunk)) {
           continue;
         }
-        const w = vctx.measureText(chunk, fPt, bold);
+        const w = measurer.measureMixed(chunk, fPt, bold, hint);
 
         if (currentWidth + w > maxWidth && currentLine.length > 0 && !KINSOKU_HEAD.has(chunk)) {
           pushLine();
@@ -467,7 +745,7 @@ function layoutRuns(
 
         if (currentWidth === 0 && w > maxWidth && chunk.length > 1) {
           for (const ch of chunk) {
-            const cw = vctx.measureText(ch, fPt, bold);
+            const cw = measurer.measureMixed(ch, fPt, bold, hint);
             if (currentWidth + cw > maxWidth && currentLine.length > 0) {
               pushLine();
             }
@@ -476,12 +754,20 @@ function layoutRuns(
               last &&
               last.bold === bold &&
               last.fontSizePt === fPt &&
-              last.color === color
+              last.color === color &&
+              last.fontRoleHint === hint
             ) {
               last.text += ch;
               last.width += cw;
             } else {
-              currentLine.push({ text: ch, bold, color, fontSizePt: fPt, width: cw });
+              currentLine.push({
+                text: ch,
+                bold,
+                color,
+                fontSizePt: fPt,
+                fontRoleHint: hint,
+                width: cw,
+              });
             }
             currentWidth += cw;
           }
@@ -493,12 +779,20 @@ function layoutRuns(
           last &&
           last.bold === bold &&
           last.fontSizePt === fPt &&
-          last.color === color
+          last.color === color &&
+          last.fontRoleHint === hint
         ) {
           last.text += chunk;
           last.width += w;
         } else {
-          currentLine.push({ text: chunk, bold, color, fontSizePt: fPt, width: w });
+          currentLine.push({
+            text: chunk,
+            bold,
+            color,
+            fontSizePt: fPt,
+            fontRoleHint: hint,
+            width: w,
+          });
         }
         currentWidth += w;
       }
@@ -512,7 +806,7 @@ function layoutRuns(
 }
 
 function drawWrappedLines(
-  vctx: VectorPdfContext,
+  rec: OpRecorder,
   lines: WrappedLine[],
   startX: number,
   startY: number
@@ -520,10 +814,9 @@ function drawWrappedLines(
   let y = startY;
   for (const line of lines) {
     let x = startX;
-    // Align all runs on the same baseline relative to the line's largest font size
-    const baseY = y + line.maxFontSizePt * MM_PER_PT * 0.85;
+    const baseY = y + line.maxFontSizePt * PDF_MM_PER_PT * 0.85;
     for (const seg of line.runs) {
-      vctx.drawText(seg.text, x, baseY, seg.fontSizePt, seg.bold, seg.color);
+      rec.drawText(seg.text, x, baseY, seg.fontSizePt, seg.bold, seg.color, seg.fontRoleHint);
       x += seg.width;
     }
     y += line.height;
@@ -538,7 +831,7 @@ function sumLinesHeight(lines: WrappedLine[]): number {
 }
 
 function drawPageChrome(
-  vctx: VectorPdfContext,
+  rec: OpRecorder,
   opts: {
     pageIndex: number;
     totalPages: number;
@@ -564,56 +857,47 @@ function drawPageChrome(
   let cursorY = MARGIN_TOP;
 
   if (isFirstSectionPage) {
-    vctx.drawText(eyebrow, MARGIN_X, cursorY + 2.4, 7.5, true, RGB_LIGHT);
-    vctx.drawText(title, MARGIN_X, cursorY + 8.6, 15, true, RGB_DARK);
+    rec.drawText(eyebrow, MARGIN_X, cursorY + 2.4, 7.5, true, C_LIGHT);
+    rec.drawText(title, MARGIN_X, cursorY + 8.6, 15, true, C_DARK);
 
-    const metaW = vctx.measureText(rightMeta, 8.2, false);
-    vctx.drawText(rightMeta, PAGE_W - MARGIN_X - metaW, cursorY + 8.6, 8.2, false, RGB_MUTED);
+    const metaW = rec.measurer.measureMixed(rightMeta, 8.2, false);
+    rec.drawText(rightMeta, PDF_PAGE_W - MARGIN_X - metaW, cursorY + 8.6, 8.2, false, C_MUTED);
 
     cursorY += 11.2;
 
     if (nameHeaderBox) {
       const boxH = 12.5;
-      vctx.drawRoundRect(
-        MARGIN_X,
-        cursorY,
-        CONTENT_W,
-        boxH,
-        1.8,
-        RGB_BG_SOFT,
-        RGB_BORDER_GRAY,
-        0.3
-      );
+      rec.drawRoundRect(MARGIN_X, cursorY, CONTENT_W, boxH, 1.8, C_BG_SOFT, C_BORDER_GRAY, 0.3);
       const labelY = cursorY + 7.6;
-      vctx.drawText('クラス・組:', MARGIN_X + 3.2, labelY, 8.5, true, RGB_MUTED);
-      vctx.drawLine(MARGIN_X + 46, cursorY + 2, MARGIN_X + 46, cursorY + boxH - 2, RGB_BORDER_GRAY, 0.25);
-      vctx.drawText('氏名:', MARGIN_X + 50, labelY, 8.5, true, RGB_MUTED);
-      vctx.drawLine(MARGIN_X + 132, cursorY + 2, MARGIN_X + 132, cursorY + boxH - 2, RGB_BORDER_GRAY, 0.25);
-      vctx.drawText('得点:', MARGIN_X + 136, labelY, 8.5, true, RGB_MUTED);
-      vctx.drawText('/        点', PAGE_W - MARGIN_X - 18, labelY, 8.5, false, RGB_MUTED);
+      rec.drawText('クラス・組:', MARGIN_X + 3.2, labelY, 8.5, true, C_MUTED);
+      rec.drawLine(MARGIN_X + 46, cursorY + 2, MARGIN_X + 46, cursorY + boxH - 2, C_BORDER_GRAY, 0.25);
+      rec.drawText('氏名:', MARGIN_X + 50, labelY, 8.5, true, C_MUTED);
+      rec.drawLine(MARGIN_X + 132, cursorY + 2, MARGIN_X + 132, cursorY + boxH - 2, C_BORDER_GRAY, 0.25);
+      rec.drawText('得点:', MARGIN_X + 136, labelY, 8.5, true, C_MUTED);
+      rec.drawText('/        点', PDF_PAGE_W - MARGIN_X - 18, labelY, 8.5, false, C_MUTED);
       cursorY += boxH + 2.5;
     }
 
-    vctx.drawLine(MARGIN_X, cursorY, PAGE_W - MARGIN_X, cursorY, RGB_BODY, 0.45);
+    rec.drawLine(MARGIN_X, cursorY, PDF_PAGE_W - MARGIN_X, cursorY, C_BODY, 0.45);
     cursorY += 3.0;
   } else {
-    vctx.drawText(`${eyebrow} · ${title}`, MARGIN_X, cursorY + 3.0, 8.2, true, RGB_DARK);
-    const metaW = vctx.measureText(rightMeta, 7.6, false);
-    vctx.drawText(rightMeta, PAGE_W - MARGIN_X - metaW, cursorY + 3.0, 7.6, false, RGB_LIGHT);
+    rec.drawText(`${eyebrow} · ${title}`, MARGIN_X, cursorY + 3.0, 8.2, true, C_DARK);
+    const metaW = rec.measurer.measureMixed(rightMeta, 7.6, false);
+    rec.drawText(rightMeta, PDF_PAGE_W - MARGIN_X - metaW, cursorY + 3.0, 7.6, false, C_LIGHT);
 
     cursorY += 4.8;
-    vctx.drawLine(MARGIN_X, cursorY, PAGE_W - MARGIN_X, cursorY, RGB_BORDER_GRAY, 0.28);
+    rec.drawLine(MARGIN_X, cursorY, PDF_PAGE_W - MARGIN_X, cursorY, C_BORDER_GRAY, 0.28);
     cursorY += 2.8;
   }
 
   // Footer
-  const footerLineY = PAGE_H - MARGIN_BOTTOM - 4.6;
-  vctx.drawLine(MARGIN_X, footerLineY, PAGE_W - MARGIN_X, footerLineY, RGB_BORDER_SOFT, 0.25);
+  const footerLineY = PDF_PAGE_H - MARGIN_BOTTOM - 4.6;
+  rec.drawLine(MARGIN_X, footerLineY, PDF_PAGE_W - MARGIN_X, footerLineY, C_BORDER_SOFT, 0.25);
 
-  vctx.drawText(footerLeft, MARGIN_X, footerLineY + 3.4, 7.5, false, RGB_LIGHT);
+  rec.drawText(footerLeft, MARGIN_X, footerLineY + 3.4, 7.5, false, C_LIGHT);
   const pageLabel = `Page ${pageIndex + 1} / ${totalPages}`;
-  const pageW = vctx.measureText(pageLabel, 7.5, false);
-  vctx.drawText(pageLabel, PAGE_W - MARGIN_X - pageW, footerLineY + 3.4, 7.5, false, RGB_LIGHT);
+  const pageW = rec.measurer.measureMixed(pageLabel, 7.5, false);
+  rec.drawText(pageLabel, PDF_PAGE_W - MARGIN_X - pageW, footerLineY + 3.4, 7.5, false, C_LIGHT);
 
   return cursorY;
 }
@@ -628,22 +912,22 @@ function getBodyBounds(isFirstSectionPage: boolean, nameHeaderBox?: boolean): {
   } else {
     topY += 4.8 + 2.8;
   }
-  const bottomY = PAGE_H - MARGIN_BOTTOM - 6.2;
+  const bottomY = PDF_PAGE_H - MARGIN_BOTTOM - 6.2;
   return { topY, bottomY };
 }
 
 // ============================================================================
-// WORDBOOK PDF RENDERER (NATIVE VECTOR TEXT)
+// WORDBOOK DISPLAY-LIST BUILDER
 // ============================================================================
 
 interface MeasuredWordCard {
   word: WordItem;
   height: number;
-  draw: (vctx: VectorPdfContext, x: number, y: number, w: number, h: number) => void;
+  draw: (rec: OpRecorder, x: number, y: number, w: number, h: number) => void;
 }
 
 function buildMeasuredWordCard(
-  vctx: VectorPdfContext,
+  measurer: PdfMeasurer,
   word: WordItem,
   colWidth: number,
   options: WordbookPdfOptions,
@@ -668,30 +952,31 @@ function buildMeasuredWordCard(
   const checkboxReserve = options.showCheckboxes ? 12.5 : 0;
   const headerRuns: TextRun[] = [];
   if (options.showWordNumber) {
-    headerRuns.push({ text: `No.${word.id}  `, bold: true, color: RGB_LIGHT, fontSizePt: numFont });
+    headerRuns.push({ text: `No.${word.id}  `, bold: true, color: C_LIGHT, fontSizePt: numFont });
   }
   headerRuns.push({
     text: stripWordMarkup(word.word),
     bold: true,
-    color: RGB_DARK,
+    color: C_DARK,
     fontSizePt: wordFont,
   });
   if (phonetic) {
     headerRuns.push({
       text: `  ${phonetic}`,
       bold: false,
-      color: RGB_MUTED,
+      color: C_MUTED,
       fontSizePt: ipaFont,
+      fontRoleHint: 'ipa',
     });
   }
 
   const headerLines = layoutRuns(
-    vctx,
+    measurer,
     headerRuns,
     Math.max(20, innerW - checkboxReserve),
     wordFont,
     1.28,
-    RGB_DARK
+    C_DARK
   );
 
   // Meanings
@@ -700,7 +985,7 @@ function buildMeasuredWordCard(
     const shownEntries = entries.slice(0, Math.max(1, options.maxMeanings));
     for (const entry of shownEntries) {
       const runs: TextRun[] = [];
-      const baseColor = options.redSheetMode === 'all_meaning' ? RGB_RED : RGB_BODY;
+      const baseColor = options.redSheetMode === 'all_meaning' ? C_RED : C_BODY;
       if (entry.circledNum) {
         runs.push({ text: `${entry.circledNum} `, bold: true, color: baseColor });
       }
@@ -709,15 +994,15 @@ function buildMeasuredWordCard(
       }
       const tokens = tokenizeRichText(entry.meaningText);
       for (const tok of tokens) {
-        let col: RgbColor = baseColor;
+        let col: PaletteEntry = baseColor;
         if (options.redSheetMode === 'all_meaning') {
-          col = RGB_RED;
+          col = C_RED;
         } else if (options.redSheetMode === 'bold_markers' && tok.bold) {
-          col = RGB_RED;
+          col = C_RED;
         }
         runs.push({ text: tok.text, bold: tok.bold, color: col });
       }
-      meaningBlocks.push(layoutRuns(vctx, runs, innerW, bodyFont, metrics.lineHeightRatio, baseColor));
+      meaningBlocks.push(layoutRuns(measurer, runs, innerW, bodyFont, metrics.lineHeightRatio, baseColor));
     }
   }
 
@@ -735,27 +1020,27 @@ function buildMeasuredWordCard(
 
       if (options.showExampleEn && ex.exampleEn) {
         const prefix = ex.circledNum ? `${ex.circledNum} ` : '';
-        const runs: TextRun[] = prefix ? [{ text: prefix, bold: true, color: RGB_ACCENT }] : [];
+        const runs: TextRun[] = prefix ? [{ text: prefix, bold: true, color: C_ACCENT }] : [];
         for (const tok of tokenizeRichText(ex.exampleEn)) {
-          runs.push({ text: tok.text, bold: tok.bold, color: RGB_BODY });
+          runs.push({ text: tok.text, bold: tok.bold, color: C_BODY });
         }
-        enLines = layoutRuns(vctx, runs, innerW, subFont, metrics.lineHeightRatio, RGB_BODY);
+        enLines = layoutRuns(measurer, runs, innerW, subFont, metrics.lineHeightRatio, C_BODY);
       }
 
       if (options.showExampleJp && ex.exampleJp) {
         const prefix = ex.circledNum ? `${ex.circledNum} ` : '';
-        const jpBase = options.redSheetMode === 'all_meaning' ? RGB_RED : RGB_MUTED;
+        const jpBase = options.redSheetMode === 'all_meaning' ? C_RED : C_MUTED;
         const runs: TextRun[] = prefix ? [{ text: prefix, bold: true, color: jpBase }] : [];
         for (const tok of tokenizeRichText(ex.exampleJp)) {
-          const col: RgbColor =
+          const col: PaletteEntry =
             options.redSheetMode === 'all_meaning'
-              ? RGB_RED
+              ? C_RED
               : options.redSheetMode === 'bold_markers' && tok.bold
-              ? RGB_RED
+              ? C_RED
               : jpBase;
           runs.push({ text: tok.text, bold: tok.bold, color: col });
         }
-        jpLines = layoutRuns(vctx, runs, innerW, subFont, metrics.lineHeightRatio, jpBase);
+        jpLines = layoutRuns(measurer, runs, innerW, subFont, metrics.lineHeightRatio, jpBase);
       }
 
       if (enLines || jpLines) {
@@ -772,24 +1057,24 @@ function buildMeasuredWordCard(
       {
         text: isIrr ? `[不規則 ${verbConj.pattern}型] ` : '[活用] ',
         bold: true,
-        color: isIrr ? RGB_AMBER : RGB_ACCENT,
+        color: isIrr ? C_AMBER : C_ACCENT,
       },
       {
         text: `${verbConj.base} - ${verbConj.past} - ${verbConj.pp} - ${verbConj.ing}`,
         bold: isIrr,
-        color: RGB_BODY,
+        color: C_BODY,
       },
     ];
-    extraBlocks.push(layoutRuns(vctx, runs, innerW, metaFont, metrics.lineHeightRatio, RGB_BODY));
+    extraBlocks.push(layoutRuns(measurer, runs, innerW, metaFont, metrics.lineHeightRatio, C_BODY));
   }
 
   if (options.showMemoryTip && insights.memoryTip) {
-    const tipCol = options.redSheetMode === 'all_meaning' ? RGB_RED : RGB_MUTED;
+    const tipCol = options.redSheetMode === 'all_meaning' ? C_RED : C_MUTED;
     extraBlocks.push(
       layoutRuns(
-        vctx,
+        measurer,
         [
-          { text: '覚え方: ', bold: true, color: RGB_ACCENT },
+          { text: '覚え方: ', bold: true, color: C_ACCENT },
           { text: insights.memoryTip, bold: false, color: tipCol },
         ],
         innerW,
@@ -803,15 +1088,15 @@ function buildMeasuredWordCard(
   if (options.showGrammarNote && insights.grammarNote) {
     extraBlocks.push(
       layoutRuns(
-        vctx,
+        measurer,
         [
-          { text: '語法: ', bold: true, color: RGB_ACCENT },
-          { text: insights.grammarNote, bold: false, color: RGB_MUTED },
+          { text: '語法: ', bold: true, color: C_ACCENT },
+          { text: insights.grammarNote, bold: false, color: C_MUTED },
         ],
         innerW,
         metaFont,
         metrics.lineHeightRatio,
-        RGB_MUTED
+        C_MUTED
       )
     );
   }
@@ -823,15 +1108,15 @@ function buildMeasuredWordCard(
       .join(' / ');
     extraBlocks.push(
       layoutRuns(
-        vctx,
+        measurer,
         [
-          { text: '派生語: ', bold: true, color: RGB_ACCENT },
-          { text: derivStr, bold: false, color: RGB_MUTED },
+          { text: '派生語: ', bold: true, color: C_ACCENT },
+          { text: derivStr, bold: false, color: C_MUTED },
         ],
         innerW,
         metaFont,
         metrics.lineHeightRatio,
-        RGB_MUTED
+        C_MUTED
       )
     );
   }
@@ -843,15 +1128,15 @@ function buildMeasuredWordCard(
       .join(' / ');
     extraBlocks.push(
       layoutRuns(
-        vctx,
+        measurer,
         [
-          { text: '熟語: ', bold: true, color: RGB_ACCENT },
-          { text: idiomStr, bold: false, color: RGB_MUTED },
+          { text: '熟語: ', bold: true, color: C_ACCENT },
+          { text: idiomStr, bold: false, color: C_MUTED },
         ],
         innerW,
         metaFont,
         metrics.lineHeightRatio,
-        RGB_MUTED
+        C_MUTED
       )
     );
   }
@@ -881,52 +1166,51 @@ function buildMeasuredWordCard(
   return {
     word,
     height: totalH,
-    draw: (drawCtx, x, y, w, h) => {
-      drawCtx.drawRoundRect(x, y, w, h, 2.0, RGB_WHITE, RGB_BORDER_GRAY, 0.26);
+    draw: (rec, x, y, w, h) => {
+      rec.drawRoundRect(x, y, w, h, 2.0, C_WHITE, C_BORDER_GRAY, 0.26);
       let curY = y + padY;
 
-      // Top-right mastery checkboxes
       if (options.showCheckboxes) {
         const boxSize = 2.7 * Math.min(1.1, Math.max(0.85, s));
         const gap = 1.0;
         const startBx = x + w - padX - (boxSize * 3 + gap * 2);
         const by = curY + 0.7;
         for (let b = 0; b < 3; b++) {
-          drawCtx.drawRoundRect(
+          rec.drawRoundRect(
             startBx + b * (boxSize + gap),
             by,
             boxSize,
             boxSize,
             0.5,
-            RGB_WHITE,
-            RGB_BOX_BORDER,
+            C_WHITE,
+            C_BOX_BORDER,
             0.24
           );
         }
       }
 
-      curY = drawWrappedLines(drawCtx, headerLines, x + padX, curY);
+      curY = drawWrappedLines(rec, headerLines, x + padX, curY);
 
       if (meaningBlocks.length > 0) {
         curY += 1.0;
         for (const blk of meaningBlocks) {
-          curY = drawWrappedLines(drawCtx, blk, x + padX, curY);
+          curY = drawWrappedLines(rec, blk, x + padX, curY);
           curY += 0.5;
         }
       }
 
       if (exampleBlocks.length > 0) {
         curY += 0.85;
-        drawCtx.drawLine(x + padX, curY, x + w - padX, curY, RGB_BORDER_SOFT, 0.2);
+        rec.drawLine(x + padX, curY, x + w - padX, curY, C_BORDER_SOFT, 0.2);
         curY += 0.95;
 
         for (const ex of exampleBlocks) {
           if (ex.enLines) {
-            curY = drawWrappedLines(drawCtx, ex.enLines, x + padX, curY);
+            curY = drawWrappedLines(rec, ex.enLines, x + padX, curY);
           }
           if (ex.jpLines) {
             curY += 0.35;
-            curY = drawWrappedLines(drawCtx, ex.jpLines, x + padX, curY);
+            curY = drawWrappedLines(rec, ex.jpLines, x + padX, curY);
           }
           curY += 0.7;
         }
@@ -934,11 +1218,11 @@ function buildMeasuredWordCard(
 
       if (extraBlocks.length > 0) {
         curY += 0.7;
-        drawCtx.drawLine(x + padX, curY, x + w - padX, curY, RGB_BORDER_SOFT, 0.18);
+        rec.drawLine(x + padX, curY, x + w - padX, curY, C_BORDER_SOFT, 0.18);
         curY += 0.8;
 
         for (const blk of extraBlocks) {
-          curY = drawWrappedLines(drawCtx, blk, x + padX, curY);
+          curY = drawWrappedLines(rec, blk, x + padX, curY);
           curY += 0.6;
         }
       }
@@ -946,74 +1230,62 @@ function buildMeasuredWordCard(
   };
 }
 
-export async function generateWordbookPdf(
+export async function buildWordbookPreviewPages(
   words: WordItem[],
   options: WordbookPdfOptions,
   callbacks: PdfGenerationCallbacks = {}
-): Promise<boolean> {
-  if (words.length === 0) return false;
-  callbacks.onProgress?.(0, 1, 'フォントを準備中');
-
-  const fonts = await loadFontPayload();
-  if (callbacks.isCancelled?.()) return false;
-
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true,
-  });
-  registerFontsOnPdf(pdf, fonts);
-  const vctx = new VectorPdfContext(pdf);
+): Promise<{ pages: PdfBuiltPage[]; totalWords: number }> {
+  if (words.length === 0) return { pages: [], totalWords: 0 };
+  const measurer = await getMeasureContext();
+  if (callbacks.isCancelled?.()) return { pages: [], totalWords: 0 };
 
   const metrics = getDensityMetrics(options.density);
 
   type RowUnit = {
     height: number;
-    draw: (ctx: VectorPdfContext, y: number) => void;
+    draw: (rec: OpRecorder, y: number) => void;
   };
   const rows: RowUnit[] = [];
 
   if (options.layout === 'detailed_1col') {
     for (const w of words) {
-      const card = buildMeasuredWordCard(vctx, w, CONTENT_W, options, metrics);
+      const card = buildMeasuredWordCard(measurer, w, CONTENT_W, options, metrics);
       rows.push({
         height: card.height,
-        draw: (ctx, y) => card.draw(ctx, MARGIN_X, y, CONTENT_W, card.height),
+        draw: (rec, y) => card.draw(rec, MARGIN_X, y, CONTENT_W, card.height),
       });
     }
   } else {
     const colW = (CONTENT_W - metrics.colGap) / 2;
     for (let i = 0; i < words.length; i += 2) {
-      const left = buildMeasuredWordCard(vctx, words[i], colW, options, metrics);
+      const left = buildMeasuredWordCard(measurer, words[i], colW, options, metrics);
       const right = words[i + 1]
-        ? buildMeasuredWordCard(vctx, words[i + 1], colW, options, metrics)
+        ? buildMeasuredWordCard(measurer, words[i + 1], colW, options, metrics)
         : null;
       const rowH = Math.max(left.height, right?.height || 0);
       rows.push({
         height: rowH,
-        draw: (ctx, y) => {
-          left.draw(ctx, MARGIN_X, y, colW, rowH);
+        draw: (rec, y) => {
+          left.draw(rec, MARGIN_X, y, colW, rowH);
           if (right) {
-            right.draw(ctx, MARGIN_X + colW + metrics.colGap, y, colW, rowH);
+            right.draw(rec, MARGIN_X + colW + metrics.colGap, y, colW, rowH);
           }
         },
       });
     }
   }
 
-  // Paginate across A4 pages
-  const pages: RowUnit[][] = [];
+  const pageRows: RowUnit[][] = [];
   let currentPage: RowUnit[] = [];
   let usedH = 0;
 
   for (const row of rows) {
-    const bounds = getBodyBounds(pages.length === 0);
+    const bounds = getBodyBounds(pageRows.length === 0);
     const maxH = bounds.bottomY - bounds.topY;
     const addH = currentPage.length === 0 ? row.height : row.height + metrics.cardGap;
 
     if (currentPage.length > 0 && usedH + addH > maxH) {
-      pages.push(currentPage);
+      pageRows.push(currentPage);
       currentPage = [row];
       usedH = row.height;
     } else {
@@ -1022,19 +1294,17 @@ export async function generateWordbookPdf(
     }
   }
   if (currentPage.length > 0) {
-    pages.push(currentPage);
+    pageRows.push(currentPage);
   }
 
-  const totalPages = pages.length;
+  const totalPages = pageRows.length;
   const dateStr = new Date().toLocaleDateString('ja-JP');
+  const pages: PdfBuiltPage[] = [];
 
   for (let pIdx = 0; pIdx < totalPages; pIdx++) {
-    if (callbacks.isCancelled?.()) return false;
-    callbacks.onProgress?.(pIdx + 1, totalPages, '高精細テキストPDFを生成中');
-
-    if (pIdx > 0) pdf.addPage();
-
-    let y = drawPageChrome(vctx, {
+    if (callbacks.isCancelled?.()) return { pages: [], totalWords: words.length };
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
       pageIndex: pIdx,
       totalPages,
       eyebrow: 'LEAPEST VOCABULARY WORKSHEET',
@@ -1044,24 +1314,19 @@ export async function generateWordbookPdf(
       isFirstSectionPage: pIdx === 0,
     });
 
-    for (const row of pages[pIdx]) {
-      row.draw(vctx, y);
+    for (const row of pageRows[pIdx]) {
+      row.draw(rec, y);
       y += row.height + metrics.cardGap;
     }
 
-    if (pIdx % 8 === 7) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-    }
+    pages.push({ pageIndex: pIdx, sectionKind: 'wordbook', ops: rec.ops });
   }
 
-  if (callbacks.isCancelled?.()) return false;
-  const stamp = new Date().toISOString().slice(0, 10);
-  pdf.save(`leapest_wordbook_${stamp}.pdf`);
-  return true;
+  return { pages, totalWords: words.length };
 }
 
 // ============================================================================
-// MINI-QUIZ PDF GENERATOR (8 FORMATS + LARGE ANSWER BOXES + ANSWER KEY PAGES)
+// MINI-QUIZ DISPLAY-LIST BUILDER (8 FORMATS + LARGE ANSWER BOXES + ANSWER KEY)
 // ============================================================================
 
 function shuffleArray<T>(arr: T[]): T[] {
@@ -1222,10 +1487,7 @@ interface QuizRenderBlock {
   question?: GeneratedQuizQuestion;
 }
 
-const SECTION_META: Record<
-  ComprehensiveSectionType,
-  { title: string; subtitle: string }
-> = {
+const SECTION_META: Record<ComprehensiveSectionType, { title: string; subtitle: string }> = {
   mcq_en_to_jp: {
     title: '4択クイズ (英語 → 日本語)',
     subtitle: '次の英単語の意味として最も適切なものをア〜エから1つ選び、右の解答欄に記入しなさい。',
@@ -1508,11 +1770,11 @@ function buildQuizPlan(
 
 interface MeasuredQuizBlock {
   height: number;
-  draw: (ctx: VectorPdfContext, y: number) => void;
+  draw: (rec: OpRecorder, y: number) => void;
 }
 
 function measureQuizRenderBlock(
-  vctx: VectorPdfContext,
+  measurer: PdfMeasurer,
   block: QuizRenderBlock,
   options: QuizPdfOptions,
   metrics: DensityMetrics
@@ -1525,41 +1787,32 @@ function measureQuizRenderBlock(
   if (block.kind === 'section_header') {
     const titleFont = 10.2 * s;
     const subFont = 7.8 * s;
-    const titleH = titleFont * MM_PER_PT * 1.38;
+    const titleH = titleFont * PDF_MM_PER_PT * 1.38;
     const subLines = block.sectionSub
       ? layoutRuns(
-          vctx,
-          [{ text: block.sectionSub, color: RGB_MUTED }],
+          measurer,
+          [{ text: block.sectionSub, color: C_MUTED }],
           CONTENT_W - 6,
           subFont,
           1.38,
-          RGB_MUTED
+          C_MUTED
         )
       : [];
     const totalH = 2.6 + titleH + sumLinesHeight(subLines) + 2.2;
     return {
       height: totalH,
-      draw: (drawCtx, y) => {
-        drawCtx.drawRoundRect(
-          MARGIN_X,
-          y,
-          CONTENT_W,
-          totalH,
-          1.8,
-          RGB_SEC_BG,
-          RGB_SEC_BORDER,
-          0.28
-        );
-        drawCtx.drawText(
+      draw: (rec, y) => {
+        rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.8, C_SEC_BG, C_SEC_BORDER, 0.28);
+        rec.drawText(
           block.sectionTitle || '',
           MARGIN_X + 3.0,
-          y + 2.2 + titleFont * MM_PER_PT * 0.85,
+          y + 2.2 + titleFont * PDF_MM_PER_PT * 0.85,
           titleFont,
           true,
-          RGB_ACCENT
+          C_ACCENT
         );
         if (subLines.length > 0) {
-          drawWrappedLines(drawCtx, subLines, MARGIN_X + 3.0, y + 2.2 + titleH);
+          drawWrappedLines(rec, subLines, MARGIN_X + 3.0, y + 2.2 + titleH);
         }
       },
     };
@@ -1568,7 +1821,7 @@ function measureQuizRenderBlock(
   if (block.kind === 'word_bank') {
     const items = block.bankItems || [];
     const bankFont = 9.0 * s;
-    const bankLH = bankFont * MM_PER_PT * 1.5;
+    const bankLH = bankFont * PDF_MM_PER_PT * 1.5;
     const cols = items.length <= 6 ? 2 : 3;
     const cellW = (innerW - 2.6 * (cols - 1)) / cols;
     const rowCount = Math.ceil(items.length / cols);
@@ -1577,25 +1830,9 @@ function measureQuizRenderBlock(
 
     return {
       height: totalH,
-      draw: (drawCtx, y) => {
-        drawCtx.drawRoundRect(
-          MARGIN_X,
-          y,
-          CONTENT_W,
-          totalH,
-          1.8,
-          RGB_BG_SOFT,
-          RGB_BOX_BORDER,
-          0.28
-        );
-        drawCtx.drawText(
-          'WORD BANK（語群）',
-          MARGIN_X + padX,
-          y + padY + 2.6,
-          7.6 * s,
-          true,
-          RGB_ACCENT
-        );
+      draw: (rec, y) => {
+        rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.8, C_BG_SOFT, C_BOX_BORDER, 0.28);
+        rec.drawText('WORD BANK（語群）', MARGIN_X + padX, y + padY + 2.6, 7.6 * s, true, C_ACCENT);
 
         const gridTop = y + padY + titleLineH;
         items.forEach((it, idx) => {
@@ -1603,42 +1840,40 @@ function measureQuizRenderBlock(
           const c = idx % cols;
           const cx = MARGIN_X + padX + c * (cellW + 2.6);
           const cy = gridTop + r * bankLH;
-          const baseY = cy + bankFont * MM_PER_PT * 0.85;
+          const baseY = cy + bankFont * PDF_MM_PER_PT * 0.85;
           const codeStr = `[${it.code}] `;
-          drawCtx.drawText(codeStr, cx, baseY, bankFont, true, RGB_ACCENT);
-          const cw = drawCtx.measureText(codeStr, bankFont, true);
-          drawCtx.drawText(it.word, cx + cw, baseY, bankFont, true, RGB_DARK);
+          rec.drawText(codeStr, cx, baseY, bankFont, true, C_ACCENT);
+          const cw = rec.measurer.measureMixed(codeStr, bankFont, true);
+          rec.drawText(it.word, cx + cw, baseY, bankFont, true, C_DARK);
         });
       },
     };
   }
 
-  // Question block
   const q = block.question!;
   const hasChoices = Boolean(q.choices && q.choices.length > 0);
   const qFont = 10.0 * s;
   const subFont = 8.4 * s;
   const choiceFont = 8.8 * s;
 
-  // For MCQ, place a roomy Answer Box on the right side of the card
   const mcqRightReserve = hasChoices ? metrics.mcqBoxW + 3.5 : 0;
   const promptW = innerW - mcqRightReserve;
 
-  const headRuns: TextRun[] = [{ text: `Q${q.qNum}. `, bold: true, color: RGB_ACCENT }];
+  const headRuns: TextRun[] = [{ text: `Q${q.qNum}. `, bold: true, color: C_ACCENT }];
   if (options.showWordNumbers) {
-    headRuns.push({ text: `[No.${q.word.id}] `, bold: false, color: RGB_LIGHT });
+    headRuns.push({ text: `[No.${q.word.id}] `, bold: false, color: C_LIGHT });
   }
-  headRuns.push({ text: q.promptTitle, bold: true, color: RGB_DARK });
-  const headLines = layoutRuns(vctx, headRuns, promptW, qFont, metrics.lineHeightRatio, RGB_DARK);
+  headRuns.push({ text: q.promptTitle, bold: true, color: C_DARK });
+  const headLines = layoutRuns(measurer, headRuns, promptW, qFont, metrics.lineHeightRatio, C_DARK);
 
   const subLines = q.promptSub
     ? layoutRuns(
-        vctx,
-        [{ text: q.promptSub, bold: false, color: RGB_MUTED }],
+        measurer,
+        [{ text: q.promptSub, bold: false, color: C_MUTED }],
         promptW - 2.2,
         subFont,
         metrics.lineHeightRatio,
-        RGB_MUTED
+        C_MUTED
       )
     : [];
 
@@ -1649,15 +1884,15 @@ function measureQuizRenderBlock(
     choiceGridLines = q.choices.map(c => ({
       label: c.label,
       lines: layoutRuns(
-        vctx,
+        measurer,
         [
-          { text: `(${c.label}) `, bold: true, color: RGB_ACCENT },
-          { text: c.text, bold: false, color: RGB_BODY },
+          { text: `(${c.label}) `, bold: true, color: C_ACCENT },
+          { text: c.text, bold: false, color: C_BODY },
         ],
         choiceW,
         choiceFont,
         metrics.lineHeightRatio,
-        RGB_BODY
+        C_BODY
       ),
     }));
     const row1H = Math.max(
@@ -1686,9 +1921,7 @@ function measureQuizRenderBlock(
     contentH += fullBoxGapTop + fullBoxH;
   }
 
-  const totalH = hasChoices
-    ? Math.max(contentH, padY * 2 + metrics.mcqBoxH)
-    : contentH;
+  const totalH = hasChoices ? Math.max(contentH, padY * 2 + metrics.mcqBoxH) : contentH;
 
   const boxLabel =
     q.sectionType === 'example_cloze_bank' && options.clozeShowWordBank
@@ -1697,14 +1930,14 @@ function measureQuizRenderBlock(
 
   return {
     height: totalH,
-    draw: (drawCtx, y) => {
-      drawCtx.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.9, RGB_WHITE, RGB_BORDER_GRAY, 0.26);
+    draw: (rec, y) => {
+      rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.9, C_WHITE, C_BORDER_GRAY, 0.26);
       let cy = y + padY;
-      cy = drawWrappedLines(drawCtx, headLines, MARGIN_X + padX, cy);
+      cy = drawWrappedLines(rec, headLines, MARGIN_X + padX, cy);
 
       if (subLines.length > 0) {
         cy += 1.0;
-        cy = drawWrappedLines(drawCtx, subLines, MARGIN_X + padX + 2.0, cy);
+        cy = drawWrappedLines(rec, subLines, MARGIN_X + padX + 2.0, cy);
       }
 
       if (choiceGridLines.length > 0) {
@@ -1714,61 +1947,53 @@ function measureQuizRenderBlock(
           sumLinesHeight(choiceGridLines[0]?.lines || []),
           sumLinesHeight(choiceGridLines[1]?.lines || [])
         );
-        drawWrappedLines(drawCtx, choiceGridLines[0].lines, MARGIN_X + padX + 1.5, cy);
+        drawWrappedLines(rec, choiceGridLines[0].lines, MARGIN_X + padX + 1.5, cy);
         if (choiceGridLines[1]) {
-          drawWrappedLines(drawCtx, choiceGridLines[1].lines, MARGIN_X + padX + 4.2 + choiceW, cy);
+          drawWrappedLines(rec, choiceGridLines[1].lines, MARGIN_X + padX + 4.2 + choiceW, cy);
         }
         cy += row1H + 1.1;
         if (choiceGridLines[2]) {
-          drawWrappedLines(drawCtx, choiceGridLines[2].lines, MARGIN_X + padX + 1.5, cy);
+          drawWrappedLines(rec, choiceGridLines[2].lines, MARGIN_X + padX + 1.5, cy);
         }
         if (choiceGridLines[3]) {
-          drawWrappedLines(drawCtx, choiceGridLines[3].lines, MARGIN_X + padX + 4.2 + choiceW, cy);
+          drawWrappedLines(rec, choiceGridLines[3].lines, MARGIN_X + padX + 4.2 + choiceW, cy);
         }
 
-        // Spacious right-hand answer frame for 4択 questions
         const abX = MARGIN_X + CONTENT_W - padX - metrics.mcqBoxW;
         const abY = y + (totalH - metrics.mcqBoxH) / 2;
-        drawCtx.drawRoundRect(
+        rec.drawRoundRect(
           abX,
           abY,
           metrics.mcqBoxW,
           metrics.mcqBoxH,
           1.5,
-          RGB_BG_ANSWER_BOX,
-          RGB_BOX_BORDER,
+          C_BG_ANSWER_BOX,
+          C_BOX_BORDER,
           0.32
         );
-        drawCtx.drawText('解答', abX + 1.6, abY + 3.2, 6.6 * Math.min(1.05, s), true, RGB_LIGHT);
+        rec.drawText('解答', abX + 1.6, abY + 3.2, 6.6 * Math.min(1.05, s), true, C_LIGHT);
       }
 
       if (needsFullAnswerBox) {
         const abY = y + totalH - padY - fullBoxH;
-        drawCtx.drawRoundRect(
+        rec.drawRoundRect(
           MARGIN_X + padX,
           abY,
           innerW,
           fullBoxH,
           1.5,
-          RGB_BG_ANSWER_BOX,
-          RGB_BOX_BORDER,
+          C_BG_ANSWER_BOX,
+          C_BOX_BORDER,
           0.32
         );
-        drawCtx.drawText(
-          boxLabel,
-          MARGIN_X + padX + 2.0,
-          abY + 3.3,
-          6.8 * Math.min(1.05, s),
-          true,
-          RGB_LIGHT
-        );
+        rec.drawText(boxLabel, MARGIN_X + padX + 2.0, abY + 3.3, 6.8 * Math.min(1.05, s), true, C_LIGHT);
       }
     },
   };
 }
 
 function measureAnswerRow(
-  vctx: VectorPdfContext,
+  measurer: PdfMeasurer,
   q: GeneratedQuizQuestion,
   options: QuizPdfOptions,
   metrics: DensityMetrics
@@ -1780,63 +2005,63 @@ function measureAnswerRow(
   const ansFont = 9.3 * s;
   const supFont = 8.0 * s;
 
-  const ansInk = options.answerRedSheet ? RGB_RED : RGB_CRIMSON;
+  const ansInk = options.answerRedSheet ? C_RED : C_CRIMSON;
   const mainRuns: TextRun[] = [
-    { text: `Q${q.qNum}. `, bold: true, color: RGB_ACCENT },
-    { text: stripWordMarkup(q.word.word), bold: true, color: RGB_DARK },
-    { text: '  →  ', bold: false, color: RGB_LIGHT },
+    { text: `Q${q.qNum}. `, bold: true, color: C_ACCENT },
+    { text: stripWordMarkup(q.word.word), bold: true, color: C_DARK },
+    { text: '  →  ', bold: false, color: C_LIGHT },
     { text: q.answerText, bold: true, color: ansInk },
   ];
-  const mainLines = layoutRuns(vctx, mainRuns, innerW, ansFont, metrics.lineHeightRatio, RGB_DARK);
+  const mainLines = layoutRuns(measurer, mainRuns, innerW, ansFont, metrics.lineHeightRatio, C_DARK);
 
   const supBlocks: WrappedLine[][] = [];
   if (options.answerIncludeExamples) {
     if (q.fullExampleEn) {
       supBlocks.push(
         layoutRuns(
-          vctx,
+          measurer,
           [
-            { text: '例文: ', bold: true, color: RGB_ACCENT },
-            { text: q.fullExampleEn, bold: false, color: RGB_BODY },
+            { text: '例文: ', bold: true, color: C_ACCENT },
+            { text: q.fullExampleEn, bold: false, color: C_BODY },
           ],
           innerW - 2.6,
           supFont,
           metrics.lineHeightRatio,
-          RGB_BODY
+          C_BODY
         )
       );
     }
     if (q.fullExampleJp) {
       supBlocks.push(
         layoutRuns(
-          vctx,
+          measurer,
           [
-            { text: '和訳: ', bold: true, color: RGB_MUTED },
+            { text: '和訳: ', bold: true, color: C_MUTED },
             {
               text: q.fullExampleJp,
               bold: false,
-              color: options.answerRedSheet ? RGB_RED : RGB_MUTED,
+              color: options.answerRedSheet ? C_RED : C_MUTED,
             },
           ],
           innerW - 2.6,
           supFont,
           metrics.lineHeightRatio,
-          RGB_MUTED
+          C_MUTED
         )
       );
     }
     if (q.extraExplanation) {
       supBlocks.push(
         layoutRuns(
-          vctx,
+          measurer,
           [
-            { text: '補足: ', bold: true, color: RGB_MUTED },
-            { text: q.extraExplanation, bold: false, color: RGB_MUTED },
+            { text: '補足: ', bold: true, color: C_MUTED },
+            { text: q.extraExplanation, bold: false, color: C_MUTED },
           ],
           innerW - 2.6,
           supFont,
           metrics.lineHeightRatio,
-          RGB_MUTED
+          C_MUTED
         )
       );
     }
@@ -1852,14 +2077,14 @@ function measureAnswerRow(
 
   return {
     height: totalH,
-    draw: (drawCtx, y) => {
-      drawCtx.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.7, RGB_WHITE, RGB_BORDER_GRAY, 0.24);
+    draw: (rec, y) => {
+      rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.7, C_WHITE, C_BORDER_GRAY, 0.24);
       let cy = y + padY;
-      cy = drawWrappedLines(drawCtx, mainLines, MARGIN_X + padX, cy);
+      cy = drawWrappedLines(rec, mainLines, MARGIN_X + padX, cy);
       if (supBlocks.length > 0) {
         cy += 1.0;
         for (const blk of supBlocks) {
-          cy = drawWrappedLines(drawCtx, blk, MARGIN_X + padX + 2.2, cy);
+          cy = drawWrappedLines(rec, blk, MARGIN_X + padX + 2.2, cy);
           cy += 0.4;
         }
       }
@@ -1867,34 +2092,32 @@ function measureAnswerRow(
   };
 }
 
-export async function generateQuizPdf(
+export async function buildQuizPreviewPages(
   scopeWords: WordItem[],
   allWords: WordItem[],
   options: QuizPdfOptions,
   callbacks: PdfGenerationCallbacks = {}
-): Promise<boolean> {
-  if (scopeWords.length === 0) return false;
-  callbacks.onProgress?.(0, 1, 'フォントを準備中');
-
-  const fonts = await loadFontPayload();
-  if (callbacks.isCancelled?.()) return false;
+): Promise<{
+  pages: PdfBuiltPage[];
+  questionCount: number;
+  answerStartPageIndex: number | null;
+}> {
+  if (scopeWords.length === 0) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
+  const measurer = await getMeasureContext();
+  if (callbacks.isCancelled?.()) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
 
   const { questions, blocks } = buildQuizPlan(scopeWords, allWords, options);
-  if (questions.length === 0) return false;
+  if (questions.length === 0) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
 
-  const pdf = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-    compress: true,
-  });
-  registerFontsOnPdf(pdf, fonts);
-  const vctx = new VectorPdfContext(pdf);
   const metrics = getDensityMetrics(options.density);
+  const measuredQBlocks = blocks.map(b => measureQuizRenderBlock(measurer, b, options, metrics));
 
-  const measuredQBlocks = blocks.map(b => measureQuizRenderBlock(vctx, b, options, metrics));
-
-  // Paginate question pages
   const questionPages: MeasuredQuizBlock[][] = [];
   let curPage: MeasuredQuizBlock[] = [];
   let usedH = 0;
@@ -1916,11 +2139,10 @@ export async function generateQuizPdf(
     questionPages.push(curPage);
   }
 
-  // Paginate standalone Answer Key pages
   const answerPages: MeasuredQuizBlock[][] = [];
   const ansGap = Math.max(1.6, metrics.qGap * 0.75);
   if (options.includeAnswerPage) {
-    const measuredAnswers = questions.map(q => measureAnswerRow(vctx, q, options, metrics));
+    const measuredAnswers = questions.map(q => measureAnswerRow(measurer, q, options, metrics));
     let curAnsPage: MeasuredQuizBlock[] = [];
     let ansUsedH = 0;
     for (const ans of measuredAnswers) {
@@ -1943,15 +2165,14 @@ export async function generateQuizPdf(
 
   const totalPages = questionPages.length + answerPages.length;
   const dateStr = new Date().toLocaleDateString('ja-JP');
+  const pages: PdfBuiltPage[] = [];
 
-  // Render Question Pages (native vector text)
   for (let pIdx = 0; pIdx < questionPages.length; pIdx++) {
-    if (callbacks.isCancelled?.()) return false;
-    callbacks.onProgress?.(pIdx + 1, totalPages, '問題用紙を生成中');
-
-    if (pIdx > 0) pdf.addPage();
-
-    let y = drawPageChrome(vctx, {
+    if (callbacks.isCancelled?.()) {
+      return { pages: [], questionCount: questions.length, answerStartPageIndex: null };
+    }
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
       pageIndex: pIdx,
       totalPages,
       eyebrow: 'LEAPEST MINI-TEST · 問題用紙',
@@ -1961,26 +2182,21 @@ export async function generateQuizPdf(
       isFirstSectionPage: pIdx === 0,
       nameHeaderBox: pIdx === 0 && options.showNameHeader,
     });
-
     for (const blk of questionPages[pIdx]) {
-      blk.draw(vctx, y);
+      blk.draw(rec, y);
       y += blk.height + metrics.qGap;
     }
-
-    if (pIdx % 8 === 7) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-    }
+    pages.push({ pageIndex: pIdx, sectionKind: 'quiz_questions', ops: rec.ops });
   }
 
-  // Render Standalone Answer Key Pages (native vector text)
+  const answerStartPageIndex = answerPages.length > 0 ? questionPages.length : null;
   for (let aIdx = 0; aIdx < answerPages.length; aIdx++) {
-    if (callbacks.isCancelled?.()) return false;
+    if (callbacks.isCancelled?.()) {
+      return { pages: [], questionCount: questions.length, answerStartPageIndex };
+    }
     const globalIdx = questionPages.length + aIdx;
-    callbacks.onProgress?.(globalIdx + 1, totalPages, '解答用紙を生成中');
-
-    pdf.addPage();
-
-    let y = drawPageChrome(vctx, {
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
       pageIndex: globalIdx,
       totalPages,
       eyebrow: options.answerRedSheet
@@ -1992,19 +2208,127 @@ export async function generateQuizPdf(
       isFirstSectionPage: aIdx === 0,
       nameHeaderBox: false,
     });
-
     for (const ans of answerPages[aIdx]) {
-      ans.draw(vctx, y);
+      ans.draw(rec, y);
       y += ans.height + ansGap;
     }
+    pages.push({ pageIndex: globalIdx, sectionKind: 'quiz_answers', ops: rec.ops });
+  }
 
-    if (aIdx % 8 === 7) {
+  return { pages, questionCount: questions.length, answerStartPageIndex };
+}
+
+// ============================================================================
+// FAST VECTOR PDF SERIALIZER (STREAMS PRE-BUILT DISPLAY LIST TO jsPDF)
+// ============================================================================
+
+export async function exportBuiltPagesToPdf(
+  pages: PdfBuiltPage[],
+  filename: string,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<boolean> {
+  if (pages.length === 0) return false;
+  callbacks.onProgress?.(0, pages.length, 'フォントを準備中');
+
+  const fonts = await loadFontPayload();
+  if (callbacks.isCancelled?.()) return false;
+
+  const pdf = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
+  registerFontsOnPdf(pdf, fonts);
+
+  let curFamily: string | null = null;
+  let curBold: boolean | null = null;
+  let curSizePt: number | null = null;
+  let curColorHex: string | null = null;
+
+  for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+    if (callbacks.isCancelled?.()) return false;
+    const page = pages[pIdx];
+    callbacks.onProgress?.(
+      pIdx + 1,
+      pages.length,
+      page.sectionKind === 'quiz_answers' ? '解答用紙を出力中' : 'PDFを出力中'
+    );
+
+    if (pIdx > 0) pdf.addPage();
+
+    for (const op of page.ops) {
+      if (op.kind === 'rect') {
+        const fillRgb = op.fill ? HEX_TO_RGB.get(op.fill) : undefined;
+        const strokeRgb = op.stroke ? HEX_TO_RGB.get(op.stroke) : undefined;
+        let style: 'F' | 'S' | 'FD' = 'S';
+        if (fillRgb && strokeRgb) style = 'FD';
+        else if (fillRgb) style = 'F';
+        else if (!strokeRgb) continue;
+
+        if (fillRgb) pdf.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+        if (strokeRgb) {
+          pdf.setDrawColor(strokeRgb[0], strokeRgb[1], strokeRgb[2]);
+          pdf.setLineWidth(op.lineWidth);
+        }
+        pdf.roundedRect(op.x, op.y, op.w, op.h, op.r, op.r, style);
+      } else if (op.kind === 'line') {
+        const strokeRgb = HEX_TO_RGB.get(op.stroke) || C_BORDER_GRAY.rgb;
+        pdf.setDrawColor(strokeRgb[0], strokeRgb[1], strokeRgb[2]);
+        pdf.setLineWidth(op.lineWidth);
+        pdf.line(op.x1, op.y1, op.x2, op.y2);
+      } else {
+        const fam = jsPdfFamilyName(op.fontRole);
+        const effBold = op.fontRole === 'ipa' ? false : op.bold;
+        if (curFamily !== fam || curBold !== effBold) {
+          pdf.setFont(fam, effBold ? 'bold' : 'normal');
+          curFamily = fam;
+          curBold = effBold;
+        }
+        if (curSizePt !== op.fontSizePt) {
+          pdf.setFontSize(op.fontSizePt);
+          curSizePt = op.fontSizePt;
+        }
+        if (curColorHex !== op.color) {
+          const rgb = HEX_TO_RGB.get(op.color) || C_BODY.rgb;
+          pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
+          curColorHex = op.color;
+        }
+        pdf.text(op.text, op.x, op.baselineY);
+      }
+    }
+
+    if (pIdx % 10 === 9) {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
   }
 
   if (callbacks.isCancelled?.()) return false;
-  const stamp = new Date().toISOString().slice(0, 10);
-  pdf.save(`leapest_quiz_${stamp}.pdf`);
+  pdf.save(filename);
   return true;
+}
+
+export async function generateWordbookPdf(
+  words: WordItem[],
+  options: WordbookPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<boolean> {
+  callbacks.onProgress?.(0, 1, 'ページ割りを計算中');
+  const { pages } = await buildWordbookPreviewPages(words, options, callbacks);
+  if (pages.length === 0 || callbacks.isCancelled?.()) return false;
+  const stamp = new Date().toISOString().slice(0, 10);
+  return exportBuiltPagesToPdf(pages, `leapest_wordbook_${stamp}.pdf`, callbacks);
+}
+
+export async function generateQuizPdf(
+  scopeWords: WordItem[],
+  allWords: WordItem[],
+  options: QuizPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<boolean> {
+  callbacks.onProgress?.(0, 1, '問題とページ割りを計算中');
+  const { pages } = await buildQuizPreviewPages(scopeWords, allWords, options, callbacks);
+  if (pages.length === 0 || callbacks.isCancelled?.()) return false;
+  const stamp = new Date().toISOString().slice(0, 10);
+  return exportBuiltPagesToPdf(pages, `leapest_quiz_${stamp}.pdf`, callbacks);
 }

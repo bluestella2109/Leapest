@@ -19,6 +19,7 @@ import {
   HelpCircle,
   Maximize2,
   Minimize2,
+  Eye,
 } from 'lucide-react';
 import { WordItem, CustomWordList, LEAP_PARTS } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
@@ -26,6 +27,7 @@ import { getWordPhonetic } from '../utils/phonetics';
 import { getWordInsights, getVerbConjugation } from '../utils/wordInsights';
 import { getWeakWords } from '../utils/wordbook';
 import {
+  PdfBuiltPage,
   PdfDensity,
   WordbookRedSheetMode,
   WordbookPdfOptions,
@@ -34,8 +36,13 @@ import {
   QuizPdfOptions,
   generateWordbookPdf,
   generateQuizPdf,
+  buildWordbookPreviewPages,
+  buildQuizPreviewPages,
+  exportBuiltPagesToPdf,
+  ensureBrowserPreviewFonts,
   prefetchPdfFonts,
 } from '../utils/pdfExport';
+import { PdfPreviewModal } from './PdfPreviewModal';
 
 type ExportMode = 'wordbook' | 'quiz';
 type PrintScopeMode = 'filtered' | 'range' | 'part' | 'custom_list' | 'weak';
@@ -139,10 +146,19 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
   const [pdfError, setPdfError] = useState<string | null>(null);
   const cancelRequestedRef = useRef<boolean>(false);
 
+  // Real-time Preview Modal state
+  const [isPreviewOpen, setIsPreviewOpen] = useState<boolean>(false);
+  const [isBuildingPreview, setIsBuildingPreview] = useState<boolean>(false);
+  const [previewPages, setPreviewPages] = useState<PdfBuiltPage[]>([]);
+  const [previewAnswerStartIdx, setPreviewAnswerStartIdx] = useState<number | null>(null);
+  const [quizSeedVersion, setQuizSeedVersion] = useState<number>(0);
+
   useEffect(() => {
     if (isOpen) {
       setExportMode(initialMode);
       prefetchPdfFonts();
+    } else {
+      setIsPreviewOpen(false);
     }
   }, [isOpen, initialMode]);
 
@@ -214,6 +230,124 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     return '苦手・要注意単語';
   }, [scopeMode, initialScopeLabel, selectedPartId, parsedRange, customLists, selectedListId]);
 
+  const effectiveQuizCount = Math.min(targetWords.length, Math.max(1, quizCountInput));
+
+  // Recompute real-time PDF pages whenever preview is open and any option changes
+  useEffect(() => {
+    if (!isOpen || !isPreviewOpen || targetWords.length === 0) return;
+    let cancelled = false;
+    setIsBuildingPreview(true);
+
+    (async () => {
+      try {
+        await ensureBrowserPreviewFonts();
+        if (cancelled) return;
+
+        if (exportMode === 'wordbook') {
+          const opts: WordbookPdfOptions = {
+            title: scopeTitle,
+            layout: layoutMode,
+            density,
+            redSheetMode,
+            showWordNumber,
+            showCheckboxes,
+            showPhonetics,
+            showPosTag,
+            showMeanings,
+            maxMeanings,
+            showExampleEn,
+            showExampleJp,
+            showMemoryTip,
+            showGrammarNote,
+            showVerbConjugation,
+            showDerivatives,
+            showIdioms,
+          };
+          const res = await buildWordbookPreviewPages(targetWords, opts, {
+            isCancelled: () => cancelled,
+          });
+          if (!cancelled) {
+            setPreviewPages(res.pages);
+            setPreviewAnswerStartIdx(null);
+          }
+        } else {
+          const opts: QuizPdfOptions = {
+            title: `${scopeTitle} 小テスト`,
+            format: quizFormat,
+            questionCount: effectiveQuizCount,
+            shuffleQuestions,
+            density,
+            showNameHeader,
+            showWordNumbers: quizShowWordNumbers,
+            clozeShowJpHint,
+            clozeShowInitialHint,
+            clozeShowWordBank,
+            comprehensiveSections,
+            includeAnswerPage,
+            answerRedSheet,
+            answerIncludeExamples,
+          };
+          const res = await buildQuizPreviewPages(targetWords, allWords, opts, {
+            isCancelled: () => cancelled,
+          });
+          if (!cancelled) {
+            setPreviewPages(res.pages);
+            setPreviewAnswerStartIdx(res.answerStartPageIndex);
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Preview build failed:', err);
+          setPdfError('プレビューの生成中にエラーが発生しました。');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsBuildingPreview(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isOpen,
+    isPreviewOpen,
+    exportMode,
+    targetWords,
+    allWords,
+    scopeTitle,
+    layoutMode,
+    density,
+    redSheetMode,
+    showWordNumber,
+    showCheckboxes,
+    showPhonetics,
+    showPosTag,
+    showMeanings,
+    maxMeanings,
+    showExampleEn,
+    showExampleJp,
+    showMemoryTip,
+    showGrammarNote,
+    showVerbConjugation,
+    showDerivatives,
+    showIdioms,
+    quizFormat,
+    effectiveQuizCount,
+    shuffleQuestions,
+    showNameHeader,
+    quizShowWordNumbers,
+    clozeShowJpHint,
+    clozeShowInitialHint,
+    clozeShowWordBank,
+    comprehensiveSections,
+    includeAnswerPage,
+    answerRedSheet,
+    answerIncludeExamples,
+    quizSeedVersion,
+  ]);
+
   if (!isOpen || typeof document === 'undefined') return null;
 
   const isClozeActive =
@@ -222,8 +356,6 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     (quizFormat === 'comprehensive' &&
       (comprehensiveSections.includes('example_cloze_bank') ||
         comprehensiveSections.includes('example_cloze_write')));
-
-  const effectiveQuizCount = Math.min(targetWords.length, Math.max(1, quizCountInput));
 
   const toggleComprehensiveSection = (sec: ComprehensiveSectionType) => {
     setComprehensiveSections(prev => {
@@ -298,10 +430,37 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     }
   };
 
+  const handleDownloadFromPreview = async () => {
+    if (previewPages.length === 0 || isGeneratingPdf || isBuildingPreview) return;
+    setIsGeneratingPdf(true);
+    setPdfError(null);
+    setPdfProgress(null);
+    cancelRequestedRef.current = false;
+
+    try {
+      const stamp = new Date().toISOString().slice(0, 10);
+      const filename =
+        exportMode === 'wordbook'
+          ? `leapest_wordbook_${stamp}.pdf`
+          : `leapest_quiz_${stamp}.pdf`;
+      await exportBuiltPagesToPdf(previewPages, filename, {
+        onProgress: (current, total, stage) => setPdfProgress({ current, total, stage }),
+        isCancelled: () => cancelRequestedRef.current,
+      });
+    } catch (err) {
+      console.error('PDF export from preview failed:', err);
+      setPdfError('PDFの作成中にエラーが発生しました。');
+    } finally {
+      setIsGeneratingPdf(false);
+      setPdfProgress(null);
+    }
+  };
+
   const handleClose = () => {
     if (isGeneratingPdf) {
       cancelRequestedRef.current = true;
     }
+    setIsPreviewOpen(false);
     onClose();
   };
 
@@ -1169,19 +1328,28 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               ? `高精細テキストPDFとして ${targetWords.length}語 の単語帳を直接保存します。`
               : `全 ${effectiveQuizCount}問の小テストPDF${includeAnswerPage ? '（大きめ解答欄・別紙解答付き）' : '（大きめ解答欄）'}を直接保存します。`}
           </div>
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 text-xs font-bold cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 text-xs font-bold cursor-pointer whitespace-nowrap"
             >
               {isGeneratingPdf ? '中止して閉じる' : 'キャンセル'}
             </button>
             <button
               type="button"
               disabled={targetWords.length === 0 || isGeneratingPdf}
+              onClick={() => setIsPreviewOpen(true)}
+              className="px-4 py-2.5 rounded-xl border border-purple-400 dark:border-purple-600 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 disabled:opacity-45 text-purple-800 dark:text-purple-100 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+            >
+              <Eye className="w-4 h-4" />
+              <span>ページ割りプレビュー</span>
+            </button>
+            <button
+              type="button"
+              disabled={targetWords.length === 0 || isGeneratingPdf}
               onClick={handleDownloadPdf}
-              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer transition"
+              className="px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer transition whitespace-nowrap"
             >
               {isGeneratingPdf ? (
                 <>
@@ -1206,6 +1374,35 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
           </div>
         </div>
       </div>
+
+      <PdfPreviewModal
+        isOpen={isPreviewOpen}
+        onClose={() => setIsPreviewOpen(false)}
+        mode={exportMode}
+        title={exportMode === 'wordbook' ? scopeTitle : `${scopeTitle} 小テスト`}
+        pages={previewPages}
+        isBuilding={isBuildingPreview}
+        isExporting={isGeneratingPdf}
+        exportProgress={pdfProgress}
+        itemSummaryLabel={
+          exportMode === 'wordbook'
+            ? `${targetWords.length}語`
+            : `${effectiveQuizCount}問`
+        }
+        answerStartPageIndex={previewAnswerStartIdx}
+        density={density}
+        onChangeDensity={setDensity}
+        wordbookLayout={layoutMode}
+        onChangeWordbookLayout={setLayoutMode}
+        wordbookRedSheetMode={redSheetMode}
+        onChangeWordbookRedSheetMode={setRedSheetMode}
+        quizIncludeAnswerPage={includeAnswerPage}
+        onToggleQuizIncludeAnswerPage={() => setIncludeAnswerPage(v => !v)}
+        quizAnswerRedSheet={answerRedSheet}
+        onToggleQuizAnswerRedSheet={() => setAnswerRedSheet(v => !v)}
+        onReshuffleQuiz={() => setQuizSeedVersion(v => v + 1)}
+        onDownloadPdf={handleDownloadFromPreview}
+      />
     </div>,
     document.body
   );
