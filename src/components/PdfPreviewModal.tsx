@@ -23,6 +23,7 @@ import {
   PdfFontRole,
   PDF_MM_PER_PT,
   WordbookRedSheetMode,
+  GrammarRedSheetMode,
 } from '../utils/pdfExport';
 
 type PreviewViewMode = 'single' | 'spread' | 'grid';
@@ -30,7 +31,7 @@ type PreviewViewMode = 'single' | 'spread' | 'grid';
 interface PdfPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
-  mode: 'wordbook' | 'quiz';
+  mode: 'wordbook' | 'quiz' | 'grammar_list' | 'grammar_quiz';
   title: string;
   pages: PdfBuiltPage[];
   isBuilding: boolean;
@@ -45,6 +46,8 @@ interface PdfPreviewModalProps {
   onChangeWordbookLayout?: (l: 'detailed_1col' | 'compact_2col') => void;
   wordbookRedSheetMode?: WordbookRedSheetMode;
   onChangeWordbookRedSheetMode?: (m: WordbookRedSheetMode) => void;
+  grammarRedSheetMode?: GrammarRedSheetMode;
+  onChangeGrammarRedSheetMode?: (m: GrammarRedSheetMode) => void;
   quizIncludeAnswerPage?: boolean;
   onToggleQuizIncludeAnswerPage?: () => void;
   quizAnswerRedSheet?: boolean;
@@ -150,6 +153,8 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
   onChangeWordbookLayout,
   wordbookRedSheetMode,
   onChangeWordbookRedSheetMode,
+  grammarRedSheetMode,
+  onChangeGrammarRedSheetMode,
   quizIncludeAnswerPage,
   onToggleQuizIncludeAnswerPage,
   quizAnswerRedSheet,
@@ -341,34 +346,36 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
             ))}
           </div>
 
-          {mode === 'wordbook' && wordbookLayout && onChangeWordbookLayout && (
-            <div className="flex items-center p-0.5 rounded-lg bg-purple-100/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
-              <button
-                type="button"
-                onClick={() => onChangeWordbookLayout('detailed_1col')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                  wordbookLayout === 'detailed_1col'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-[#4B386B] dark:text-purple-200'
-                }`}
-              >
-                <FileText className="w-3 h-3" />
-                <span>1列</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeWordbookLayout('compact_2col')}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
-                  wordbookLayout === 'compact_2col'
-                    ? 'bg-purple-600 text-white'
-                    : 'text-[#4B386B] dark:text-purple-200'
-                }`}
-              >
-                <Columns2 className="w-3 h-3" />
-                <span>2列</span>
-              </button>
-            </div>
-          )}
+          {(mode === 'wordbook' || mode === 'grammar_list') &&
+            wordbookLayout &&
+            onChangeWordbookLayout && (
+              <div className="flex items-center p-0.5 rounded-lg bg-purple-100/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
+                <button
+                  type="button"
+                  onClick={() => onChangeWordbookLayout('detailed_1col')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                    wordbookLayout === 'detailed_1col'
+                      ? 'bg-purple-600 text-white'
+                      : 'text-[#4B386B] dark:text-purple-200'
+                  }`}
+                >
+                  <FileText className="w-3 h-3" />
+                  <span>1列</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeWordbookLayout('compact_2col')}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
+                    wordbookLayout === 'compact_2col'
+                      ? 'bg-purple-600 text-white'
+                      : 'text-[#4B386B] dark:text-purple-200'
+                  }`}
+                >
+                  <Columns2 className="w-3 h-3" />
+                  <span>2列</span>
+                </button>
+              </div>
+            )}
 
           {mode === 'wordbook' && wordbookRedSheetMode && onChangeWordbookRedSheetMode && (
             <div className="flex items-center p-0.5 rounded-lg bg-purple-100/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
@@ -397,7 +404,35 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
             </div>
           )}
 
-          {mode === 'quiz' && onToggleQuizIncludeAnswerPage && (
+          {mode === 'grammar_list' && grammarRedSheetMode && onChangeGrammarRedSheetMode && (
+            <div className="flex items-center p-0.5 rounded-lg bg-purple-100/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
+              {(
+                [
+                  { id: 'bold_markers', label: '太字赤' },
+                  { id: 'all_meaning', label: '和訳赤' },
+                  { id: 'all_english', label: '英文赤' },
+                  { id: 'off', label: '黒文字' },
+                ] as const
+              ).map(rm => (
+                <button
+                  key={rm.id}
+                  type="button"
+                  onClick={() => onChangeGrammarRedSheetMode(rm.id)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+                    grammarRedSheetMode === rm.id
+                      ? rm.id === 'off'
+                        ? 'bg-purple-600 text-white'
+                        : 'bg-rose-600 text-white'
+                      : 'text-[#4B386B] dark:text-purple-200'
+                  }`}
+                >
+                  {rm.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {(mode === 'quiz' || mode === 'grammar_quiz') && onToggleQuizIncludeAnswerPage && (
             <button
               type="button"
               onClick={onToggleQuizIncludeAnswerPage}
@@ -411,21 +446,23 @@ export const PdfPreviewModal: React.FC<PdfPreviewModalProps> = ({
             </button>
           )}
 
-          {mode === 'quiz' && quizIncludeAnswerPage && onToggleQuizAnswerRedSheet && (
-            <button
-              type="button"
-              onClick={onToggleQuizAnswerRedSheet}
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
-                quizAnswerRedSheet
-                  ? 'bg-rose-600 border-rose-600 text-white'
-                  : 'bg-white dark:bg-[#1E1633] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
-              }`}
-            >
-              解答赤シート {quizAnswerRedSheet ? 'ON' : 'OFF'}
-            </button>
-          )}
+          {(mode === 'quiz' || mode === 'grammar_quiz') &&
+            quizIncludeAnswerPage &&
+            onToggleQuizAnswerRedSheet && (
+              <button
+                type="button"
+                onClick={onToggleQuizAnswerRedSheet}
+                className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0 ${
+                  quizAnswerRedSheet
+                    ? 'bg-rose-600 border-rose-600 text-white'
+                    : 'bg-white dark:bg-[#1E1633] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
+                }`}
+              >
+                解答赤シート {quizAnswerRedSheet ? 'ON' : 'OFF'}
+              </button>
+            )}
 
-          {mode === 'quiz' && onReshuffleQuiz && (
+          {(mode === 'quiz' || mode === 'grammar_quiz') && onReshuffleQuiz && (
             <button
               type="button"
               onClick={onReshuffleQuiz}

@@ -795,6 +795,8 @@ export default function App() {
         {view === 'grammar' && (
           <GrammarStudioScreen
             items={grammarItems}
+            allWords={masterWords}
+            customLists={getCustomWordLists()}
             theme={theme}
             soundVolume={settings.soundVolume}
             onToggleTheme={handleToggleTheme}
@@ -1055,6 +1057,7 @@ export default function App() {
         customLists={getCustomWordLists()}
         initialScopeLabel={`全単語 (${masterWords.length}語)`}
         initialMode="quiz"
+        allGrammarItems={grammarItems}
       />
     </div>
   );

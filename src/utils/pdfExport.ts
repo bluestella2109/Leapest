@@ -1,8 +1,10 @@
 import { jsPDF } from 'jspdf';
-import { WordItem } from '../types';
-import { parseWordEntries, stripWordMarkup } from './wordFormat';
+import { WordItem, GrammarSentenceItem } from '../types';
+import { parseWordEntries, splitByBackslash, stripWordMarkup } from './wordFormat';
 import { getWordPhonetic } from './phonetics';
 import { getWordInsights, getVerbConjugation } from './wordInsights';
+import { classifyGrammarTopic } from './grammarInsights';
+import { generateGrammarQuizQuestions, pickPrimaryPair } from './grammarQuiz';
 
 export type PdfDensity = 'compact' | 'standard' | 'relaxed';
 export type WordbookRedSheetMode = 'off' | 'bold_markers' | 'all_meaning';
@@ -2331,4 +2333,984 @@ export async function generateQuizPdf(
   if (pages.length === 0 || callbacks.isCancelled?.()) return false;
   const stamp = new Date().toISOString().slice(0, 10);
   return exportBuiltPagesToPdf(pages, `leapest_quiz_${stamp}.pdf`, callbacks);
+}
+
+// ============================================================================
+// RONHYO GRAMMAR SENTENCE LIST & QUIZ VECTOR PDF ENGINE
+// ============================================================================
+
+export type GrammarRedSheetMode = 'off' | 'bold_markers' | 'all_meaning' | 'all_english';
+
+export interface GrammarListPdfOptions {
+  title: string;
+  layout: 'detailed_1col' | 'compact_2col';
+  density: PdfDensity;
+  redSheetMode: GrammarRedSheetMode;
+  showNumber: boolean;
+  showCheckboxes: boolean;
+  showTopicTag: boolean;
+  showMeaning: boolean;
+  showSyntax: boolean;
+  showNote: boolean;
+}
+
+export type GrammarQuizPdfFormat =
+  | 'grammar_cloze_write'
+  | 'grammar_cloze_bank'
+  | 'grammar_scramble'
+  | 'grammar_jp_to_en'
+  | 'grammar_en_to_jp'
+  | 'grammar_comprehensive';
+
+export type GrammarComprehensiveSectionType = Exclude<
+  GrammarQuizPdfFormat,
+  'grammar_comprehensive'
+>;
+
+export interface GrammarQuizPdfOptions {
+  title: string;
+  format: GrammarQuizPdfFormat;
+  questionCount: number;
+  shuffleQuestions: boolean;
+  density: PdfDensity;
+  showNameHeader: boolean;
+  showSentenceNumbers: boolean;
+  clozeShowJpHint: boolean;
+  clozeShowInitialHint: boolean;
+  clozeShowWordBank: boolean;
+  comprehensiveSections: GrammarComprehensiveSectionType[];
+  includeAnswerPage: boolean;
+  answerRedSheet: boolean;
+  answerIncludeNotes: boolean;
+}
+
+interface MeasuredGrammarCard {
+  item: GrammarSentenceItem;
+  height: number;
+  draw: (rec: OpRecorder, x: number, y: number, w: number, h: number) => void;
+}
+
+function buildMeasuredGrammarCard(
+  measurer: PdfMeasurer,
+  item: GrammarSentenceItem,
+  colWidth: number,
+  options: GrammarListPdfOptions,
+  metrics: DensityMetrics
+): MeasuredGrammarCard {
+  const s = metrics.scale;
+  const padX = metrics.cardPadX;
+  const padY = metrics.cardPadY;
+  const innerW = colWidth - padX * 2;
+  const topic = classifyGrammarTopic(item);
+
+  const metaFont = 7.6 * s;
+  const enFont = (options.layout === 'compact_2col' ? 8.8 : 10.2) * s;
+  const jpFont = (options.layout === 'compact_2col' ? 8.0 : 9.0) * s;
+  const subFont = (options.layout === 'compact_2col' ? 7.2 : 8.0) * s;
+
+  const checkboxReserve = options.showCheckboxes ? 12.5 : 0;
+  const headerRuns: TextRun[] = [];
+  if (options.showNumber) {
+    headerRuns.push({ text: `No.${item.id}`, bold: true, color: C_ACCENT, fontSizePt: metaFont });
+  }
+  if (options.showTopicTag) {
+    headerRuns.push({
+      text: `${options.showNumber ? '  ·  ' : ''}${topic.shortLabel}`,
+      bold: true,
+      color: C_MUTED,
+      fontSizePt: metaFont,
+    });
+  }
+
+  const headerLines =
+    headerRuns.length > 0
+      ? layoutRuns(
+          measurer,
+          headerRuns,
+          Math.max(20, innerW - checkboxReserve),
+          metaFont,
+          1.25,
+          C_MUTED
+        )
+      : [];
+
+  const enParts = splitByBackslash(item.exampleEn);
+  const enBlocks: WrappedLine[][] = enParts.map(part => {
+    const baseCol = options.redSheetMode === 'all_english' ? C_RED : C_DARK;
+    const runs: TextRun[] = [];
+    for (const tok of tokenizeRichText(part)) {
+      const col =
+        options.redSheetMode === 'all_english'
+          ? C_RED
+          : options.redSheetMode === 'bold_markers' && tok.bold
+          ? C_RED
+          : baseCol;
+      runs.push({ text: tok.text, bold: tok.bold || options.redSheetMode === 'all_english', color: col });
+    }
+    if (runs.length === 0) runs.push({ text: stripWordMarkup(part), color: baseCol });
+    return layoutRuns(measurer, runs, innerW, enFont, metrics.lineHeightRatio, baseCol);
+  });
+
+  const jpParts = options.showMeaning ? splitByBackslash(item.meaningJp) : [];
+  const jpBlocks: WrappedLine[][] = jpParts.map(part => {
+    const baseCol = options.redSheetMode === 'all_meaning' ? C_RED : C_BODY;
+    const runs: TextRun[] = [];
+    for (const tok of tokenizeRichText(part)) {
+      const col =
+        options.redSheetMode === 'all_meaning'
+          ? C_RED
+          : options.redSheetMode === 'bold_markers' && tok.bold
+          ? C_RED
+          : baseCol;
+      runs.push({ text: tok.text, bold: tok.bold, color: col });
+    }
+    if (runs.length === 0) runs.push({ text: stripWordMarkup(part), color: baseCol });
+    return layoutRuns(measurer, runs, innerW, jpFont, metrics.lineHeightRatio, baseCol);
+  });
+
+  const extraBlocks: WrappedLine[][] = [];
+  if (options.showSyntax && item.syntax) {
+    extraBlocks.push(
+      layoutRuns(
+        measurer,
+        [
+          { text: '構文: ', bold: true, color: C_AMBER },
+          { text: stripWordMarkup(item.syntax), bold: false, color: C_BODY },
+        ],
+        innerW,
+        subFont,
+        metrics.lineHeightRatio,
+        C_BODY
+      )
+    );
+  }
+  if (options.showNote && item.note) {
+    extraBlocks.push(
+      layoutRuns(
+        measurer,
+        [
+          { text: '備考: ', bold: true, color: C_ACCENT },
+          { text: stripWordMarkup(item.note), bold: false, color: C_MUTED },
+        ],
+        innerW,
+        subFont,
+        metrics.lineHeightRatio,
+        C_MUTED
+      )
+    );
+  }
+
+  let totalH = padY * 2;
+  if (headerLines.length > 0) {
+    totalH += sumLinesHeight(headerLines) + 1.1;
+  } else if (options.showCheckboxes) {
+    totalH += 3.6;
+  }
+
+  for (const blk of enBlocks) {
+    totalH += sumLinesHeight(blk) + 0.5;
+  }
+  if (jpBlocks.length > 0) {
+    totalH += 1.6;
+    for (const blk of jpBlocks) {
+      totalH += sumLinesHeight(blk) + 0.4;
+    }
+  }
+  if (extraBlocks.length > 0) {
+    totalH += 1.4;
+    for (const blk of extraBlocks) {
+      totalH += sumLinesHeight(blk) + 0.4;
+    }
+  }
+
+  return {
+    item,
+    height: totalH,
+    draw: (rec, x, y, w, h) => {
+      rec.drawRoundRect(x, y, w, h, 2.0, C_WHITE, C_BORDER_GRAY, 0.26);
+      let curY = y + padY;
+
+      if (options.showCheckboxes) {
+        const boxSize = 2.7 * Math.min(1.1, Math.max(0.85, s));
+        const gap = 1.0;
+        const startBx = x + w - padX - (boxSize * 3 + gap * 2);
+        const by = curY + 0.2;
+        for (let b = 0; b < 3; b++) {
+          rec.drawRoundRect(
+            startBx + b * (boxSize + gap),
+            by,
+            boxSize,
+            boxSize,
+            0.5,
+            C_WHITE,
+            C_BOX_BORDER,
+            0.24
+          );
+        }
+      }
+
+      if (headerLines.length > 0) {
+        curY = drawWrappedLines(rec, headerLines, x + padX, curY);
+        curY += 1.1;
+      } else if (options.showCheckboxes) {
+        curY += 3.6;
+      }
+
+      for (const blk of enBlocks) {
+        curY = drawWrappedLines(rec, blk, x + padX, curY);
+        curY += 0.5;
+      }
+
+      if (jpBlocks.length > 0) {
+        curY += 0.7;
+        rec.drawLine(x + padX, curY, x + w - padX, curY, C_BORDER_SOFT, 0.2);
+        curY += 0.9;
+        for (const blk of jpBlocks) {
+          curY = drawWrappedLines(rec, blk, x + padX, curY);
+          curY += 0.4;
+        }
+      }
+
+      if (extraBlocks.length > 0) {
+        curY += 0.6;
+        rec.drawLine(x + padX, curY, x + w - padX, curY, C_BORDER_SOFT, 0.18);
+        curY += 0.8;
+        for (const blk of extraBlocks) {
+          curY = drawWrappedLines(rec, blk, x + padX, curY);
+          curY += 0.4;
+        }
+      }
+    },
+  };
+}
+
+export async function buildGrammarListPreviewPages(
+  items: GrammarSentenceItem[],
+  options: GrammarListPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<{ pages: PdfBuiltPage[]; totalItems: number }> {
+  if (items.length === 0) return { pages: [], totalItems: 0 };
+  const measurer = await getMeasureContext();
+  if (callbacks.isCancelled?.()) return { pages: [], totalItems: 0 };
+
+  const metrics = getDensityMetrics(options.density);
+  type RowUnit = { height: number; draw: (rec: OpRecorder, y: number) => void };
+  const rows: RowUnit[] = [];
+
+  if (options.layout === 'detailed_1col') {
+    for (const item of items) {
+      const card = buildMeasuredGrammarCard(measurer, item, CONTENT_W, options, metrics);
+      rows.push({
+        height: card.height,
+        draw: (rec, y) => card.draw(rec, MARGIN_X, y, CONTENT_W, card.height),
+      });
+    }
+  } else {
+    const colW = (CONTENT_W - metrics.colGap) / 2;
+    for (let i = 0; i < items.length; i += 2) {
+      const left = buildMeasuredGrammarCard(measurer, items[i], colW, options, metrics);
+      const right = items[i + 1]
+        ? buildMeasuredGrammarCard(measurer, items[i + 1], colW, options, metrics)
+        : null;
+      const rowH = Math.max(left.height, right?.height || 0);
+      rows.push({
+        height: rowH,
+        draw: (rec, y) => {
+          left.draw(rec, MARGIN_X, y, colW, rowH);
+          if (right) {
+            right.draw(rec, MARGIN_X + colW + metrics.colGap, y, colW, rowH);
+          }
+        },
+      });
+    }
+  }
+
+  const pageRows: RowUnit[][] = [];
+  let currentPage: RowUnit[] = [];
+  let usedH = 0;
+
+  for (const row of rows) {
+    const bounds = getBodyBounds(pageRows.length === 0);
+    const maxH = bounds.bottomY - bounds.topY;
+    const addH = currentPage.length === 0 ? row.height : row.height + metrics.cardGap;
+    if (currentPage.length > 0 && usedH + addH > maxH) {
+      pageRows.push(currentPage);
+      currentPage = [row];
+      usedH = row.height;
+    } else {
+      currentPage.push(row);
+      usedH += addH;
+    }
+  }
+  if (currentPage.length > 0) pageRows.push(currentPage);
+
+  const totalPages = pageRows.length;
+  const dateStr = new Date().toLocaleDateString('ja-JP');
+  const pages: PdfBuiltPage[] = [];
+
+  for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+    if (callbacks.isCancelled?.()) return { pages: [], totalItems: items.length };
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
+      pageIndex: pIdx,
+      totalPages,
+      eyebrow: 'LEAPEST GRAMMAR SENTENCES · 論表例文リスト',
+      title: options.title,
+      rightMeta: `全 ${items.length} 文 / ${dateStr}`,
+      footerLeft: `Leapest 論表例文リスト · ${options.title}`,
+      isFirstSectionPage: pIdx === 0,
+    });
+    for (const row of pageRows[pIdx]) {
+      row.draw(rec, y);
+      y += row.height + metrics.cardGap;
+    }
+    pages.push({ pageIndex: pIdx, sectionKind: 'wordbook', ops: rec.ops });
+  }
+
+  return { pages, totalItems: items.length };
+}
+
+export async function generateGrammarListPdf(
+  items: GrammarSentenceItem[],
+  options: GrammarListPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<boolean> {
+  callbacks.onProgress?.(0, 1, 'ページ割りを計算中');
+  const { pages } = await buildGrammarListPreviewPages(items, options, callbacks);
+  if (pages.length === 0 || callbacks.isCancelled?.()) return false;
+  const stamp = new Date().toISOString().slice(0, 10);
+  return exportBuiltPagesToPdf(pages, `leapest_grammar_list_${stamp}.pdf`, callbacks);
+}
+
+// ---------- GRAMMAR MINI-QUIZ PDF ----------
+
+interface GeneratedGrammarPdfQuestion {
+  qNum: number;
+  item: GrammarSentenceItem;
+  sectionType: GrammarComprehensiveSectionType;
+  promptTitle: string;
+  promptSub?: string;
+  bankCode?: string;
+  answerText: string;
+  fullEn: string;
+  fullJp: string;
+  extraNotes?: string;
+  tallAnswerBox: boolean;
+}
+
+interface GrammarQuizRenderBlock {
+  kind: 'section_header' | 'word_bank' | 'question';
+  sectionTitle?: string;
+  sectionSub?: string;
+  bankItems?: Array<{ code: string; word: string }>;
+  question?: GeneratedGrammarPdfQuestion;
+}
+
+const GRAMMAR_SECTION_META: Record<
+  GrammarComprehensiveSectionType,
+  { title: string; subtitle: string }
+> = {
+  grammar_cloze_write: {
+    title: '空欄補充問題 (記述式)',
+    subtitle: '日本文の意味に合うように、空欄に適する英語を解答欄に書きなさい。',
+  },
+  grammar_cloze_bank: {
+    title: '空欄補充問題 (語群選択式)',
+    subtitle: '下の語群から最も適切な語句を選び、記号または語句を解答欄に書きなさい。',
+  },
+  grammar_scramble: {
+    title: '語順整序・並び替え問題',
+    subtitle: '日本文に合うように、与えられた語句を正しく並び替えて英文を完成させなさい。',
+  },
+  grammar_jp_to_en: {
+    title: '和文英訳テスト (日本語 → 英語)',
+    subtitle: '次の日本語の意味を表す正しい英文を解答欄に書きなさい。',
+  },
+  grammar_en_to_jp: {
+    title: '英文和訳・構文訳テスト (英語 → 日本語)',
+    subtitle: '次の英文の意味を自然な日本語で解答欄に書きなさい。',
+  },
+};
+
+function formatClozeBlankText(
+  blankedSentence: string,
+  answer: string,
+  showInitialHint: boolean
+): string {
+  const cleanAns = answer.trim();
+  if (!showInitialHint || cleanAns.length === 0) {
+    return blankedSentence.replace('( ______ )', '(                )');
+  }
+  const tokens = cleanAns.split(/\s+/).filter(Boolean);
+  const hinted = tokens
+    .map(w => {
+      const letters = w.replace(/[^a-zA-Z0-9'-]/g, '');
+      if (letters.length <= 1) return w;
+      return `${letters[0]}${'_'.repeat(Math.min(7, Math.max(2, letters.length - 1)))}`;
+    })
+    .join(' ');
+  const charLen = cleanAns.replace(/[^a-zA-Z]/g, '').length;
+  return blankedSentence.replace(
+    '( ______ )',
+    `( ${hinted}${charLen > 0 ? ` / ${charLen}文字` : ''} )`
+  );
+}
+
+function buildGrammarQuizPlan(
+  scopeItems: GrammarSentenceItem[],
+  allItems: GrammarSentenceItem[],
+  options: GrammarQuizPdfOptions
+): { questions: GeneratedGrammarPdfQuestion[]; blocks: GrammarQuizRenderBlock[] } {
+  const pool = allItems.length >= 4 ? allItems : scopeItems;
+  const maxQ = Math.min(scopeItems.length, Math.max(1, options.questionCount));
+  const baseList = options.shuffleQuestions ? shuffleArray(scopeItems) : [...scopeItems];
+  const selectedItems = baseList.slice(0, maxQ);
+
+  const activeSections: GrammarComprehensiveSectionType[] =
+    options.format === 'grammar_comprehensive'
+      ? options.comprehensiveSections.length > 0
+        ? options.comprehensiveSections
+        : ['grammar_cloze_bank', 'grammar_scramble', 'grammar_jp_to_en']
+      : [options.format];
+
+  const sectionBuckets = new Map<GrammarComprehensiveSectionType, GrammarSentenceItem[]>();
+  activeSections.forEach(sec => sectionBuckets.set(sec, []));
+
+  // When generating cloze sections, prioritize items that have `**bold**` markers
+  const hasCloze =
+    activeSections.includes('grammar_cloze_bank') ||
+    activeSections.includes('grammar_cloze_write');
+  const ordered = hasCloze
+    ? [
+        ...selectedItems.filter(it => it.exampleEn.includes('**')),
+        ...selectedItems.filter(it => !it.exampleEn.includes('**')),
+      ]
+    : selectedItems;
+
+  ordered.forEach((item, idx) => {
+    const sec = activeSections[idx % activeSections.length];
+    sectionBuckets.get(sec)!.push(item);
+  });
+
+  const questions: GeneratedGrammarPdfQuestion[] = [];
+  const blocks: GrammarQuizRenderBlock[] = [];
+  let qCounter = 1;
+
+  activeSections.forEach((sec, sIdx) => {
+    const bucket = sectionBuckets.get(sec) || [];
+    if (bucket.length === 0) return;
+
+    const meta = GRAMMAR_SECTION_META[sec];
+    const roman = ['I', 'II', 'III', 'IV', 'V'][sIdx] || String(sIdx + 1);
+    let sub = meta.subtitle;
+    if (sec === 'grammar_cloze_bank' && !options.clozeShowWordBank) {
+      sub = GRAMMAR_SECTION_META.grammar_cloze_write.subtitle;
+    }
+
+    blocks.push({
+      kind: 'section_header',
+      sectionTitle: activeSections.length > 1 ? `大問 ${roman} : ${meta.title}` : meta.title,
+      sectionSub: sub,
+    });
+
+    const useBank =
+      (sec === 'grammar_cloze_bank' && options.clozeShowWordBank) ||
+      (sec === 'grammar_cloze_write' && options.clozeShowWordBank);
+    const chunkSize = useBank ? 10 : bucket.length;
+
+    for (let start = 0; start < bucket.length; start += chunkSize) {
+      const chunk = bucket.slice(start, start + chunkSize);
+
+      if (sec === 'grammar_cloze_bank' || sec === 'grammar_cloze_write') {
+        const generatedClozes = generateGrammarQuizQuestions(chunk, pool, 'cloze_typing', chunk.length);
+        const qById = new Map(generatedClozes.map(g => [g.item.id, g]));
+
+        const chunkWithNum = chunk.map(item => {
+          const g = qById.get(item.id);
+          const pair = pickPrimaryPair(item, true);
+          return {
+            item,
+            qNum: qCounter++,
+            blanked: g?.blankedSentence || pair.plainEn,
+            answer: g?.blankAnswer || pair.plainEn.split(/\s+/)[0] || '',
+            jp: g?.promptJp || pair.jp,
+            fullEn: g?.targetPlainEn || pair.plainEn,
+          };
+        });
+
+        const bankCodeMap = new Map<number, string>();
+        if (useBank) {
+          const shuffledBank = shuffleArray(chunkWithNum);
+          const bankItems = shuffledBank.map((c, bIdx) => {
+            const code = String.fromCharCode(65 + bIdx);
+            bankCodeMap.set(c.qNum, code);
+            return { code, word: c.answer };
+          });
+          blocks.push({ kind: 'word_bank', bankItems });
+        }
+
+        for (const c of chunkWithNum) {
+          const code = bankCodeMap.get(c.qNum);
+          const promptTitle = formatClozeBlankText(
+            c.blanked,
+            c.answer,
+            options.clozeShowInitialHint
+          );
+          const extraArr = [c.item.syntax ? `構文: ${c.item.syntax}` : '', c.item.note ? `備考: ${c.item.note}` : ''].filter(Boolean);
+
+          const q: GeneratedGrammarPdfQuestion = {
+            qNum: c.qNum,
+            item: c.item,
+            sectionType: sec,
+            promptTitle,
+            promptSub: options.clozeShowJpHint ? `訳: ${c.jp}` : undefined,
+            bankCode: code,
+            answerText: code ? `[${code}] ${c.answer}` : c.answer,
+            fullEn: c.fullEn,
+            fullJp: c.jp,
+            extraNotes: extraArr.join(' / '),
+            tallAnswerBox: false,
+          };
+          questions.push(q);
+          blocks.push({ kind: 'question', question: q });
+        }
+      } else if (sec === 'grammar_scramble') {
+        const generatedScrambles = generateGrammarQuizQuestions(chunk, pool, 'scramble', chunk.length);
+        const qById = new Map(generatedScrambles.map(g => [g.item.id, g]));
+
+        for (const item of chunk) {
+          const qNum = qCounter++;
+          const g = qById.get(item.id);
+          const pair = pickPrimaryPair(item);
+          const tileTexts = g?.scrambleTiles?.map(t => t.text) || pair.plainEn.split(/\s+/);
+          const endPunct = g?.endingPunctuation ?? '.';
+          const extraArr = [item.syntax ? `構文: ${item.syntax}` : '', item.note ? `備考: ${item.note}` : ''].filter(Boolean);
+
+          const q: GeneratedGrammarPdfQuestion = {
+            qNum,
+            item,
+            sectionType: sec,
+            promptTitle: g?.promptJp || pair.jp,
+            promptSub: `[  ${tileTexts.join('  /  ')}  ]${endPunct}`,
+            answerText: g?.targetPlainEn || pair.plainEn,
+            fullEn: g?.targetPlainEn || pair.plainEn,
+            fullJp: g?.promptJp || pair.jp,
+            extraNotes: extraArr.join(' / '),
+            tallAnswerBox: true,
+          };
+          questions.push(q);
+          blocks.push({ kind: 'question', question: q });
+        }
+      } else if (sec === 'grammar_jp_to_en') {
+        for (const item of chunk) {
+          const qNum = qCounter++;
+          const pair = pickPrimaryPair(item);
+          const extraArr = [item.syntax ? `構文: ${item.syntax}` : '', item.note ? `備考: ${item.note}` : ''].filter(Boolean);
+          const q: GeneratedGrammarPdfQuestion = {
+            qNum,
+            item,
+            sectionType: sec,
+            promptTitle: pair.jp,
+            promptSub: item.syntax ? `ヒント構文: ${stripWordMarkup(item.syntax)}` : undefined,
+            answerText: pair.plainEn,
+            fullEn: pair.plainEn,
+            fullJp: pair.jp,
+            extraNotes: extraArr.join(' / '),
+            tallAnswerBox: true,
+          };
+          questions.push(q);
+          blocks.push({ kind: 'question', question: q });
+        }
+      } else {
+        // grammar_en_to_jp
+        for (const item of chunk) {
+          const qNum = qCounter++;
+          const pair = pickPrimaryPair(item);
+          const extraArr = [item.syntax ? `構文: ${item.syntax}` : '', item.note ? `備考: ${item.note}` : ''].filter(Boolean);
+          const q: GeneratedGrammarPdfQuestion = {
+            qNum,
+            item,
+            sectionType: sec,
+            promptTitle: pair.plainEn,
+            answerText: pair.jp,
+            fullEn: pair.plainEn,
+            fullJp: pair.jp,
+            extraNotes: extraArr.join(' / '),
+            tallAnswerBox: true,
+          };
+          questions.push(q);
+          blocks.push({ kind: 'question', question: q });
+        }
+      }
+    }
+  });
+
+  return { questions, blocks };
+}
+
+function measureGrammarQuizBlock(
+  measurer: PdfMeasurer,
+  block: GrammarQuizRenderBlock,
+  options: GrammarQuizPdfOptions,
+  metrics: DensityMetrics
+): MeasuredQuizBlock {
+  const s = metrics.scale;
+  const padX = metrics.cardPadX;
+  const padY = metrics.cardPadY;
+  const innerW = CONTENT_W - padX * 2;
+
+  if (block.kind === 'section_header') {
+    const titleFont = 10.2 * s;
+    const subFont = 7.8 * s;
+    const titleH = titleFont * PDF_MM_PER_PT * 1.38;
+    const subLines = block.sectionSub
+      ? layoutRuns(measurer, [{ text: block.sectionSub, color: C_MUTED }], CONTENT_W - 6, subFont, 1.38, C_MUTED)
+      : [];
+    const totalH = 2.6 + titleH + sumLinesHeight(subLines) + 2.2;
+    return {
+      height: totalH,
+      draw: (rec, y) => {
+        rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.8, C_SEC_BG, C_SEC_BORDER, 0.28);
+        rec.drawText(
+          block.sectionTitle || '',
+          MARGIN_X + 3.0,
+          y + 2.2 + titleFont * PDF_MM_PER_PT * 0.85,
+          titleFont,
+          true,
+          C_ACCENT
+        );
+        if (subLines.length > 0) {
+          drawWrappedLines(rec, subLines, MARGIN_X + 3.0, y + 2.2 + titleH);
+        }
+      },
+    };
+  }
+
+  if (block.kind === 'word_bank') {
+    const items = block.bankItems || [];
+    const bankFont = 8.8 * s;
+    const bankLH = bankFont * PDF_MM_PER_PT * 1.48;
+    const cols = items.length <= 6 ? 2 : 3;
+    const cellW = (innerW - 2.6 * (cols - 1)) / cols;
+    const rowCount = Math.ceil(items.length / cols);
+    const titleLineH = 5.0;
+    const totalH = padY * 2 + titleLineH + rowCount * bankLH;
+
+    return {
+      height: totalH,
+      draw: (rec, y) => {
+        rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.8, C_BG_SOFT, C_BOX_BORDER, 0.28);
+        rec.drawText('WORD BANK（語群）', MARGIN_X + padX, y + padY + 2.6, 7.6 * s, true, C_ACCENT);
+
+        const gridTop = y + padY + titleLineH;
+        items.forEach((it, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const cx = MARGIN_X + padX + c * (cellW + 2.6);
+          const cy = gridTop + r * bankLH;
+          const baseY = cy + bankFont * PDF_MM_PER_PT * 0.85;
+          const codeStr = `[${it.code}] `;
+          rec.drawText(codeStr, cx, baseY, bankFont, true, C_ACCENT);
+          const cw = rec.measurer.measureMixed(codeStr, bankFont, true);
+          rec.drawText(it.word, cx + cw, baseY, bankFont, true, C_DARK);
+        });
+      },
+    };
+  }
+
+  const q = block.question!;
+  const qFont = 9.8 * s;
+  const subFont = 8.5 * s;
+
+  const headRuns: TextRun[] = [{ text: `Q${q.qNum}. `, bold: true, color: C_ACCENT }];
+  if (options.showSentenceNumbers) {
+    headRuns.push({ text: `[No.${q.item.id}] `, bold: false, color: C_LIGHT });
+  }
+  headRuns.push({ text: q.promptTitle, bold: true, color: C_DARK });
+  const headLines = layoutRuns(measurer, headRuns, innerW, qFont, metrics.lineHeightRatio, C_DARK);
+
+  const subLines = q.promptSub
+    ? layoutRuns(
+        measurer,
+        [{ text: q.promptSub, bold: q.sectionType === 'grammar_scramble', color: q.sectionType === 'grammar_scramble' ? C_BODY : C_MUTED }],
+        innerW - 2.0,
+        subFont,
+        metrics.lineHeightRatio,
+        C_BODY
+      )
+    : [];
+
+  const boxH = q.tallAnswerBox ? Math.max(15.5, metrics.answerBoxH * 1.18) : metrics.answerBoxH;
+  let totalH = padY * 2 + sumLinesHeight(headLines) + 2.0 + boxH;
+  if (subLines.length > 0) {
+    totalH += 1.2 + sumLinesHeight(subLines);
+  }
+
+  const boxLabel =
+    q.sectionType === 'grammar_cloze_bank' && options.clozeShowWordBank
+      ? '解答欄（記号または語句）'
+      : q.sectionType === 'grammar_scramble' || q.sectionType === 'grammar_jp_to_en'
+      ? '英文記述解答欄'
+      : '解答欄';
+
+  return {
+    height: totalH,
+    draw: (rec, y) => {
+      rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.9, C_WHITE, C_BORDER_GRAY, 0.26);
+      let cy = y + padY;
+      cy = drawWrappedLines(rec, headLines, MARGIN_X + padX, cy);
+      if (subLines.length > 0) {
+        cy += 1.2;
+        cy = drawWrappedLines(rec, subLines, MARGIN_X + padX + 1.5, cy);
+      }
+
+      const abY = y + totalH - padY - boxH;
+      rec.drawRoundRect(
+        MARGIN_X + padX,
+        abY,
+        innerW,
+        boxH,
+        1.5,
+        C_BG_ANSWER_BOX,
+        C_BOX_BORDER,
+        0.32
+      );
+      rec.drawText(boxLabel, MARGIN_X + padX + 2.0, abY + 3.3, 6.8 * Math.min(1.05, s), true, C_LIGHT);
+    },
+  };
+}
+
+function measureGrammarAnswerRow(
+  measurer: PdfMeasurer,
+  q: GeneratedGrammarPdfQuestion,
+  options: GrammarQuizPdfOptions,
+  metrics: DensityMetrics
+): MeasuredQuizBlock {
+  const s = metrics.scale;
+  const padX = metrics.cardPadX;
+  const padY = Math.max(1.8, metrics.cardPadY * 0.8);
+  const innerW = CONTENT_W - padX * 2;
+  const ansFont = 9.2 * s;
+  const supFont = 7.9 * s;
+  const topic = classifyGrammarTopic(q.item);
+
+  const ansInk = options.answerRedSheet ? C_RED : C_CRIMSON;
+  const mainRuns: TextRun[] = [
+    { text: `Q${q.qNum}. `, bold: true, color: C_ACCENT },
+    { text: `[No.${q.item.id} ${topic.shortLabel}]  `, bold: false, color: C_MUTED },
+    { text: q.answerText, bold: true, color: ansInk },
+  ];
+  const mainLines = layoutRuns(measurer, mainRuns, innerW, ansFont, metrics.lineHeightRatio, C_DARK);
+
+  const supBlocks: WrappedLine[][] = [];
+  if (options.answerIncludeNotes) {
+    supBlocks.push(
+      layoutRuns(
+        measurer,
+        [
+          { text: '完全英文: ', bold: true, color: C_ACCENT },
+          ...tokenizeRichText(q.item.exampleEn.replace(/\\/g, ' / ')).map(tok => ({
+            text: tok.text,
+            bold: tok.bold,
+            color: C_BODY,
+          })),
+        ],
+        innerW - 2.4,
+        supFont,
+        metrics.lineHeightRatio,
+        C_BODY
+      )
+    );
+    supBlocks.push(
+      layoutRuns(
+        measurer,
+        [
+          { text: '和訳: ', bold: true, color: C_MUTED },
+          {
+            text: q.fullJp,
+            bold: false,
+            color: options.answerRedSheet ? C_RED : C_MUTED,
+          },
+        ],
+        innerW - 2.4,
+        supFont,
+        metrics.lineHeightRatio,
+        C_MUTED
+      )
+    );
+    if (q.extraNotes) {
+      supBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '解説: ', bold: true, color: C_MUTED },
+            { text: stripWordMarkup(q.extraNotes), bold: false, color: C_MUTED },
+          ],
+          innerW - 2.4,
+          supFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
+  }
+
+  let totalH = padY * 2 + sumLinesHeight(mainLines);
+  if (supBlocks.length > 0) {
+    totalH += 1.0;
+    for (const blk of supBlocks) {
+      totalH += sumLinesHeight(blk) + 0.4;
+    }
+  }
+
+  return {
+    height: totalH,
+    draw: (rec, y) => {
+      rec.drawRoundRect(MARGIN_X, y, CONTENT_W, totalH, 1.7, C_WHITE, C_BORDER_GRAY, 0.24);
+      let cy = y + padY;
+      cy = drawWrappedLines(rec, mainLines, MARGIN_X + padX, cy);
+      if (supBlocks.length > 0) {
+        cy += 1.0;
+        for (const blk of supBlocks) {
+          cy = drawWrappedLines(rec, blk, MARGIN_X + padX + 2.0, cy);
+          cy += 0.4;
+        }
+      }
+    },
+  };
+}
+
+export async function buildGrammarQuizPreviewPages(
+  scopeItems: GrammarSentenceItem[],
+  allItems: GrammarSentenceItem[],
+  options: GrammarQuizPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<{
+  pages: PdfBuiltPage[];
+  questionCount: number;
+  answerStartPageIndex: number | null;
+}> {
+  if (scopeItems.length === 0) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
+  const measurer = await getMeasureContext();
+  if (callbacks.isCancelled?.()) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
+
+  const { questions, blocks } = buildGrammarQuizPlan(scopeItems, allItems, options);
+  if (questions.length === 0) {
+    return { pages: [], questionCount: 0, answerStartPageIndex: null };
+  }
+
+  const metrics = getDensityMetrics(options.density);
+  const measuredBlocks = blocks.map(b => measureGrammarQuizBlock(measurer, b, options, metrics));
+
+  const questionPages: MeasuredQuizBlock[][] = [];
+  let curPage: MeasuredQuizBlock[] = [];
+  let usedH = 0;
+
+  for (const blk of measuredBlocks) {
+    const bounds = getBodyBounds(questionPages.length === 0, options.showNameHeader);
+    const maxH = bounds.bottomY - bounds.topY;
+    const addH = curPage.length === 0 ? blk.height : blk.height + metrics.qGap;
+    if (curPage.length > 0 && usedH + addH > maxH) {
+      questionPages.push(curPage);
+      curPage = [blk];
+      usedH = blk.height;
+    } else {
+      curPage.push(blk);
+      usedH += addH;
+    }
+  }
+  if (curPage.length > 0) questionPages.push(curPage);
+
+  const answerPages: MeasuredQuizBlock[][] = [];
+  const ansGap = Math.max(1.6, metrics.qGap * 0.75);
+  if (options.includeAnswerPage) {
+    const measuredAnswers = questions.map(q => measureGrammarAnswerRow(measurer, q, options, metrics));
+    let curAnsPage: MeasuredQuizBlock[] = [];
+    let ansUsedH = 0;
+    for (const ans of measuredAnswers) {
+      const bounds = getBodyBounds(answerPages.length === 0, false);
+      const maxH = bounds.bottomY - bounds.topY;
+      const addH = curAnsPage.length === 0 ? ans.height : ans.height + ansGap;
+      if (curAnsPage.length > 0 && ansUsedH + addH > maxH) {
+        answerPages.push(curAnsPage);
+        curAnsPage = [ans];
+        ansUsedH = ans.height;
+      } else {
+        curAnsPage.push(ans);
+        ansUsedH += addH;
+      }
+    }
+    if (curAnsPage.length > 0) answerPages.push(curAnsPage);
+  }
+
+  const totalPages = questionPages.length + answerPages.length;
+  const dateStr = new Date().toLocaleDateString('ja-JP');
+  const pages: PdfBuiltPage[] = [];
+
+  for (let pIdx = 0; pIdx < questionPages.length; pIdx++) {
+    if (callbacks.isCancelled?.()) {
+      return { pages: [], questionCount: questions.length, answerStartPageIndex: null };
+    }
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
+      pageIndex: pIdx,
+      totalPages,
+      eyebrow: 'LEAPEST GRAMMAR QUIZ · 論表文法小テスト 問題用紙',
+      title: options.title,
+      rightMeta: `全 ${questions.length} 問 / ${dateStr}`,
+      footerLeft: `Leapest 論表小テスト · ${options.title}`,
+      isFirstSectionPage: pIdx === 0,
+      nameHeaderBox: pIdx === 0 && options.showNameHeader,
+    });
+    for (const blk of questionPages[pIdx]) {
+      blk.draw(rec, y);
+      y += blk.height + metrics.qGap;
+    }
+    pages.push({ pageIndex: pIdx, sectionKind: 'quiz_questions', ops: rec.ops });
+  }
+
+  const answerStartPageIndex = answerPages.length > 0 ? questionPages.length : null;
+  for (let aIdx = 0; aIdx < answerPages.length; aIdx++) {
+    if (callbacks.isCancelled?.()) {
+      return { pages: [], questionCount: questions.length, answerStartPageIndex };
+    }
+    const globalIdx = questionPages.length + aIdx;
+    const rec = new OpRecorder(measurer);
+    let y = drawPageChrome(rec, {
+      pageIndex: globalIdx,
+      totalPages,
+      eyebrow: options.answerRedSheet
+        ? 'LEAPEST GRAMMAR ANSWER KEY · 解答用紙（赤シート対応）'
+        : 'LEAPEST GRAMMAR ANSWER KEY · 解答・解説用紙',
+      title: `${options.title} — 解答`,
+      rightMeta: `全 ${questions.length} 問 / ${dateStr}`,
+      footerLeft: `Leapest 論表小テスト解答 · ${options.title}`,
+      isFirstSectionPage: aIdx === 0,
+      nameHeaderBox: false,
+    });
+    for (const ans of answerPages[aIdx]) {
+      ans.draw(rec, y);
+      y += ans.height + ansGap;
+    }
+    pages.push({ pageIndex: globalIdx, sectionKind: 'quiz_answers', ops: rec.ops });
+  }
+
+  return { pages, questionCount: questions.length, answerStartPageIndex };
+}
+
+export async function generateGrammarQuizPdf(
+  scopeItems: GrammarSentenceItem[],
+  allItems: GrammarSentenceItem[],
+  options: GrammarQuizPdfOptions,
+  callbacks: PdfGenerationCallbacks = {}
+): Promise<boolean> {
+  callbacks.onProgress?.(0, 1, '問題とページ割りを計算中');
+  const { pages } = await buildGrammarQuizPreviewPages(scopeItems, allItems, options, callbacks);
+  if (pages.length === 0 || callbacks.isCancelled?.()) return false;
+  const stamp = new Date().toISOString().slice(0, 10);
+  return exportBuiltPagesToPdf(pages, `leapest_grammar_quiz_${stamp}.pdf`, callbacks);
 }
