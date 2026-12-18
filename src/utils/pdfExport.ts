@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { WordItem, GrammarSentenceItem } from '../types';
-import { parseWordEntries, splitByBackslash, stripWordMarkup } from './wordFormat';
+import { parseRichMarkupTokens, parseWordEntries, splitByBackslash, stripWordMarkup } from './wordFormat';
 import { getWordPhonetic } from './phonetics';
 import { getWordInsights, getVerbConjugation } from './wordInsights';
 import { classifyGrammarTopic } from './grammarInsights';
@@ -93,6 +93,7 @@ export type PdfDrawOp =
       baselineY: number;
       fontSizePt: number;
       bold: boolean;
+      italic?: boolean;
       fontRole: PdfFontRole;
       color: string;
     };
@@ -542,7 +543,8 @@ class OpRecorder {
     fontSizePt: number,
     bold: boolean,
     color: PaletteEntry,
-    forceRole?: PdfFontRole
+    forceRole?: PdfFontRole,
+    italic = false
   ): void {
     if (!text) return;
     const segs = splitTextByFontRole(text, forceRole);
@@ -556,6 +558,7 @@ class OpRecorder {
         baselineY,
         fontSizePt,
         bold: effectiveBold,
+        italic,
         fontRole: seg.fontRole,
         color: color.hex,
       });
@@ -625,6 +628,7 @@ function getDensityMetrics(density: PdfDensity): DensityMetrics {
 export interface TextRun {
   text: string;
   bold?: boolean;
+  italic?: boolean;
   color?: PaletteEntry;
   fontSizePt?: number;
   fontRoleHint?: PdfFontRole;
@@ -633,6 +637,7 @@ export interface TextRun {
 interface PositionedRun {
   text: string;
   bold: boolean;
+  italic: boolean;
   color: PaletteEntry;
   fontSizePt: number;
   fontRoleHint?: PdfFontRole;
@@ -649,20 +654,10 @@ function sanitizePdfText(raw: string): string {
   return raw.replace(/[\u200B-\u200D\uFEFF]/g, '');
 }
 
-export function tokenizeRichText(raw: string): Array<{ text: string; bold: boolean }> {
+export function tokenizeRichText(raw: string): Array<{ text: string; bold: boolean; italic: boolean }> {
   if (!raw) return [];
-  const clean = sanitizePdfText(raw.replace(/\\/g, ''));
-  const parts = clean.split(/(\*\*[^*]+\*\*)/g);
-  const tokens: Array<{ text: string; bold: boolean }> = [];
-  for (const part of parts) {
-    if (!part) continue;
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      tokens.push({ text: part.slice(2, -2), bold: true });
-    } else {
-      tokens.push({ text: part, bold: false });
-    }
-  }
-  return tokens;
+  const clean = sanitizePdfText(raw);
+  return parseRichMarkupTokens(clean);
 }
 
 const KINSOKU_HEAD = new Set([
@@ -723,6 +718,7 @@ function layoutRuns(
     if (!run.text) continue;
     const text = sanitizePdfText(run.text);
     const bold = Boolean(run.bold);
+    const italic = Boolean(run.italic);
     const color = run.color || defaultColor;
     const fPt = run.fontSizePt ?? defaultFontSizePt;
     const hint = run.fontRoleHint;
@@ -756,6 +752,7 @@ function layoutRuns(
             if (
               last &&
               last.bold === bold &&
+              last.italic === italic &&
               last.fontSizePt === fPt &&
               last.color === color &&
               last.fontRoleHint === hint
@@ -766,6 +763,7 @@ function layoutRuns(
               currentLine.push({
                 text: ch,
                 bold,
+                italic,
                 color,
                 fontSizePt: fPt,
                 fontRoleHint: hint,
@@ -781,6 +779,7 @@ function layoutRuns(
         if (
           last &&
           last.bold === bold &&
+          last.italic === italic &&
           last.fontSizePt === fPt &&
           last.color === color &&
           last.fontRoleHint === hint
@@ -791,6 +790,7 @@ function layoutRuns(
           currentLine.push({
             text: chunk,
             bold,
+            italic,
             color,
             fontSizePt: fPt,
             fontRoleHint: hint,
@@ -819,7 +819,7 @@ function drawWrappedLines(
     let x = startX;
     const baseY = y + line.maxFontSizePt * PDF_MM_PER_PT * 0.85;
     for (const seg of line.runs) {
-      rec.drawText(seg.text, x, baseY, seg.fontSizePt, seg.bold, seg.color, seg.fontRoleHint);
+      rec.drawText(seg.text, x, baseY, seg.fontSizePt, seg.bold, seg.color, seg.fontRoleHint, seg.italic);
       x += seg.width;
     }
     y += line.height;
@@ -1003,7 +1003,7 @@ function buildMeasuredWordCard(
         } else if (options.redSheetMode === 'bold_markers' && tok.bold) {
           col = C_RED;
         }
-        runs.push({ text: tok.text, bold: tok.bold, color: col });
+        runs.push({ text: tok.text, bold: tok.bold, italic: tok.italic, color: col });
       }
       meaningBlocks.push(layoutRuns(measurer, runs, innerW, bodyFont, metrics.lineHeightRatio, baseColor));
     }
@@ -1025,7 +1025,7 @@ function buildMeasuredWordCard(
         const prefix = ex.circledNum ? `${ex.circledNum} ` : '';
         const runs: TextRun[] = prefix ? [{ text: prefix, bold: true, color: C_ACCENT }] : [];
         for (const tok of tokenizeRichText(ex.exampleEn)) {
-          runs.push({ text: tok.text, bold: tok.bold, color: C_BODY });
+          runs.push({ text: tok.text, bold: tok.bold, italic: tok.italic, color: C_BODY });
         }
         enLines = layoutRuns(measurer, runs, innerW, subFont, metrics.lineHeightRatio, C_BODY);
       }
@@ -1041,7 +1041,7 @@ function buildMeasuredWordCard(
               : options.redSheetMode === 'bold_markers' && tok.bold
               ? C_RED
               : jpBase;
-          runs.push({ text: tok.text, bold: tok.bold, color: col });
+          runs.push({ text: tok.text, bold: tok.bold, italic: tok.italic, color: col });
         }
         jpLines = layoutRuns(measurer, runs, innerW, subFont, metrics.lineHeightRatio, jpBase);
       }
@@ -2297,7 +2297,18 @@ export async function exportBuiltPagesToPdf(
           pdf.setTextColor(rgb[0], rgb[1], rgb[2]);
           curColorHex = op.color;
         }
-        pdf.text(op.text, op.x, op.baselineY);
+        if (op.italic) {
+          const k = pdf.internal.scaleFactor;
+          const pageH = pdf.internal.pageSize.getHeight();
+          const ty = (pageH - op.baselineY) * k;
+          const skew = 0.22;
+          pdf.saveGraphicsState();
+          pdf.setCurrentTransformationMatrix(pdf.Matrix(1, 0, skew, 1, -skew * ty, 0));
+          pdf.text(op.text, op.x, op.baselineY);
+          pdf.restoreGraphicsState();
+        } else {
+          pdf.text(op.text, op.x, op.baselineY);
+        }
       }
     }
 
@@ -2446,7 +2457,12 @@ function buildMeasuredGrammarCard(
           : options.redSheetMode === 'bold_markers' && tok.bold
           ? C_RED
           : baseCol;
-      runs.push({ text: tok.text, bold: tok.bold || options.redSheetMode === 'all_english', color: col });
+      runs.push({
+        text: tok.text,
+        bold: tok.bold || options.redSheetMode === 'all_english',
+        italic: tok.italic,
+        color: col,
+      });
     }
     if (runs.length === 0) runs.push({ text: stripWordMarkup(part), color: baseCol });
     return layoutRuns(measurer, runs, innerW, enFont, metrics.lineHeightRatio, baseCol);
@@ -2463,7 +2479,7 @@ function buildMeasuredGrammarCard(
           : options.redSheetMode === 'bold_markers' && tok.bold
           ? C_RED
           : baseCol;
-      runs.push({ text: tok.text, bold: tok.bold, color: col });
+      runs.push({ text: tok.text, bold: tok.bold, italic: tok.italic, color: col });
     }
     if (runs.length === 0) runs.push({ text: stripWordMarkup(part), color: baseCol });
     return layoutRuns(measurer, runs, innerW, jpFont, metrics.lineHeightRatio, baseCol);
@@ -2476,7 +2492,12 @@ function buildMeasuredGrammarCard(
         measurer,
         [
           { text: '構文: ', bold: true, color: C_AMBER },
-          { text: stripWordMarkup(item.syntax), bold: false, color: C_BODY },
+          ...tokenizeRichText(item.syntax).map(tok => ({
+            text: tok.text,
+            bold: tok.bold,
+            italic: tok.italic,
+            color: C_BODY,
+          })),
         ],
         innerW,
         subFont,
@@ -2491,7 +2512,12 @@ function buildMeasuredGrammarCard(
         measurer,
         [
           { text: '備考: ', bold: true, color: C_ACCENT },
-          { text: stripWordMarkup(item.note), bold: false, color: C_MUTED },
+          ...tokenizeRichText(item.note).map(tok => ({
+            text: tok.text,
+            bold: tok.bold,
+            italic: tok.italic,
+            color: C_MUTED,
+          })),
         ],
         innerW,
         subFont,
@@ -3113,6 +3139,7 @@ function measureGrammarAnswerRow(
           ...tokenizeRichText(q.item.exampleEn.replace(/\\/g, ' / ')).map(tok => ({
             text: tok.text,
             bold: tok.bold,
+            italic: tok.italic,
             color: C_BODY,
           })),
         ],

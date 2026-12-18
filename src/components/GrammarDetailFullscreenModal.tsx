@@ -19,20 +19,25 @@ import {
   ArrowLeftRight,
   Layers,
   ChevronRight,
+  Target,
+  ChevronDown,
 } from 'lucide-react';
-import { GrammarSentenceItem, GrammarStatus } from '../types';
+import { GrammarSentenceItem, GrammarStatus, WordItem } from '../types';
 import { RichBoldText, stripWordMarkup } from '../utils/wordFormat';
 import {
   GRAMMAR_PATTERNS,
   classifyGrammarTopic,
   getGrammarInsights,
 } from '../utils/grammarInsights';
+import { extractWordsFromSentence, getWordInsights } from '../utils/wordInsights';
+import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 interface GrammarDetailFullscreenModalProps {
   item: GrammarSentenceItem | null;
   itemsList: GrammarSentenceItem[];
+  allWords?: WordItem[];
   status: GrammarStatus;
   missCount: number;
   correctCount?: number;
@@ -50,6 +55,7 @@ const PATTERN_LABEL_MAP = new Map(GRAMMAR_PATTERNS.map(p => [p.id, p.label]));
 export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModalProps> = ({
   item,
   itemsList,
+  allWords = [],
   status,
   missCount,
   correctCount = 0,
@@ -63,11 +69,13 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 }) => {
   const [noteInput, setNoteInput] = useState(customNote || '');
   const [noteSavedFlash, setNoteSavedFlash] = useState(false);
+  const [expandedWordId, setExpandedWordId] = useState<number | null>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setNoteInput(customNote || '');
     setNoteSavedFlash(false);
+    setExpandedWordId(null);
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [item?.id, customNote]);
 
@@ -126,6 +134,16 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
     );
     return nearby.slice(0, 4);
   }, [item, insights, itemsList]);
+
+  const sentenceVocab = useMemo(
+    () => (item && allWords.length > 0 ? extractWordsFromSentence(item.exampleEn, allWords, 8) : []),
+    [item, allWords]
+  );
+
+  const selectedVocabWord = useMemo(
+    () => sentenceVocab.find(w => w.id === expandedWordId) || null,
+    [sentenceVocab, expandedWordId]
+  );
 
   if (!item || !insights || typeof document === 'undefined') return null;
 
@@ -302,7 +320,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                           <Volume2 className="w-4 h-4" />
                         </button>
                       )}
-                      <h1 className="text-xl sm:text-3xl lg:text-[34px] font-extrabold tracking-tight text-[#1E1033] dark:text-white leading-snug break-words">
+                      <h1 className="text-xl sm:text-3xl lg:text-[34px] font-semibold tracking-tight text-[#1E1033] dark:text-white leading-snug break-words">
                         <RichBoldText
                           text={v.en}
                           boldClassName="font-black text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/30 px-1.5 py-0.5 rounded underline decoration-purple-500 decoration-2 underline-offset-4"
@@ -492,6 +510,28 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                   </ul>
                 </div>
 
+                {/* Memory Anchor & Exam Trap */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="rounded-2xl bg-purple-50/75 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-purple-300">
+                      <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                      <span>覚え方・イメージ</span>
+                    </div>
+                    <p className="text-xs text-[#362552] dark:text-purple-100/90 leading-relaxed">
+                      {insights.memoryAnchor}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl bg-amber-50/70 dark:bg-[#281F26] border border-amber-200/80 dark:border-amber-800/60 p-3.5 space-y-1">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <Target className="w-3.5 h-3.5 shrink-0" />
+                      <span>よくあるミス・注意</span>
+                    </div>
+                    <p className="text-xs text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
+                      {insights.examTrap}
+                    </p>
+                  </div>
+                </div>
+
                 {/* Pattern Tags line */}
                 {insights.patterns.length > 0 && (
                   <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 text-xs text-[#6D5B8A] dark:text-purple-300/80">
@@ -534,7 +574,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                             <Volume2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <div className="text-sm sm:text-base font-bold text-[#241738] dark:text-white leading-relaxed">
+                        <div className="text-sm sm:text-base font-medium text-[#241738] dark:text-white leading-relaxed">
                           <RichBoldText
                             text={v.en}
                             boldClassName="font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/25 px-1 rounded"
@@ -587,6 +627,74 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                   </button>
                 </div>
               </div>
+
+              {/* Key LEAP Vocabulary Found in This Sentence */}
+              {sentenceVocab.length > 0 && (
+                <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
+                  <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                      <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                        例文内の重要単語（タップで意味・覚え方）
+                      </h3>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {sentenceVocab.map(w => {
+                      const active = selectedVocabWord?.id === w.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          onClick={() => setExpandedWordId(prev => (prev === w.id ? null : w.id))}
+                          className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                            active
+                              ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
+                              : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#241738] dark:text-white hover:border-purple-400'
+                          }`}
+                        >
+                          <span className="font-mono text-[10px] opacity-75">No.{w.id}</span>
+                          <span>{stripWordMarkup(w.word)}</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 transition-transform ${active ? 'rotate-180' : ''}`}
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedVocabWord && (
+                    <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-purple-50/80 dark:bg-[#23193A] p-3.5 space-y-2 animate-card-enter">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2 flex-wrap">
+                          <span className="text-base font-extrabold text-[#241738] dark:text-white">
+                            {stripWordMarkup(selectedVocabWord.word)}
+                          </span>
+                          <span className="font-ipa text-xs text-purple-700 dark:text-purple-300">
+                            {getWordPhonetic(selectedVocabWord)}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => speakWord(selectedVocabWord.word)}
+                          className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 cursor-pointer"
+                          title="発音する"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <p className="text-xs font-bold text-[#362552] dark:text-purple-100 leading-relaxed">
+                        {stripWordMarkup(selectedVocabWord.meaning)}
+                      </p>
+                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed pt-1 border-t border-purple-200/70 dark:border-purple-800/60">
+                        <strong className="text-violet-700 dark:text-purple-300 mr-1">覚え方:</strong>
+                        {getWordInsights(selectedVocabWord).memoryTip}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Related Examples from Same Topic */}
               {relatedItems.length > 0 && (

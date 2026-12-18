@@ -25,13 +25,88 @@ export function splitByBackslash(raw?: string): string[] {
     .filter(Boolean);
 }
 
+export interface RichTextToken {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+}
+
 /**
- * Removes `**` bold markers and `\` separators for plain-text search, TTS, or quiz options.
+ * Parses `**bold**` and `#italic#` (including nested/overlapping `**#...#**` or `#**...**#`)
+ * into flat styled runs while stripping stray backslashes.
+ * Unmatched delimiters are preserved as literal text.
+ */
+export function parseRichMarkupTokens(raw?: string): RichTextToken[] {
+  if (!raw) return [];
+  const clean = raw.replace(/\\/g, '');
+  const tokens: RichTextToken[] = [];
+  let bold = false;
+  let italic = false;
+  let buf = '';
+
+  const flush = () => {
+    if (!buf) return;
+    const prev = tokens[tokens.length - 1];
+    if (prev && prev.bold === bold && prev.italic === italic) {
+      prev.text += buf;
+    } else {
+      tokens.push({ text: buf, bold, italic });
+    }
+    buf = '';
+  };
+
+  for (let i = 0; i < clean.length; ) {
+    if (clean[i] === '*' && clean[i + 1] === '*') {
+      if (bold) {
+        flush();
+        bold = false;
+        i += 2;
+        continue;
+      }
+      const closeIdx = clean.indexOf('**', i + 2);
+      if (closeIdx !== -1 && closeIdx > i + 2) {
+        flush();
+        bold = true;
+        i += 2;
+        continue;
+      }
+    }
+
+    if (clean[i] === '#') {
+      if (italic) {
+        flush();
+        italic = false;
+        i += 1;
+        continue;
+      }
+      const closeIdx = clean.indexOf('#', i + 1);
+      // Pair `#...#` on the same line segment (avoid turning a stray `#1` into italic across lines)
+      const newlineIdx = clean.indexOf('\n', i + 1);
+      if (closeIdx !== -1 && closeIdx > i + 1 && (newlineIdx === -1 || closeIdx < newlineIdx)) {
+        flush();
+        italic = true;
+        i += 1;
+        continue;
+      }
+    }
+
+    buf += clean[i];
+    i += 1;
+  }
+
+  flush();
+  return tokens;
+}
+
+/**
+ * Removes `**` bold markers, balanced `#...#` italic markers, and `\` separators for plain-text search, TTS, or quiz options.
  */
 export function stripWordMarkup(raw?: string): string {
   if (!raw) return '';
-  return raw
-    .replace(/\\/g, ' ')
+  const joined = parseRichMarkupTokens(raw.replace(/\\/g, ' '))
+    .map(t => t.text)
+    .join('');
+  return joined
     .replace(/\*\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -110,31 +185,47 @@ export function parseWordEntries(item: Pick<WordItem, 'meaning' | 'example' | 'e
 }
 
 /**
- * Renders `**bold**` segments cleanly in React while stripping any stray backslashes.
+ * Renders `**bold**` and `#italic#` segments cleanly in React while stripping any stray backslashes.
+ * Ensures `#italic#` outside `**...**` keeps regular weight (`font-normal italic`) even inside bold containers.
  */
 export const RichBoldText: React.FC<{
   text: string;
   boldClassName?: string;
+  italicClassName?: string;
   className?: string;
 }> = ({
   text,
   boldClassName = 'font-extrabold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-500/20 px-0.5 rounded',
+  italicClassName = 'italic font-normal',
   className,
 }) => {
-  const clean = text.replace(/\\/g, '');
-  const parts = clean.split(/(\*\*[^*]+\*\*)/g);
+  const tokens = parseRichMarkupTokens(text);
 
   return (
     <span className={className}>
-      {parts.map((part, i) => {
-        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      {tokens.map((tok, i) => {
+        if (tok.bold && tok.italic) {
           return (
-            <strong key={i} className={boldClassName}>
-              {part.slice(2, -2)}
+            <strong key={i} className={`${boldClassName} italic`}>
+              {tok.text}
             </strong>
           );
         }
-        return <React.Fragment key={i}>{part}</React.Fragment>;
+        if (tok.bold) {
+          return (
+            <strong key={i} className={boldClassName}>
+              {tok.text}
+            </strong>
+          );
+        }
+        if (tok.italic) {
+          return (
+            <em key={i} className={italicClassName}>
+              {tok.text}
+            </em>
+          );
+        }
+        return <React.Fragment key={i}>{tok.text}</React.Fragment>;
       })}
     </span>
   );
@@ -150,9 +241,7 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
 
   // Replace bolded section if present in raw example
   if (exampleEn.includes('**')) {
-    return exampleEn
-      .replace(/\\/g, '')
-      .replace(/\*\*[^*]+\*\*/g, '______');
+    return stripWordMarkup(exampleEn.replace(/\*\*[^*]+\*\*/g, '______'));
   }
 
   // Fallback: replace stem/word match case-insensitively

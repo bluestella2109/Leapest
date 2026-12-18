@@ -83,6 +83,12 @@ import {
 } from './RetroArcadeConfettiOverlay';
 import { getWordPhonetic } from '../utils/phonetics';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
+import {
+  getLastWrongWordsInfo,
+  saveLastWrongWords,
+  clearLastWrongWords,
+  WrongWordsQueueInfo,
+} from '../utils/wrongQueue';
 
 export type QuizMode =
   | 'flashcard'
@@ -193,6 +199,7 @@ type RangePresetType =
   | 'all'
   | 'bookmarked'
   | 'weak'
+  | 'last_wrong'
   | 'custom_list';
 
 const QUIZ_RESUME_STORAGE_KEY = 'leapest_quiz_resume_v1';
@@ -568,11 +575,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [savedResume, setSavedResume] = useState<SavedQuizSnapshot | null>(() =>
     loadSavedQuizSnapshot()
   );
+  const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
+    getLastWrongWordsInfo()
+  );
 
   // Retro arcade confetti & combo animations
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
   const [comboNotifs, setComboNotifs] = useState<ComboNotification[]>([]);
   const arcadeUidRef = useRef<number>(1);
+  const missedIdsRef = useRef<Set<number>>(new Set());
 
   // Common active gameplay states
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -776,6 +787,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     applyCustomBounds(nextStart, nextEnd);
   };
 
+  const lastWrongWords = useMemo(() => {
+    if (!lastWrongInfo || lastWrongInfo.wordIds.length === 0) return [];
+    const wordMap = new Map(words.map(w => [w.id, w]));
+    return lastWrongInfo.wordIds
+      .map(id => wordMap.get(id))
+      .filter((w): w is WordItem => Boolean(w));
+  }, [lastWrongInfo, words]);
+
   const baseRangePool = useMemo(() => {
     switch (rangePreset) {
       case 'current':
@@ -796,6 +815,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return words.filter(w => bookmarks.has(w.id));
       case 'weak':
         return weakWords;
+      case 'last_wrong':
+        return lastWrongWords;
       case 'custom_list': {
         const list = customLists.find(l => l.id === selectedCustomListId);
         if (!list) return [];
@@ -814,6 +835,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     parsedCustomRange,
     bookmarks,
     weakWords,
+    lastWrongWords,
     customLists,
     selectedCustomListId,
   ]);
@@ -966,11 +988,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setMaxCombo(savedResume.maxCombo);
     setLives(savedResume.lives);
     setCorrectCount(savedResume.correctCount);
-    setMissedWords(
-      savedResume.missedWordIds
-        .map(id => wordMap.get(id))
-        .filter((w): w is WordItem => Boolean(w))
-    );
+    const restoredMissed = savedResume.missedWordIds
+      .map(id => wordMap.get(id))
+      .filter((w): w is WordItem => Boolean(w));
+    missedIdsRef.current = new Set(restoredMissed.map(w => w.id));
+    setMissedWords(restoredMissed);
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
@@ -1050,12 +1072,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
   };
 
-  const startQuiz = (customPool?: WordItem[]) => {
+  const startQuiz = (customPool?: WordItem[], modeOverride?: QuizMode) => {
     const pool = customPool && customPool.length > 0 ? customPool : activePool;
     if (pool.length === 0) return;
 
+    const requestedMode = modeOverride ?? mode;
+    // Match mode needs at least 2 words to build a pair round
+    const effectiveMode: QuizMode =
+      requestedMode === 'match' && pool.length < 2 ? 'en_to_jp' : requestedMode;
+    if (effectiveMode !== mode) {
+      setMode(effectiveMode);
+    }
+
     persistSavedQuizSnapshot(null);
     setSavedResume(null);
+    missedIdsRef.current = new Set();
 
     const diffCfg = DIFFICULTY_CONFIG[difficulty];
     setCurrentIdx(0);
@@ -1076,7 +1107,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsExplanationOpen(false);
     quizStartTimeRef.current = Date.now();
 
-    if (mode === 'match') {
+    if (effectiveMode === 'match') {
       const rounds = buildMatchRounds(pool, questionCount);
       setMatchRounds(rounds);
       setMatchRoundIdx(0);
@@ -1089,16 +1120,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       return;
     }
 
-    const list = buildQuestionList(pool, words, mode, questionCount, difficulty);
+    const list = buildQuestionList(pool, words, effectiveMode, questionCount, difficulty);
     setQuestions(list);
     setStage('playing');
 
     if (list[0]) {
-      if (mode === 'scramble') {
+      if (effectiveMode === 'scramble') {
         setupScrambleForWord(list[0].target.word);
-      } else if (mode === 'sentence_order') {
+      } else if (effectiveMode === 'sentence_order') {
         setupSentenceOrderForQuestion(list[0].orderedWords);
-      } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening' || mode === 'flashcard') {
+      } else if (
+        effectiveMode === 'en_to_jp' ||
+        effectiveMode === 'survival' ||
+        effectiveMode === 'listening' ||
+        effectiveMode === 'flashcard'
+      ) {
         speakWord(list[0].target.word);
       }
     }
@@ -1116,6 +1152,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     (finalScore: number, practicedCount: number) => {
       persistSavedQuizSnapshot(null);
       setSavedResume(null);
+
+      const wrongIds = Array.from(missedIdsRef.current);
+      if (wrongIds.length > 0) {
+        const saved = saveLastWrongWords(wrongIds, '単語クエスト');
+        setLastWrongInfo(saved);
+      } else if (rangePreset === 'last_wrong') {
+        clearLastWrongWords();
+        setLastWrongInfo(null);
+      }
 
       const elapsedSeconds = Math.max(5, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
       const updated = recordQuizResult({
@@ -1137,11 +1182,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         });
       } catch {}
     },
-    [onQuizComplete, settings.soundVolume]
+    [onQuizComplete, rangePreset, settings.soundVolume]
   );
 
   const recordWordMiss = useCallback(
     (word: WordItem) => {
+      missedIdsRef.current.add(word.id);
       incrementWordMissCount(word.id);
       refreshWordStates();
       setMissedWords(prev => (prev.some(w => w.id === word.id) ? prev : [...prev, word]));
@@ -1344,6 +1390,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       } else {
         setCombo(0);
         if (verdict === 'unmemorized') {
+          missedIdsRef.current.add(currentQuestion.target.id);
           setMissedWords(prev =>
             prev.some(w => w.id === currentQuestion.target.id)
               ? prev
@@ -1715,6 +1762,48 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           )}
 
+          {lastWrongWords.length > 0 && (
+            <div className="rounded-2xl border-2 border-rose-300/80 dark:border-rose-700/70 bg-rose-50/85 dark:bg-[#241324] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  <span>前回の誤答 {lastWrongWords.length} 語が待機中</span>
+                </div>
+                <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                  出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · すぐに弱点だけをリベンジできます
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => startQuiz(lastWrongWords, 'en_to_jp')}
+                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  <span>5択で即解き直し</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => startQuiz(lastWrongWords, 'spelling')}
+                  className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                >
+                  スペルで確認
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearLastWrongWords();
+                    setLastWrongInfo(null);
+                    if (rangePreset === 'last_wrong') setRangePreset('current');
+                  }}
+                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                >
+                  クリア
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="text-center space-y-1.5 sm:space-y-2 max-w-2xl mx-auto animate-card-enter">
             <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-purple-600 dark:text-purple-400">
               10 ENGAGING RPG QUESTS
@@ -1804,9 +1893,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   { id: 'all', label: `全単語 (${words.length})` },
                   { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
                   { id: 'weak', label: `苦手自動 (${weakWords.length})` },
+                  ...(lastWrongWords.length > 0
+                    ? [{ id: 'last_wrong', label: `前回の誤答 (${lastWrongWords.length})` }]
+                    : []),
                 ].map(opt => {
                   const active = rangePreset === opt.id;
-                  const isWeak = opt.id === 'weak';
+                  const isWeak = opt.id === 'weak' || opt.id === 'last_wrong';
                   return (
                     <button
                       key={opt.id}
@@ -3155,6 +3247,34 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 ゲーム選択へ
               </button>
             </div>
+
+            {missedWords.length > 0 && (
+              <div className="relative z-10 pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+                <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                  形式を変えて間違えた {missedWords.length} 語を即リベンジ
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {(
+                    [
+                      { mode: 'en_to_jp', label: '5択 (英→日)' },
+                      { mode: 'jp_to_en', label: '5択 (日→英)' },
+                      { mode: 'spelling', label: 'スペル記述' },
+                      { mode: 'example_fill', label: '例文穴埋め' },
+                      { mode: 'flashcard', label: 'フラッシュカード' },
+                    ] as Array<{ mode: QuizMode; label: string }>
+                  ).map(opt => (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      onClick={() => startQuiz(missedWords, opt.mode)}
+                      className="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-500 text-rose-800 dark:text-rose-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {missedWords.length > 0 && (

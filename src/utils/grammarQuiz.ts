@@ -298,16 +298,18 @@ function buildClozeFromPair(
   let isBoldTarget = false;
 
   if (boldMatch && boldMatch[1].trim()) {
-    target = boldMatch[1].trim();
+    target = stripWordMarkup(boldMatch[1]).trim();
     isBoldTarget = true;
     let replacedFirst = false;
-    blanked = cleanRawNoBrackets.replace(/\*\*([^*]+)\*\*/g, (_, inner) => {
-      if (!replacedFirst) {
-        replacedFirst = true;
-        return '( ______ )';
-      }
-      return inner;
-    });
+    blanked = stripWordMarkup(
+      cleanRawNoBrackets.replace(/\*\*([^*]+)\*\*/g, (_, inner) => {
+        if (!replacedFirst) {
+          replacedFirst = true;
+          return '( ______ )';
+        }
+        return inner;
+      })
+    );
   } else {
     // 2. Smart grammar token selection
     const words = plainEn.split(/\s+/).filter(Boolean);

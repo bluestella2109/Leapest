@@ -53,6 +53,7 @@ import { GrammarStudioScreen } from './components/GrammarStudioScreen';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { QuickDictionaryModal } from './components/QuickDictionaryModal';
 import { WordbookPrintModal } from './components/WordbookPrintModal';
+import { TransferSyncModal } from './components/TransferSyncModal';
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
@@ -192,6 +193,8 @@ export default function App() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(ONBOARDING_SEEN_KEY);
@@ -216,9 +219,17 @@ export default function App() {
   const rankInfo = useMemo(() => getLearnerRankInfo(userProfile.xp || 0), [userProfile.xp]);
   const masteredCount = useMemo(() => getMasteredWords().size, [masteryVersion]);
 
-  // Background auto-sync of stats to Google Sheets on start
+  // Background auto-sync of stats to Google Sheets on start & check ?transfer= param
   useEffect(() => {
     autoSyncLeaderboardToSheet();
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('transfer');
+      if (t && t.trim()) {
+        setIncomingTransferCode(t.trim());
+        setIsTransferModalOpen(true);
+      }
+    } catch {}
   }, []);
 
   // Per-word overrides
@@ -517,7 +528,8 @@ export default function App() {
       isGuideOpen ||
       isMenuOpen ||
       isQuickSearchOpen ||
-      isPdfModalOpen;
+      isPdfModalOpen ||
+      isTransferModalOpen;
     if (view !== 'home' || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -539,6 +551,9 @@ export default function App() {
       } else if (e.code === 'KeyW') {
         e.preventDefault();
         setView('wordbook');
+      } else if (e.code === 'KeyG') {
+        e.preventDefault();
+        setView('grammar');
       } else if (e.code === 'KeyH') {
         e.preventDefault();
         setIsHistoryOpen(true);
@@ -566,6 +581,7 @@ export default function App() {
     isMenuOpen,
     isQuickSearchOpen,
     isPdfModalOpen,
+    isTransferModalOpen,
     handleStart,
     handleOpenQuiz,
     handleOpenExam,
@@ -583,15 +599,16 @@ export default function App() {
     view === 'grammar' ||
     (view === 'exam' && !isExamActive);
 
-  const mobileNavActiveTab: MobileNavTab = isProfileOpen
-    ? 'profile'
-    : view === 'timer_setup'
-    ? 'timer_setup'
-    : view === 'wordbook'
-    ? 'wordbook'
-    : view === 'exam'
-    ? 'exam'
-    : 'home';
+  const mobileNavActiveTab: MobileNavTab =
+    view === 'timer_setup'
+      ? 'timer_setup'
+      : view === 'wordbook'
+      ? 'wordbook'
+      : view === 'grammar'
+      ? 'grammar'
+      : view === 'exam'
+      ? 'exam'
+      : 'home';
 
   return (
     <div className="min-h-screen font-sans antialiased relative">
@@ -623,6 +640,10 @@ export default function App() {
             onOpenMenu={() => setIsMenuOpen(true)}
             onOpenQuickSearch={() => setIsQuickSearchOpen(true)}
             onOpenSpeedReview={handleOpenSpeedReview}
+            onOpenTransfer={() => {
+              setIncomingTransferCode(null);
+              setIsTransferModalOpen(true);
+            }}
             examGoal={examGoal}
             onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
             onQuickIntervalChange={handleQuickIntervalChange}
@@ -705,6 +726,7 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
             onOpenMenu={() => setIsMenuOpen(true)}
+            onOpenGrammar={() => setView('grammar')}
             onStartWithRange={handleStartWithRange}
             onStartQuizWithWords={handleOpenQuiz}
             onOpenExamWithScope={scope => handleOpenExam(scope)}
@@ -801,6 +823,7 @@ export default function App() {
             soundVolume={settings.soundVolume}
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
+            onOpenWordbook={() => setView('wordbook')}
             onOpenMenu={() => setIsMenuOpen(true)}
             isSyncingSheet={isSyncingSheet}
             lastSyncedTime={grammarLastSyncedTime}
@@ -817,19 +840,22 @@ export default function App() {
             setIsProfileOpen(false);
             setView('home');
           }}
-          onSelectTimer={() => {
-            setIsProfileOpen(false);
-            setView('timer_setup');
-          }}
           onSelectWordbook={() => {
             setIsProfileOpen(false);
             setView('wordbook');
+          }}
+          onSelectGrammar={() => {
+            setIsProfileOpen(false);
+            setView('grammar');
+          }}
+          onSelectTimer={() => {
+            setIsProfileOpen(false);
+            setView('timer_setup');
           }}
           onSelectExam={() => {
             setIsProfileOpen(false);
             handleOpenExam();
           }}
-          onSelectProfile={() => setIsProfileOpen(true)}
         />
       )}
 
@@ -914,6 +940,11 @@ export default function App() {
           setIsProfileOpen(false);
           setIsDashboardOpen(true);
         }}
+        onOpenTransfer={() => {
+          setIsProfileOpen(false);
+          setIncomingTransferCode(null);
+          setIsTransferModalOpen(true);
+        }}
         onStartWeakTimer={() => {
           setIsProfileOpen(false);
           setActiveTimerResume(null);
@@ -970,6 +1001,11 @@ export default function App() {
         onOpenPdfQuiz={() => {
           setIsMenuOpen(false);
           setIsPdfModalOpen(true);
+        }}
+        onOpenTransfer={() => {
+          setIsMenuOpen(false);
+          setIncomingTransferCode(null);
+          setIsTransferModalOpen(true);
         }}
         onOpenEtymology={() => {
           setIsMenuOpen(false);
@@ -1058,6 +1094,17 @@ export default function App() {
         initialScopeLabel={`全単語 (${masterWords.length}語)`}
         initialMode="quiz"
         allGrammarItems={grammarItems}
+      />
+
+      {/* QR & Transfer Code Device Sync Modal */}
+      <TransferSyncModal
+        isOpen={isTransferModalOpen}
+        onClose={() => {
+          setIsTransferModalOpen(false);
+          setIncomingTransferCode(null);
+        }}
+        initialTab={incomingTransferCode ? 'receive' : 'send'}
+        initialTransferInput={incomingTransferCode}
       />
     </div>
   );

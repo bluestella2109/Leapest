@@ -1,24 +1,24 @@
 import React from 'react';
-import { Home, Play, BookOpen, ClipboardCheck, UserCircle2 } from 'lucide-react';
+import { Home, Play, BookOpen, BookOpenCheck, ClipboardCheck } from 'lucide-react';
 
-export type MobileNavTab = 'home' | 'timer_setup' | 'wordbook' | 'exam' | 'profile';
+export type MobileNavTab = 'home' | 'wordbook' | 'grammar' | 'timer_setup' | 'exam';
 
 interface MobileBottomNavProps {
   activeTab: MobileNavTab;
   onSelectHome: () => void;
-  onSelectTimer: () => void;
   onSelectWordbook: () => void;
+  onSelectGrammar: () => void;
+  onSelectTimer: () => void;
   onSelectExam: () => void;
-  onSelectProfile: () => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   onSelectHome,
-  onSelectTimer,
   onSelectWordbook,
+  onSelectGrammar,
+  onSelectTimer,
   onSelectExam,
-  onSelectProfile,
 }) => {
   const items: {
     id: MobileNavTab;
@@ -27,10 +27,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     onClick: () => void;
   }[] = [
     { id: 'home', label: 'ホーム', icon: Home, onClick: onSelectHome },
-    { id: 'timer_setup', label: 'タイマー', icon: Play, onClick: onSelectTimer },
     { id: 'wordbook', label: '単語帳', icon: BookOpen, onClick: onSelectWordbook },
+    { id: 'grammar', label: '論表例文', icon: BookOpenCheck, onClick: onSelectGrammar },
+    { id: 'timer_setup', label: 'タイマー', icon: Play, onClick: onSelectTimer },
     { id: 'exam', label: '模試', icon: ClipboardCheck, onClick: onSelectExam },
-    { id: 'profile', label: 'マイページ', icon: UserCircle2, onClick: onSelectProfile },
   ];
 
   return (
@@ -58,7 +58,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-gradient-to-r from-purple-500 to-violet-600"
+                  className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-purple-600 dark:bg-purple-400"
                 />
               )}
               <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />

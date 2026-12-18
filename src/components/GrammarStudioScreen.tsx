@@ -38,6 +38,7 @@ import {
   Printer,
   BookOpen,
   PenLine,
+  Headphones,
 } from 'lucide-react';
 import {
   GrammarSentenceItem,
@@ -46,7 +47,7 @@ import {
   WordItem,
   CustomWordList,
 } from '../types';
-import { splitByBackslash, stripWordMarkup } from '../utils/wordFormat';
+import { parseRichMarkupTokens, splitByBackslash, stripWordMarkup } from '../utils/wordFormat';
 import {
   speakWord,
   stopSpeech,
@@ -86,6 +87,13 @@ import {
 import { recordQuizResult, awardLearningXp } from '../utils/history';
 import { GrammarDetailFullscreenModal } from './GrammarDetailFullscreenModal';
 import { WordbookPrintModal } from './WordbookPrintModal';
+import { ContinuousAudioPlayer, AudioPlayableItem } from './ContinuousAudioPlayer';
+import {
+  getLastWrongGrammarInfo,
+  saveLastWrongGrammar,
+  clearLastWrongGrammar,
+  WrongGrammarQueueInfo,
+} from '../utils/wrongQueue';
 
 interface GrammarStudioScreenProps {
   items: GrammarSentenceItem[];
@@ -95,6 +103,7 @@ interface GrammarStudioScreenProps {
   soundVolume?: number;
   onToggleTheme: () => void;
   onBackToHome: () => void;
+  onOpenWordbook?: () => void;
   onOpenMenu?: () => void;
   isSyncingSheet?: boolean;
   lastSyncedTime?: number | null;
@@ -114,6 +123,7 @@ type QuizScopeMode =
   | 'range'
   | 'unmemorized'
   | 'weak'
+  | 'last_wrong'
   | 'bookmarked'
   | 'bold_only';
 
@@ -153,12 +163,11 @@ const GrammarRichText: React.FC<GrammarRichTextProps> = ({
     );
   }
 
-  const parts = clean.split(/(\*\*[^*]+\*\*)/g);
+  const tokens = parseRichMarkupTokens(clean);
   return (
     <span className={className}>
-      {parts.map((part, idx) => {
-        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-          const inner = part.slice(2, -2);
+      {tokens.map((tok, idx) => {
+        if (tok.bold) {
           if (concealBold && !isRevealed) {
             return (
               <button
@@ -168,23 +177,34 @@ const GrammarRichText: React.FC<GrammarRichTextProps> = ({
                   e.stopPropagation();
                   onReveal?.();
                 }}
-                className="inline-block align-baseline mx-0.5 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-transparent select-none transition cursor-pointer border border-rose-700"
+                className={`inline-block align-baseline mx-0.5 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-transparent select-none transition cursor-pointer border border-rose-700 ${
+                  tok.italic ? 'italic' : ''
+                }`}
                 title="タップして太字マーカーを表示"
               >
-                {inner}
+                {tok.text}
               </button>
             );
           }
           return (
             <strong
               key={idx}
-              className="font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/30 px-1 py-0.5 rounded border-b-2 border-purple-500/70"
+              className={`font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/30 px-1 py-0.5 rounded border-b-2 border-purple-500/70 ${
+                tok.italic ? 'italic' : ''
+              }`}
             >
-              {inner}
+              {tok.text}
             </strong>
           );
         }
-        return <React.Fragment key={idx}>{part}</React.Fragment>;
+        if (tok.italic) {
+          return (
+            <em key={idx} className="italic font-normal text-[#1E1033] dark:text-purple-50">
+              {tok.text}
+            </em>
+          );
+        }
+        return <React.Fragment key={idx}>{tok.text}</React.Fragment>;
       })}
     </span>
   );
@@ -204,6 +224,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
   soundVolume = 0.7,
   onToggleTheme,
   onBackToHome,
+  onOpenWordbook,
   onOpenMenu,
   isSyncingSheet = false,
   lastSyncedTime,
@@ -240,13 +261,14 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     getGrammarCorrectCounts()
   );
 
-  // Continuous audio playback
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [isAutoPaused, setIsAutoPaused] = useState(false);
-  const [autoPlayIndex, setAutoPlayIndex] = useState(0);
-  const autoPlayTimerRef = useRef<number | null>(null);
+  // Continuous audio & shadowing player
+  const [isAudioPlayerActive, setIsAudioPlayerActive] = useState(false);
+  const [activeAudioItemId, setActiveAudioItemId] = useState<number | null>(null);
 
   // Quiz setup & session state
+  const [lastWrongInfo, setLastWrongInfo] = useState<WrongGrammarQueueInfo | null>(() =>
+    getLastWrongGrammarInfo()
+  );
   const [quizMode, setQuizMode] = useState<GrammarQuizMode>('mixed');
   const [quizScope, setQuizScope] = useState<QuizScopeMode>('all');
   const [quizChapterId, setQuizChapterId] = useState<GrammarTopicId>('ch07_infinitives');
@@ -466,70 +488,21 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     setUserNotes({ ...updated });
   }, []);
 
-  // Stop speech when leaving or unmounting
-  useEffect(() => {
-    return () => {
-      if (autoPlayTimerRef.current) window.clearTimeout(autoPlayTimerRef.current);
-      stopSpeech();
-    };
-  }, []);
-
-  // Continuous playback loop
-  useEffect(() => {
-    if (!isAutoPlaying || isAutoPaused) return;
-    if (autoPlayIndex >= filteredItems.length) {
-      setIsAutoPlaying(false);
-      setIsAutoPaused(false);
-      setAutoPlayIndex(0);
-      return;
-    }
-
-    const currentItem = filteredItems[autoPlayIndex];
-    const variations = splitByBackslash(currentItem.exampleEn);
-    const primarySpeech = stripWordMarkup(variations[0] || currentItem.exampleEn);
-
-    const cardEl = document.getElementById(`grammar-card-${currentItem.id}`);
-    if (cardEl) {
-      cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    let cancelled = false;
-    speakWord(primarySpeech, () => {
-      if (cancelled) return;
-      autoPlayTimerRef.current = window.setTimeout(() => {
-        if (!cancelled) {
-          setAutoPlayIndex(idx => idx + 1);
-        }
-      }, 950);
-    });
-
-    return () => {
-      cancelled = true;
-      if (autoPlayTimerRef.current) window.clearTimeout(autoPlayTimerRef.current);
-    };
-  }, [isAutoPlaying, isAutoPaused, autoPlayIndex, filteredItems]);
+  const audioPlayableItems: AudioPlayableItem[] = useMemo(
+    () =>
+      filteredItems.map(it => ({
+        id: it.id,
+        primaryEn: stripWordMarkup(splitByBackslash(it.exampleEn)[0] || it.exampleEn),
+        meaningJp: stripWordMarkup(splitByBackslash(it.meaningJp)[0] || it.meaningJp),
+        subLabel: `${classifyGrammarTopic(it).shortLabel} No.${it.id}`,
+      })),
+    [filteredItems]
+  );
 
   const handleStopAutoPlay = useCallback(() => {
-    if (autoPlayTimerRef.current) window.clearTimeout(autoPlayTimerRef.current);
-    stopSpeech();
-    setIsAutoPlaying(false);
-    setIsAutoPaused(false);
-    setAutoPlayIndex(0);
+    setIsAudioPlayerActive(false);
+    setActiveAudioItemId(null);
   }, []);
-
-  const handleToggleAutoPlay = () => {
-    if (filteredItems.length === 0) return;
-    if (!isAutoPlaying) {
-      setAutoPlayIndex(0);
-      setIsAutoPaused(false);
-      setIsAutoPlaying(true);
-    } else {
-      setIsAutoPaused(p => {
-        if (!p) stopSpeech();
-        return !p;
-      });
-    }
-  };
 
   const handleChangeConceal = (mode: ConcealMode) => {
     playSheetModeSound(soundVolume);
@@ -593,6 +566,14 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
   // ---------------- QUIZ LOGIC ----------------
 
+  const lastWrongGrammarItems = useMemo(() => {
+    if (!lastWrongInfo || lastWrongInfo.itemIds.length === 0) return [];
+    const map = new Map(items.map(it => [it.id, it]));
+    return lastWrongInfo.itemIds
+      .map(id => map.get(id))
+      .filter((it): it is GrammarSentenceItem => Boolean(it));
+  }, [lastWrongInfo, items]);
+
   const quizCandidatePool = useMemo(() => {
     if (quizScope === 'filtered') return filteredItems;
     if (quizScope === 'chapter') {
@@ -608,6 +589,9 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     }
     if (quizScope === 'weak') {
       return items.filter(it => vague.has(it.id) || (missCounts[it.id] || 0) > 0);
+    }
+    if (quizScope === 'last_wrong') {
+      return lastWrongGrammarItems;
     }
     if (quizScope === 'bookmarked') {
       return items.filter(it => bookmarks.has(it.id));
@@ -626,6 +610,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     mastered,
     vague,
     missCounts,
+    lastWrongGrammarItems,
     bookmarks,
   ]);
 
@@ -639,14 +624,18 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
   }, []);
 
   const startQuizWithItems = useCallback(
-    (sourceList: GrammarSentenceItem[], countOverride?: number) => {
+    (sourceList: GrammarSentenceItem[], countOverride?: number, modeOverride?: GrammarQuizMode) => {
       if (sourceList.length === 0) {
         showToast('条件に一致する例文がありません');
         return;
       }
       handleStopAutoPlay();
+      const effectiveMode = modeOverride ?? quizMode;
+      if (effectiveMode !== quizMode) {
+        setQuizMode(effectiveMode);
+      }
       const targetCount = countOverride ?? quizCount;
-      const generated = generateGrammarQuizQuestions(sourceList, items, quizMode, targetCount);
+      const generated = generateGrammarQuizQuestions(sourceList, items, effectiveMode, targetCount);
       if (generated.length === 0) {
         showToast('問題を生成できませんでした');
         return;
@@ -702,6 +691,15 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
       resetQuestionUiState();
     } else {
       // Complete quiz session
+      const missedIds = records.filter(r => !r.isCorrect).map(r => r.question.item.id);
+      if (missedIds.length > 0) {
+        const saved = saveLastWrongGrammar(missedIds, '論表例文演習');
+        setLastWrongInfo(saved);
+      } else if (quizScope === 'last_wrong') {
+        clearLastWrongGrammar();
+        setLastWrongInfo(null);
+      }
+
       const correctTotal = records.filter(r => r.isCorrect).length;
       const accuracyScore = Math.round((correctTotal / Math.max(1, questions.length)) * 1000);
       const durationSeconds = Math.max(5, Math.round((Date.now() - quizStartTime) / 1000));
@@ -721,6 +719,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     qIndex,
     questions.length,
     records,
+    quizScope,
     quizStartTime,
     soundVolume,
     onMasteryChanged,
@@ -878,7 +877,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     <div className="min-h-screen warm-canvas-bg text-[#241738] dark:text-[#F7F3FF] pb-24 md:pb-10">
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-[#C9A45C]/55 dark:border-[#C9A45C]/30 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -886,7 +885,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                 handleStopAutoPlay();
                 onBackToHome();
               }}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1533] hover:border-[#C9A45C] text-purple-700 dark:text-purple-200 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1533] hover:border-[#C9A45C] text-purple-700 dark:text-purple-200 transition cursor-pointer shrink-0"
               aria-label="ホームへ戻る"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -896,10 +895,10 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
               <div className="flex items-center gap-2">
                 <BookOpenCheck className="w-4 h-4 sm:w-5 sm:h-5 text-purple-600 dark:text-purple-400 shrink-0" />
                 <h1 className="text-sm sm:text-lg font-extrabold tracking-tight truncate">
-                  論表例文データ・文法演習
+                  論表例文データ
                 </h1>
               </div>
-              <div className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/80 flex items-center gap-1.5 tabular-nums">
+              <div className="text-[10px] sm:text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/80 flex items-center gap-1.5 tabular-nums truncate">
                 <span>全{items.length}文</span>
                 <span>·</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-bold">
@@ -916,15 +915,29 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onOpenWordbook && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleStopAutoPlay();
+                  onOpenWordbook();
+                }}
+                className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#23193A] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                title="LEAP英単語帳へ切替"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">単語図鑑</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setIsPdfModalOpen(true)}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-500 bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-500 bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
               title="論表例文リストのPDF出力・小テスト印刷"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">PDF・小テスト印刷</span>
-              <span className="sm:hidden">PDF</span>
+              <Printer className="w-4 h-4" />
+              <span className="hidden md:inline">PDF・小テスト</span>
             </button>
 
             {onSyncSheet && (
@@ -932,22 +945,13 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/55 bg-white dark:bg-[#1E1533] hover:border-[#C9A45C] text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                className="p-2 rounded-xl border border-[#C9A45C]/55 bg-white dark:bg-[#1E1533] hover:border-[#C9A45C] text-purple-700 dark:text-purple-200 transition cursor-pointer disabled:opacity-60 shrink-0"
                 title="スプレッドシートの論表例文データを最新に同期"
+                aria-label="シート同期"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">シート同期</span>
+                <RefreshCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-[#C9A45C] transition cursor-pointer shrink-0"
-              aria-label="テーマ切替"
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
 
             {onOpenMenu && (
               <button
@@ -1366,41 +1370,23 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   ))}
                 </div>
 
-                {/* Right Controls: Auto Play, PDF Print, Start Quiz */}
+                {/* Right Controls: Audio & Shadowing Player, PDF Print, Start Quiz */}
                 <div className="flex flex-wrap items-center gap-2 ml-auto">
                   <button
                     type="button"
-                    onClick={handleToggleAutoPlay}
+                    onClick={() => setIsAudioPlayerActive(prev => !prev)}
                     disabled={filteredItems.length === 0}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
-                      isAutoPlaying && !isAutoPaused
-                        ? 'bg-amber-600 border-amber-600 text-white'
+                    className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0 ${
+                      isAudioPlayerActive
+                        ? 'bg-purple-600 border-purple-600 text-white'
                         : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-200 hover:border-purple-400'
                     }`}
                   >
-                    {isAutoPlaying && !isAutoPaused ? (
-                      <>
-                        <Pause className="w-3.5 h-3.5" />
-                        <span>一時停止</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5" />
-                        <span>連続再生</span>
-                      </>
-                    )}
+                    <Headphones className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {isAudioPlayerActive ? '音声プレイヤーを閉じる' : '音声・シャドーイング'}
+                    </span>
                   </button>
-
-                  {isAutoPlaying && (
-                    <button
-                      type="button"
-                      onClick={handleStopAutoPlay}
-                      className="p-1.5 rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200 cursor-pointer shrink-0"
-                      aria-label="連続再生を停止"
-                    >
-                      <Square className="w-3.5 h-3.5" />
-                    </button>
-                  )}
 
                   <button
                     type="button"
@@ -1457,14 +1443,6 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   タップで詳細・解説を表示
                 </span>
               </div>
-              {isAutoPlaying && filteredItems[autoPlayIndex] && (
-                <div className="font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5 tabular-nums">
-                  <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-                  <span>
-                    再生中 No.{filteredItems[autoPlayIndex].id} ({autoPlayIndex + 1}/{filteredItems.length})
-                  </span>
-                </div>
-              )}
             </div>
 
             {/* Sentence Cards / Compact Rows (Primary Main Content) */}
@@ -1495,7 +1473,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   const topicMeta = classifyGrammarTopic(item);
                   const personalMemo = userNotes[item.id];
                   const isCurrentlyPlaying =
-                    isAutoPlaying && filteredItems[autoPlayIndex]?.id === item.id;
+                    isAudioPlayerActive && activeAudioItemId === item.id;
 
                   return (
                     <article
@@ -1649,8 +1627,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               <div
                                 className={
                                   viewStyle === 'card'
-                                    ? 'text-lg sm:text-[21px] md:text-[23px] font-bold leading-relaxed text-[#180D2B] dark:text-white tracking-[0.005em]'
-                                    : 'text-base sm:text-lg font-bold leading-relaxed text-[#180D2B] dark:text-white'
+                                    ? 'text-lg sm:text-[21px] md:text-[23px] font-medium leading-relaxed text-[#180D2B] dark:text-white tracking-[0.005em]'
+                                    : 'text-base sm:text-lg font-medium leading-relaxed text-[#180D2B] dark:text-white'
                                 }
                               >
                                 <GrammarRichText
@@ -1743,6 +1721,73 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
             {/* SETUP VIEW */}
             {quizPhase === 'setup' && (
               <div className="space-y-5">
+                {lastWrongGrammarItems.length > 0 && (
+                  <div className="rounded-2xl border-2 border-rose-300/80 dark:border-rose-700/70 bg-rose-50/85 dark:bg-[#241324] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                        <RotateCcw className="w-4 h-4 shrink-0" />
+                        <span>前回の誤答 {lastWrongGrammarItems.length} 問が記録されています</span>
+                      </div>
+                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                        間違えた構文・例文だけを即座に解き直せます
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startQuizWithItems(
+                            lastWrongGrammarItems,
+                            lastWrongGrammarItems.length,
+                            'mixed'
+                          )
+                        }
+                        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
+                      >
+                        <Shuffle className="w-3.5 h-3.5" />
+                        <span>総合で即解き直し</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startQuizWithItems(
+                            lastWrongGrammarItems,
+                            lastWrongGrammarItems.length,
+                            'cloze_typing'
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                      >
+                        空欄記述で
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startQuizWithItems(
+                            lastWrongGrammarItems,
+                            lastWrongGrammarItems.length,
+                            'scramble'
+                          )
+                        }
+                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                      >
+                        並び替えで
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearLastWrongGrammar();
+                          setLastWrongInfo(null);
+                          if (quizScope === 'last_wrong') setQuizScope('all');
+                        }}
+                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                      >
+                        クリア
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-4 sm:p-6 shadow-sm space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -1787,31 +1832,40 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   <h2 className="text-base sm:text-xl font-extrabold">2. 出題範囲・問題数</h2>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(
-                      [
-                        { id: 'all', label: `全例文 (${items.length})` },
-                        { id: 'chapter', label: '章を指定 (全24章)' },
-                        { id: 'filtered', label: `リスト絞込 (${filteredItems.length})` },
-                        { id: 'range', label: '番号範囲を指定' },
-                        { id: 'unmemorized', label: '未習得のみ' },
-                        { id: 'weak', label: 'あいまい・ミスあり' },
-                        { id: 'bookmarked', label: `ブックマーク (${bookmarks.size})` },
-                        { id: 'bold_only', label: `**太字**付き (${boldCount})` },
-                      ] as const
-                    ).map(opt => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setQuizScope(opt.id)}
-                        className={`p-2.5 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
-                          quizScope === opt.id
-                            ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
-                            : 'bg-white dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-[#C9A45C]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    {[
+                      { id: 'all', label: `全例文 (${items.length})` },
+                      { id: 'chapter', label: '章を指定 (全24章)' },
+                      { id: 'filtered', label: `リスト絞込 (${filteredItems.length})` },
+                      { id: 'range', label: '番号範囲を指定' },
+                      { id: 'unmemorized', label: '未習得のみ' },
+                      { id: 'weak', label: 'あいまい・ミスあり' },
+                      ...(lastWrongGrammarItems.length > 0
+                        ? [{ id: 'last_wrong', label: `前回の誤答 (${lastWrongGrammarItems.length})` }]
+                        : []),
+                      { id: 'bookmarked', label: `ブックマーク (${bookmarks.size})` },
+                      { id: 'bold_only', label: `**太字**付き (${boldCount})` },
+                    ].map(opt => {
+                      const isAlert = opt.id === 'last_wrong';
+                      const active = quizScope === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setQuizScope(opt.id as QuizScopeMode)}
+                          className={`p-2.5 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
+                            active
+                              ? isAlert
+                                ? 'bg-rose-600 border-rose-500 text-white'
+                                : 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                              : isAlert
+                              ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
+                              : 'bg-white dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-[#C9A45C]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {quizScope === 'chapter' && (
@@ -1931,7 +1985,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
                   <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] via-purple-500 to-violet-600 transition-all duration-300"
+                      className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-300"
                       style={{
                         width: `${Math.round(
                           ((qIndex + (currentAnswered ? 1 : 0)) / Math.max(1, questions.length)) *
@@ -2422,6 +2476,39 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       問題設定に戻る
                     </button>
                   </div>
+
+                  {wrongRecords.length > 0 && (
+                    <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+                      <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                        形式を変えて誤答 {wrongRecords.length} 問を即復習
+                      </div>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {(
+                          [
+                            { mode: 'mixed', label: '総合ミックス' },
+                            { mode: 'cloze_typing', label: '空欄記述' },
+                            { mode: 'scramble', label: '語順並び替え' },
+                            { mode: 'composition_typing', label: '和文英訳' },
+                          ] as Array<{ mode: GrammarQuizMode; label: string }>
+                        ).map(opt => (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            onClick={() =>
+                              startQuizWithItems(
+                                wrongRecords.map(r => r.question.item),
+                                wrongRecords.length,
+                                opt.mode
+                              )
+                            }
+                            className="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-500 text-rose-800 dark:text-rose-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </section>
 
                 {/* Detailed Breakdown */}
@@ -2480,6 +2567,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
       <GrammarDetailFullscreenModal
         item={detailItem}
         itemsList={filteredItems.length > 0 ? filteredItems : items}
+        allWords={allWords}
         status={
           detailItem
             ? mastered.has(detailItem.id)
@@ -2511,6 +2599,16 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
         allGrammarItems={items}
         filteredGrammarItems={filteredItems}
         initialGrammarScopeLabel={activeScopeLabel}
+      />
+
+      {/* Dockable Continuous Audio & Shadowing Player */}
+      <ContinuousAudioPlayer
+        items={audioPlayableItems}
+        isActive={isAudioPlayerActive && activeTab === 'list'}
+        onStop={handleStopAutoPlay}
+        showExampleToggle={false}
+        cardElementPrefix="grammar-card-"
+        onActiveItemChange={setActiveAudioItemId}
       />
     </div>
   );

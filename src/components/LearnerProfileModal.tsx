@@ -19,6 +19,7 @@ import {
   Triangle,
   Download,
   Upload,
+  QrCode,
 } from 'lucide-react';
 import { downloadBackupFile, restoreBackupFromJson } from '../utils/backup';
 import { WordItem, ExamGoal } from '../types';
@@ -53,6 +54,7 @@ interface LearnerProfileModalProps {
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
   onOpenDashboard: () => void;
+  onOpenTransfer?: () => void;
   onStartWeakTimer: () => void;
 }
 
@@ -63,6 +65,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   examGoal,
   onOpenExamCountdown,
   onOpenDashboard,
+  onOpenTransfer,
   onStartWeakTimer,
 }) => {
   const [username, setUsername] = useState(() => getStoredUsername() || '冒険者');
@@ -205,7 +208,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               </div>
               <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] via-purple-500 to-violet-600 transition-all duration-500"
+                  className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-500"
                   style={{ width: `${Math.max(4, rankInfo.progressPct)}%` }}
                 />
               </div>
@@ -435,10 +438,20 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                   学習データのバックアップ・引き継ぎ
                 </h3>
                 <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 mt-0.5">
-                  暗記状況・メモ・マイリスト・XPをファイルに保存してPC・iPad・スマホ間で引き継げます。
+                  暗記状況・メモ・マイリスト・XPをQRコードやファイルでPC・iPad・スマホ間に引き継げます。
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onOpenTransfer && (
+                  <button
+                    type="button"
+                    onClick={onOpenTransfer}
+                    className="px-3.5 py-2 rounded-xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white dark:text-[#160F24] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>QR・コードで引き継ぐ</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -446,7 +459,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                     setBackupMessage({ ok: true, text: 'バックアップファイルを保存しました。' });
                     setTimeout(() => setBackupMessage(null), 3500);
                   }}
-                  className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition"
+                  className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>保存する</span>

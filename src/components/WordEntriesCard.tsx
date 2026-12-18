@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, Eye, Lightbulb, FileText, Tag, GitBranch, MessageSquareQuote, ArrowLeftRight, Puzzle } from 'lucide-react';
+import { Volume2, Eye, Lightbulb, FileText, Tag, GitBranch, MessageSquareQuote, ArrowLeftRight, Puzzle, Target } from 'lucide-react';
 import { WordItem } from '../types';
 import { parseWordEntries, RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
@@ -158,6 +158,14 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
             <div>
               <span className="font-bold text-purple-900 dark:text-purple-200 mr-1">備考・語法:</span>
               <span>{insights.grammarNote}</span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-[#5D4B7A] dark:text-purple-200/85 leading-relaxed">
+            <Target className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-amber-800 dark:text-amber-300 mr-1">テスト攻略:</span>
+              <span>{insights.examTip}</span>
             </div>
           </div>
 

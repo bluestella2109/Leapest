@@ -238,13 +238,19 @@ export function playQuizSound(kind: 'correct' | 'wrong' | 'fanfare', volume: num
 /**
  * Text-to-speech pronunciation for English word or example sentence
  */
-export function speakWord(text: string, onEnd?: () => void) {
+export function speakWord(
+  text: string,
+  onEnd?: () => void,
+  options?: { rate?: number; cancelPrevious?: boolean }
+) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
     return;
   }
   try {
-    window.speechSynthesis.cancel();
+    if (options?.cancelPrevious !== false) {
+      window.speechSynthesis.cancel();
+    }
     const cleanWord = stripWordMarkup(text)
       .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, '')
       .trim();
@@ -255,7 +261,9 @@ export function speakWord(text: string, onEnd?: () => void) {
 
     const utterance = new SpeechSynthesisUtterance(cleanWord);
     utterance.lang = 'en-US';
-    utterance.rate = cleanWord.includes(' ') ? 0.92 : 0.95;
+    const baseRate = cleanWord.includes(' ') ? 0.92 : 0.95;
+    const rateMult = options?.rate ?? 1.0;
+    utterance.rate = Math.max(0.5, Math.min(1.6, baseRate * rateMult));
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
@@ -301,7 +309,12 @@ export function stopSpeech() {
 /**
  * Text-to-speech pronunciation for Japanese meaning text
  */
-export function speakJapanese(text: string, onEnd?: () => void, cancelPrevious = true) {
+export function speakJapanese(
+  text: string,
+  onEnd?: () => void,
+  cancelPrevious = true,
+  rate = 1.0
+) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
     return;
@@ -324,7 +337,7 @@ export function speakJapanese(text: string, onEnd?: () => void, cancelPrevious =
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'ja-JP';
-    utterance.rate = 1.0;
+    utterance.rate = Math.max(0.6, Math.min(1.6, rate));
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();
@@ -355,6 +368,17 @@ export function speakJapanese(text: string, onEnd?: () => void, cancelPrevious =
     console.warn('Japanese SpeechSynthesis error:', e);
     onEnd?.();
   }
+}
+
+/**
+ * Computes natural shadowing pause duration (ms) proportional to English length and speed rate.
+ */
+export function estimateShadowingPauseMs(englishText: string, rate = 1.0): number {
+  const words = stripWordMarkup(englishText)
+    .split(/\s+/)
+    .filter(Boolean).length;
+  const baseMs = words <= 2 ? 1700 : 1200 + words * 420;
+  return Math.min(7000, Math.max(1400, Math.round(baseMs / Math.max(0.65, rate))));
 }
 
 /**

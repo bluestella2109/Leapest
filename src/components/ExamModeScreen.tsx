@@ -55,6 +55,12 @@ import {
 } from '../utils/wordbook';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordEntriesCard } from './WordEntriesCard';
+import {
+  getLastWrongWordsInfo,
+  saveLastWrongWords,
+  clearLastWrongWords,
+  WrongWordsQueueInfo,
+} from '../utils/wrongQueue';
 
 type ExamFormatType = 'mixed' | 'en_to_jp' | 'jp_to_en' | 'example_fill';
 type SingleQuestionFormat = 'en_to_jp' | 'jp_to_en' | 'example_fill';
@@ -67,6 +73,7 @@ type ExamScopePreset =
   | 'all'
   | 'custom'
   | 'weak'
+  | 'last_wrong'
   | 'custom_list';
 
 interface ExamQuestion {
@@ -240,6 +247,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
   const [reviewFilter, setReviewFilter] = useState<'wrong_only' | 'all'>('wrong_only');
 
+  const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
+    getLastWrongWordsInfo()
+  );
+
   // Word mastery tracking
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
   const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
@@ -279,12 +290,22 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     return { start: s, end: e };
   }, [rangeStartInput, rangeEndInput, words.length]);
 
+  const lastWrongWords = useMemo(() => {
+    if (!lastWrongInfo || lastWrongInfo.wordIds.length === 0) return [];
+    const wordMap = new Map(words.map(w => [w.id, w]));
+    return lastWrongInfo.wordIds
+      .map(id => wordMap.get(id))
+      .filter((w): w is WordItem => Boolean(w));
+  }, [lastWrongInfo, words]);
+
   const scopePool = useMemo(() => {
     let base: WordItem[];
     if (scopePreset === 'all') {
       base = words;
     } else if (scopePreset === 'weak') {
       base = getWeakWords(words);
+    } else if (scopePreset === 'last_wrong') {
+      base = lastWrongWords;
     } else if (scopePreset === 'custom_list') {
       const list = customLists.find(l => l.id === selectedListId);
       if (!list) base = [];
@@ -303,13 +324,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
         : words;
     }
 
-    if (onlyUnmemorized && scopePreset !== 'weak') {
+    if (onlyUnmemorized && scopePreset !== 'weak' && scopePreset !== 'last_wrong') {
       return base.filter(w => !mastered.has(w.id));
     }
     return base;
   }, [
     words,
     scopePreset,
+    lastWrongWords,
     customLists,
     selectedListId,
     parsedCustomRange,
@@ -326,6 +348,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     setElapsedSeconds(elapsed);
 
     let rightCnt = 0;
+    const wrongWordIds: number[] = [];
     for (const q of questions) {
       const chosenId = answers[q.index];
       if (chosenId === q.target.id) {
@@ -333,7 +356,16 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
         incrementWordCorrectCount(q.target.id);
       } else {
         incrementWordMissCount(q.target.id);
+        wrongWordIds.push(q.target.id);
       }
+    }
+
+    if (wrongWordIds.length > 0) {
+      const saved = saveLastWrongWords(wrongWordIds, '本番模試');
+      setLastWrongInfo(saved);
+    } else if (scopePreset === 'last_wrong') {
+      clearLastWrongWords();
+      setLastWrongInfo(null);
     }
 
     const scorePoints = Math.round((rightCnt / questions.length) * 1000) + rightCnt * 15;
@@ -356,7 +388,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       } catch {}
     }
-  }, [questions, answers, refreshWordStates, onExamComplete, soundVolume]);
+  }, [questions, answers, scopePreset, refreshWordStates, onExamComplete, soundVolume]);
 
   // Countdown tick during testing
   useEffect(() => {
@@ -375,11 +407,16 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     return () => window.clearInterval(id);
   }, [stage, timeLimitMinutes, submitExam]);
 
-  const startExamWithPool = (customPool?: WordItem[]) => {
+  const startExamWithPool = (customPool?: WordItem[], formatOverride?: ExamFormatType) => {
     const pool = customPool && customPool.length > 0 ? customPool : scopePool;
     if (pool.length === 0) return;
 
-    const built = buildExamQuestions(pool, words, questionCount, formatType);
+    const effectiveFormat = formatOverride ?? formatType;
+    if (effectiveFormat !== formatType) {
+      setFormatType(effectiveFormat);
+    }
+
+    const built = buildExamQuestions(pool, words, questionCount, effectiveFormat);
     if (built.length === 0) return;
 
     submittedRef.current = false;
@@ -566,6 +603,41 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             </p>
           </div>
 
+          {lastWrongWords.length > 0 && (
+            <div className="rounded-2xl border-2 border-rose-300/80 dark:border-rose-700/70 bg-rose-50/85 dark:bg-[#241324] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                  <RotateCcw className="w-4 h-4 shrink-0" />
+                  <span>前回の誤答 {lastWrongWords.length} 語が記録されています</span>
+                </div>
+                <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                  出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · 間違えた問題だけで即再テストできます
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => startExamWithPool(lastWrongWords)}
+                  className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>この {lastWrongWords.length} 語で即再テスト</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearLastWrongWords();
+                    setLastWrongInfo(null);
+                    if (scopePreset === 'last_wrong') setScopePreset('part1');
+                  }}
+                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                >
+                  クリア
+                </button>
+              </div>
+            </div>
+          )}
+
           <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
             {/* Scope */}
             <div className="space-y-2.5">
@@ -584,8 +656,12 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   { id: 'all', label: `全範囲 (1-${words.length})` },
                   { id: 'custom', label: '自由番号範囲' },
                   { id: 'weak', label: '苦手・要注意中心' },
+                  ...(lastWrongWords.length > 0
+                    ? [{ id: 'last_wrong', label: `前回の誤答 (${lastWrongWords.length})` }]
+                    : []),
                 ].map(opt => {
                   const active = scopePreset === opt.id;
+                  const isAlertScope = opt.id === 'weak' || opt.id === 'last_wrong';
                   return (
                     <button
                       key={opt.id}
@@ -593,9 +669,11 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       onClick={() => applyPreset(opt.id as ExamScopePreset)}
                       className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition cursor-pointer truncate ${
                         active
-                          ? opt.id === 'weak'
+                          ? isAlertScope
                             ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
                             : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-transparent shadow-sm'
+                          : isAlertScope
+                          ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
                           : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                       }`}
                     >
@@ -1125,7 +1203,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                         </div>
                         <div className="h-2 rounded-full bg-purple-200/70 dark:bg-purple-950 overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-purple-500 to-emerald-500"
+                            className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-300"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -1164,6 +1242,38 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 テスト設定に戻る
               </button>
             </div>
+
+            {examReport.wrongOrSkipped.length > 0 && (
+              <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+                <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                  形式を切り替えて誤答 {examReport.wrongOrSkipped.length} 語を再テスト
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { fmt: 'mixed', label: '総合ミックス' },
+                      { fmt: 'en_to_jp', label: '英→日' },
+                      { fmt: 'jp_to_en', label: '日→英' },
+                      { fmt: 'example_fill', label: '例文空所' },
+                    ] as Array<{ fmt: ExamFormatType; label: string }>
+                  ).map(opt => (
+                    <button
+                      key={opt.fmt}
+                      type="button"
+                      onClick={() =>
+                        startExamWithPool(
+                          examReport.wrongOrSkipped.map(q => q.target),
+                          opt.fmt
+                        )
+                      }
+                      className="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-500 text-rose-800 dark:text-rose-200 text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Question-by-Question Review */}

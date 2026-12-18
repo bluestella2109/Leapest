@@ -49,6 +49,7 @@ import {
   SignalMedium,
   SignalHigh,
   Menu,
+  BookOpenCheck,
 } from 'lucide-react';
 import {
   WordItem,
@@ -93,6 +94,7 @@ import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordPriorityControl, WordPriorityBadge } from './WordPriorityControl';
 import { WordbookPrintModal } from './WordbookPrintModal';
+import { ContinuousAudioPlayer, AudioPlayableItem } from './ContinuousAudioPlayer';
 
 const VIEW_MODE_STORAGE_KEY = 'leapest_wordbook_view_mode_v1';
 
@@ -121,6 +123,7 @@ interface WordbookScreenProps {
   isSyncingSheet?: boolean;
   onSyncSheet?: () => void;
   onOpenMenu?: () => void;
+  onOpenGrammar?: () => void;
 }
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
@@ -136,6 +139,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   isSyncingSheet = false,
   onSyncSheet,
   onOpenMenu,
+  onOpenGrammar,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
@@ -184,11 +188,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [recentToggledId, setRecentToggledId] = useState<number | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
 
-  // Continuous sequential audio player state
-  const [isAutoPlaying, setIsAutoPlaying] = useState(false);
-  const [isAutoPaused, setIsAutoPaused] = useState(false);
-  const [autoPlayIndex, setAutoPlayIndex] = useState(0);
-  const autoPlayTimerRef = useRef<number | null>(null);
+  // Continuous audio & shadowing player state
+  const [isAudioPlayerActive, setIsAudioPlayerActive] = useState(false);
+  const [activeAudioWordId, setActiveAudioWordId] = useState<number | null>(null);
 
   useEffect(() => {
     setBookmarks(getWordBookmarks());
@@ -466,80 +468,17 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     return list;
   }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, searchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed]);
 
-  // Stop & clean up continuous audio player
-  const stopAutoPlay = useCallback(() => {
-    if (autoPlayTimerRef.current !== null) {
-      window.clearTimeout(autoPlayTimerRef.current);
-      autoPlayTimerRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    setIsAutoPlaying(false);
-    setIsAutoPaused(false);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (autoPlayTimerRef.current !== null) {
-        window.clearTimeout(autoPlayTimerRef.current);
-      }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    };
-  }, []);
-
-  // Clamp autoplay index when filtered list shrinks
-  useEffect(() => {
-    if (filteredWords.length === 0) {
-      stopAutoPlay();
-      return;
-    }
-    if (autoPlayIndex >= filteredWords.length) {
-      setAutoPlayIndex(0);
-    }
-  }, [filteredWords.length, autoPlayIndex, stopAutoPlay]);
-
-  // Trigger speech when continuous audio player advances
-  useEffect(() => {
-    if (!isAutoPlaying || isAutoPaused) return;
-    const target = filteredWords[autoPlayIndex];
-    if (!target) {
-      stopAutoPlay();
-      return;
-    }
-
-    let cancelled = false;
-    const scheduleNext = () => {
-      if (cancelled) return;
-      autoPlayTimerRef.current = window.setTimeout(() => {
-        if (cancelled) return;
-        setAutoPlayIndex(prev => {
-          if (prev + 1 < filteredWords.length) return prev + 1;
-          stopAutoPlay();
-          return 0;
-        });
-      }, 1250);
-    };
-
-    // Fallback safety timer in case speechSynthesis onend fails in background tabs
-    const safetyTimer = window.setTimeout(scheduleNext, 4500);
-
-    speakWord(target.word, () => {
-      window.clearTimeout(safetyTimer);
-      scheduleNext();
-    });
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(safetyTimer);
-      if (autoPlayTimerRef.current !== null) {
-        window.clearTimeout(autoPlayTimerRef.current);
-        autoPlayTimerRef.current = null;
-      }
-    };
-  }, [isAutoPlaying, isAutoPaused, autoPlayIndex, filteredWords, stopAutoPlay]);
+  const audioPlayableItems: AudioPlayableItem[] = useMemo(
+    () =>
+      filteredWords.map(w => ({
+        id: w.id,
+        primaryEn: stripWordMarkup(w.word),
+        secondaryEn: w.example ? stripWordMarkup(w.example) : undefined,
+        meaningJp: stripWordMarkup(w.meaning),
+        subLabel: getWordPhonetic(w) || `No.${w.id}`,
+      })),
+    [filteredWords]
+  );
 
   const handleBulkStatus = (targetStatus: WordStatus) => {
     const ids = filteredWords.map(w => w.id);
@@ -627,8 +566,6 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     ? activePartDef.name
     : '絞り込み単語帳';
 
-  const currentAutoPlayWord = isAutoPlaying ? filteredWords[autoPlayIndex] || null : null;
-
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10 overflow-x-hidden">
       {/* Compact Single-Row Top Bar */}
@@ -660,38 +597,29 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             </div>
           </div>
 
-          {/* Compact Icon-First Action Bar */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Compact Action Bar */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onOpenGrammar && (
+              <button
+                type="button"
+                onClick={onOpenGrammar}
+                className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#23193A] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                title="論表例文リスト・文法演習へ切替"
+              >
+                <BookOpenCheck className="w-4 h-4 shrink-0" />
+                <span className="hidden lg:inline">論表例文</span>
+              </button>
+            )}
+
             <button
               onClick={() => setIsPrintModalOpen(true)}
-              className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
               title="選択範囲から単語帳PDF・小テストPDFを作成"
               aria-label="PDF作成・小テスト"
             >
               <Printer className="w-4 h-4" />
-              <span className="hidden lg:inline">PDF / 小テスト</span>
+              <span className="hidden lg:inline">PDF・小テスト</span>
             </button>
-
-            <button
-              onClick={onOpenDashboard}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 transition cursor-pointer"
-              title="統計グラフ"
-              aria-label="統計グラフ"
-            >
-              <BarChart3 className="w-4 h-4" />
-            </button>
-
-            {onSyncSheet && (
-              <button
-                onClick={onSyncSheet}
-                disabled={isSyncingSheet}
-                className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-200 transition cursor-pointer"
-                title="最新シートと同期"
-                aria-label="最新シートと同期"
-              >
-                <RotateCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-              </button>
-            )}
 
             <button
               onClick={() =>
@@ -702,7 +630,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   activeCustomList?.id
                 )
               }
-              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-90 text-purple-50 dark:text-[#170F29] text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-90 text-purple-50 dark:text-[#170F29] text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
               title={statusFilter === 'unmemorized' ? '未暗記でクエスト' : 'この範囲でクエスト'}
               aria-label="クエスト"
             >
@@ -719,7 +647,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   activeCustomList?.id
                 )
               }
-              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="p-2 sm:px-3 sm:py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
               title={statusFilter === 'unmemorized' ? '未暗記タイマー開始' : 'タイマー開始'}
               aria-label="タイマー開始"
             >
@@ -727,24 +655,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <span className="hidden md:inline">タイマー</span>
             </button>
 
-            <button
-              onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-600 dark:text-purple-300 transition cursor-pointer"
-              title={theme === 'light' ? '濃紫テーマに切替' : '淡紫テーマに切替'}
-              aria-label="テーマ切替"
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
-
             {onOpenMenu && (
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
-                <span className="hidden lg:inline">メニュー</span>
+                <span className="hidden sm:inline">メニュー</span>
               </button>
             )}
           </div>
@@ -916,66 +835,23 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 </button>
               )}
 
-              {!isAutoPlaying ? (
-                <button
-                  type="button"
-                  disabled={filteredWords.length === 0}
-                  onClick={() => {
-                    setAutoPlayIndex(0);
-                    setIsAutoPaused(false);
-                    setIsAutoPlaying(true);
-                  }}
-                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 disabled:opacity-40 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <Headphones className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                  <span>連続リスニング ({filteredWords.length}語)</span>
-                </button>
-              ) : (
-                <div className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-purple-600 text-white text-[11px] font-bold shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => setAutoPlayIndex(prev => Math.max(0, prev - 1))}
-                    disabled={autoPlayIndex === 0}
-                    className="p-1 rounded-lg hover:bg-white/20 disabled:opacity-40 cursor-pointer"
-                    title="前の単語へ"
-                  >
-                    <SkipBack className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isAutoPaused && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                        window.speechSynthesis.cancel();
-                      }
-                      setIsAutoPaused(prev => !prev);
-                    }}
-                    className="p-1 rounded-lg hover:bg-white/20 cursor-pointer"
-                    title={isAutoPaused ? '再開' : '一時停止'}
-                  >
-                    {isAutoPaused ? <Play className="w-3.5 h-3.5 fill-current" /> : <Pause className="w-3.5 h-3.5 fill-current" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAutoPlayIndex(prev => Math.min(filteredWords.length - 1, prev + 1))}
-                    disabled={autoPlayIndex >= filteredWords.length - 1}
-                    className="p-1 rounded-lg hover:bg-white/20 disabled:opacity-40 cursor-pointer"
-                    title="次の単語へ"
-                  >
-                    <SkipForward className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-1.5 font-mono truncate max-w-[110px] sm:max-w-[180px]">
-                    {currentAutoPlayWord ? `${stripWordMarkup(currentAutoPlayWord.word)} (${autoPlayIndex + 1}/${filteredWords.length})` : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={stopAutoPlay}
-                    className="p-1 rounded-lg hover:bg-white/20 cursor-pointer"
-                    title="停止"
-                  >
-                    <Square className="w-3 h-3 fill-current" />
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                disabled={filteredWords.length === 0}
+                onClick={() => setIsAudioPlayerActive(prev => !prev)}
+                className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap ${
+                  isAudioPlayerActive
+                    ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                    : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-purple-800 dark:text-purple-200'
+                }`}
+              >
+                <Headphones className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isAudioPlayerActive
+                    ? '音声プレイヤーを閉じる'
+                    : `音声・シャドーイング (${filteredWords.length}語)`}
+                </span>
+              </button>
             </div>
           </div>
 
@@ -1543,8 +1419,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={w.id}
+                  id={`word-card-${w.id}`}
                   className={`transition-colors ${
-                    isHighMiss
+                    activeAudioWordId === w.id
+                      ? 'bg-amber-50/75 dark:bg-amber-950/35 ring-2 ring-amber-400/70'
+                      : isHighMiss
                       ? 'bg-rose-50/55 dark:bg-[#2A1320]/80'
                       : isMastered
                       ? 'bg-emerald-50/35 dark:bg-[#172521]/45'
@@ -1801,10 +1680,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={w.id}
+                  id={`word-card-${w.id}`}
                   className={`relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 shadow-sm transition-all space-y-3 sm:space-y-4 overflow-hidden ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
-                    isHighMiss
+                    activeAudioWordId === w.id
+                      ? 'bg-amber-50/60 dark:bg-amber-950/25 border-amber-500 ring-2 ring-amber-400/60'
+                      : isHighMiss
                       ? 'bg-rose-50/55 dark:bg-[#2A1320]/80 border-rose-400/90 dark:border-rose-700'
                       : isMastered
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
@@ -2072,6 +1954,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={w.id}
+                  id={`word-card-${w.id}`}
                   onClick={() => {
                     if (concealMode !== 'none' && !isPeeked) {
                       togglePeek(w.id);
@@ -2082,7 +1965,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`rounded-2xl border p-3 sm:p-3.5 shadow-xs transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
-                    isHighMiss
+                    activeAudioWordId === w.id
+                      ? 'bg-amber-50/60 dark:bg-amber-950/25 border-amber-500 ring-2 ring-amber-400/60'
+                      : isHighMiss
                       ? 'bg-rose-50/55 dark:bg-[#2A1320]/80 border-rose-400/90 dark:border-rose-700'
                       : isMastered
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
@@ -2288,6 +2173,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             : null
         }
         wordsList={filteredWords}
+        allWords={words}
         wordStatus={
           selectedDetailWordId !== null
             ? mastered.has(selectedDetailWordId)
@@ -2323,6 +2209,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         filteredWords={filteredWords}
         customLists={customLists}
         initialScopeLabel={scopeDisplayLabel}
+      />
+
+      {/* Dockable Continuous Audio & Shadowing Player */}
+      <ContinuousAudioPlayer
+        items={audioPlayableItems}
+        isActive={isAudioPlayerActive}
+        onStop={() => setIsAudioPlayerActive(false)}
+        showExampleToggle={true}
+        cardElementPrefix="word-card-"
+        onActiveItemChange={setActiveAudioWordId}
       />
     </div>
   );

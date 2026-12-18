@@ -104,11 +104,19 @@ export interface WordAffixPart {
   meaning: string;
 }
 
+export interface WordRelatedItem {
+  id: number;
+  word: string;
+  meaning: string;
+  relation: string;
+}
+
 export interface WordInsights {
   topic: string;
   levelLabel: string;
   memoryTip: string;
   grammarNote: string;
+  examTip: string;
   keyCollocation: string | null;
   derivatives: WordDerivative[];
   idioms: WordIdiom[];
@@ -978,6 +986,18 @@ function buildContrasts(word: WordItem, entries: ReturnType<typeof parseWordEntr
   return contrasts.slice(0, 2);
 }
 
+function splitSyllableHint(rawWord: string): string {
+  const clean = stripWordMarkup(rawWord).trim();
+  if (!/^[a-zA-Z]{5,}$/.test(clean)) return clean;
+  // Rough readable syllable-like split at VC/CV or V/CV boundaries for rhythm memory
+  const parts = clean
+    .replace(/([aeiouy])([^aeiouy]{2})([aeiouy])/gi, '$1$2-$3')
+    .replace(/([aeiouy])([^aeiouy][aeiouy])/gi, '$1-$2')
+    .split('-')
+    .filter(Boolean);
+  return parts.length >= 2 ? parts.join(' · ') : clean;
+}
+
 function buildMemoryTip(
   word: WordItem,
   entries: ReturnType<typeof parseWordEntries>,
@@ -985,25 +1005,35 @@ function buildMemoryTip(
   affixes: WordAffixPart[]
 ): string {
   const parts: string[] = [];
+  const cleanHead = stripWordMarkup(word.word).trim();
+  const firstMeaning = stripWordMarkup(entries[0]?.meaningText || word.meaning)
+    .replace(/（[^）]*）/g, '')
+    .split(/[，,、；;]/)[0]
+    .trim()
+    .slice(0, 18);
 
   const realAffixes = affixes.filter(a => a.kind !== '語構造');
   if (realAffixes.length >= 2) {
     parts.push(`語源分解: ${realAffixes.map(a => `${a.kind} ${a.token}(${a.meaning})`).join(' ＋ ')} の組み合わせで意味をイメージできます。`);
   } else if (realAffixes.length === 1) {
     const a = realAffixes[0];
-    parts.push(`${a.kind} ${a.token}（${a.meaning}）を手がかりにすると意味と派生語をまとめて覚えやすくなります。`);
+    parts.push(`${a.kind} ${a.token}（${a.meaning}）を手がかりにすると、同じパーツを持つ関連語とまとめて定着します。`);
+  } else {
+    const rhythm = splitSyllableHint(cleanHead);
+    if (rhythm !== cleanHead) {
+      parts.push(`音のリズム「${rhythm}」で区切って発音しながら、「${firstMeaning}」の場面を頭の中で映像化すると記憶に残りやすくなります。`);
+    }
   }
 
   if (entries.length >= 2) {
-    const first = stripWordMarkup(entries[0].meaningText).slice(0, 18);
-    const second = stripWordMarkup(entries[1].meaningText).slice(0, 18);
-    parts.push(`「${first}」のコアイメージから「${second}」へ意味が広がる多義語です。`);
-  } else if (cleanExample && parts.length === 0) {
-    parts.push(`フレーズ「${cleanExample}」を声に出してリズムごと定着させるのが効果的です。`);
+    const second = stripWordMarkup(entries[1].meaningText).replace(/（[^）]*）/g, '').slice(0, 18);
+    parts.push(`「${firstMeaning}」のコアイメージから「${second}」へ意味が広がる多義語として整理すると忘れにくくなります。`);
+  } else if (cleanExample) {
+    parts.push(`例文「${cleanExample}」をセットで音読し、前後の前置詞や目的語ごと塊で覚えましょう。`);
   }
 
   if (parts.length === 0) {
-    parts.push(`つづり「${stripWordMarkup(word.word)}」の発音と日本語訳を3秒以内に結びつける反復が効果的です。`);
+    parts.push(`「${cleanHead} ＝ ${firstMeaning}」を音読しながら3回素早く想起して回路を作ります。`);
   }
 
   return parts.join(' ');
@@ -1061,6 +1091,37 @@ function buildGrammarNote(word: WordItem): string {
   return notes.slice(0, 2).join(' ');
 }
 
+function buildExamTip(
+  word: WordItem,
+  entries: ReturnType<typeof parseWordEntries>,
+  contrasts: WordContrast[]
+): string {
+  const lower = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const pairLabel = EXTRA_CONTRASTS[lower]?.[0]?.[0] || contrasts[0]?.pair;
+  if (EXTRA_CONTRASTS[lower] && pairLabel) {
+    return `入試・模試の定番トラップ: 「${pairLabel}」の識別は4択・語彙問題で頻出です。違いを一言で言えるようにしましょう。`;
+  }
+
+  if (word.meaning.includes('〈不可算〉') && !word.meaning.includes('〈可算〉')) {
+    return '正誤・空所問題で「a + 名詞」や「-s」が付いた誤答選択肢が定番のひっかけになります。much / a piece of などとの共起も確認。';
+  }
+  if (word.meaning.includes('[他]') && !word.meaning.includes('[自]')) {
+    return '日本語で「〜について／〜に」と訳すため前置詞を足してしまうミスが狙われます。直後に目的語を直接置く語法を徹底。';
+  }
+  if (word.meaning.includes('[自]') && !word.meaning.includes('[他]')) {
+    return '自動詞なので目的語を続ける際は対応する前置詞が必要です。前置詞空所補充問題や受動態の可否チェックで差がつきます。';
+  }
+  if (entries.length >= 2) {
+    const alt = stripWordMarkup(entries[1].meaningText).replace(/（[^）]*）/g, '').slice(0, 18);
+    return `長文読解の選択肢では第1義だけでなく「${alt}」などの第2義で言い換えられることが多く、文脈での意味切り替えがカギです。`;
+  }
+  const part = getLeapPart(word.id);
+  if (part && part.start >= 1401) {
+    return '上位長文・英検準1級〜2級以上でパラフレーズ（同義言い換え）として狙われる重要語彙。類義語とのニュアンス差も意識すると得点源になります。';
+  }
+  return '読解でも英作文でも登場回数が多い基礎語です。見たら1秒以内に意味と品詞が反応するまで音声と例文で反復しましょう。';
+}
+
 const cache = new Map<string, WordInsights>();
 
 export function getWordInsights(word: WordItem): WordInsights {
@@ -1085,6 +1146,7 @@ export function getWordInsights(word: WordItem): WordInsights {
     levelLabel,
     memoryTip: buildMemoryTip(word, entries, keyCollocation, affixes),
     grammarNote: buildGrammarNote(word),
+    examTip: buildExamTip(word, entries, contrasts),
     keyCollocation,
     derivatives,
     idioms,
@@ -1095,3 +1157,238 @@ export function getWordInsights(word: WordItem): WordInsights {
   cache.set(key, result);
   return result;
 }
+
+function stripCoreStem(lowerWord: string): string {
+  let s = lowerWord.replace(/[^a-z]/g, '');
+  if (s.length < 5) return s;
+  for (const p of PREFIXES) {
+    if (s.startsWith(p.prefix) && s.length - p.prefix.length >= 4) {
+      s = s.slice(p.prefix.length);
+      break;
+    }
+  }
+  for (const suf of SUFFIXES) {
+    if (s.endsWith(suf.suffix) && s.length - suf.suffix.length >= 3) {
+      s = s.slice(0, -suf.suffix.length);
+      break;
+    }
+  }
+  return s;
+}
+
+function extractJapaneseKeywords(meaning: string): string[] {
+  const plain = stripWordMarkup(meaning)
+    .replace(/\[[^\]]+\]/g, ' ')
+    .replace(/〈[^〉]+〉/g, ' ')
+    .replace(/（[^）]*）/g, ' ')
+    .replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, ' ');
+  const matches = plain.match(/[\u4E00-\u9FFF]{2,}/g) || [];
+  return Array.from(new Set(matches));
+}
+
+export function findRelatedWordsInDeck(
+  target: WordItem,
+  allWords: WordItem[],
+  limit = 6
+): WordRelatedItem[] {
+  if (!target || allWords.length === 0) return [];
+
+  const targetPlain = stripWordMarkup(target.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+  if (!targetPlain) return [];
+
+  const targetAffixes = analyzeAffixes(target);
+  const targetRoots = targetAffixes
+    .filter(a => a.kind === '語根')
+    .map(a => a.token.replace(/-/g, '').toLowerCase())
+    .filter(r => r.length >= 3);
+  const targetStem = !targetPlain.includes(' ') ? stripCoreStem(targetPlain) : '';
+  const targetPrefixKey = !targetPlain.includes(' ') && targetPlain.length >= 6 ? targetPlain.slice(0, 5) : '';
+  const targetJpKeys = extractJapaneseKeywords(target.meaning);
+  const targetPos = target.meaning.match(/\[(名|他|自|動|形|副|前|接)\]/)?.[1] || '';
+
+  const staticEntry = LEAP_LEXICON_BY_ID[target.id];
+  const explicitDerivativeTokens = new Set<string>();
+  if (staticEntry?.d) {
+    for (const [dw] of staticEntry.d) {
+      for (const tok of dw.toLowerCase().split(/[^a-z]+/)) {
+        if (tok.length >= 3 && tok !== targetPlain) explicitDerivativeTokens.add(tok);
+      }
+    }
+  }
+  const explicitContrastTokens = new Set<string>();
+  if (staticEntry?.c) {
+    for (const [pair] of staticEntry.c) {
+      for (const tok of pair.toLowerCase().split(/[^a-z]+/)) {
+        if (tok.length >= 3 && tok !== targetPlain && tok !== 'vs') explicitContrastTokens.add(tok);
+      }
+    }
+  }
+  if (EXTRA_CONTRASTS[targetPlain]) {
+    for (const [pair] of EXTRA_CONTRASTS[targetPlain]) {
+      for (const tok of pair.toLowerCase().split(/[^a-z]+/)) {
+        if (tok.length >= 3 && tok !== targetPlain && tok !== 'vs') explicitContrastTokens.add(tok);
+      }
+    }
+  }
+  const synTokens = new Set<string>();
+  const synMatches = target.meaning.match(/（[≒=]([^）]+)）/g) || [];
+  for (const sm of synMatches) {
+    for (const tok of sm.toLowerCase().split(/[^a-z]+/)) {
+      if (tok.length >= 3 && tok !== targetPlain) synTokens.add(tok);
+    }
+  }
+
+  const scored: Array<{ score: number; item: WordItem; relation: string }> = [];
+
+  for (const cand of allWords) {
+    if (cand.id === target.id) continue;
+    const candPlain = stripWordMarkup(cand.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+    if (!candPlain) continue;
+
+    let bestScore = 0;
+    let relation = '';
+
+    if (explicitContrastTokens.has(candPlain)) {
+      bestScore = 105;
+      relation = '混同注意・対比';
+    } else if (explicitDerivativeTokens.has(candPlain)) {
+      bestScore = 100;
+      relation = '派生語';
+    } else if (synTokens.has(candPlain)) {
+      bestScore = 95;
+      relation = '類義・言い換え';
+    } else {
+      // Shared root check
+      if (targetRoots.length > 0 && !candPlain.includes(' ')) {
+        const matchedRoot = targetRoots.find(r => r.length >= 4 && candPlain.includes(r));
+        if (matchedRoot) {
+          bestScore = 82;
+          relation = `同語根 (-${matchedRoot}-)`;
+        }
+      }
+
+      // Shared morphological stem
+      if (bestScore === 0 && targetStem.length >= 4 && !candPlain.includes(' ')) {
+        const candStem = stripCoreStem(candPlain);
+        if (candStem === targetStem) {
+          bestScore = 78;
+          relation = '同じ語族・派生';
+        } else if (targetPrefixKey && candPlain.startsWith(targetPrefixKey)) {
+          bestScore = 72;
+          relation = '関連つづり';
+        }
+      }
+
+      // Shared Japanese core keyword
+      if (bestScore === 0 && targetJpKeys.length > 0) {
+        const candJpKeys = extractJapaneseKeywords(cand.meaning);
+        const sharedKey = targetJpKeys.find(k => candJpKeys.includes(k));
+        if (sharedKey) {
+          const candPos = cand.meaning.match(/\[(名|他|自|動|形|副|前|接)\]/)?.[1] || '';
+          const bonus = candPos && candPos === targetPos ? 8 : 0;
+          bestScore = 58 + bonus;
+          relation = `意味関連（${sharedKey}）`;
+        }
+      }
+    }
+
+    if (bestScore >= 58) {
+      scored.push({ score: bestScore, item: cand, relation });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score || a.item.id - b.item.id);
+  return scored.slice(0, limit).map(({ item, relation }) => ({
+    id: item.id,
+    word: stripWordMarkup(item.word),
+    meaning: stripWordMarkup(item.meaning).replace(/\s+/g, ' ').trim(),
+    relation,
+  }));
+}
+
+const GRAMMAR_WORD_STOPWORDS = new Set([
+  'the', 'a', 'an', 'is', 'are', 'am', 'was', 'were', 'be', 'been', 'being',
+  'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'shall', 'should',
+  'can', 'could', 'may', 'might', 'must', 'to', 'of', 'in', 'on', 'at', 'for',
+  'with', 'by', 'from', 'as', 'into', 'about', 'that', 'this', 'these', 'those',
+  'it', 'its', 'i', 'you', 'he', 'she', 'we', 'they', 'my', 'your', 'his', 'her',
+  'our', 'their', 'me', 'him', 'us', 'them', 'and', 'or', 'but', 'so', 'if',
+  'when', 'not', 'no', 'there', 'here', 'very', 'more', 'most', 'just', 'only',
+  'all', 'one', 'two', 'three', 'what', 'who', 'which', 'where', 'why', 'how',
+  'yes', 'too', 'much', 'many', 'some', 'any', 'than', 'up', 'out', 'off',
+]);
+
+let cachedWordMapSource: WordItem[] | null = null;
+let cachedWordMap: Map<string, WordItem> | null = null;
+
+function getWordLookupMap(allWords: WordItem[]): Map<string, WordItem> {
+  if (cachedWordMapSource === allWords && cachedWordMap) {
+    return cachedWordMap;
+  }
+  const map = new Map<string, WordItem>();
+  for (const w of allWords) {
+    const key = stripWordMarkup(w.word).toLowerCase().trim();
+    if (key && !key.includes(' ') && !map.has(key)) {
+      map.set(key, w);
+    }
+  }
+  cachedWordMapSource = allWords;
+  cachedWordMap = map;
+  return map;
+}
+
+function resolveWordLookup(token: string, lookup: Map<string, WordItem>): WordItem | null {
+  const candidates: string[] = [token];
+  if (token.endsWith('ies') && token.length > 4) candidates.push(`${token.slice(0, -3)}y`);
+  if (token.endsWith('ied') && token.length > 4) candidates.push(`${token.slice(0, -3)}y`);
+  if (token.endsWith('es') && token.length > 3) candidates.push(token.slice(0, -2));
+  if (token.endsWith('s') && token.length > 3) candidates.push(token.slice(0, -1));
+  if (token.endsWith('ed') && token.length > 3) {
+    candidates.push(token.slice(0, -2), `${token.slice(0, -2)}e`);
+  }
+  if (token.endsWith('ing') && token.length > 4) {
+    const base = token.slice(0, -3);
+    candidates.push(base, `${base}e`);
+    if (base.length >= 3 && base[base.length - 1] === base[base.length - 2]) {
+      candidates.push(base.slice(0, -1));
+    }
+  }
+  if (token.endsWith('ly') && token.length > 4) candidates.push(token.slice(0, -2));
+
+  for (const c of candidates) {
+    const found = lookup.get(c);
+    if (found) return found;
+  }
+  return null;
+}
+
+export function extractWordsFromSentence(
+  rawSentence: string,
+  allWords: WordItem[],
+  limit = 8
+): WordItem[] {
+  if (!rawSentence || allWords.length === 0) return [];
+  const lookup = getWordLookupMap(allWords);
+  const clean = stripWordMarkup(rawSentence.replace(/\\/g, ' '));
+  const tokens = clean.toLowerCase().match(/[a-z]{3,}/g) || [];
+  const boldLower = new Set(
+    Array.from(rawSentence.matchAll(/\*\*([^*]+)\*\*/g))
+      .flatMap(m => m[1].toLowerCase().match(/[a-z]{3,}/g) || [])
+  );
+
+  const found: Array<{ word: WordItem; priority: number }> = [];
+  const seenIds = new Set<number>();
+
+  for (const tok of tokens) {
+    if (GRAMMAR_WORD_STOPWORDS.has(tok)) continue;
+    const matched = resolveWordLookup(tok, lookup);
+    if (!matched || seenIds.has(matched.id)) continue;
+    seenIds.add(matched.id);
+    const isBoldMatch = boldLower.has(tok) ? 10 : 0;
+    found.push({ word: matched, priority: isBoldMatch + Math.min(matched.id / 500, 5) });
+  }
+
+  found.sort((a, b) => b.priority - a.priority);
+  return found.slice(0, limit).map(f => f.word);
+}
+

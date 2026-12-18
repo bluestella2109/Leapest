@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -19,10 +19,12 @@ import {
   Puzzle,
   AlertTriangle,
   Circle,
+  Target,
+  Link2,
 } from 'lucide-react';
 import { WordItem, WordStatus, WordPriority, getLeapPart } from '../types';
 import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
-import { getWordInsights, getVerbConjugation } from '../utils/wordInsights';
+import { getWordInsights, getVerbConjugation, findRelatedWordsInDeck } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
 import { WordStatusButtons } from './WordStatusButtons';
@@ -32,6 +34,7 @@ import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 interface WordDetailFullscreenModalProps {
   word: WordItem | null;
   wordsList: WordItem[];
+  allWords?: WordItem[];
   wordStatus: WordStatus;
   priority?: WordPriority;
   missCount: number;
@@ -49,6 +52,7 @@ interface WordDetailFullscreenModalProps {
 export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps> = ({
   word,
   wordsList,
+  allWords,
   wordStatus,
   priority = 'none',
   missCount,
@@ -122,6 +126,12 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [word, wordStatus, prevWord, nextWord, onClose, onSelectWordId, onSelectStatus]);
+
+  const searchPool = allWords && allWords.length > 0 ? allWords : wordsList;
+  const relatedWords = useMemo(
+    () => (word ? findRelatedWordsInDeck(word, searchPool, 6) : []),
+    [word, searchPool]
+  );
 
   if (!word || typeof document === 'undefined') return null;
 
@@ -581,6 +591,17 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                       {insights.grammarNote}
                     </p>
                   </div>
+
+                  {/* Exam Trap & Scoring Tip */}
+                  <div className="rounded-2xl bg-amber-50/70 dark:bg-[#281F26] border border-amber-200/80 dark:border-amber-800/60 p-4 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <Target className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <span>入試・テスト攻略ポイント</span>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-100/85 leading-relaxed">
+                      {insights.examTip}
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -772,6 +793,47 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               </div>
             </div>
           </section>
+
+          {/* Clickable Related Words Across LEAP Deck */}
+          {relatedWords.length > 0 && (
+            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
+              <div className="flex items-center justify-between gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <div className="flex items-center gap-2">
+                  <Link2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                    単語帳内の関連語・比較語ネットワーク
+                  </h2>
+                </div>
+                <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/80">
+                  タップして詳細を開く
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {relatedWords.map(rel => (
+                  <button
+                    key={rel.id}
+                    type="button"
+                    onClick={() => onSelectWordId(rel.id)}
+                    className="text-left rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/60 dark:bg-[#23193A]/85 hover:border-purple-500 p-3.5 space-y-1 transition cursor-pointer group"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-purple-700 dark:text-purple-300">
+                        No.{rel.id} · {rel.relation}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-purple-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                    </div>
+                    <div className="text-base font-extrabold text-[#241738] dark:text-white truncate">
+                      {rel.word}
+                    </div>
+                    <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 line-clamp-1">
+                      {rel.meaning}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </main>
 

@@ -33,6 +33,7 @@ import {
   Search,
   Zap,
   BookOpenCheck,
+  QrCode,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -72,6 +73,7 @@ interface HomeScreenProps {
   onOpenMenu?: () => void;
   onOpenQuickSearch?: () => void;
   onOpenSpeedReview?: () => void;
+  onOpenTransfer?: () => void;
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
   onQuickIntervalChange: (sec: number) => void;
@@ -109,6 +111,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenMenu,
   onOpenQuickSearch,
   onOpenSpeedReview,
+  onOpenTransfer,
   examGoal,
   onOpenExamCountdown,
   masteryVersion = 0,
@@ -147,23 +150,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       icon: BookOpen,
       onClick: onOpenWordbook,
     },
+    ...(onOpenGrammar
+      ? [
+          {
+            roman: 'III. GRAMMAR',
+            label: '論表例文',
+            icon: BookOpenCheck,
+            onClick: onOpenGrammar,
+          },
+        ]
+      : []),
     {
-      roman: 'III. QUEST',
+      roman: 'IV. QUEST',
       label: 'クエスト',
       icon: Gamepad2,
       onClick: onOpenQuiz,
     },
     {
-      roman: 'IV. EXAM',
+      roman: 'V. EXAM',
       label: '本番模試',
       icon: ClipboardCheck,
       onClick: onOpenExam,
-    },
-    {
-      roman: 'V. RANK',
-      label: 'ランキング',
-      icon: Trophy,
-      onClick: onOpenLeaderboard,
     },
     {
       roman: 'VI. PROFILE',
@@ -191,82 +198,80 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         />
       </div>
 
-      {/* Ornate Royal Top Bar: Brand Crest + Rank Chip + Theme + Hamburger Menu Button */}
+      {/* Clean Royal Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#C9A45C]/55 dark:border-[#C9A45C]/30 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md shadow-xs">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="relative shrink-0">
-              <img
-                src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                alt="Leapest ロゴ"
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-[#C9A45C]/85"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#241738] dark:text-[#F7F3FF] whitespace-nowrap">
-                  Leapest
-                </span>
-                <span className="hidden md:inline text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8C6D32] dark:text-[#E4C988]">
-                  · ROYAL ACADEMY
-                </span>
-              </div>
-            </div>
-          </div>
+            <img
+              src="/assets/aistudio/IMG_0088_76d3f81d.png"
+              alt="Leapest ロゴ"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-[#C9A45C]/85 shrink-0"
+            />
+            <span className="text-lg sm:text-xl font-extrabold tracking-tight text-[#241738] dark:text-[#F7F3FF] whitespace-nowrap">
+              Leapest
+            </span>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1E1533] hover:border-[#C9A45C] text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
-              title="マイプロフィールを開く"
-            >
-              <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
-              <span className="font-mono">Lv.{rankInfo.level}</span>
-              <span className="text-[#C9A45C]">|</span>
-              <span className="font-mono text-purple-700 dark:text-purple-300">
-                {(profile.xp || 0).toLocaleString()} XP
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenExamCountdown}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/55 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer tabular-nums"
-              title="試験日カウントダウンを設定"
-            >
-              <Calendar className="w-3.5 h-3.5 shrink-0 text-[#B89042] dark:text-[#E4C988]" />
-              {examDaysLeft !== null ? (
-                <span>
-                  {examDaysLeft > 0 ? `あと${examDaysLeft}日` : examDaysLeft === 0 ? '本日!' : `${Math.abs(examDaysLeft)}日経過`}
-                </span>
-              ) : (
-                <span className="hidden sm:inline">試験日</span>
-              )}
-            </button>
-
-            {onOpenGuide && (
+            {/* PC / iPad inline primary navigation */}
+            <nav aria-label="主要学習画面" className="hidden lg:flex items-center gap-1 ml-2 pl-3 border-l border-[#C9A45C]/35">
               <button
                 type="button"
-                onClick={onOpenGuide}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
-                title="初回利用ガイド"
-                aria-label="使い方ガイド"
+                onClick={onOpenWordbook}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
               >
-                <HelpCircle className="w-4 h-4 shrink-0" />
-                <span className="hidden md:inline">ガイド</span>
+                <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span>単語図鑑</span>
+              </button>
+              {onOpenGrammar && (
+                <button
+                  type="button"
+                  onClick={onOpenGrammar}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>論表例文</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onOpenQuiz}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Gamepad2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span>クエスト</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenExam}
+                className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <span>模試</span>
+              </button>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onOpenQuickSearch && (
+              <button
+                type="button"
+                onClick={onOpenQuickSearch}
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl border border-[#C9A45C]/50 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                title="2,300語をどこからでも即検索 (Ctrl+K)"
+                aria-label="単語即検索"
+              >
+                <Search className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">検索</span>
               </button>
             )}
 
             <button
               type="button"
-              onClick={() => onOpenSettings('appearance')}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
-              title="色・デザイン・フォントを変更"
-              aria-label="外観設定"
+              onClick={onOpenProfile}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1E1533] hover:border-[#C9A45C] text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer whitespace-nowrap shrink-0"
+              title="マイプロフィールを開く"
             >
-              <Palette className="w-4 h-4 shrink-0" />
-              <span className="hidden md:inline">外観設定</span>
+              <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
+              <span className="font-mono">Lv.{rankInfo.level}</span>
             </button>
 
             <button
@@ -279,23 +284,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
 
-            {onOpenQuickSearch && (
-              <button
-                type="button"
-                onClick={onOpenQuickSearch}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-[#C9A45C]/55 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-[#C9A45C] text-xs font-bold transition cursor-pointer"
-                title="2,300語をどこからでも即検索 (Ctrl+K)"
-                aria-label="単語即検索"
-              >
-                <Search className="w-4 h-4 shrink-0" />
-                <span className="hidden lg:inline">即検索</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={onOpenMenu || (() => setIsMenuOpen(true))}
-              className="p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/75 bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-[#271B42] dark:hover:bg-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-sm transition cursor-pointer"
+              className="p-2 sm:px-3.5 sm:py-2 rounded-xl border border-[#C9A45C]/75 bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-[#271B42] dark:hover:bg-[#352459] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
               aria-label="メニューを開く"
               aria-expanded={isMenuOpen}
             >
@@ -492,7 +484,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="space-y-1">
                   <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] border border-[#C9A45C]/45 overflow-hidden p-0.5">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#C9A45C] via-purple-500 to-violet-600 transition-all duration-500"
+                      className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-500"
                       style={{ width: `${Math.max(4, rankInfo.progressPct)}%` }}
                     />
                   </div>
@@ -747,6 +739,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onOpenIrregularVerbs={onOpenIrregularVerbs}
         onOpenPronouns={onOpenPronouns}
         onOpenGrammar={onOpenGrammar}
+        onOpenTransfer={onOpenTransfer}
         onOpenQuiz={onOpenQuiz}
         onOpenExam={onOpenExam}
         onOpenProfile={onOpenProfile}

@@ -111,6 +111,7 @@ const PdfSvgSheet: React.FC<{
               y={op.baselineY}
               fontSize={op.fontSizePt * PDF_MM_PER_PT}
               fontWeight={op.bold ? 700 : 400}
+              fontStyle={op.italic ? 'italic' : 'normal'}
               fontFamily={SVG_FONT_FAMILY[op.fontRole]}
               fill={op.color}
               style={{ whiteSpace: 'pre' }}

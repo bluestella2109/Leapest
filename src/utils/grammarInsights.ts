@@ -236,6 +236,8 @@ export interface GrammarInsightDetail {
   patterns: GrammarPatternId[];
   patternFormula: string;
   explanation: string;
+  memoryAnchor: string;
+  examTrap: string;
   keyPoints: string[];
   focusTokens: string[];
   variations: GrammarVariationPair[];
@@ -579,11 +581,111 @@ function buildPatternAndExplanation(
   };
 }
 
+const CHAPTER_STUDY_HOOKS: Record<GrammarTopicId, { memoryAnchor: string; examTrap: string }> = {
+  ch01_sentence_types: {
+    memoryAnchor: '「疑問詞・命令・感嘆は先頭の合図」で種類を一瞬で見抜く。感嘆文は名詞があれば What、形容詞・副詞だけなら How とリズムで覚える。',
+    examTrap: '否定疑問文・付加疑問の Yes/No を日本語の「はい/いいえ」で訳して逆に選ぶミスが頻出。',
+  },
+  ch02_sentence_structure: {
+    memoryAnchor: '動詞の後ろを「O（〜を）/ C（SやOの＝）」で色分けし、自動詞・他動詞は前置詞の有無をセットで口に出す。',
+    examTrap: 'discuss about / enter into / approach to のように他動詞に不要な前置詞を足す誤文・整序トラップに注意。',
+  },
+  ch03_tenses_basic: {
+    memoryAnchor: '「現在＝普段・習慣、進行＝今その瞬間、未来＝気持ち(will)か計画(be going to)」と時間の広さでイメージする。',
+    examTrap: '時・条件を表す副詞節（when / if / before / until）の中で未来のことにもうっかり will を入れてしまう失点が最頻出。',
+  },
+  ch04_perfect: {
+    memoryAnchor: 'have + p.p. は「過去から現在への矢印（ずっと・すでに・〜したことがある）」を頭に描く。',
+    examTrap: 'yesterday / three years ago / When ~? など過去の一点を指す語と現在完了を併用しない。',
+  },
+  ch05_modals: {
+    memoryAnchor: '助動詞は話し手の「気持ちのフィルター（100%確信 must → 可能性 may/might）」。past形 + have p.p. で過去への後悔・推量。',
+    examTrap: 'must not（禁止）と don’t have to（不要）、そして should have p.p.（〜すべきだったのに実際はしなかった）の訳し間違いに注意。',
+  },
+  ch06_passive: {
+    memoryAnchor: '「主語がされる側」になったら be + 過去分詞。元の目的語が1つ減って後ろが空く感覚を掴む。',
+    examTrap: 'be interested in / be covered with など by 以外の前置詞や、群動詞（look after 等）の前置詞脱落が狙われる。',
+  },
+  ch07_infinitives: {
+    memoryAnchor: 'to + 原形は「これから〜する方向（矢印→）」。enjoy 等の過去・一般行為(-ing)と対比して覚える。',
+    examTrap: '使役・知覚動詞（make/let/have/see + O + 原形）の受動態では消えていた to が復活する（be made to do）。',
+  },
+  ch08_gerunds: {
+    memoryAnchor: 'V-ing の動名詞は「実際の行為を名詞の箱に入れたイメージ」。前置詞の直後は迷わず V-ing と決める。',
+    examTrap: 'look forward to / be used to / object to の to を不定詞と勘違いして原形を選ぶ引っかけが定番。',
+  },
+  ch09_participles: {
+    memoryAnchor: '「〜している(能動)＝V-ing」「〜された(受動)＝過去分詞」の1点チェック。感情動詞は「人＝-ed / モノ＝-ing」。',
+    examTrap: '分詞構文の主語が主節と一致しているか、with + 名詞 + 分詞で名詞と分詞が能動/受動のどちらかに注意。',
+  },
+  ch10_relatives: {
+    memoryAnchor: '関係詞は「先行詞を後ろの穴に差し込む接着剤」。後ろに欠け（S/O）があれば関係代名詞、完全文なら関係副詞。',
+    examTrap: 'カンマ後の非制限用法で that を使えない点、前置詞 + which と where の切り替えが出題されやすい。',
+  },
+  ch11_comparison: {
+    memoryAnchor: '比較のコツは「比べる2つのモノを天秤の左右に同じ形（名詞なら名詞、that of 等）で載せる」こと。',
+    examTrap: 'no more A than B（Bでないのと同様Aでない＝鯨の公式）と not so much A as B（AというよりむしろB）の混同に注意。',
+  },
+  ch12_subjunctive: {
+    memoryAnchor: '仮定法は「現実との距離を時制の1段階バック（現在→過去、過去→過去完了）で表すタイムマシン」。',
+    examTrap: 'If 省略の倒置（Had I ~ / Were I ~）や、mixed仮定法（過去完了の条件→現在の結果 would + 原形）の見極めに注意。',
+  },
+  ch13_tense_speech: {
+    memoryAnchor: '伝達動詞が過去（said）になったら「カッコの中も時計を1つ巻き戻す」感覚で時制を一致させる。',
+    examTrap: '不変の真理・歴史上の事実は時制の一致を受けずそのままにする例外問題に注意。',
+  },
+  ch14_negation: {
+    memoryAnchor: '「not + all/always/every ＝ 100%ではない（部分否定）」と「hardly/rarely/seldom ＝ 否定語扱い」をセットで記憶。',
+    examTrap: 'cannot ~ without V-ing や nothing but / anything but の意味の取り違い（only vs never）が定番。',
+  },
+  ch15_emphasis_inversion: {
+    memoryAnchor: '強調構文は「It is と that を手で隠して元の1文に戻れば合格」の1秒テストで確認する。',
+    examTrap: 'Never / Little / Not only が文頭に出たときの倒置（助動詞 + S + V）で主語と動詞の順番を戻し忘れないこと。',
+  },
+  ch16_inanimate_nominal: {
+    memoryAnchor: '無生物主語 S + enable/prevent/allow は「Sのおかげで〜できる／Sのせいで〜できない」と副詞的に読み下すと速読できる。',
+    examTrap: 'prevent / keep / stop + O + from V-ing の from 抜けや、remind A of B と inform A of B の違いに注意。',
+  },
+  ch17_conjunctions: {
+    memoryAnchor: '「接続詞＋S＋V」対「前置詞＋名詞句」の枠組みでペア整理（although ⇔ despite / because ⇔ because of）。',
+    examTrap: 'both A and B / either A or B / not only A but also B の動詞の単複一致（or/not only系は後ろのBに合わせる）。',
+  },
+  ch18_prepositions: {
+    memoryAnchor: '前置詞は「点の at / 面の on / 空間の in」や「締切の by / 継続の until」を図形・矢印で描いて覚える。',
+    examTrap: 'during（名詞の前）と while（S+Vの前）、by（完了期限）と until（継続終了）の4択が頻出。',
+  },
+  ch19_interrogatives: {
+    memoryAnchor: '疑問詞節が文の中に入ったら「疑問詞 + S + V」の平叙文の語順に戻る（間接疑問のリズム）。',
+    examTrap: 'Do you think / believe + what ~? のように疑問詞を文頭に繰り出す連鎖疑問（What do you think he said?）の語順に注意。',
+  },
+  ch20_nouns: {
+    memoryAnchor: '不可算名詞の代表「advice / information / furniture / luggage / news」は1つの塊として数えず a piece of で切る。',
+    examTrap: '不可算名詞に a / -s を付けたり、few / many（可算用）と little / much（不可算用）を取り違える引っ掛けに注意。',
+  },
+  ch21_articles: {
+    memoryAnchor: 'a ＝「まだ特定されない1つ」、the ＝「話者と聞き手の頭の中で同じ1つに決まるもの」、無冠詞 ＝「概念・目的そのもの」。',
+    examTrap: 'by bus / play the piano / play soccer / in the morning 等、冠詞の有無が決まった熟語的用法を整理する。',
+  },
+  ch22_pronouns: {
+    memoryAnchor: '「同じそのモノ＝it」「同じ種類のどれか＝one」「後ろから修飾を受ける名詞の代わり＝that / those」。',
+    examTrap: '2つなら one ~, the other ...、不特定複数なら some ~, others ...、残り全部なら the others と定冠詞 the の有無に注意。',
+  },
+  ch23_adjectives: {
+    memoryAnchor: '「a few / a little（少しある＝プラス）」 vs 「few / little（ほとんどない＝マイナス）」は「a がある＝温かいプラス感」で区別。',
+    examTrap: 'something new の後置修飾や、alike / asleep / afraid など名詞の直前には置けない叙述専用形容詞に注意。',
+  },
+  ch24_adverbs: {
+    memoryAnchor: '副詞の置き場所は「be動詞・助動詞の後、一般動詞の前」。enough だけは「形容詞・副詞＋enough＋to do」と後ろから飾る。',
+    examTrap: 'hard（一生懸命に）と hardly（ほとんど〜ない）、late と lately、ago（過去形のみ）と before（完了形可）の識別が定番。',
+  },
+};
+
 export function getGrammarInsights(item: GrammarSentenceItem): GrammarInsightDetail {
   const topic = classifyGrammarTopic(item);
   const patterns = Array.from(detectGrammarPatterns(item));
   const focusTokens = extractFocusTokens(item);
   const { formula, explanation, keyPoints } = buildPatternAndExplanation(item, topic);
+  const hooks = CHAPTER_STUDY_HOOKS[topic.id];
 
   const enParts = splitByBackslash(item.exampleEn);
   const jpParts = splitByBackslash(item.meaningJp);
@@ -610,8 +712,11 @@ export function getGrammarInsights(item: GrammarSentenceItem): GrammarInsightDet
     patterns,
     patternFormula: item.syntax || formula,
     explanation: item.note || explanation,
+    memoryAnchor: hooks.memoryAnchor,
+    examTrap: hooks.examTrap,
     keyPoints,
     focusTokens,
     variations,
   };
 }
+
