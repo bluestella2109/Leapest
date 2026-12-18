@@ -54,6 +54,7 @@ import {
   RichBoldText,
   buildBlankedExample,
 } from '../utils/wordFormat';
+import { pickTrickyWordDistractors, WordDistractorMode } from '../utils/trickyDistractors';
 import { playQuizSound, speakWord } from '../utils/audio';
 import { recordQuizResult, getUserProfile, awardLearningXp } from '../utils/history';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
@@ -402,55 +403,22 @@ function buildQuestionList(
   return selected.map((target, qIdx) => {
     const isNoneCorrect = isChoiceMode && noneIndices.has(qIdx);
     const neededDistractors = isNoneCorrect ? 4 : 3;
-    const distractors: WordItem[] = [];
-    const usedIds = new Set<number>([target.id]);
-    const usedLabels = new Set<string>([getOptionDisplayKey(target)]);
     const distractorSource = allWords.length >= 10 ? allWords : pool;
 
-    // On 'hard' difficulty, prefer similar first-letter distractors for trickier choices
-    if (difficulty === 'hard') {
-      const targetFirst = stripWordMarkup(target.word).trim().charAt(0).toLowerCase();
-      const similarCandidates = shuffleArray(
-        distractorSource.filter(
-          c =>
-            c.id !== target.id &&
-            stripWordMarkup(c.word).trim().charAt(0).toLowerCase() === targetFirst
+    const distractors: WordItem[] = isChoiceMode
+      ? pickTrickyWordDistractors(
+          target,
+          distractorSource,
+          mode as WordDistractorMode,
+          neededDistractors,
+          difficulty,
+          getOptionDisplayKey
         )
-      );
-      for (const candidate of similarCandidates) {
-        if (distractors.length >= Math.min(2, neededDistractors)) break;
-        const labelKey = getOptionDisplayKey(candidate);
-        if (usedIds.has(candidate.id) || usedLabels.has(labelKey)) continue;
-        usedIds.add(candidate.id);
-        usedLabels.add(labelKey);
-        distractors.push(candidate);
-      }
-    }
+      : [];
 
-    let guard = 0;
-    while (distractors.length < neededDistractors && guard < 400) {
-      guard++;
-      const candidate = distractorSource[Math.floor(Math.random() * distractorSource.length)];
-      if (!candidate || usedIds.has(candidate.id)) continue;
-      const labelKey = getOptionDisplayKey(candidate);
-      if (usedLabels.has(labelKey)) continue;
-      usedIds.add(candidate.id);
-      usedLabels.add(labelKey);
-      distractors.push(candidate);
-    }
-
-    // Fallback pass if strict label uniqueness left fewer than neededDistractors
-    guard = 0;
-    while (distractors.length < neededDistractors && guard < 200) {
-      guard++;
-      const candidate = distractorSource[Math.floor(Math.random() * distractorSource.length)];
-      if (candidate && !usedIds.has(candidate.id)) {
-        usedIds.add(candidate.id);
-        distractors.push(candidate);
-      }
-    }
-
-    const options = isNoneCorrect
+    const options = !isChoiceMode
+      ? []
+      : isNoneCorrect
       ? shuffleArray(distractors)
       : shuffleArray([target, ...distractors]);
 

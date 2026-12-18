@@ -4,7 +4,8 @@ import { parseRichMarkupTokens, parseWordEntries, splitByBackslash, stripWordMar
 import { getWordPhonetic } from './phonetics';
 import { getWordInsights, getVerbConjugation } from './wordInsights';
 import { classifyGrammarTopic } from './grammarInsights';
-import { generateGrammarQuizQuestions, pickPrimaryPair } from './grammarQuiz';
+import { generateGrammarQuizQuestions, pickGrammarWordBankExtras, pickPrimaryPair } from './grammarQuiz';
+import { pickTrickyWordBankExtras, pickTrickyWordDistractors } from './trickyDistractors';
 
 export type PdfDensity = 'compact' | 'standard' | 'relaxed';
 export type WordbookRedSheetMode = 'off' | 'bold_markers' | 'all_meaning';
@@ -1530,20 +1531,14 @@ function buildMcqOptions(
   const getVal = (w: WordItem) =>
     direction === 'en_to_jp' ? getCleanConciseMeaning(w) : stripWordMarkup(w.word);
 
-  const targetVal = getVal(target);
-  const usedVals = new Set<string>([targetVal.toLowerCase()]);
-  const distractors: WordItem[] = [];
-
-  let guard = 0;
-  while (distractors.length < 3 && guard < 300) {
-    guard++;
-    const cand = pool[Math.floor(Math.random() * pool.length)];
-    if (!cand || cand.id === target.id) continue;
-    const val = getVal(cand);
-    if (usedVals.has(val.toLowerCase())) continue;
-    usedVals.add(val.toLowerCase());
-    distractors.push(cand);
-  }
+  const distractors = pickTrickyWordDistractors(
+    target,
+    pool,
+    direction === 'en_to_jp' ? 'pdf_en_to_jp' : 'pdf_jp_to_en',
+    3,
+    'hard',
+    getVal
+  );
 
   const combined = shuffleArray([
     { word: target, isCorrect: true },
@@ -1666,11 +1661,22 @@ function buildQuizPlan(
 
       const bankCodeMap = new Map<number, string>();
       if (useBank && (sec === 'example_cloze_bank' || sec === 'example_cloze_write')) {
-        const shuffledBank = shuffleArray(chunkBuilt);
-        const bankItems = shuffledBank.map((item, idx) => {
+        const extraDesired = chunkBuilt.length >= 3 ? 2 : chunkBuilt.length >= 1 ? 1 : 0;
+        const dummyTokens = pickTrickyWordBankExtras(
+          chunkBuilt.map(c => ({ word: c.word, answerToken: c.cloze.answerToken })),
+          distractorPool,
+          extraDesired
+        );
+        const bankPool = shuffleArray([
+          ...chunkBuilt.map(item => ({ qNum: item.qNum as number | null, word: item.cloze.answerToken })),
+          ...dummyTokens.map(tok => ({ qNum: null as number | null, word: tok })),
+        ]);
+        const bankItems = bankPool.map((entry, idx) => {
           const code = String.fromCharCode(65 + idx);
-          bankCodeMap.set(item.qNum, code);
-          return { code, word: item.cloze.answerToken };
+          if (entry.qNum !== null) {
+            bankCodeMap.set(entry.qNum, code);
+          }
+          return { code, word: entry.word };
         });
         blocks.push({ kind: 'word_bank', bankItems });
       }
@@ -2867,11 +2873,22 @@ function buildGrammarQuizPlan(
 
         const bankCodeMap = new Map<number, string>();
         if (useBank) {
-          const shuffledBank = shuffleArray(chunkWithNum);
-          const bankItems = shuffledBank.map((c, bIdx) => {
+          const extraDesired = chunkWithNum.length >= 3 ? 2 : chunkWithNum.length >= 1 ? 1 : 0;
+          const dummyTokens = pickGrammarWordBankExtras(
+            chunkWithNum.map(c => ({ item: c.item, answer: c.answer, blanked: c.blanked })),
+            pool,
+            extraDesired
+          );
+          const bankPool = shuffleArray([
+            ...chunkWithNum.map(c => ({ qNum: c.qNum as number | null, word: c.answer })),
+            ...dummyTokens.map(tok => ({ qNum: null as number | null, word: tok })),
+          ]);
+          const bankItems = bankPool.map((entry, bIdx) => {
             const code = String.fromCharCode(65 + bIdx);
-            bankCodeMap.set(c.qNum, code);
-            return { code, word: c.answer };
+            if (entry.qNum !== null) {
+              bankCodeMap.set(entry.qNum, code);
+            }
+            return { code, word: entry.word };
           });
           blocks.push({ kind: 'word_bank', bankItems });
         }

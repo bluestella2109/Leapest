@@ -37,6 +37,7 @@ import {
   RichBoldText,
   buildBlankedExample,
 } from '../utils/wordFormat';
+import { pickTrickyWordDistractors } from '../utils/trickyDistractors';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord, playQuizSound } from '../utils/audio';
 import { recordQuizResult } from '../utils/history';
@@ -155,37 +156,17 @@ function buildExamQuestions(
       qFormat = formatType;
     }
 
-    const usedIds = new Set<number>([target.id]);
-    const usedLabels = new Set<string>([
-      qFormat === 'en_to_jp'
-        ? getPrimaryMeaning(target)
-        : stripWordMarkup(target.word).toLowerCase(),
-    ]);
-
-    const distractors: WordItem[] = [];
-    let guard = 0;
-    while (distractors.length < 3 && guard < 400) {
-      guard++;
-      const cand = distractorPool[Math.floor(Math.random() * distractorPool.length)];
-      if (!cand || usedIds.has(cand.id)) continue;
-      const key =
+    const distractors = pickTrickyWordDistractors(
+      target,
+      distractorPool,
+      qFormat,
+      3,
+      'hard',
+      item =>
         qFormat === 'en_to_jp'
-          ? getPrimaryMeaning(cand)
-          : stripWordMarkup(cand.word).toLowerCase();
-      if (usedLabels.has(key)) continue;
-      usedIds.add(cand.id);
-      usedLabels.add(key);
-      distractors.push(cand);
-    }
-    guard = 0;
-    while (distractors.length < 3 && guard < 200) {
-      guard++;
-      const cand = distractorPool[Math.floor(Math.random() * distractorPool.length)];
-      if (cand && !usedIds.has(cand.id)) {
-        usedIds.add(cand.id);
-        distractors.push(cand);
-      }
-    }
+          ? getPrimaryMeaning(item)
+          : stripWordMarkup(item.word).toLowerCase()
+    );
 
     return {
       index: idx,
