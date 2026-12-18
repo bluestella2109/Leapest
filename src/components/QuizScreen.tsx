@@ -54,7 +54,12 @@ import {
   RichBoldText,
   buildBlankedExample,
 } from '../utils/wordFormat';
-import { pickTrickyWordDistractors, WordDistractorMode } from '../utils/trickyDistractors';
+import {
+  pickTrickyWordDistractors,
+  buildTrickyWordMeaningSelection,
+  formatWordMeaningOption,
+  WordDistractorMode,
+} from '../utils/trickyDistractors';
 import { playQuizSound, speakWord } from '../utils/audio';
 import { recordQuizResult, getUserProfile, awardLearningXp } from '../utils/history';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
@@ -67,6 +72,7 @@ import {
   incrementWordMissCount,
   getWordCorrectCounts,
   incrementWordCorrectCount,
+  incrementWordCorrectWithAutoMaster,
   isRepeatedlyMissed,
   getCustomWordLists,
   setWordStatus,
@@ -114,6 +120,7 @@ const CHOICE_BASED_MODES: QuizMode[] = [
 interface QuizQuestion {
   target: WordItem;
   options: WordItem[];
+  optionLabelOverrides?: Record<number, string>;
   isNoneCorrect: boolean;
   blankedSentence?: string;
   exampleSentenceEn?: string;
@@ -255,6 +262,7 @@ const ARCADE_CONFETTI_COLORS = [
 interface SavedQuizQuestionData {
   targetId: number;
   optionIds: number[];
+  optionLabelOverrides?: Record<number, string>;
   isNoneCorrect: boolean;
   blankedSentence?: string;
   exampleSentenceEn?: string;
@@ -395,9 +403,12 @@ function buildQuestionList(
     }
   }
 
+  const isMeaningChoiceMode =
+    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival';
+
   const getOptionDisplayKey = (item: WordItem) =>
-    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
-      ? pickPrimaryMeaningDisplay(item)
+    isMeaningChoiceMode
+      ? formatWordMeaningOption(item)
       : stripWordMarkup(item.word).toLowerCase();
 
   return selected.map((target, qIdx) => {
@@ -405,16 +416,31 @@ function buildQuestionList(
     const neededDistractors = isNoneCorrect ? 4 : 3;
     const distractorSource = allWords.length >= 10 ? allWords : pool;
 
-    const distractors: WordItem[] = isChoiceMode
-      ? pickTrickyWordDistractors(
+    let distractors: WordItem[] = [];
+    let optionLabelOverrides: Record<number, string> | undefined;
+
+    if (isChoiceMode) {
+      if (isMeaningChoiceMode) {
+        const built = buildTrickyWordMeaningSelection(
+          target,
+          distractorSource,
+          neededDistractors,
+          difficulty,
+          isNoneCorrect
+        );
+        distractors = built.distractors;
+        optionLabelOverrides = built.optionLabelOverrides;
+      } else {
+        distractors = pickTrickyWordDistractors(
           target,
           distractorSource,
           mode as WordDistractorMode,
           neededDistractors,
           difficulty,
           getOptionDisplayKey
-        )
-      : [];
+        );
+      }
+    }
 
     const options = !isChoiceMode
       ? []
@@ -453,6 +479,7 @@ function buildQuestionList(
     return {
       target,
       options,
+      optionLabelOverrides,
       isNoneCorrect,
       blankedSentence,
       exampleSentenceEn,
@@ -568,6 +595,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
+  const [autoMasteredWordId, setAutoMasteredWordId] = useState<number | null>(null);
 
   // 3D Flashcard state
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -870,6 +898,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       questionsData: questions.map(q => ({
         targetId: q.target.id,
         optionIds: q.options.map(o => o.id),
+        optionLabelOverrides: q.optionLabelOverrides,
         isNoneCorrect: q.isNoneCorrect,
         blankedSentence: q.blankedSentence,
         exampleSentenceEn: q.exampleSentenceEn,
@@ -965,6 +994,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingInput('');
     setSpellingSubmitted(false);
     setIsCorrectAnswer(null);
+    setAutoMasteredWordId(null);
     setIsCardFlipped(false);
     setIsExplanationOpen(false);
     quizStartTimeRef.current = Date.now() - (savedResume.elapsedSeconds || 0) * 1000;
@@ -1002,6 +1032,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return {
           target,
           options,
+          optionLabelOverrides: qd.optionLabelOverrides,
           isNoneCorrect: qd.isNoneCorrect,
           blankedSentence: qd.blankedSentence,
           exampleSentenceEn: qd.exampleSentenceEn,
@@ -1177,7 +1208,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      incrementWordCorrectCount(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((100 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1209,7 +1243,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      incrementWordCorrectCount(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((150 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1257,7 +1294,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      incrementWordCorrectCount(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((140 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1308,7 +1348,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const fullSentence = `${expected}${currentQuestion.sentencePunctuation || ''}`;
 
     if (isRight) {
-      incrementWordCorrectCount(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((160 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1486,6 +1529,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSentenceBank([]);
     setSentenceSubmitted(false);
     setIsCorrectAnswer(null);
+    setAutoMasteredWordId(null);
     setIsExplanationOpen(false);
 
     const nextQ = questions[nextIdx];
@@ -2948,7 +2992,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   const isChosen = selectedChoiceKey === String(opt.id);
                   const label =
                     mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
-                      ? pickPrimaryMeaningDisplay(opt)
+                      ? currentQuestion.optionLabelOverrides?.[opt.id] ?? formatWordMeaningOption(opt)
                       : stripWordMarkup(opt.word);
 
                   let btnStyle =
@@ -3042,11 +3086,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     {isCorrectAnswer ? (
                       <>
                         <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>
-                          正解！
-                          {currentQuestion.isNoneCorrect && (
-                            <span className="font-normal ml-1.5 text-xs">
-                              （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span>
+                            正解！
+                            {currentQuestion.isNoneCorrect && (
+                              <span className="font-normal ml-1.5 text-xs">
+                                （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
+                              </span>
+                            )}
+                          </span>
+                          {autoMasteredWordId === currentQuestion.target.id && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
+                              3回正解で自動習得済み！
                             </span>
                           )}
                         </span>

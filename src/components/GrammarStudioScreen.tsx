@@ -297,6 +297,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     isCorrect: boolean;
     userDisplay: string;
     selectedIdx?: number;
+    autoMastered?: boolean;
   } | null>(null);
   const [quizStreak, setQuizStreak] = useState(0);
   const [maxQuizStreak, setMaxQuizStreak] = useState(0);
@@ -674,11 +675,18 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
       if (!currentQuestion || currentAnswered) return;
 
       playQuizSound(isCorrect ? 'correct' : 'wrong', soundVolume);
-      recordGrammarPracticeResult(currentQuestion.item.id, isCorrect);
+      const { autoMastered } = recordGrammarPracticeResult(currentQuestion.item.id, isCorrect);
       setMissCounts({ ...getGrammarMissCounts() });
       setCorrectCounts({ ...getGrammarCorrectCounts() });
+      if (autoMastered) {
+        setMastered(new Set(getGrammarMastered()));
+        setVague(new Set(getGrammarVague()));
+        awardLearningXp(5);
+        onMasteryChanged?.();
+        showToast(`No.${currentQuestion.item.id} が3回正解で自動習得済みになりました！`);
+      }
 
-      setCurrentAnswered({ isCorrect, userDisplay, selectedIdx });
+      setCurrentAnswered({ isCorrect, userDisplay, selectedIdx, autoMastered });
       setRecords(prev => [...prev, { question: currentQuestion, isCorrect, userAnswerDisplay: userDisplay }]);
 
       if (isCorrect) {
@@ -694,7 +702,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
       // Speak correct sentence gently after answering
       speakWord(currentQuestion.targetPlainEn);
     },
-    [currentQuestion, currentAnswered, soundVolume]
+    [currentQuestion, currentAnswered, soundVolume, onMasteryChanged, showToast]
   );
 
   const handleNextQuestion = useCallback(() => {
@@ -2335,6 +2343,11 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             <>
                               <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                               <span className="text-emerald-800 dark:text-emerald-200">正解！</span>
+                              {currentAnswered.autoMastered && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
+                                  3回正解で自動習得済み！
+                                </span>
+                              )}
                             </>
                           ) : (
                             <>
@@ -2372,7 +2385,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                                 : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800'
                             }`}
                           >
-                            習得済みにする
+                            {mastered.has(currentQuestion.item.id) ? '習得済み' : '習得済みにする'}
                           </button>
                         </div>
                       </div>

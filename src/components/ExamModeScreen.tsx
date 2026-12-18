@@ -37,7 +37,11 @@ import {
   RichBoldText,
   buildBlankedExample,
 } from '../utils/wordFormat';
-import { pickTrickyWordDistractors } from '../utils/trickyDistractors';
+import {
+  buildTrickyWordMeaningSelection,
+  formatWordMeaningOption,
+  pickTrickyWordDistractors,
+} from '../utils/trickyDistractors';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord, playQuizSound } from '../utils/audio';
 import { recordQuizResult } from '../utils/history';
@@ -48,7 +52,7 @@ import {
   getWordMissCounts,
   getWordCorrectCounts,
   incrementWordMissCount,
-  incrementWordCorrectCount,
+  incrementWordCorrectWithAutoMaster,
   isRepeatedlyMissed,
   setWordStatus,
   getWeakWords,
@@ -82,6 +86,7 @@ interface ExamQuestion {
   format: SingleQuestionFormat;
   target: WordItem;
   options: WordItem[];
+  optionLabelOverrides?: Record<number, string>;
   primaryMeaning: string;
   blankedSentence?: string;
   jpHint?: string;
@@ -156,16 +161,35 @@ function buildExamQuestions(
       qFormat = formatType;
     }
 
+    if (qFormat === 'en_to_jp') {
+      const { distractors, optionLabelOverrides } = buildTrickyWordMeaningSelection(
+        target,
+        distractorPool,
+        3,
+        'hard',
+        false
+      );
+      return {
+        index: idx,
+        format: qFormat,
+        target,
+        options: shuffleArr([target, ...distractors]),
+        optionLabelOverrides,
+        primaryMeaning: getPrimaryMeaning(target),
+        blankedSentence: entryWithEx?.exampleEn
+          ? buildBlankedExample(entryWithEx.exampleEn, target.word)
+          : undefined,
+        jpHint: entryWithEx?.exampleJp ? stripWordMarkup(entryWithEx.exampleJp) : undefined,
+      };
+    }
+
     const distractors = pickTrickyWordDistractors(
       target,
       distractorPool,
       qFormat,
       3,
       'hard',
-      item =>
-        qFormat === 'en_to_jp'
-          ? getPrimaryMeaning(item)
-          : stripWordMarkup(item.word).toLowerCase()
+      item => stripWordMarkup(item.word).toLowerCase()
     );
 
     return {
@@ -227,6 +251,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const [showGridPalette, setShowGridPalette] = useState<boolean>(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState<boolean>(false);
   const [reviewFilter, setReviewFilter] = useState<'wrong_only' | 'all'>('wrong_only');
+  const [autoMasteredCount, setAutoMasteredCount] = useState<number>(0);
 
   const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
     getLastWrongWordsInfo()
@@ -329,17 +354,20 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     setElapsedSeconds(elapsed);
 
     let rightCnt = 0;
+    let newlyMasteredCnt = 0;
     const wrongWordIds: number[] = [];
     for (const q of questions) {
       const chosenId = answers[q.index];
       if (chosenId === q.target.id) {
         rightCnt++;
-        incrementWordCorrectCount(q.target.id);
+        const { autoMastered } = incrementWordCorrectWithAutoMaster(q.target.id);
+        if (autoMastered) newlyMasteredCnt++;
       } else {
         incrementWordMissCount(q.target.id);
         wrongWordIds.push(q.target.id);
       }
     }
+    setAutoMasteredCount(newlyMasteredCnt);
 
     if (wrongWordIds.length > 0) {
       const saved = saveLastWrongWords(wrongWordIds, '本番模試');
@@ -409,6 +437,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     setRemainingSeconds(timeLimitMinutes > 0 ? timeLimitMinutes * 60 : 0);
     setShowGridPalette(false);
     setConfirmSubmitOpen(false);
+    setAutoMasteredCount(0);
     examStartRef.current = Date.now();
     setStage('testing');
   };
@@ -1057,7 +1086,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   const isSelected = answers[currentQuestion.index] === opt.id;
                   const labelText =
                     currentQuestion.format === 'en_to_jp'
-                      ? getPrimaryMeaning(opt)
+                      ? currentQuestion.optionLabelOverrides?.[opt.id] ?? formatWordMeaningOption(opt)
                       : stripWordMarkup(opt.word);
 
                   return (
@@ -1143,6 +1172,12 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
                   各単語の正解数と誤答数が学習記録に反映されました。
                 </p>
+                {autoMasteredCount > 0 && (
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>うち {autoMasteredCount} 語が累計3回正解で自動習得済みになりました！</span>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-4">
@@ -1366,7 +1401,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                         <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
                           あなたの解答:{' '}
                           {q.format === 'en_to_jp'
-                            ? getPrimaryMeaning(chosenOpt)
+                            ? q.optionLabelOverrides?.[chosenOpt.id] ?? formatWordMeaningOption(chosenOpt)
                             : stripWordMarkup(chosenOpt.word)}
                         </span>
                       )}

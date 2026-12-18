@@ -1213,9 +1213,83 @@ function buildTrickyEnglishSentenceDistractors(
 }
 
 /**
- * Generates 3 subtle trap Japanese translations derived directly from `jp`
- * (negation partial/total, modal certainty/regret, tense/aspect, voice, comparison, conditionals)
- * for `translation_mcq` (`en_to_jp`).
+ * Removes explanatory literal/meta hints like `［←...］`, `［...→］`, `［程度］` from
+ * `translation_mcq` (`en_to_jp`) option labels so learners cannot guess by bracket formatting.
+ */
+function cleanGrammarJpForMcq(jp: string): string {
+  return jp
+    .replace(/［[^］]*→］/g, '')
+    .replace(/［←[^］]*］/g, '')
+    .replace(/［＝[^］]*］/g, '')
+    .replace(/［=[^］]*］/g, '')
+    .replace(
+      /［(?:程度|結果|過去|現在完了|諺|比喩|条件|現在|未来|推量|仮定|理由|譲歩|様態|可能性|義務|許可)］/g,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const JP_SENTENCE_LEXICAL_SWAPS: Array<[string, string]> = [
+  ['背の高いほう', '背の低いほう'],
+  ['最も', '2番目に'],
+  ['一番', '2番目に'],
+  ['明日', '昨日'],
+  ['今日', '昨日'],
+  ['今夜', '昨夜'],
+  ['今週', '来週'],
+  ['来月', '先月'],
+  ['来年', '昨年'],
+  ['いつも', 'ときどき'],
+  ['毎日', 'たまに'],
+  ['すでに', 'まだ'],
+  ['1週間前', '1週間後'],
+  ['高い', '低い'],
+  ['大きい', '小さい'],
+  ['広い', '狭い'],
+  ['多い', '少ない'],
+  ['早い', '遅い'],
+  ['新しい', '古い'],
+  ['よい', '悪い'],
+  ['良い', '悪い'],
+  ['好き', '嫌い'],
+  ['じょうず', 'へた'],
+  ['得意', '苦手'],
+  ['忙しい', '暇'],
+  ['難しい', '易しい'],
+  ['強い', '弱い'],
+  ['重い', '軽い'],
+  ['近い', '遠い'],
+  ['安全な', '危険な'],
+  ['重要な', '些細な'],
+  ['借りた', '貸した'],
+  ['借りる', '貸す'],
+  ['もらった', 'あげた'],
+  ['もらう', 'あげる'],
+  ['くれた', 'あげた'],
+  ['教えた', '教わった'],
+  ['始めた', '終えた'],
+  ['買った', '売った'],
+  ['忘れた', '思い出した'],
+  ['見つけた', 'なくした'],
+  ['開けた', '閉めた'],
+  ['入った', '出た'],
+  ['兄', '弟'],
+  ['姉', '妹'],
+  ['のために', 'のせいで'],
+  ['てくださって', 'てあげて'],
+  ['てくれて', 'てもらって'],
+  ['てくれます', 'てあげます'],
+  ['てくれた', 'てあげた'],
+  ['ることができる', 'ることになっている'],
+  ['したい', 'してほしい'],
+  ['つもりです', 'はずです'],
+];
+
+/**
+ * Generates 3 subtle, sentence-internal trap Japanese translations derived directly from `jp`
+ * (negation partial/total, modal certainty/regret, tense/aspect, voice, comparison, conditionals,
+ * politeness/mood polarity, and natural lexical/temporal nuance swaps) for `translation_mcq` (`en_to_jp`).
  */
 function buildTrickyJapaneseMeaningDistractors(
   plainEn: string,
@@ -1223,241 +1297,478 @@ function buildTrickyJapaneseMeaningDistractors(
   item: GrammarSentenceItem,
   sameChapterPool: GrammarSentenceItem[]
 ): string[] {
+  const cleanJp = cleanGrammarJpForMcq(jp);
   const results: string[] = [];
-  const normTarget = normalizeGrammarInput(jp);
+  const normTarget = normalizeGrammarInput(cleanJp);
 
   const addMutation = (cand: string) => {
-    const cleaned = cand.trim();
-    if (!cleaned || cleaned === jp) return;
+    const cleaned = cand.replace(/\s+/g, ' ').trim();
+    if (!cleaned || cleaned === cleanJp) return;
     if (normalizeGrammarInput(cleaned) === normTarget) return;
     if (results.some(r => normalizeGrammarInput(r) === normalizeGrammarInput(cleaned))) return;
     results.push(cleaned);
   };
 
-  // Ordered grammar-specific Japanese nuance traps (preserve trailing bracket hints ［...］)
+  // Ordered grammar-specific Japanese nuance traps on the clean target translation
   const jpTransforms: Array<() => string | null> = [
     // Negation: Partial vs Total
-    () => jp.includes('全員') && jp.includes('わけではない')
-      ? jp.replace(/全員.*わけではない/, '1人も出席していない')
-      : null,
-    () => jp.includes('1人も') && jp.includes('ない')
-      ? jp.replace(/1人も/, '全員が').replace(/いない/, 'いるわけではない')
-      : null,
-    () => jp.includes('とは限りません')
-      ? jp.replace(/いつも/, '決して').replace(/とは限りません/, 'いません')
-      : null,
-    () => jp.includes('ほとんど') && jp.includes('ない')
-      ? jp.replace(/ほとんど/, '少しは').replace(/ない/, 'ある')
-      : null,
-    () => jp.includes('少しは')
-      ? jp.replace(/少しは/, 'ほとんど').replace(/(ある|あった|残っている)/, 'ない')
-      : null,
-    () => jp.includes('決して') && jp.includes('ない')
-      ? jp.replace(/決して/, 'たまにしか').replace(/(ない|ません)/, 'ます')
-      : null,
-    () => jp.includes('ただの') && jp.includes('過ぎない')
-      ? jp.replace(/ただの/, '決して').replace(/に過ぎない/, 'ではない')
-      : null,
-    () => jp.includes('とんでもない')
-      ? jp.replace(/とんでもない（.*）/, 'にすぎない')
-      : null,
+    () =>
+      cleanJp.includes('全員') && cleanJp.includes('わけではない')
+        ? cleanJp.replace(/全員.*わけではない/, '1人も出席していない')
+        : null,
+    () =>
+      cleanJp.includes('1人も') && cleanJp.includes('ない')
+        ? cleanJp.replace(/1人も/, '全員が').replace(/いない/, 'いるわけではない')
+        : null,
+    () =>
+      cleanJp.includes('とは限りません')
+        ? cleanJp.replace(/いつも/, '決して').replace(/とは限りません/, 'いません')
+        : null,
+    () =>
+      cleanJp.includes('ほとんど') && cleanJp.includes('ない')
+        ? cleanJp.replace(/ほとんど/, '少しは').replace(/ない/, 'ある')
+        : null,
+    () =>
+      cleanJp.includes('少しは')
+        ? cleanJp.replace(/少しは/, 'ほとんど').replace(/(ある|あった|残っている)/, 'ない')
+        : null,
+    () =>
+      cleanJp.includes('決して') && cleanJp.includes('ない')
+        ? cleanJp.replace(/決して/, 'たまにしか').replace(/(ない|ません)/, 'ます')
+        : null,
+    () =>
+      cleanJp.includes('ただの') && cleanJp.includes('過ぎない')
+        ? cleanJp.replace(/ただの/, '決して').replace(/に過ぎない/, 'ではない')
+        : null,
+    () =>
+      cleanJp.includes('とんでもない')
+        ? cleanJp.replace(/とんでもない（.*）/, 'にすぎない')
+        : null,
 
     // Modals: Certainty / Possibility / Obligation / Regret
-    () => jp.includes('にちがいない') || jp.includes('にはちがいない')
-      ? jp.replace(/に?は?ちがいない/, 'かもしれない')
-      : null,
-    () => jp.includes('にちがいない') || jp.includes('にはちがいない')
-      ? jp.replace(/に?は?ちがいない/, 'はずがない')
-      : null,
-    () => jp.includes('はずがない')
-      ? jp.replace(/はずがない/, 'かもしれない')
-      : null,
-    () => jp.includes('かもしれない')
-      ? jp.replace(/かもしれない/, 'にちがいない')
-      : null,
-    () => jp.includes('かもしれない')
-      ? jp.replace(/かもしれない/, 'はずがない')
-      : null,
-    () => jp.includes('ばよかったのに') || jp.includes('ばよかった')
-      ? jp.replace(/(?:くれれば|おけば|れば)よかった(?:のに)?/, 'たにちがいない')
-      : null,
-    () => jp.includes('ばよかったのに') || jp.includes('ばよかった')
-      ? jp.replace(/(?:くれれば|おけば|れば)よかった(?:のに)?/, 'たかもしれない')
-      : null,
-    () => jp.includes('なければなりません') || jp.includes('すべきです') || jp.includes('べきである')
-      ? jp.replace(/しなければなりません|するべきです|すべきです|すべきである/, 'する必要はありません')
-      : null,
-    () => jp.includes('必要はありません')
-      ? jp.replace(/その必要はありません|必要はありません/, 'してはいけません')
-      : null,
-    () => jp.includes('してはいけません')
-      ? jp.replace(/してはいけません/, 'しなくてもかまいません')
-      : null,
+    () =>
+      cleanJp.includes('にちがいない') || cleanJp.includes('にはちがいない')
+        ? cleanJp.replace(/に?は?ちがいない/, 'かもしれない')
+        : null,
+    () =>
+      cleanJp.includes('にちがいない') || cleanJp.includes('にはちがいない')
+        ? cleanJp.replace(/に?は?ちがいない/, 'はずがない')
+        : null,
+    () =>
+      cleanJp.includes('はずがない')
+        ? cleanJp.replace(/はずがない/, 'かもしれない')
+        : null,
+    () =>
+      cleanJp.includes('はずがない')
+        ? cleanJp.replace(/はずがない/, 'にちがいない')
+        : null,
+    () =>
+      cleanJp.includes('かもしれない')
+        ? cleanJp.replace(/かもしれない/, 'にちがいない')
+        : null,
+    () =>
+      cleanJp.includes('かもしれない')
+        ? cleanJp.replace(/かもしれない/, 'はずがない')
+        : null,
+    () =>
+      cleanJp.includes('ばよかったのに') || cleanJp.includes('ばよかった')
+        ? cleanJp.replace(/(?:くれれば|おけば|れば)よかった(?:のに)?/, 'たにちがいない')
+        : null,
+    () =>
+      cleanJp.includes('ばよかったのに') || cleanJp.includes('ばよかった')
+        ? cleanJp.replace(/(?:くれれば|おけば|れば)よかった(?:のに)?/, 'たかもしれない')
+        : null,
+    () =>
+      cleanJp.includes('なければなりません') ||
+      cleanJp.includes('すべきです') ||
+      cleanJp.includes('べきである')
+        ? cleanJp.replace(
+            /しなければなりません|おかなければなりません|するべきです|すべきです|すべきである/,
+            'する必要はありません'
+          )
+        : null,
+    () =>
+      cleanJp.includes('必要はありません')
+        ? cleanJp.replace(/その必要はありません|必要はありません/, 'してはいけません')
+        : null,
+    () =>
+      cleanJp.includes('してはいけません')
+        ? cleanJp.replace(/してはいけません/, 'しなくてもかまいません')
+        : null,
 
-    // Subjunctive / Conditionals
-    () => jp.includes('のだが')
-      ? jp.replace(/のだが/, 'たにちがいない')
-      : null,
-    () => jp.includes('だろう') && jp.includes('たら')
-      ? jp.replace(/していただろう|いただろう/, 'していたはずだ')
-      : null,
-    () => /もし[^、]*[えけせてねへめれげぜでべ]ば、/.test(jp)
-      ? jp.replace(/もし([^、]*?)れ?ば、/, 'たとえ$1ても、').replace(/([降帰乗走知])ても/, '$1っても')
-      : null,
+    // Subjunctive / Conditionals (avoid double 'た'!)
+    () =>
+      cleanJp.includes('なかったのだが')
+        ? cleanJp.replace(/なかったのだが/, 'なかったにちがいない')
+        : cleanJp.includes('のだが')
+        ? cleanJp.replace(/のだが/, 'たにちがいない')
+        : null,
+    () =>
+      cleanJp.includes('なかったのだが')
+        ? cleanJp.replace(/なかったのだが/, 'なかったかもしれない')
+        : null,
+    () =>
+      cleanJp.includes('だろう') && cleanJp.includes('たら')
+        ? cleanJp.replace(/していただろう|いただろう/, 'していたはずだ')
+        : null,
+    () =>
+      /もし[^、]*[えけせてねへめれげぜでべ]ば、/.test(cleanJp)
+        ? cleanJp
+            .replace(/もし([^、]*?)れ?ば、/, 'たとえ$1ても、')
+            .replace(/([降帰乗走知])ても/, '$1っても')
+        : null,
+    () =>
+      cleanJp.includes('知っていたら')
+        ? cleanJp.replace(/知っていたら/, '知らなかったら')
+        : null,
 
     // Comparison & Quantity idioms
-    () => jp.includes('たったの') && jp.includes('しか')
-      ? jp.replace(/たったの/, '').replace(/しか返してくれなかった/, 'も返してくれた')
-      : null,
-    () => jp.includes('せいぜい') && jp.includes('しか')
-      ? jp.replace(/せいぜい/, '少なくとも').replace(/しか/, 'は')
-      : null,
-    () => jp.includes('少なくとも')
-      ? jp.replace(/少なくとも/, 'せいぜい')
-      : null,
-    () => jp.includes('せいぜい')
-      ? jp.replace(/せいぜい/, 'たったの')
-      : null,
-    () => jp.includes('というよりもむしろ')
-      ? jp.replace(/というよりもむしろ/, 'と同様に')
-      : null,
-    () => jp.includes('ほど') && jp.includes('ではない')
-      ? jp.replace(/ではない/, 'と同じくらいだ')
-      : null,
-    () => jp.includes('2番目に')
-      ? jp.replace(/2番目に/, '世界で一番')
-      : null,
-    () => jp.includes('すればするほど')
-      ? jp.replace(/すればするほど/, 'するけれども')
-      : null,
+    () =>
+      cleanJp.includes('たったの') && cleanJp.includes('しか')
+        ? cleanJp.replace(/たったの/, '').replace(/しか返してくれなかった/, 'も返してくれた')
+        : null,
+    () =>
+      cleanJp.includes('せいぜい') && cleanJp.includes('しか')
+        ? cleanJp.replace(/せいぜい/, '少なくとも').replace(/しか/, 'は')
+        : null,
+    () =>
+      cleanJp.includes('少なくとも')
+        ? cleanJp.replace(/少なくとも/, 'せいぜい')
+        : null,
+    () =>
+      cleanJp.includes('せいぜい')
+        ? cleanJp.replace(/せいぜい/, 'たったの')
+        : null,
+    () =>
+      cleanJp.includes('というよりもむしろ')
+        ? cleanJp.replace(/というよりもむしろ/, 'と同様に')
+        : null,
+    () =>
+      cleanJp.includes('ほど') && cleanJp.includes('ではない')
+        ? cleanJp.replace(/ではない/, 'と同じくらいだ')
+        : null,
+    () =>
+      cleanJp.includes('2番目に')
+        ? cleanJp.replace(/2番目に/, '世界で一番')
+        : null,
+    () =>
+      cleanJp.includes('すればするほど')
+        ? cleanJp.replace(/すればするほど/, 'するけれども')
+        : null,
 
     // Passive / Causative
-    () => jp.includes('された') || jp.includes('られた') || jp.includes('れました')
-      ? jp.replace(/された/, 'した').replace(/られた/, 'た').replace(/れました/, 'ました')
-      : null,
-    () => jp.includes('させた')
-      ? jp.replace(/させた/, 'してもらった')
-      : null,
-    () => jp.includes('してもらった')
-      ? jp.replace(/してもらった/, 'させた')
-      : null,
-    () => jp.includes('盗まれた')
-      ? jp.replace(/盗まれた/, '盗んだ')
-      : null,
+    () =>
+      cleanJp.includes('された') || cleanJp.includes('られた') || cleanJp.includes('れました')
+        ? cleanJp.replace(/された/, 'した').replace(/られた/, 'た').replace(/れました/, 'ました')
+        : null,
+    () =>
+      cleanJp.includes('させた')
+        ? cleanJp.replace(/させた/, 'してもらった')
+        : null,
+    () =>
+      cleanJp.includes('してもらった')
+        ? cleanJp.replace(/してもらった/, 'させた')
+        : null,
+    () =>
+      cleanJp.includes('盗まれた')
+        ? cleanJp.replace(/盗まれた/, '盗んだ')
+        : null,
 
     // Conjunction / Preposition Nuance
-    () => jp.includes('にもかかわらず')
-      ? jp.replace(/にもかかわらず/, 'のせいで')
-      : null,
-    () => jp.includes('ない限り')
-      ? jp.replace(/ない限り/, 'すればすぐに')
-      : null,
-    () => jp.includes('まで（ずっと）')
-      ? jp.replace(/まで（ずっと）/, 'までには')
-      : null,
-    () => jp.includes('までには')
-      ? jp.replace(/までには/, 'までずっと')
-      : null,
-    () => jp.includes('（今から）')
-      ? jp.replace(/（今から）/, '（その時から）')
-      : null,
-    () => jp.includes('その時から')
-      ? jp.replace(/その時から/, '今から')
-      : null,
+    () =>
+      cleanJp.includes('にもかかわらず')
+        ? cleanJp.replace(/にもかかわらず/, 'のせいで')
+        : null,
+    () =>
+      cleanJp.includes('にもかかわらず')
+        ? cleanJp.replace(/にもかかわらず/, 'のおかげで')
+        : null,
+    () =>
+      cleanJp.includes('ない限り')
+        ? cleanJp.replace(/ない限り/, 'すればすぐに')
+        : null,
+    () =>
+      cleanJp.includes('まで（ずっと）')
+        ? cleanJp.replace(/まで（ずっと）/, 'までには')
+        : null,
+    () =>
+      cleanJp.includes('までには')
+        ? cleanJp.replace(/までには/, 'までずっと')
+        : null,
+    () =>
+      cleanJp.includes('（今から）')
+        ? cleanJp.replace(/（今から）/, '（その時から）')
+        : null,
+    () =>
+      cleanJp.includes('その時から')
+        ? cleanJp.replace(/その時から/, '今から')
+        : null,
 
     // Gerund vs Infinitive remember trap
-    () => jp.includes('変更したことを覚えています')
-      ? jp.replace(/変更したことを覚えています/, '忘れずに変更するつもりです')
-      : null,
-    () => jp.includes('変更することを覚えておきなさい')
-      ? jp.replace(/変更することを覚えておきなさい/, '変更したことを覚えておきなさい')
-      : null,
+    () =>
+      cleanJp.includes('変更したことを覚えています')
+        ? cleanJp.replace(/変更したことを覚えています/, '忘れずに変更するつもりです')
+        : null,
+    () =>
+      cleanJp.includes('変更することを覚えておきなさい')
+        ? cleanJp.replace(/変更することを覚えておきなさい/, '変更したことを覚えておきなさい')
+        : null,
 
-    // Natural Japanese nuance / clause / tense / polarity traps (no broken verb stems!)
-    () => /やすい(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/やすい(?=[\u3002．.!！?？\s（［]|$)/, 'にくい')
-      : null,
-    () => /にくい(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/にくい(?=[\u3002．.!！?？\s（［]|$)/, 'やすい')
-      : null,
-    () => jp.includes('ているので、')
-      ? jp.replace(/ているので、/, 'ているけれども、')
-      : null,
-    () => jp.includes('ていないので、')
-      ? jp.replace(/ていないので、/, 'ているので、')
-      : null,
-    () => /(?:ていました|ていた)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:ていました|ていた)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ていました' ? 'ています' : 'ている'))
-      : null,
-    () => /(?:ていました|ていた)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:ていました|ていた)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ていました' ? 'ていませんでした' : 'ていなかった'))
-      : null,
-    () => /(?:ています|ている)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:ています|ている)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ています' ? 'ていました' : 'ていた'))
-      : null,
-    () => /(?:ています|ている)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:ています|ている)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ています' ? 'ていません' : 'ていない'))
-      : null,
-    () => /したことがあります/.test(jp)
-      ? jp.replace(/したことがあります/, 'したことがありません')
-      : null,
-    () => /ことがあります/.test(jp)
-      ? jp.replace(/ことがあります/, 'ことになっています')
-      : null,
-    () => /(?:でしょう|だろう)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:でしょう|だろう)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'でしょう' ? 'はずがありません' : 'はずがない'))
-      : null,
-    () => /(?:でしょう|だろう)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:でしょう|だろう)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'でしょう' ? 'ませんでした' : 'なかった'))
-      : null,
-    () => /ませんでした(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/ませんでした(?=[\u3002．.!！?？\s（［]|$)/, 'ました')
-      : null,
-    () => /ませんでした(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/ませんでした(?=[\u3002．.!！?？\s（［]|$)/, 'ませんでしたか')
-      : null,
-    () => /ません(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/ません(?=[\u3002．.!！?？\s（［]|$)/, 'ます')
-      : null,
-    () => /ました(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/ました(?=[\u3002．.!！?？\s（［]|$)/, 'ませんでした')
-      : null,
-    () => /ました(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/ました(?=[\u3002．.!！?？\s（［]|$)/, 'たはずです')
-      : null,
-    () => /([た|だ])(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/([ただ])(?=[\u3002．.!！?？\s（［]|$)/, '$1かもしれない')
-      : null,
-    () => /([た|だ])(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/([ただ])(?=[\u3002．.!！?？\s（［]|$)/, '$1にちがいない')
-      : null,
-    () => /([た|だ])(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/([ただ])(?=[\u3002．.!！?？\s（［]|$)/, '$1わけではない')
-      : null,
-    () => /(?:ません|ない)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:ません|ない)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ません' ? 'ます' : 'わけではない'))
-      : null,
-    () => /(?:でした|だった)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(?:でした|だった)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'でした' ? 'ではありませんでした' : 'ではなかった'))
-      : null,
-    () => /(?<![ん|た|だ])(?:ます|です)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(ます|です)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ます' ? 'ませんでした' : 'ではありません'))
-      : null,
-    () => /(?<![ん|た|だ])(?:ます|です)(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/(ます|です)(?=[\u3002．.!！?？\s（［]|$)/, m => (m === 'ます' ? 'ましょう' : 'でした'))
-      : null,
-    () => /(?<![ん|た|だ])だ(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/だ(?=[\u3002．.!！?？\s（［]|$)/, 'ではない')
-      : null,
-    () => /(?<![ん|た|だ])だ(?=[\u3002．.!！?？\s（［]|$)/.test(jp)
-      ? jp.replace(/だ(?=[\u3002．.!！?？\s（［]|$)/, 'だったかもしれない')
-      : null,
-    () => /なさい/.test(jp) ? jp.replace(/なさい/, 'てはいけません') : null,
-    () => /てください/.test(jp) ? jp.replace(/てください/, 'ないでください') : null,
-    () => /ですか(?=[\u3002．?？\s]|$)/.test(jp) && plainEn.includes('?')
-      ? jp.replace(/ですか(?=[\u3002．?？\s]|$)/, 'ではないのですか')
-      : null,
+    // Natural Japanese nuance / clause / tense / polarity / mood traps
+    () =>
+      /やすい(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/やすい(?=[\u3002．.!！?？\s（]|$)/, 'にくい')
+        : null,
+    () =>
+      /にくい(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/にくい(?=[\u3002．.!！?？\s（]|$)/, 'やすい')
+        : null,
+    () =>
+      cleanJp.includes('ているので、')
+        ? cleanJp.replace(/ているので、/, 'ているけれども、')
+        : null,
+    () =>
+      cleanJp.includes('ていないので、')
+        ? cleanJp.replace(/ていないので、/, 'ているので、')
+        : null,
+    () =>
+      /(?:ていました|ていた)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ていました|ていた)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ていました' ? 'ています' : 'ている'
+          )
+        : null,
+    () =>
+      /(?:ていました|ていた)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ていました|ていた)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ていました' ? 'ていませんでした' : 'ていなかった'
+          )
+        : null,
+    () =>
+      /(?:ています|ている)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ています|ている)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ています' ? 'ていました' : 'ていた'
+          )
+        : null,
+    () =>
+      /(?:ています|ている)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ています|ている)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ています' ? 'ていません' : 'ていない'
+          )
+        : null,
+    () =>
+      /したことがあります/.test(cleanJp)
+        ? cleanJp.replace(/したことがあります/, 'したことがありません')
+        : null,
+    () =>
+      /ことがあります/.test(cleanJp)
+        ? cleanJp.replace(/ことがあります/, 'ことになっています')
+        : null,
+    () =>
+      /(?:でしょう|だろう)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:でしょう|だろう)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'でしょう' ? 'はずがありません' : 'はずがない'
+          )
+        : null,
+    () =>
+      /(?:でしょう|だろう)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:でしょう|だろう)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'でしょう' ? 'ませんでした' : 'なかった'
+          )
+        : null,
+    () =>
+      /ませんでした(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/ませんでした(?=[\u3002．.!！?？\s（]|$)/, 'ました')
+        : null,
+    () =>
+      /ませんでした(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/ませんでした(?=[\u3002．.!！?？\s（]|$)/, 'ませんでしたか')
+        : null,
+    () =>
+      /ません(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp) &&
+      !cleanJp.includes('なければなりません')
+        ? cleanJp.replace(/ません(?=[\u3002．.!！?？\s（]|$)/, 'ます')
+        : null,
+    () =>
+      /ました(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/ました(?=[\u3002．.!！?？\s（]|$)/, 'ませんでした')
+        : null,
+    () =>
+      /ました(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/ました(?=[\u3002．.!！?？\s（]|$)/, 'たはずです')
+        : null,
+    () =>
+      /ました(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/ました(?=[\u3002．.!！?？\s（]|$)/, 'たかもしれません')
+        : null,
+    () =>
+      /(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/, 'ではないですね')
+        : null,
+    () =>
+      /(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/, 'でしたね')
+        : null,
+    () =>
+      /(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:ですね|ですよ)(?=[\u3002．.!！?？]|$)/, 'でしょうか')
+        : null,
+    () =>
+      /(?<!わけでは|にちがい|かもしれ|はずがな)[た|だ](?=[\u3002．.!！?？\s（]|$)/.test(cleanJp) &&
+      !/(?:なかった|わけではない|にちがいない|かもしれない|はずがない)$/.test(cleanJp.replace(/[。．.!！?？\s]+$/, ''))
+        ? cleanJp.replace(/([ただ])(?=[\u3002．.!！?？\s（]|$)/, '$1かもしれない')
+        : null,
+    () =>
+      /(?<!わけでは|にちがい|かもしれ|はずがな)[た|だ](?=[\u3002．.!！?？\s（]|$)/.test(cleanJp) &&
+      !/(?:なかった|わけではない|にちがいない|かもしれない|はずがない)$/.test(cleanJp.replace(/[。．.!！?？\s]+$/, ''))
+        ? cleanJp.replace(/([ただ])(?=[\u3002．.!！?？\s（]|$)/, '$1にちがいない')
+        : null,
+    () =>
+      /(?<!わけでは|にちがい|かもしれ|はずがな)[た|だ](?=[\u3002．.!！?？\s（]|$)/.test(cleanJp) &&
+      !/(?:なかった|わけではない|にちがいない|かもしれない|はずがない)$/.test(cleanJp.replace(/[。．.!！?？\s]+$/, ''))
+        ? cleanJp.replace(/([ただ])(?=[\u3002．.!！?？\s（]|$)/, '$1わけではない')
+        : null,
+    () =>
+      /なかった(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/なかった(?=[\u3002．.!！?？\s（]|$)/, 'なかったにちがいない')
+        : null,
+    () =>
+      /なかった(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/なかった(?=[\u3002．.!！?？\s（]|$)/, 'た')
+        : null,
+    () =>
+      /(?:ません|(?<!わけでは|にちがい|かもしれ|はずがな|では)ない)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp) &&
+      !/(?:わけではない|にちがいない|かもしれない|はずがない)$/.test(cleanJp.replace(/[。．.!！?？\s]+$/, ''))
+        ? cleanJp.replace(/(?:ません|ない)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ません' ? 'ます' : 'わけではない'
+          )
+        : null,
+    () =>
+      /(?:でした|だった)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:でした|だった)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'でした' ? 'ではありませんでした' : 'ではなかった'
+          )
+        : null,
+    () =>
+      /(?:でした|だった)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(?:でした|だった)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'でした' ? 'です' : 'だ'
+          )
+        : null,
+    () =>
+      /(?<![ん|た|だ])(?:あります|います)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(あります|います)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'あります' ? 'あるかもしれません' : 'いるかもしれません'
+          )
+        : null,
+    () =>
+      /(?<![ん|た|だ])(?:あります|います)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(あります|います)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'あります' ? 'ありました' : 'いました'
+          )
+        : null,
+    () =>
+      /(?<![ん|た|だ])(?:ます|です)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(ます|です)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ます' ? 'ませんでした' : 'ではありません'
+          )
+        : null,
+    () =>
+      /(?<![ん|た|だ])(?:ます|です)(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/(ます|です)(?=[\u3002．.!！?？\s（]|$)/, m =>
+            m === 'ます' ? 'ません' : 'でした'
+          )
+        : null,
+    () =>
+      /(?<![ん|た|だ])です(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/です(?=[\u3002．.!！?？\s（]|$)/, 'だったはずです')
+        : null,
+    () =>
+      /(?<![ん|た|だ])だ(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/だ(?=[\u3002．.!！?？\s（]|$)/, 'ではない')
+        : null,
+    () =>
+      /(?<![ん|た|だ])だ(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/だ(?=[\u3002．.!！?？\s（]|$)/, 'だったかもしれない')
+        : null,
+    () =>
+      /(?<![ん|た|だ])だ(?=[\u3002．.!！?？\s（]|$)/.test(cleanJp)
+        ? cleanJp.replace(/だ(?=[\u3002．.!！?？\s（]|$)/, 'だったにちがいない')
+        : null,
+    () =>
+      /なさい(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/なさい(?=[\u3002．.!！?？]|$)/, 'てはいけません')
+        : null,
+    () =>
+      /なさい(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/なさい(?=[\u3002．.!！?？]|$)/, 'なくてもかまいません')
+        : null,
+    () =>
+      /てごらん(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/てごらん(?=[\u3002．.!！?？]|$)/, 'てはいけません')
+        : null,
+    () =>
+      /てごらん(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/てごらん(?=[\u3002．.!！?？]|$)/, 'ていましたか')
+        : null,
+    () =>
+      /てください(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/てください(?=[\u3002．.!！?？]|$)/, 'ないでください')
+        : null,
+    () =>
+      /てください(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/てください(?=[\u3002．.!！?？]|$)/, 'てくれませんか')
+        : null,
+    () =>
+      /ですか(?=[\u3002．?？\s]|$)/.test(cleanJp) && plainEn.includes('?')
+        ? cleanJp.replace(/ですか(?=[\u3002．?？\s]|$)/, 'ではないのですか')
+        : null,
+    () =>
+      /ですか(?=[\u3002．?？\s]|$)/.test(cleanJp) && plainEn.includes('?')
+        ? cleanJp.replace(/ですか(?=[\u3002．?？\s]|$)/, 'でしたか')
+        : null,
+    () =>
+      /ますか(?=[\u3002．?？\s]|$)/.test(cleanJp) && plainEn.includes('?')
+        ? cleanJp.replace(/ますか(?=[\u3002．?？\s]|$)/, 'ませんでしたか')
+        : null,
+    () =>
+      /ますか(?=[\u3002．?？\s]|$)/.test(cleanJp) && plainEn.includes('?')
+        ? cleanJp.replace(/ますか(?=[\u3002．?？\s]|$)/, 'ませんか')
+        : null,
+    () =>
+      /んだろう(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/んだろう/, 'んだったんだろう')
+        : null,
+    () =>
+      /んだろう(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/んだろう/, 'かと思いましたか')
+        : null,
+    // Plain dictionary-form verb endings (e.g. ～する。/ ～る。/ ～う。)
+    () =>
+      /する(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/する(?=[\u3002．.!！?？]|$)/, 'しない')
+        : null,
+    () =>
+      /する(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/する(?=[\u3002．.!！?？]|$)/, 'することになっている')
+        : null,
+    () =>
+      /([うくぐすつぬぶむる])(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/([うくぐすつぬぶむる])(?=[\u3002．.!！?？]|$)/, '$1かもしれない')
+        : null,
+    () =>
+      /([うくぐすつぬぶむる])(?=[\u3002．.!！?？]|$)/.test(cleanJp)
+        ? cleanJp.replace(/([うくぐすつぬぶむる])(?=[\u3002．.!！?？]|$)/, '$1つもりだ')
+        : null,
   ];
+
+  // Sentence-internal lexical/temporal/role/relation swaps (always keep same topic!)
+  for (const [a, b] of JP_SENTENCE_LEXICAL_SWAPS) {
+    if (cleanJp.includes(a)) {
+      jpTransforms.push(() => cleanJp.replace(a, b));
+    } else if (cleanJp.includes(b)) {
+      jpTransforms.push(() => cleanJp.replace(b, a));
+    }
+  }
 
   for (const fn of jpTransforms) {
     const mutated = fn();
@@ -1467,14 +1778,14 @@ function buildTrickyJapaneseMeaningDistractors(
     }
   }
 
-  // Fallback from same-chapter items of closest length
+  // Last-resort same-chapter fallback (cleanly stripped of hint brackets too)
   const sortedSameChapter = shuffleArray(sameChapterPool.filter(s => s.id !== item.id)).sort(
     (a, b) =>
-      Math.abs(pickPrimaryPair(a).jp.length - jp.length) -
-      Math.abs(pickPrimaryPair(b).jp.length - jp.length)
+      Math.abs(pickPrimaryPair(a).jp.length - cleanJp.length) -
+      Math.abs(pickPrimaryPair(b).jp.length - cleanJp.length)
   );
   for (const cand of sortedSameChapter) {
-    addMutation(pickPrimaryPair(cand).jp);
+    addMutation(cleanGrammarJpForMcq(pickPrimaryPair(cand).jp));
     if (results.length >= 3) break;
   }
 
@@ -1636,7 +1947,8 @@ export function generateGrammarQuizQuestions(
 
     if (concreteType === 'translation_mcq') {
       const mcqDirection: 'jp_to_en' | 'en_to_jp' = idx % 2 === 0 ? 'jp_to_en' : 'en_to_jp';
-      const correctText = mcqDirection === 'jp_to_en' ? pair.plainEn : pair.jp;
+      const correctText =
+        mcqDirection === 'jp_to_en' ? pair.plainEn : cleanGrammarJpForMcq(pair.jp);
 
       const topicId = classifyGrammarTopic(item).id;
       const chapterPool = (poolByChapter.get(topicId) || []).length >= 4

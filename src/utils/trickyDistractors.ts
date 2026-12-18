@@ -34,6 +34,7 @@ interface IndexedWord {
   enToJpLabel: string;
   jpToEnLabel: string;
   meaningCore: string;
+  glossSegments: Set<string>;
   bigrams: Set<string>;
   jpTokens: Set<string>;
   confusables: Set<string>;
@@ -1094,6 +1095,12 @@ const CURATED_CONFUSABLE_SETS: string[][] = [
   ['young', 'youth', 'elderly'],
   ['youth', 'young', 'truth', 'south', 'mouth'],
   ['zone', 'bone', 'none', 'one', 'phone', 'stone', 'tone'],
+  ['demand', 'command', 'recommend', 'condemn', 'depend', 'defend'],
+  ['modify', 'verify', 'clarify', 'classify', 'justify', 'qualify', 'notify', 'satisfy'],
+  ['comply', 'imply', 'supply', 'apply', 'reply'],
+  ['expand', 'extend', 'expend', 'expect', 'expose', 'export'],
+  ['reward', 'award', 'regard', 'forward', 'toward'],
+  ['false', 'fault', 'fame', 'fail', 'fair'],
 ];
 
 const JP_ANTONYM_PAIRS: Array<[string, string]> = [
@@ -1275,11 +1282,42 @@ function extractJpTokens(meaningCore: string): Set<string> {
   return out;
 }
 
-function buildEnToJpLabel(item: WordItem): string {
+function extractGlossSegments(meaning: string): Set<string> {
+  const out = new Set<string>();
+  const cleaned = stripWordMarkup(meaning)
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/（[^）]*）/g, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/〈[^〉]*〉/g, '');
+  const parts = cleaned.split(/[，、,／①②③④⑤⑥⑦⑧⑨⑩⑪⑫\n]+/);
+  for (const raw of parts) {
+    const seg = raw.replace(/^～[をにがでのへと]?\s*/, '').trim();
+    if (seg.length >= 2) {
+      out.add(seg);
+    }
+  }
+  return out;
+}
+
+export function formatMeaningTextForQuiz(rawText: string): string {
+  return stripWordMarkup(rawText)
+    .replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]\s*/, '')
+    .replace(/（(?:to\s+do|doing|that節|wh-節|通例[^）]*|しばしば[^）]*|主に[^）]*|文頭で|現在進行形で|否定文で|疑問文で|命令文で|受身で|複数形で|単数形で|A\s+and\s+B[^）]*|for\s+one's[^）]*|as\s+～)）/gi, '')
+    .replace(/\((?:to\s+do|doing|that節|wh-節|通例[^)]*|for\s+one's[^)]*|as\s+～)\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function formatWordMeaningOption(item: WordItem): string {
   const entries = parseWordEntries(item);
-  if (entries.length === 0) return stripWordMarkup(item.meaning);
+  if (entries.length === 0) return formatMeaningTextForQuiz(item.meaning);
   const first = entries[0];
-  return stripWordMarkup(`${first.posTag ? `${first.posTag} ` : ''}${first.meaningText}`);
+  const body = formatMeaningTextForQuiz(first.meaningText);
+  return stripWordMarkup(`${first.posTag ? `${first.posTag} ` : ''}${body}`).trim();
+}
+
+function buildEnToJpLabel(item: WordItem): string {
+  return formatWordMeaningOption(item);
 }
 
 function parseLexiconTokensForId(id: number): { confusables: Set<string>; derivatives: Set<string> } {
@@ -1377,6 +1415,7 @@ function getOrBuildIndex(allWords: WordItem[]): WordDistractorIndex {
       enToJpLabel: buildEnToJpLabel(item),
       jpToEnLabel: lowerWord,
       meaningCore,
+      glossSegments: extractGlossSegments(item.meaning || ''),
       bigrams: getBigrams(firstWord),
       jpTokens: extractJpTokens(meaningCore),
       confusables,
@@ -1500,9 +1539,12 @@ function isNearDuplicateMeaning(a: IndexedWord, b: IndexedWord): boolean {
   const cb = getCoreMeaningComparable(b.meaningCore);
   if (!ca || !cb) return false;
   if (ca === cb) return true;
-  // Exact match on stripped primary label
   if (a.enToJpLabel.toLowerCase() === b.enToJpLabel.toLowerCase()) return true;
-  return false;
+  let sharedSeg = false;
+  a.glossSegments.forEach(seg => {
+    if (b.glossSegments.has(seg)) sharedSeg = true;
+  });
+  return sharedSeg;
 }
 
 function scoreCandidate(
@@ -1539,15 +1581,15 @@ function scoreCandidate(
 
   // 2. Curated confusable pair / LEAP contrast pair
   if (target.confusables.has(cand.lowerWord) || target.confusables.has(cand.firstWord)) {
-    score += difficulty === 'hard' ? 115 : difficulty === 'normal' ? 92 : 55;
+    score += difficulty === 'hard' ? 118 : difficulty === 'normal' ? 95 : 58;
   }
 
   // 3. Direct opposite / antonym pair (Japanese semantic antonym OR morphological prefix flip)
   if (hasPrefixFlipAntonym(target.firstWord, cand.firstWord)) {
-    score += 95;
+    score += 98;
   }
   if (hasJpAntonymMatch(target.meaningCore, cand.meaningCore)) {
-    score += 78;
+    score += isMeaningChoice ? 102 : 78;
   }
 
   // 4. Orthographic / phonological lookalike (crucial for jp_to_en, example_fill, and hard en_to_jp)
@@ -1607,7 +1649,7 @@ function scoreCandidate(
       if (cand.jpTokens.has(tok)) sharedJp++;
     });
     if (sharedJp > 0) {
-      score += Math.min(48, sharedJp * 18);
+      score += isMeaningChoice ? Math.min(72, sharedJp * 24) : Math.min(48, sharedJp * 18);
     }
   }
 
@@ -1660,6 +1702,7 @@ export function pickTrickyWordDistractors(
       enToJpLabel: buildEnToJpLabel(target),
       jpToEnLabel: lowerWord,
       meaningCore,
+      glossSegments: extractGlossSegments(target.meaning || ''),
       bigrams: getBigrams(firstWord),
       jpTokens: extractJpTokens(meaningCore),
       confusables,
@@ -1824,4 +1867,310 @@ export function pickTrickyWordBankExtras(
   }
 
   return extras;
+}
+
+const JP_WORD_ANTONYM_SWAP_PAIRS: Array<[string, string]> = [
+  ['可能性が高い', '可能性が低い'],
+  ['しそうだ', 'しそうにない'],
+  ['しやすい', 'しにくい'],
+  ['に満ちた', 'が欠けた'],
+  ['許可する', '禁止する'],
+  ['許可', '禁止'],
+  ['増加させる', '減少させる'],
+  ['増加する', '減少する'],
+  ['増加', '減少'],
+  ['増やす', '減らす'],
+  ['増える', '減る'],
+  ['上昇する', '下降する'],
+  ['上昇', '下降'],
+  ['拡大する', '縮小する'],
+  ['拡大', '縮小'],
+  ['拡張する', '縮小する'],
+  ['延長する', '短縮する'],
+  ['開始する', '終了する'],
+  ['開始', '終了'],
+  ['始める', '終える'],
+  ['承認する', '拒否する'],
+  ['承認', '拒否'],
+  ['受け入れる', '拒否する'],
+  ['認める', '否定する'],
+  ['肯定する', '否定する'],
+  ['肯定', '否定'],
+  ['賛成する', '反対する'],
+  ['賛成', '反対'],
+  ['輸入する', '輸出する'],
+  ['輸入', '輸出'],
+  ['借りる', '貸す'],
+  ['得る', '失う'],
+  ['獲得する', '喪失する'],
+  ['獲得', '喪失'],
+  ['含む', '除外する'],
+  ['建設する', '破壊する'],
+  ['建設', '破壊'],
+  ['保護する', '破壊する'],
+  ['節約する', '浪費する'],
+  ['節約', '浪費'],
+  ['雇う', '解雇する'],
+  ['雇用', '解雇'],
+  ['出席する', '欠席する'],
+  ['成功する', '失敗する'],
+  ['成功', '失敗'],
+  ['勝つ', '負ける'],
+  ['勝利', '敗北'],
+  ['利益', '損失'],
+  ['長所', '短所'],
+  ['利点', '欠点'],
+  ['原因', '結果'],
+  ['目的', '手段'],
+  ['需要', '供給'],
+  ['権利', '義務'],
+  ['報酬', '罰則'],
+  ['称賛する', '非難する'],
+  ['称賛', '非難'],
+  ['褒める', '非難する'],
+  ['励ます', '落胆させる'],
+  ['助ける', '妨げる'],
+  ['促進する', '抑制する'],
+  ['促進', '抑制'],
+  ['維持する', '放棄する'],
+  ['信頼する', '疑う'],
+  ['信頼', '疑惑'],
+  ['尊敬する', '軽蔑する'],
+  ['尊敬', '軽蔑'],
+  ['現れる', '消える'],
+  ['隠す', '明かす'],
+  ['覚える', '忘れる'],
+  ['思い出す', '忘れる'],
+  ['思い出させる', '思い出す'],
+  ['買う', '売る'],
+  ['開く', '閉じる'],
+  ['集める', '散らす'],
+  ['強める', '弱める'],
+  ['広げる', '狭める'],
+  ['可能な', '不可能な'],
+  ['必要な', '不要な'],
+  ['十分な', '不十分な'],
+  ['適切な', '不適切な'],
+  ['正確な', '不正確な'],
+  ['明確な', '曖昧な'],
+  ['確実な', '不確実な'],
+  ['有利な', '不利な'],
+  ['有効な', '無効な'],
+  ['安全な', '危険な'],
+  ['豊富な', '乏しい'],
+  ['複雑な', '単純な'],
+  ['具体的な', '抽象的な'],
+  ['伝統的な', '革新的な'],
+  ['公的な', '私的な'],
+  ['公式の', '非公式の'],
+  ['共通の', '固有の'],
+  ['主要な', '副次的な'],
+  ['重要な', '些細な'],
+  ['一時的な', '永続的な'],
+  ['積極的な', '消極的な'],
+  ['楽観的な', '悲観的な'],
+  ['主観的な', '客観的な'],
+  ['自発的な', '強制的'],
+  ['直接の', '間接の'],
+  ['精神的な', '物質的な'],
+  ['人工的な', '自然な'],
+  ['国内の', '国際的な'],
+  ['都市の', '田舎の'],
+  ['古代の', '現代の'],
+  ['以前の', '以後の'],
+  ['先輩', '後輩'],
+  ['最大の', '最小の'],
+  ['多数の', '少数の'],
+  ['有罪の', '無罪の'],
+  ['謙虚な', '傲慢な'],
+  ['勤勉な', '怠惰な'],
+  ['貴重な', '無価値な'],
+  ['安定した', '不安定な'],
+  ['高い', '低い'],
+  ['大きい', '小さい'],
+  ['広い', '狭い'],
+  ['長い', '短い'],
+  ['多い', '少ない'],
+  ['早い', '遅い'],
+  ['強い', '弱い'],
+  ['良い', '悪い'],
+  ['よい', '悪い'],
+  ['明るい', '暗い'],
+  ['熱い', '冷たい'],
+  ['暑い', '寒い'],
+  ['重い', '軽い'],
+  ['古い', '新しい'],
+  ['近い', '遠い'],
+  ['誤った', '正しい'],
+  ['偽の', '本物の'],
+  ['記憶', '忘却'],
+  ['観察', '推測'],
+  ['発見', '発明'],
+  ['補償', '保証'],
+  ['延期する', '中止する'],
+  ['要求する', '拒絶する'],
+  ['説得する', '強要する'],
+  ['依存する', '自立する'],
+  ['競争する', '協力する'],
+  ['生産する', '消費する'],
+  ['成長する', '衰退する'],
+  ['解決する', '悪化させる'],
+  ['退屈している', '退屈させる'],
+  ['興味がある', '興味を引く'],
+  ['驚いている', '驚かせるような'],
+  ['満足している', '満足させるような'],
+  ['がっかりしている', 'がっかりさせる'],
+  ['感動させる', '感動する'],
+  ['満足させる', '満足する'],
+  ['驚かせる', '驚く'],
+  ['喜ばせる', '喜ぶ'],
+  ['気づく', '見落とす'],
+  ['無視する', '重視する'],
+  ['避ける', '直面する'],
+  ['耐える', '屈する'],
+  ['貢献する', '悪影響を及ぼす'],
+  ['一致する', '対立する'],
+  ['主張する', '否定する'],
+  ['推測する', '断定する'],
+  ['予測する', '振り返る'],
+  ['提案する', '反対する'],
+  ['説明する', '誤解する'],
+  ['修正する', '維持する'],
+  ['従う', '逆らう'],
+  ['提供する', '要求する'],
+];
+
+const JP_WORD_NEAR_NUANCE_RULES: Array<(body: string) => string | null> = [
+  // Voice & causative nuance traps (～させる <-> ～される / ～する)
+  b => (/～を([^，、。]+?)させる$/.test(b) ? b.replace(/～を([^，、。]+?)させる$/, '～に$1する') : null),
+  b => (/～を([^，、。]+?)する$/.test(b) ? b.replace(/～を([^，、。]+?)する$/, '～に$1させる') : null),
+  b => (/～を([^，、。]+?)する$/.test(b) ? b.replace(/～を([^，、。]+?)する$/, '～を$1せずに済ます') : null),
+  b => (/～から([^，、。]+?)する$/.test(b) ? b.replace(/～から([^，、。]+?)する$/, '～へ$1する') : null),
+  b => (/～へ([^，、。]+?)する$/.test(b) ? b.replace(/～へ([^，、。]+?)する$/, '～から$1する') : null),
+  // Negative / Positive affix traps on clean adjectives/nouns
+  b => (/^(不|無|非)([\u4E00-\u9FFF]{2,4}[なの]?)$/.test(b) ? b.replace(/^(?:不|無|非)/, '') : null),
+  b => (/^([\u4E00-\u9FFF]{2,3})(な|の)$/.test(b) && !/^(?:不|無|非|未)/.test(b) ? `不${b}` : null),
+  b => (/^([\u4E00-\u9FFF]{2,3})性$/.test(b) && !/^(?:不|無|非)/.test(b) ? `非${b}` : null),
+  b => (/できる/.test(b) ? b.replace(/できる/, 'できない') : null),
+  b => (/できない/.test(b) ? b.replace(/できない/, 'できる') : null),
+  b => (/ない$/.test(b) && b.length >= 4 ? b.replace(/ない$/, 'やすい') : null),
+];
+
+function generateSyntheticWordMeaningTraps(target: WordItem, maxCount: number): string[] {
+  if (maxCount <= 0) return [];
+  const baseFormatted = formatWordMeaningOption(target);
+  if (!baseFormatted) return [];
+
+  const posMatch = baseFormatted.match(/^(\[[^\]]+\]\s*)(.*)$/);
+  const posPrefix = posMatch ? posMatch[1] : '';
+  const body = posMatch ? posMatch[2] : baseFormatted;
+  if (!body) return [];
+
+  const fullTargetRaw = stripWordMarkup(target.meaning || '');
+  const traps: string[] = [];
+  const seen = new Set<string>([baseFormatted.toLowerCase()]);
+
+  const tryPush = (mutatedBody: string | null, changedKeyword?: string) => {
+    if (!mutatedBody || traps.length >= maxCount) return;
+    const cleanBody = mutatedBody.trim();
+    if (!cleanBody || cleanBody === body) return;
+    if (changedKeyword && changedKeyword.length >= 2 && fullTargetRaw.includes(changedKeyword)) {
+      return; // Never generate a trap that matches one of the word's actual senses
+    }
+    const fullTrap = `${posPrefix}${cleanBody}`.trim();
+    const low = fullTrap.toLowerCase();
+    if (seen.has(low)) return;
+    seen.add(low);
+    traps.push(fullTrap);
+  };
+
+  // 1. Bidirectional Japanese antonym / reverse-concept pairs
+  for (const [a, b] of JP_WORD_ANTONYM_SWAP_PAIRS) {
+    if (traps.length >= maxCount) break;
+    if (body.includes(a)) {
+      tryPush(body.replace(a, b), b);
+    } else if (body.includes(b)) {
+      tryPush(body.replace(b, a), a);
+    }
+  }
+
+  // 2. Voice / causative / nuance traps
+  if (traps.length < maxCount) {
+    for (const rule of JP_WORD_NEAR_NUANCE_RULES) {
+      if (traps.length >= maxCount) break;
+      const cand = rule(body);
+      if (cand) {
+        tryPush(cand);
+      }
+    }
+  }
+
+  return traps.slice(0, maxCount);
+}
+
+/**
+ * Builds ultra-tricky Japanese meaning choices for `en_to_jp`, `listening`, `survival`,
+ * Mock Exam `en_to_jp`, and Printable PDF `mcq_en_to_jp` — blending top real lookalike/confusable
+ * words with synthetic deceptive Japanese nuance/antonym/voice traps stored as label overrides.
+ */
+export function buildTrickyWordMeaningSelection(
+  target: WordItem,
+  pool: WordItem[],
+  neededDistractors: number,
+  difficulty: QuizDifficulty = 'normal',
+  isNoneCorrect = false
+): {
+  distractors: WordItem[];
+  optionLabelOverrides: Record<number, string>;
+} {
+  const realDistractors = pickTrickyWordDistractors(
+    target,
+    pool,
+    'en_to_jp',
+    neededDistractors,
+    difficulty,
+    formatWordMeaningOption
+  );
+
+  const optionLabelOverrides: Record<number, string> = {};
+  const usedLabels = new Set<string>([formatWordMeaningOption(target).trim().toLowerCase()]);
+
+  for (const d of realDistractors) {
+    const cleanLabel = formatWordMeaningOption(d);
+    optionLabelOverrides[d.id] = cleanLabel;
+    usedLabels.add(cleanLabel.toLowerCase());
+  }
+
+  // Inject synthetic traps for 1-2 distractor slots (never when target isn't in options unless none-correct wants 1 subtle trap)
+  const desiredSyntheticCount = isNoneCorrect
+    ? 1
+    : difficulty === 'hard'
+    ? 2
+    : difficulty === 'normal'
+    ? 1
+    : 1;
+
+  const syntheticTraps = generateSyntheticWordMeaningTraps(target, desiredSyntheticCount + 1).filter(
+    t => !usedLabels.has(t.toLowerCase())
+  );
+
+  // Replace the lowest-priority real distractor slots (from the end of realDistractors) so top confusables remain!
+  let trapIdx = 0;
+  for (
+    let i = realDistractors.length - 1;
+    i >= 0 && trapIdx < syntheticTraps.length && trapIdx < desiredSyntheticCount;
+    i--
+  ) {
+    // Always leave at least 1 real lookalike word distractor
+    if (realDistractors.length > 1 && i === 0) break;
+    const slotWord = realDistractors[i];
+    const trap = syntheticTraps[trapIdx++];
+    optionLabelOverrides[slotWord.id] = trap;
+    usedLabels.add(trap.toLowerCase());
+  }
+
+  return {
+    distractors: realDistractors,
+    optionLabelOverrides,
+  };
 }

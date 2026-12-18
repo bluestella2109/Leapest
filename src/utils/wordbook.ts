@@ -196,12 +196,28 @@ export function getWordCorrectCount(id: number): number {
   return Number(counts[id] || 0);
 }
 
-export function incrementWordCorrectCount(id: number): number {
+export const AUTO_MASTER_THRESHOLD = 3;
+
+export function incrementWordCorrectWithAutoMaster(id: number): {
+  count: number;
+  autoMastered: boolean;
+} {
   const counts = getWordCorrectCounts();
   const next = Number(counts[id] || 0) + 1;
   counts[id] = next;
   saveWordCorrectCounts(counts);
-  return next;
+
+  let autoMastered = false;
+  if (next >= AUTO_MASTER_THRESHOLD && !getMasteredWords().has(id)) {
+    setWordStatus(id, 'mastered');
+    autoMastered = true;
+  }
+
+  return { count: next, autoMastered };
+}
+
+export function incrementWordCorrectCount(id: number): number {
+  return incrementWordCorrectWithAutoMaster(id).count;
 }
 
 export function isRepeatedlyMissed(

@@ -342,15 +342,33 @@ export function bulkSetGrammarStatus(ids: number[], status: GrammarStatus): void
   writeNumSet(GRAMMAR_VAGUE_KEY, vague);
 }
 
-export function recordGrammarPracticeResult(id: number, isCorrect: boolean): void {
+export const GRAMMAR_AUTO_MASTER_THRESHOLD = 3;
+
+export function recordGrammarPracticeResult(
+  id: number,
+  isCorrect: boolean
+): { correctCount: number; autoMastered: boolean } {
   if (isCorrect) {
     const map = getGrammarCorrectCounts();
-    map[id] = (map[id] || 0) + 1;
+    const next = (Number(map[id]) || 0) + 1;
+    map[id] = next;
     writeNumMap(GRAMMAR_CORRECT_COUNTS_KEY, map);
+
+    let autoMastered = false;
+    if (next >= GRAMMAR_AUTO_MASTER_THRESHOLD && !getGrammarMastered().has(id)) {
+      setGrammarStatus(id, 'mastered');
+      autoMastered = true;
+    }
+
+    return { correctCount: next, autoMastered };
   } else {
     const map = getGrammarMissCounts();
     map[id] = (map[id] || 0) + 1;
     writeNumMap(GRAMMAR_MISS_COUNTS_KEY, map);
+    return {
+      correctCount: Number(getGrammarCorrectCounts()[id] || 0),
+      autoMastered: false,
+    };
   }
 }
 

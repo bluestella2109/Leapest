@@ -5,7 +5,12 @@ import { getWordPhonetic } from './phonetics';
 import { getWordInsights, getVerbConjugation } from './wordInsights';
 import { classifyGrammarTopic } from './grammarInsights';
 import { generateGrammarQuizQuestions, pickGrammarWordBankExtras, pickPrimaryPair } from './grammarQuiz';
-import { pickTrickyWordBankExtras, pickTrickyWordDistractors } from './trickyDistractors';
+import {
+  buildTrickyWordMeaningSelection,
+  formatWordMeaningOption,
+  pickTrickyWordBankExtras,
+  pickTrickyWordDistractors,
+} from './trickyDistractors';
 
 export type PdfDensity = 'compact' | 'standard' | 'relaxed';
 export type WordbookRedSheetMode = 'off' | 'bold_markers' | 'all_meaning';
@@ -1528,13 +1533,33 @@ function buildMcqOptions(
   direction: 'en_to_jp' | 'jp_to_en'
 ): Array<{ label: string; text: string; isCorrect: boolean }> {
   const labels = ['ア', 'イ', 'ウ', 'エ'];
-  const getVal = (w: WordItem) =>
-    direction === 'en_to_jp' ? getCleanConciseMeaning(w) : stripWordMarkup(w.word);
 
+  if (direction === 'en_to_jp') {
+    const { distractors, optionLabelOverrides } = buildTrickyWordMeaningSelection(
+      target,
+      pool,
+      3,
+      'hard',
+      false
+    );
+    const combined = shuffleArray([
+      { word: target, isCorrect: true },
+      ...distractors.map(d => ({ word: d, isCorrect: false })),
+    ]);
+    return combined.map((item, idx) => ({
+      label: labels[idx] || String(idx + 1),
+      text: item.isCorrect
+        ? formatWordMeaningOption(item.word)
+        : optionLabelOverrides[item.word.id] ?? formatWordMeaningOption(item.word),
+      isCorrect: item.isCorrect,
+    }));
+  }
+
+  const getVal = (w: WordItem) => stripWordMarkup(w.word);
   const distractors = pickTrickyWordDistractors(
     target,
     pool,
-    direction === 'en_to_jp' ? 'pdf_en_to_jp' : 'pdf_jp_to_en',
+    'pdf_jp_to_en',
     3,
     'hard',
     getVal
