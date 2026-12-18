@@ -98,6 +98,32 @@ export function parseRichMarkupTokens(raw?: string): RichTextToken[] {
   return tokens;
 }
 
+export type GroupedRichRun =
+  | { kind: 'bold'; runs: RichTextToken[] }
+  | { kind: 'plain'; token: RichTextToken };
+
+/**
+ * Groups consecutive `bold: true` tokens (e.g. `**can#not#**`) into a single bold group
+ * so marker backgrounds, underlines, and conceal blocks never split mid-word.
+ */
+export function groupRichMarkupRuns(raw?: string): GroupedRichRun[] {
+  const tokens = parseRichMarkupTokens(raw);
+  const grouped: GroupedRichRun[] = [];
+  for (const tok of tokens) {
+    if (tok.bold) {
+      const prev = grouped[grouped.length - 1];
+      if (prev && prev.kind === 'bold') {
+        prev.runs.push(tok);
+      } else {
+        grouped.push({ kind: 'bold', runs: [tok] });
+      }
+    } else {
+      grouped.push({ kind: 'plain', token: tok });
+    }
+  }
+  return grouped;
+}
+
 /**
  * Removes `**` bold markers, balanced `#...#` italic markers, and `\` separators for plain-text search, TTS, or quiz options.
  */
@@ -199,25 +225,27 @@ export const RichBoldText: React.FC<{
   italicClassName = 'italic font-normal',
   className,
 }) => {
-  const tokens = parseRichMarkupTokens(text);
+  const groups = groupRichMarkupRuns(text);
 
   return (
     <span className={className}>
-      {tokens.map((tok, i) => {
-        if (tok.bold && tok.italic) {
-          return (
-            <strong key={i} className={`${boldClassName} italic`}>
-              {tok.text}
-            </strong>
-          );
-        }
-        if (tok.bold) {
+      {groups.map((grp, i) => {
+        if (grp.kind === 'bold') {
           return (
             <strong key={i} className={boldClassName}>
-              {tok.text}
+              {grp.runs.map((sub, j) =>
+                sub.italic ? (
+                  <em key={j} className="italic">
+                    {sub.text}
+                  </em>
+                ) : (
+                  <React.Fragment key={j}>{sub.text}</React.Fragment>
+                )
+              )}
             </strong>
           );
         }
+        const tok = grp.token;
         if (tok.italic) {
           return (
             <em key={i} className={italicClassName}>

@@ -47,7 +47,7 @@ import {
   WordItem,
   CustomWordList,
 } from '../types';
-import { parseRichMarkupTokens, splitByBackslash, stripWordMarkup } from '../utils/wordFormat';
+import { groupRichMarkupRuns, splitByBackslash, stripWordMarkup } from '../utils/wordFormat';
 import {
   speakWord,
   stopSpeech,
@@ -163,11 +163,11 @@ const GrammarRichText: React.FC<GrammarRichTextProps> = ({
     );
   }
 
-  const tokens = parseRichMarkupTokens(clean);
+  const groups = groupRichMarkupRuns(clean);
   return (
     <span className={className}>
-      {tokens.map((tok, idx) => {
-        if (tok.bold) {
+      {groups.map((grp, idx) => {
+        if (grp.kind === 'bold') {
           if (concealBold && !isRevealed) {
             return (
               <button
@@ -177,26 +177,39 @@ const GrammarRichText: React.FC<GrammarRichTextProps> = ({
                   e.stopPropagation();
                   onReveal?.();
                 }}
-                className={`inline-block align-baseline mx-0.5 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-transparent select-none transition cursor-pointer border border-rose-700 ${
-                  tok.italic ? 'italic' : ''
-                }`}
+                className="inline-block align-baseline mx-0.5 px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-transparent select-none transition cursor-pointer border border-rose-700"
                 title="タップして太字マーカーを表示"
               >
-                {tok.text}
+                {grp.runs.map((sub, j) =>
+                  sub.italic ? (
+                    <em key={j} className="italic">
+                      {sub.text}
+                    </em>
+                  ) : (
+                    <React.Fragment key={j}>{sub.text}</React.Fragment>
+                  )
+                )}
               </button>
             );
           }
           return (
             <strong
               key={idx}
-              className={`font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/30 px-1 py-0.5 rounded border-b-2 border-purple-500/70 ${
-                tok.italic ? 'italic' : ''
-              }`}
+              className="font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/30 px-1 py-0.5 rounded border-b-2 border-purple-500/70"
             >
-              {tok.text}
+              {grp.runs.map((sub, j) =>
+                sub.italic ? (
+                  <em key={j} className="italic">
+                    {sub.text}
+                  </em>
+                ) : (
+                  <React.Fragment key={j}>{sub.text}</React.Fragment>
+                )
+              )}
             </strong>
           );
         }
+        const tok = grp.token;
         if (tok.italic) {
           return (
             <em key={idx} className="italic font-normal text-[#1E1033] dark:text-purple-50">
