@@ -59,6 +59,7 @@ import {
 import { RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getIdiomInsights } from '../utils/idiomInsights';
+import { getSyntaxInsights } from '../utils/syntaxInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
@@ -157,6 +158,9 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   const dataset = settings.dataset || 'words';
   const isIdiom = dataset === 'idioms';
+  const isSyntax = dataset === 'syntax';
+  const unitLabel = isSyntax ? '構文' : isIdiom ? '熟語' : '語';
+  const itemLabel = isSyntax ? '英語構文' : isIdiom ? '英熟語' : '単語';
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords(dataset));
   const [vagueIds, setVagueIds] = useState<Set<number>>(() => getVagueWords(dataset));
   const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts(dataset));
@@ -287,10 +291,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           </div>
           <div className="space-y-2">
             <h2 className="text-2xl font-extrabold text-[#241738] dark:text-white">
-              対象の単語がありません
+              対象の{itemLabel}がありません
             </h2>
             <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75 leading-relaxed">
-              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）に条件へ一致する単語が見つかりませんでした。
+              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）に条件へ一致する{itemLabel}が見つかりませんでした。
             </p>
           </div>
           <div className="flex flex-col gap-2.5">
@@ -669,6 +673,12 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const currentInsights = useMemo(
     () => {
       if (!currentWord) return null;
+      if (isSyntax) {
+        const ins = getSyntaxInsights(currentWord);
+        const synNote = ins.synonyms.length > 0 ? ` ／ 類似: ${ins.synonyms[0].phrase}` : '';
+        const antNote = ins.antonyms.length > 0 ? ` ／ 対比: ${ins.antonyms[0].phrase}` : '';
+        return { topic: ins.patternLabel, memoryTip: `${ins.memoryTip}${synNote}${antNote}` };
+      }
       if (isIdiom) {
         const ins = getIdiomInsights(currentWord);
         const synNote = ins.synonyms.length > 0 ? ` ／ 類義: ${ins.synonyms[0].phrase}` : '';
@@ -677,7 +687,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       }
       return getWordInsights(currentWord);
     },
-    [currentWord, isIdiom]
+    [currentWord, isIdiom, isSyntax]
   );
 
   return (
@@ -884,7 +894,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 STAGE QUEST CLEAR
               </div>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-[#241738] dark:text-white">
-                {totalWords} 語 攻略完了！
+                {totalWords} {unitLabel} 攻略完了！
               </h2>
               <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75">
                 クリアタイム: {formatDurationHuman(sessionElapsedSec)} · EXPと統計グラフが更新されました
@@ -1147,7 +1157,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                           boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                         />
                       </h2>
-                      {displayPrefs.showPhonetic && !isIdiom && (
+                      {displayPrefs.showPhonetic && !isIdiom && !isSyntax && (
                         <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
                           {getWordPhonetic(currentWord)}
                         </div>
@@ -1221,7 +1231,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                               boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                             />
                           </h2>
-                          {displayPrefs.showPhonetic && !isIdiom && (
+                          {displayPrefs.showPhonetic && !isIdiom && !isSyntax && (
                             <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
                               {getWordPhonetic(currentWord)}
                             </div>

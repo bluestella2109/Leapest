@@ -29,6 +29,7 @@ import {
   StudyDataset,
   getLeapPart,
   getIdiomPart,
+  getSyntaxPart,
   getPartsForDataset,
   WordStatus,
   CustomWordList,
@@ -69,6 +70,9 @@ import {
   getLastWrongIdiomsInfo,
   saveLastWrongIdioms,
   clearLastWrongIdioms,
+  getLastWrongSyntaxInfo,
+  saveLastWrongSyntax,
+  clearLastWrongSyntax,
   WrongWordsQueueInfo,
 } from '../utils/wrongQueue';
 
@@ -98,6 +102,7 @@ export interface ExamScopeInitial {
 interface ExamModeScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   initialDataset?: StudyDataset;
   theme: ThemeMode;
   soundVolume: number;
@@ -207,6 +212,7 @@ function buildExamQuestions(
 export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   words,
   idioms = [],
+  syntaxItems = [],
   initialDataset = 'words',
   theme,
   soundVolume,
@@ -218,16 +224,20 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   initialScope,
   onOpenMenu,
 }) => {
-  const [dataset, setDataset] = useState<StudyDataset>(
-    () => (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words'
-  );
+  const [dataset, setDataset] = useState<StudyDataset>(() => {
+    const requested = initialScope?.dataset ?? initialDataset;
+    if (requested === 'syntax' && syntaxItems.length > 0) return 'syntax';
+    if (requested === 'idioms' && idioms.length > 0) return 'idioms';
+    return 'words';
+  });
   const isIdiom = dataset === 'idioms';
-  const itemUnit = isIdiom ? '熟語' : '語';
-  const itemLabel = isIdiom ? '英熟語' : '英単語';
+  const isSyntax = dataset === 'syntax';
+  const itemUnit = isSyntax ? '構文' : isIdiom ? '熟語' : '語';
+  const itemLabel = isSyntax ? '英語構文' : isIdiom ? '英熟語' : '英単語';
 
   const activeDeck = useMemo(
-    () => (isIdiom && idioms.length > 0 ? idioms : words),
-    [isIdiom, idioms, words]
+    () => (isSyntax && syntaxItems.length > 0 ? syntaxItems : isIdiom && idioms.length > 0 ? idioms : words),
+    [isSyntax, syntaxItems, isIdiom, idioms, words]
   );
   const activeParts = useMemo(
     () => getPartsForDataset(dataset, activeDeck.length),
@@ -243,9 +253,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     if (initialScope?.customListId) return 'custom_list';
     if (initialScope?.onlyWeak) return 'weak';
     if (initialScope) return 'custom';
-    const initDs =
-      (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words';
-    return initDs === 'idioms' ? 'sec1' : 'part1';
+    const requested = initialScope?.dataset ?? initialDataset;
+    if (requested === 'syntax' && syntaxItems.length > 0) return 'syn1';
+    if (requested === 'idioms' && idioms.length > 0) return 'sec1';
+    return 'part1';
   });
   const [selectedListId, setSelectedListId] = useState<string>(
     initialScope?.customListId || customLists[0]?.id || ''
@@ -255,11 +266,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   );
   const [rangeEndInput, setRangeEndInput] = useState<string>(() => {
     if (initialScope?.end) return String(initialScope.end);
-    const initDs =
-      (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words';
-    return initDs === 'idioms'
-      ? String(Math.min(100, idioms.length || 100))
-      : String(Math.min(400, words.length));
+    const requested = initialScope?.dataset ?? initialDataset;
+    if (requested === 'syntax' && syntaxItems.length > 0) {
+      return String(Math.min(50, syntaxItems.length || 50));
+    }
+    if (requested === 'idioms' && idioms.length > 0) {
+      return String(Math.min(100, idioms.length || 100));
+    }
+    return String(Math.min(400, words.length));
   });
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(false);
   const [questionCount, setQuestionCount] = useState<number>(30);
@@ -279,10 +293,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const [autoMasteredCount, setAutoMasteredCount] = useState<number>(0);
 
   const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
-    dataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
+    dataset === 'syntax'
+      ? getLastWrongSyntaxInfo()
+      : dataset === 'idioms'
+      ? getLastWrongIdiomsInfo()
+      : getLastWrongWordsInfo()
   );
 
-  // Word / idiom mastery tracking
+  // Word / idiom / syntax mastery tracking
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords(dataset));
   const [vague, setVague] = useState<Set<number>>(() => getVagueWords(dataset));
   const [missCounts, setMissCounts] = useState<Record<number, number>>(() =>
@@ -317,8 +335,9 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const handleSwitchDataset = (nextDataset: StudyDataset) => {
     if (nextDataset === dataset) return;
     if (nextDataset === 'idioms' && idioms.length === 0) return;
+    if (nextDataset === 'syntax' && syntaxItems.length === 0) return;
     setDataset(nextDataset);
-    const nextDeck = nextDataset === 'idioms' ? idioms : words;
+    const nextDeck = nextDataset === 'syntax' ? syntaxItems : nextDataset === 'idioms' ? idioms : words;
     const nextParts = getPartsForDataset(nextDataset, nextDeck.length);
     const firstPart = nextParts[0];
     setScopePreset(firstPart ? firstPart.id : 'all');
@@ -328,7 +347,11 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     setCustomLists(nextLists);
     setSelectedListId(nextLists[0]?.id || '');
     setLastWrongInfo(
-      nextDataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
+      nextDataset === 'syntax'
+        ? getLastWrongSyntaxInfo()
+        : nextDataset === 'idioms'
+        ? getLastWrongIdiomsInfo()
+        : getLastWrongWordsInfo()
     );
     setMastered(new Set(getMasteredWords(nextDataset)));
     setVague(new Set(getVagueWords(nextDataset)));
@@ -425,12 +448,15 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     setAutoMasteredCount(newlyMasteredCnt);
 
     if (wrongWordIds.length > 0) {
-      const saved = isIdiom
+      const saved = isSyntax
+        ? saveLastWrongSyntax(wrongWordIds, '本番模試（英語構文）')
+        : isIdiom
         ? saveLastWrongIdioms(wrongWordIds, '本番模試（英熟語）')
         : saveLastWrongWords(wrongWordIds, '本番模試');
       setLastWrongInfo(saved);
     } else if (scopePreset === 'last_wrong') {
-      if (isIdiom) clearLastWrongIdioms();
+      if (isSyntax) clearLastWrongSyntax();
+      else if (isIdiom) clearLastWrongIdioms();
       else clearLastWrongWords();
       setLastWrongInfo(null);
     }
@@ -443,7 +469,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     });
     refreshWordStates(dataset);
     onExamComplete();
-    if (!isIdiom) {
+    if (!isIdiom && !isSyntax) {
       autoSyncLeaderboardToSheet();
     }
 
@@ -457,7 +483,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       } catch {}
     }
-  }, [questions, answers, dataset, isIdiom, scopePreset, refreshWordStates, onExamComplete, soundVolume]);
+  }, [questions, answers, dataset, isIdiom, isSyntax, scopePreset, refreshWordStates, onExamComplete, soundVolume]);
 
   // Countdown tick during testing
   useEffect(() => {
@@ -562,7 +588,11 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       if (isRight) rightCount++;
       else wrongOrSkipped.push(q);
 
-      const part = isIdiom ? getIdiomPart(q.target.id) : getLeapPart(q.target.id);
+      const part = isSyntax
+        ? getSyntaxPart(q.target.id)
+        : isIdiom
+        ? getIdiomPart(q.target.id)
+        : getLeapPart(q.target.id);
       const key = part ? part.id : 'other';
       const label = part ? part.shortName : 'その他';
       const cur = partStats.get(key) || { label, total: 0, correct: 0 };
@@ -583,7 +613,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       wrongOrSkipped,
       partBreakdown: Array.from(partStats.values()),
     };
-  }, [questions, answers, isIdiom]);
+  }, [questions, answers, isIdiom, isSyntax]);
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
@@ -696,7 +726,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (isIdiom) clearLastWrongIdioms();
+                    if (isSyntax) clearLastWrongSyntax();
+                    else if (isIdiom) clearLastWrongIdioms();
                     else clearLastWrongWords();
                     setLastWrongInfo(null);
                     if (scopePreset === 'last_wrong') setScopePreset(activeParts[0]?.id || 'all');
@@ -710,16 +741,16 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
           )}
 
           <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
-            {idioms.length > 0 && (
+            {(idioms.length > 0 || syntaxItems.length > 0) && (
               <div className="space-y-2 pb-4 border-b border-purple-100 dark:border-purple-900/50">
                 <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
                   出題する教材
                 </div>
-                <div className="inline-flex p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 w-full sm:w-auto">
+                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => handleSwitchDataset('words')}
-                    className={`flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                       dataset === 'words'
                         ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
                         : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
@@ -727,17 +758,32 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   >
                     英単語 ({words.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchDataset('idioms')}
-                    className={`flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                      dataset === 'idioms'
-                        ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
-                    }`}
-                  >
-                    英熟語 ({idioms.length})
-                  </button>
+                  {idioms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDataset('idioms')}
+                      className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        dataset === 'idioms'
+                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                          : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                      }`}
+                    >
+                      英熟語 ({idioms.length})
+                    </button>
+                  )}
+                  {syntaxItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDataset('syntax')}
+                      className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        dataset === 'syntax'
+                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                          : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                      }`}
+                    >
+                      英語構文 ({syntaxItems.length})
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -1139,7 +1185,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
                       次の{itemLabel}の意味として最も適切なものを選んでください
                     </div>
-                    <h3 className={`font-editorial font-bold text-[#241738] dark:text-white break-words ${isIdiom ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>
+                    <h3 className={`font-editorial font-bold text-[#241738] dark:text-white break-words ${isIdiom || isSyntax ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>
                       <RichBoldText text={currentQuestion.target.word} />
                     </h3>
                   </>
@@ -1490,7 +1536,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
                         <RichBoldText text={q.target.word} />
                       </span>
-                      {!isIdiom && (
+                      {!isIdiom && !isSyntax && (
                         <span className="font-ipa text-xs text-purple-700 dark:text-purple-300">
                           {getWordPhonetic(q.target)}
                         </span>
@@ -1509,7 +1555,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       item={q.target}
                       dataset={dataset}
                       showExamples={true}
-                      showInsights={isIdiom}
+                      showInsights={isIdiom || isSyntax}
                       compact={true}
                     />
                   </div>

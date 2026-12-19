@@ -88,6 +88,7 @@ import { speakWord, playRedSheetSlideSound, playSheetModeSound } from '../utils/
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import { generateCsvString } from '../utils/csv';
 import { generateIdiomCsvString } from '../utils/idiomSheets';
+import { generateSyntaxCsvString } from '../utils/syntaxSheets';
 import { RichBoldText, parseWordEntries, stripWordMarkup } from '../utils/wordFormat';
 import { getWordInsights, getUserWordNotes, saveUserWordNote } from '../utils/wordInsights';
 import {
@@ -96,6 +97,12 @@ import {
   saveUserIdiomNote,
   getIdiomFilterBucket,
 } from '../utils/idiomInsights';
+import {
+  getSyntaxInsights,
+  getUserSyntaxNotes,
+  saveUserSyntaxNote,
+  getSyntaxFilterBucket,
+} from '../utils/syntaxInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
@@ -120,6 +127,7 @@ type PosFilterMode = 'all' | 'verb' | 'noun' | 'adj' | 'other';
 interface WordbookScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   dataset?: StudyDataset;
   onChangeDataset?: (dataset: StudyDataset) => void;
   settings: TimerSettings;
@@ -158,6 +166,7 @@ interface WordbookScreenProps {
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   words: leapWords,
   idioms = [],
+  syntaxItems = [],
   dataset = 'words',
   onChangeDataset,
   theme,
@@ -174,20 +183,26 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onOpenGrammar,
 }) => {
   const isIdiom = dataset === 'idioms';
-  const words = isIdiom ? idioms : leapWords;
+  const isSyntax = dataset === 'syntax';
+  const words = isSyntax ? syntaxItems : isIdiom ? idioms : leapWords;
   const activeParts = useMemo(
     () => getPartsForDataset(dataset, words.length > 0 ? Math.max(...words.map(w => w.id)) : undefined),
     [dataset, words]
   );
-  const unitLabel = isIdiom ? '熟語' : '語';
-  const bookNoun = isIdiom ? '熟語' : '単語';
+  const unitLabel = isSyntax ? '構文' : isIdiom ? '熟語' : '語';
+  const bookNoun = isSyntax ? '構文' : isIdiom ? '熟語' : '単語';
   const loadNotes = useCallback(
-    () => (isIdiom ? getUserIdiomNotes() : getUserWordNotes()),
-    [isIdiom]
+    () => (isSyntax ? getUserSyntaxNotes() : isIdiom ? getUserIdiomNotes() : getUserWordNotes()),
+    [isIdiom, isSyntax]
   );
   const persistNote = useCallback(
-    (id: number, note: string) => (isIdiom ? saveUserIdiomNote(id, note) : saveUserWordNote(id, note)),
-    [isIdiom]
+    (id: number, note: string) =>
+      isSyntax
+        ? saveUserSyntaxNote(id, note)
+        : isIdiom
+        ? saveUserIdiomNote(id, note)
+        : saveUserWordNote(id, note),
+    [isIdiom, isSyntax]
   );
   const [searchQuery, setSearchQuery] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -462,7 +477,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     }
 
     if (posFilter !== 'all') {
-      if (isIdiom) {
+      if (isSyntax) {
+        list = list.filter(w => {
+          const b = getSyntaxFilterBucket(w);
+          if (posFilter === 'verb') return b === 'modal_subj';
+          if (posFilter === 'noun') return b === 'inf_part';
+          if (posFilter === 'adj') return b === 'comp_neg';
+          return b === 'clause_rel';
+        });
+      } else if (isIdiom) {
         list = list.filter(w => {
           const b = getIdiomFilterBucket(w.word);
           if (posFilter === 'verb') return b === 'verb';
@@ -494,6 +517,17 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           (userNotes[w.id] || '').toLowerCase().includes(q)
         ) {
           return true;
+        }
+        if (isSyntax) {
+          const sIns = getSyntaxInsights(w);
+          return (
+            sIns.topic.toLowerCase().includes(q) ||
+            sIns.patternLabel.toLowerCase().includes(q) ||
+            sIns.memoryTip.toLowerCase().includes(q) ||
+            sIns.examTip.toLowerCase().includes(q) ||
+            sIns.synonyms.some(s => s.phrase.toLowerCase().includes(q) || s.meaning.toLowerCase().includes(q)) ||
+            sIns.antonyms.some(a => a.phrase.toLowerCase().includes(q) || a.meaning.toLowerCase().includes(q))
+          );
         }
         if (isIdiom) {
           const iIns = getIdiomInsights(w);
@@ -547,18 +581,25 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       return arr;
     }
     return list;
-  }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, deferredSearchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed, isIdiom, dataset]);
+  }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, deferredSearchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed, isIdiom, isSyntax, dataset]);
 
   const audioPlayableItems: AudioPlayableItem[] = useMemo(() => {
     if (!isAudioPlayerActive) return [];
     return filteredWords.map(w => ({
       id: w.id,
-      primaryEn: stripWordMarkup(w.word),
+      primaryEn: stripWordMarkup(w.word)
+        .replace(/(?:感情を表す)?(?:過去分詞|比較級|形容詞|名詞|動詞|金額|時間|人|前置詞句|数詞)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
       secondaryEn: w.example ? stripWordMarkup(w.example) : undefined,
       meaningJp: stripWordMarkup(w.meaning),
-      subLabel: isIdiom ? getIdiomInsights(w).patternLabel : getWordPhonetic(w) || `No.${w.id}`,
+      subLabel: isSyntax
+        ? getSyntaxInsights(w).patternLabel
+        : isIdiom
+        ? getIdiomInsights(w).patternLabel
+        : getWordPhonetic(w) || `No.${w.id}`,
     }));
-  }, [filteredWords, isIdiom, isAudioPlayerActive]);
+  }, [filteredWords, isIdiom, isSyntax, isAudioPlayerActive]);
 
   const handleBulkStatus = (targetStatus: WordStatus) => {
     const ids = filteredWords.map(w => w.id);
@@ -566,7 +607,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setMastered(new Set(getMasteredWords(dataset)));
     setVague(new Set(getVagueWords(dataset)));
     onMasteryChanged();
-    if (!isIdiom) autoSyncLeaderboardToSheet();
+    if (!isIdiom && !isSyntax) autoSyncLeaderboardToSheet();
     const label = targetStatus === 'mastered' ? '習得済' : targetStatus === 'vague' ? '微妙' : '未暗記';
     showToast(changed > 0 ? `${changed}${unitLabel}を「${label}」に更新しました` : `すでにすべて「${label}」です`);
   };
@@ -598,7 +639,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
   const handleCopyFilteredCsv = async () => {
     if (filteredWords.length === 0) return;
-    const csv = isIdiom ? generateIdiomCsvString(filteredWords) : generateCsvString(filteredWords);
+    const csv = isSyntax
+      ? generateSyntaxCsvString(filteredWords)
+      : isIdiom
+      ? generateIdiomCsvString(filteredWords)
+      : generateCsvString(filteredWords);
     try {
       await navigator.clipboard.writeText(csv);
       showToast(`${filteredWords.length}${unitLabel}のCSVをコピーしました`);
@@ -609,12 +654,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
   const handleDownloadFilteredCsv = () => {
     if (filteredWords.length === 0) return;
-    const csv = isIdiom ? generateIdiomCsvString(filteredWords) : generateCsvString(filteredWords);
+    const csv = isSyntax
+      ? generateSyntaxCsvString(filteredWords)
+      : isIdiom
+      ? generateIdiomCsvString(filteredWords)
+      : generateCsvString(filteredWords);
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `leapest_${isIdiom ? 'idioms' : 'words'}_${filteredWords.length}.csv`;
+    a.download = `leapest_${isSyntax ? 'syntax' : isIdiom ? 'idioms' : 'words'}_${filteredWords.length}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -644,6 +693,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     ? '要復習スター'
     : activePartDef
     ? activePartDef.name
+    : isSyntax
+    ? '絞り込み構文帳'
     : isIdiom
     ? '絞り込み熟語帳'
     : '絞り込み単語帳';
@@ -670,8 +721,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               />
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#241738] dark:text-white leading-none truncate">
-                  <span className="sm:hidden">{isIdiom ? '英熟語帳' : '単語帳'}</span>
-                  <span className="hidden sm:inline">{isIdiom ? 'Leapest 英熟語図鑑' : 'Leapest 単語図鑑'}</span>
+                  <span className="sm:hidden">{isSyntax ? '英語構文帳' : isIdiom ? '英熟語帳' : '単語帳'}</span>
+                  <span className="hidden sm:inline">{isSyntax ? 'Leapest 英語構文図鑑' : isIdiom ? 'Leapest 英熟語図鑑' : 'Leapest 単語図鑑'}</span>
                 </h1>
                 <p className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-300/75 mt-0.5 truncate tabular-nums">
                   暗記 {mastered.size}/{words.length}
@@ -758,38 +809,56 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 md:pb-8 space-y-4">
-        {/* Dataset Switcher: 英単語 (LEAP) / 英熟語 */}
-        {onChangeDataset && idioms.length > 0 && (
+        {/* Dataset Switcher: 英単語 (LEAP) / 英熟語 / 英語構文 */}
+        {onChangeDataset && (idioms.length > 0 || syntaxItems.length > 0) && (
           <div className="flex items-center gap-2">
             <div className="flex w-full sm:w-auto sm:inline-flex p-1 rounded-2xl bg-white/90 dark:bg-[#1B142B]/90 border border-purple-200/90 dark:border-purple-800/60 shadow-sm">
               <button
                 type="button"
                 onClick={() => onChangeDataset('words')}
-                className={`flex-1 sm:flex-none justify-center px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-                  !isIdiom
+                className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+                  !isIdiom && !isSyntax
                     ? 'bg-purple-600 text-white shadow-sm'
                     : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
                 }`}
               >
                 <span>英単語</span>
-                <span className={`font-mono text-[11px] tabular-nums ${!isIdiom ? 'text-purple-100' : 'text-purple-500 dark:text-purple-400'}`}>
+                <span className={`font-mono text-[11px] tabular-nums ${!isIdiom && !isSyntax ? 'text-purple-100' : 'text-purple-500 dark:text-purple-400'}`}>
                   {leapWords.length}
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => onChangeDataset('idioms')}
-                className={`flex-1 sm:flex-none justify-center px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
-                  isIdiom
-                    ? 'bg-purple-600 text-white shadow-sm'
-                    : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
-                }`}
-              >
-                <span>英熟語</span>
-                <span className={`font-mono text-[11px] tabular-nums ${isIdiom ? 'text-purple-100' : 'text-purple-500 dark:text-purple-400'}`}>
-                  {idioms.length}
-                </span>
-              </button>
+              {idioms.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChangeDataset('idioms')}
+                  className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+                    isIdiom
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                  }`}
+                >
+                  <span>英熟語</span>
+                  <span className={`font-mono text-[11px] tabular-nums ${isIdiom ? 'text-purple-100' : 'text-purple-500 dark:text-purple-400'}`}>
+                    {idioms.length}
+                  </span>
+                </button>
+              )}
+              {syntaxItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onChangeDataset('syntax')}
+                  className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
+                    isSyntax
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                  }`}
+                >
+                  <span>英語構文</span>
+                  <span className={`font-mono text-[11px] tabular-nums ${isSyntax ? 'text-purple-100' : 'text-purple-500 dark:text-purple-400'}`}>
+                    {syntaxItems.length}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -808,7 +877,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   setDisplayLimit(viewMode === 'list' ? 150 : 80);
                 }}
                 placeholder={
-                  isIdiom
+                  isSyntax
+                    ? '構文・意味・似た構文・対義構文・例文・No.を検索...'
+                    : isIdiom
                     ? '英熟語・意味・言い換え・対義熟語・例文・No.を検索...'
                     : '単語・意味・派生語・熟語・No.を検索...'
                 }
@@ -942,7 +1013,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     [
                       { id: 'none', label: '通常' },
                       { id: 'meaning', label: '意味隠し' },
-                      { id: 'word', label: isIdiom ? '熟語隠し' : '単語隠し' },
+                      { id: 'word', label: isSyntax ? '構文隠し' : isIdiom ? '熟語隠し' : '単語隠し' },
                     ] as const
                   ).map(opt => (
                     <button
@@ -1063,7 +1134,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   [
                     { id: 'none', label: '通常' },
                     { id: 'meaning', label: '意味隠し' },
-                    { id: 'word', label: isIdiom ? '熟語隠し' : '単語隠し' },
+                    { id: 'word', label: isSyntax ? '構文隠し' : isIdiom ? '熟語隠し' : '単語隠し' },
                   ] as const
                 ).map(opt => (
                   <button
@@ -1443,10 +1514,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
-                    {isIdiom ? '熟語パターンフィルター' : '品詞フィルター'}
+                    {isSyntax ? '構文テーマフィルター' : isIdiom ? '熟語パターンフィルター' : '品詞フィルター'}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {(isIdiom
+                    {(isSyntax
+                      ? ([
+                          { id: 'all', label: 'すべての型' },
+                          { id: 'verb', label: '仮定・助動詞・時制' },
+                          { id: 'noun', label: '不定詞・動名詞・分詞' },
+                          { id: 'adj', label: '比較・否定・強調' },
+                          { id: 'other', label: '関係詞・接続詞・前置詞' },
+                        ] as const)
+                      : isIdiom
                       ? ([
                           { id: 'all', label: '全パターン' },
                           { id: 'verb', label: '動詞型' },
@@ -1697,8 +1776,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           /* VIEW MODE 3: COMPACT LIST (一覧) */
           <div key="wb-list" className="animate-view-slide-in bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl shadow-sm overflow-hidden divide-y divide-purple-200/80 dark:divide-purple-900/50">
             <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-3 bg-purple-50/80 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 uppercase tracking-wider">
-              <div className="col-span-4">{isIdiom ? 'No. / 英熟語 / パターン' : 'No. / 英単語 / トピック'}</div>
-              <div className="col-span-4">{isIdiom ? '意味・言い換え / 対比' : '意味・覚え方'}</div>
+              <div className="col-span-4">{isSyntax ? 'No. / 構文 / パターン' : isIdiom ? 'No. / 英熟語 / パターン' : 'No. / 英単語 / トピック'}</div>
+              <div className="col-span-4">{isSyntax ? '意味・似た構文 / 対比' : isIdiom ? '意味・言い換え / 対比' : '意味・覚え方'}</div>
               <div className="col-span-4 text-right">操作・習得状況</div>
             </div>
 
@@ -1714,10 +1793,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isPeeked = peekIds.has(w.id);
               const hideWord = concealMode === 'word' && !isPeeked;
               const hideMeaning = concealMode === 'meaning' && !isPeeked;
-              const insights = isIdiom ? null : getWordInsights(w);
+              const insights = isIdiom || isSyntax ? null : getWordInsights(w);
               const idiomInsights = isIdiom ? getIdiomInsights(w) : null;
-              const topicLabel = isIdiom ? idiomInsights!.patternLabel : insights!.topic;
-              const tipLabel = isIdiom
+              const syntaxInsights = isSyntax ? getSyntaxInsights(w) : null;
+              const topicLabel = isSyntax ? syntaxInsights!.patternLabel : isIdiom ? idiomInsights!.patternLabel : insights!.topic;
+              const tipLabel = isSyntax
+                ? syntaxInsights!.synonyms.length > 0
+                  ? `類: ${syntaxInsights!.synonyms[0].phrase}`
+                  : syntaxInsights!.memoryTip
+                : isIdiom
                 ? idiomInsights!.synonyms.length > 0
                   ? `類: ${idiomInsights!.synonyms[0].phrase}`
                   : idiomInsights!.memoryTip
@@ -1910,7 +1994,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               >
                                 <RichBoldText text={w.word} />
                               </button>
-                              {!isIdiom && (
+                              {!isIdiom && !isSyntax && (
                                 <span className="font-ipa text-[11px] font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
                                   {getWordPhonetic(w)}
                                 </span>
@@ -2101,8 +2185,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isPeeked = peekIds.has(w.id);
               const hideWord = concealMode === 'word' && !isPeeked;
               const hideMeaning = concealMode === 'meaning' && !isPeeked;
-              const insights = isIdiom ? null : getWordInsights(w);
+              const insights = isIdiom || isSyntax ? null : getWordInsights(w);
               const idiomInsights = isIdiom ? getIdiomInsights(w) : null;
+              const syntaxInsights = isSyntax ? getSyntaxInsights(w) : null;
               const isEditingNote = editingNoteId === w.id;
 
               return (
@@ -2150,11 +2235,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <span className="text-purple-300 dark:text-purple-700">·</span>
                         <span className="inline-flex items-center gap-1 font-bold text-[#5D4B7A] dark:text-purple-200/80">
                           <Tag className="w-3 h-3 text-purple-500" />
-                          <span>{isIdiom ? idiomInsights!.topic : insights!.topic}</span>
+                          <span>{isSyntax ? syntaxInsights!.topic : isIdiom ? idiomInsights!.topic : insights!.topic}</span>
                         </span>
                         <span className="hidden sm:inline text-purple-300 dark:text-purple-700">·</span>
                         <span className="hidden sm:inline font-mono text-[11px] text-[#6D5B8A] dark:text-purple-300/70">
-                          {isIdiom ? idiomInsights!.levelLabel : insights!.levelLabel}
+                          {isSyntax ? syntaxInsights!.levelLabel : isIdiom ? idiomInsights!.levelLabel : insights!.levelLabel}
                         </span>
                         {w.isCustomEdited && (
                           <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300">
@@ -2179,14 +2264,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           <h2
                             onClick={() => setSelectedDetailWordId(w.id)}
                             title="タップして全画面で詳細を表示"
-                            className={`${isIdiom ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'} font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block`}
+                            className={`${isIdiom || isSyntax ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'} font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block`}
                           >
                             <RichBoldText
                               text={w.word}
                               boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                             />
                           </h2>
-                          {isIdiom ? (
+                          {isSyntax ? (
+                            <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
+                              {syntaxInsights!.patternLabel}
+                            </span>
+                          ) : isIdiom ? (
                             <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
                               {idiomInsights!.patternLabel}
                             </span>
@@ -2436,13 +2525,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         </div>
                       ) : (
                         <>
-                          <h2 className={`${isIdiom ? 'text-base sm:text-lg leading-snug' : 'text-lg sm:text-xl truncate'} font-extrabold text-[#241738] dark:text-white tracking-tight mt-1`}>
+                          <h2 className={`${isIdiom || isSyntax ? 'text-base sm:text-lg leading-snug' : 'text-lg sm:text-xl truncate'} font-extrabold text-[#241738] dark:text-white tracking-tight mt-1`}>
                             <RichBoldText
                               text={w.word}
                               boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-2"
                             />
                           </h2>
-                          {!isIdiom && (
+                          {!isIdiom && !isSyntax && (
                             <div className="font-ipa text-[11px] sm:text-xs font-medium text-purple-600/90 dark:text-purple-300/85 truncate">
                               {getWordPhonetic(w)}
                             </div>
@@ -2644,12 +2733,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             isOpen={isPrintModalOpen}
             onClose={() => setIsPrintModalOpen(false)}
             allWords={leapWords}
-            filteredWords={!isIdiom ? filteredWords : leapWords}
+            filteredWords={!isIdiom && !isSyntax ? filteredWords : leapWords}
             allIdioms={idioms}
             filteredIdioms={isIdiom ? filteredWords : idioms}
+            allSyntaxItems={syntaxItems}
+            filteredSyntaxItems={isSyntax ? filteredWords : syntaxItems}
             customLists={customLists}
             initialScopeLabel={scopeDisplayLabel}
-            initialDataset={isIdiom ? 'idioms' : 'leap'}
+            initialDataset={isSyntax ? 'syntax' : isIdiom ? 'idioms' : 'leap'}
           />
         </Suspense>
       )}

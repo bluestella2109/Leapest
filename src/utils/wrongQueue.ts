@@ -159,3 +159,49 @@ export function clearLastWrongIdioms(): void {
     // ignore
   }
 }
+
+const WRONG_SYNTAX_KEY = 'leapest_last_wrong_syntax_v1';
+
+export function getLastWrongSyntaxInfo(): WrongWordsQueueInfo | null {
+  try {
+    const raw = localStorage.getItem(WRONG_SYNTAX_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WrongWordsQueueInfo>;
+    const ids = Array.isArray(parsed.wordIds) ? normalizeUniqueIds(parsed.wordIds) : [];
+    if (ids.length === 0) return null;
+    return {
+      wordIds: ids,
+      updatedAt: Number(parsed.updatedAt) || Date.now(),
+      sourceLabel: typeof parsed.sourceLabel === 'string' && parsed.sourceLabel ? parsed.sourceLabel : '前回の構文演習',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastWrongSyntax(
+  syntaxIds: number[],
+  sourceLabel = '前回の構文演習'
+): WrongWordsQueueInfo | null {
+  const uniqueIds = normalizeUniqueIds(syntaxIds);
+  if (uniqueIds.length === 0) return getLastWrongSyntaxInfo();
+  const payload: WrongWordsQueueInfo = {
+    wordIds: uniqueIds,
+    updatedAt: Date.now(),
+    sourceLabel,
+  };
+  try {
+    localStorage.setItem(WRONG_SYNTAX_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore quota errors
+  }
+  return payload;
+}
+
+export function clearLastWrongSyntax(): void {
+  try {
+    localStorage.removeItem(WRONG_SYNTAX_KEY);
+  } catch {
+    // ignore
+  }
+}

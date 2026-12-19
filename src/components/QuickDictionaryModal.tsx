@@ -17,6 +17,7 @@ import {
 } from '../utils/wordbook';
 import { getUserWordNotes, saveUserWordNote } from '../utils/wordInsights';
 import { getIdiomInsights, getUserIdiomNotes, saveUserIdiomNote } from '../utils/idiomInsights';
+import { getSyntaxInsights, getUserSyntaxNotes, saveUserSyntaxNote } from '../utils/syntaxInsights';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 
@@ -25,6 +26,7 @@ interface QuickDictionaryModalProps {
   onClose: () => void;
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   onMasteryChanged: () => void;
 }
 
@@ -33,6 +35,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
   onClose,
   words,
   idioms = [],
+  syntaxItems = [],
   onMasteryChanged,
 }) => {
   const [dataset, setDataset] = useState<StudyDataset>('words');
@@ -41,7 +44,8 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
   const [selectedWordId, setSelectedWordId] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isIdiom = dataset === 'idioms' && idioms.length > 0;
-  const activeList = isIdiom ? idioms : words;
+  const isSyntax = dataset === 'syntax' && syntaxItems.length > 0;
+  const activeList = isSyntax ? syntaxItems : isIdiom ? idioms : words;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -63,7 +67,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
     onMasteryChanged();
   }, [onMasteryChanged]);
 
-  const activeDataset: StudyDataset = isIdiom ? 'idioms' : 'words';
+  const activeDataset: StudyDataset = isSyntax ? 'syntax' : isIdiom ? 'idioms' : 'words';
   const masteredSet = useMemo(() => getMasteredWords(activeDataset), [activeDataset, localVersion, isOpen]);
   const vagueSet = useMemo(() => getVagueWords(activeDataset), [activeDataset, localVersion, isOpen]);
   const missCounts = useMemo(() => getWordMissCounts(activeDataset), [activeDataset, localVersion, isOpen]);
@@ -71,8 +75,8 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
   const bookmarkSet = useMemo(() => getWordBookmarks(activeDataset), [activeDataset, localVersion, isOpen]);
   const priorities = useMemo(() => getWordPriorities(activeDataset), [activeDataset, localVersion, isOpen]);
   const userNotes = useMemo(
-    () => (isIdiom ? getUserIdiomNotes() : getUserWordNotes()),
-    [isIdiom, localVersion, isOpen]
+    () => (isSyntax ? getUserSyntaxNotes() : isIdiom ? getUserIdiomNotes() : getUserWordNotes()),
+    [isSyntax, isIdiom, localVersion, isOpen]
   );
 
   const results = useMemo(() => {
@@ -91,10 +95,17 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
       }
       const cleanWord = stripWordMarkup(w.word).toLowerCase();
       const cleanMeaning = stripWordMarkup(w.meaning).toLowerCase();
-      let matchIdiomMeta = false;
-      if (isIdiom && !cleanWord.includes(q) && !cleanMeaning.includes(q)) {
+      let matchMeta = false;
+      if (isSyntax && !cleanWord.includes(q) && !cleanMeaning.includes(q)) {
+        const ins = getSyntaxInsights(w);
+        matchMeta =
+          ins.synonyms.some(s => s.phrase.toLowerCase().includes(q) || s.meaning.toLowerCase().includes(q)) ||
+          ins.antonyms.some(a => a.phrase.toLowerCase().includes(q) || a.meaning.toLowerCase().includes(q)) ||
+          ins.patternLabel.toLowerCase().includes(q) ||
+          ins.memoryTip.toLowerCase().includes(q);
+      } else if (isIdiom && !cleanWord.includes(q) && !cleanMeaning.includes(q)) {
         const ins = getIdiomInsights(w);
-        matchIdiomMeta =
+        matchMeta =
           ins.synonyms.some(s => s.phrase.toLowerCase().includes(q) || s.meaning.toLowerCase().includes(q)) ||
           ins.antonyms.some(a => a.phrase.toLowerCase().includes(q) || a.meaning.toLowerCase().includes(q));
       }
@@ -104,14 +115,14 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
         cleanWord.includes(q) ||
         cleanMeaning.includes(q) ||
         String(w.id).includes(q) ||
-        matchIdiomMeta
+        matchMeta
       ) {
         partial.push(w);
       }
       if (exactOrPrefix.length + partial.length >= 60) break;
     }
     return [...exactOrPrefix, ...partial].slice(0, 40);
-  }, [query, activeList, isIdiom]);
+  }, [query, activeList, isIdiom, isSyntax]);
 
   if (!isOpen) return null;
 
@@ -147,7 +158,9 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder={
-                isIdiom
+                isSyntax
+                  ? '英語構文・意味・似た構文・対義構文・番号で検索...'
+                  : isIdiom
                   ? '英熟語・意味・言い換え・対義語・番号で検索...'
                   : '英単語・日本語の意味・番号 (No.) で即座に検索...'
               }
@@ -171,8 +184,8 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
-          {idioms.length > 0 && (
-            <div className="inline-flex p-0.5 rounded-xl bg-purple-100/90 dark:bg-[#181128] border border-purple-200 dark:border-purple-800/60">
+          {(idioms.length > 0 || syntaxItems.length > 0) && (
+            <div className="inline-flex flex-wrap p-0.5 rounded-xl bg-purple-100/90 dark:bg-[#181128] border border-purple-200 dark:border-purple-800/60 gap-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -180,23 +193,39 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                   setSelectedWordId(null);
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                  !isIdiom ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                  activeDataset === 'words' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
                 }`}
               >
                 英単語 ({words.length})
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDataset('idioms');
-                  setSelectedWordId(null);
-                }}
-                className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                  isIdiom ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
-                }`}
-              >
-                英熟語 ({idioms.length})
-              </button>
+              {idioms.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDataset('idioms');
+                    setSelectedWordId(null);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    activeDataset === 'idioms' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                  }`}
+                >
+                  英熟語 ({idioms.length})
+                </button>
+              )}
+              {syntaxItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDataset('syntax');
+                    setSelectedWordId(null);
+                  }}
+                  className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    activeDataset === 'syntax' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                  }`}
+                >
+                  英語構文 ({syntaxItems.length})
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -207,7 +236,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
             <div className="py-12 text-center space-y-2 text-[#6D5B8A] dark:text-purple-300/75">
               <BookOpen className="w-8 h-8 mx-auto opacity-60" />
               <p className="text-sm font-bold">
-                一致する{isIdiom ? '英熟語' : '単語'}が見つかりませんでした
+                一致する{isSyntax ? '英語構文' : isIdiom ? '英熟語' : '単語'}が見つかりませんでした
               </p>
             </div>
           ) : (
@@ -218,7 +247,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                 ? 'vague'
                 : 'unmemorized';
               const missCount = missCounts[w.id] || 0;
-              const phonetic = isIdiom ? '' : getWordPhonetic(w);
+              const phonetic = isIdiom || isSyntax ? '' : getWordPhonetic(w);
               const firstEntry = parseWordEntries(w)[0];
 
               return (
@@ -289,7 +318,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
         {/* Footer Hint */}
         <div className="px-4 py-2.5 border-t border-purple-100 dark:border-purple-900/50 bg-purple-50/50 dark:bg-[#150E24] flex items-center justify-between text-[11px] text-[#6D5B8A] dark:text-purple-300/75">
           <span>
-            全 {activeList.length} {isIdiom ? '熟語' : '語'}から瞬時に検索・ステータス変更が可能
+            全 {activeList.length} {isSyntax ? '構文' : isIdiom ? '熟語' : '語'}から瞬時に検索・ステータス変更が可能
           </span>
           <span className="hidden sm:inline font-mono">Ctrl + K / Cmd + K でいつでも開けます</span>
         </div>
@@ -321,7 +350,8 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
             bumpLocal();
           }}
           onSaveNote={(id, note) => {
-            if (isIdiom) saveUserIdiomNote(id, note);
+            if (isSyntax) saveUserSyntaxNote(id, note);
+            else if (isIdiom) saveUserIdiomNote(id, note);
             else saveUserWordNote(id, note);
             bumpLocal();
           }}

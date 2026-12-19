@@ -35,6 +35,17 @@ const KEYS_BY_DATASET: Record<StudyDataset, DatasetStorageKeys> = {
     masteryHistory: 'leapest_idiom_mastery_history_v1',
     dailyNewMastered: 'leapest_idiom_daily_new_mastered_v1',
   },
+  syntax: {
+    bookmarks: 'leapest_syntax_bookmarks_v1',
+    mastered: 'leapest_syntax_mastered_v1',
+    vague: 'leapest_syntax_vague_v1',
+    priority: 'leapest_syntax_priorities_v1',
+    missCounts: 'leapest_syntax_miss_counts_v1',
+    correctCounts: 'leapest_syntax_correct_counts_v1',
+    customLists: 'leapest_custom_syntax_lists_v1',
+    masteryHistory: 'leapest_syntax_mastery_history_v1',
+    dailyNewMastered: 'leapest_syntax_daily_new_mastered_v1',
+  },
 };
 
 function keysFor(dataset: StudyDataset = 'words'): DatasetStorageKeys {
@@ -689,7 +700,7 @@ export function bulkSetWordPriority(
 }
 
 export function clearWordbookData(dataset?: StudyDataset): void {
-  const targets: StudyDataset[] = dataset ? [dataset] : ['words', 'idioms'];
+  const targets: StudyDataset[] = dataset ? [dataset] : ['words', 'idioms', 'syntax'];
   for (const ds of targets) {
     const k = keysFor(ds);
     localStorage.removeItem(k.bookmarks);

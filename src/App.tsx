@@ -34,6 +34,10 @@ import {
   getInitialIdioms,
   fetchRealtimeIdioms,
 } from './utils/idiomSheets';
+import {
+  getInitialSyntaxItems,
+  fetchRealtimeSyntaxItems,
+} from './utils/syntaxSheets';
 import { HomeScreen } from './components/HomeScreen';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
@@ -296,6 +300,7 @@ export default function App() {
   const [rawCsvText, setRawCsvText] = useState<string>(() => getStoredRawCsvText() || getLatestRawCsvText());
   const [sheetWords, setSheetWords] = useState<WordItem[]>(() => getInitialSheetWords());
   const [idiomWords, setIdiomWords] = useState<WordItem[]>(() => getInitialIdioms());
+  const [syntaxWords, setSyntaxWords] = useState<WordItem[]>(() => getInitialSyntaxItems());
   const [grammarItems, setGrammarItems] = useState<GrammarSentenceItem[]>(() =>
     getInitialGrammarSentences()
   );
@@ -306,18 +311,20 @@ export default function App() {
   );
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  // Google Spreadsheet real-time CSV sync (LEAP words + 英熟語 + 論表例文データ)
+  // Google Spreadsheet real-time CSV sync (LEAP words + 英熟語 + 英語構文 + 論表例文データ)
   const handleSyncSheet = useCallback(async (isManual = true) => {
     setIsSyncingSheet(true);
     try {
-      const [wordsRes, idiomsRes, grammarRes] = await Promise.allSettled([
+      const [wordsRes, idiomsRes, syntaxRes, grammarRes] = await Promise.allSettled([
         fetchRealtimeGoogleSheetWords(),
         fetchRealtimeIdioms(),
+        fetchRealtimeSyntaxItems(),
         fetchRealtimeGrammarSentences(),
       ]);
 
       let syncedWordsCount: number | null = null;
       let syncedIdiomsCount: number | null = null;
+      let syncedSyntaxCount: number | null = null;
       let syncedGrammarCount: number | null = null;
 
       if (wordsRes.status === 'fulfilled') {
@@ -336,6 +343,13 @@ export default function App() {
         console.warn('Realtime Idioms Google Sheet fetch error:', idiomsRes.reason);
       }
 
+      if (syntaxRes.status === 'fulfilled') {
+        setSyntaxWords(syntaxRes.value.items);
+        syncedSyntaxCount = syntaxRes.value.items.length;
+      } else {
+        console.warn('Realtime Syntax Google Sheet fetch error:', syntaxRes.reason);
+      }
+
       if (grammarRes.status === 'fulfilled') {
         setGrammarItems(grammarRes.value.items);
         setGrammarLastSyncedTime(grammarRes.value.timestamp);
@@ -348,6 +362,7 @@ export default function App() {
         const parts: string[] = [];
         if (syncedWordsCount !== null) parts.push(`単語 ${syncedWordsCount}語`);
         if (syncedIdiomsCount !== null) parts.push(`英熟語 ${syncedIdiomsCount}熟語`);
+        if (syncedSyntaxCount !== null) parts.push(`英語構文 ${syncedSyntaxCount}構文`);
         if (syncedGrammarCount !== null) parts.push(`論表例文 ${syncedGrammarCount}文`);
         if (parts.length > 0) {
           setSyncFeedback(`最新データ取得完了（${parts.join(' / ')}）`);
@@ -410,22 +425,28 @@ export default function App() {
       dataset?: StudyDataset
     ) => {
       const ds = dataset ?? 'words';
+      const defaultEnd =
+        ds === 'syntax'
+          ? Math.max(209, syntaxWords.length)
+          : ds === 'idioms'
+          ? Math.max(875, idiomWords.length)
+          : 2300;
       if (start !== undefined && end !== undefined) {
         setQuizRange({ start, end, onlyUnmemorized: onlyUnmem, customListId, dataset: ds });
       } else if (customListId) {
         setQuizRange({
           start: 1,
-          end: ds === 'idioms' ? Math.max(404, idiomWords.length) : 2300,
+          end: defaultEnd,
           onlyUnmemorized: onlyUnmem,
           customListId,
           dataset: ds,
         });
       } else {
-        setQuizRange(dataset ? { start: 1, end: ds === 'idioms' ? Math.max(404, idiomWords.length) : 2300, dataset: ds } : null);
+        setQuizRange(dataset ? { start: 1, end: defaultEnd, dataset: ds } : null);
       }
       setView('quiz');
     },
-    [idiomWords.length]
+    [idiomWords.length, syntaxWords.length]
   );
 
   const handleOpenExam = useCallback((scope?: ExamScopeInitial | null) => {
@@ -486,8 +507,13 @@ export default function App() {
 
   const sessionWords: WordItem[] = useMemo(() => {
     const activeDs: StudyDataset =
-      settings.dataset === 'idioms' && idiomWords.length > 0 ? 'idioms' : 'words';
-    const deck = activeDs === 'idioms' ? idiomWords : masterWords;
+      settings.dataset === 'syntax' && syntaxWords.length > 0
+        ? 'syntax'
+        : settings.dataset === 'idioms' && idiomWords.length > 0
+        ? 'idioms'
+        : 'words';
+    const deck =
+      activeDs === 'syntax' ? syntaxWords : activeDs === 'idioms' ? idiomWords : masterWords;
     let slice: WordItem[];
 
     if (settings.customListId) {
@@ -530,6 +556,7 @@ export default function App() {
   }, [
     masterWords,
     idiomWords,
+    syntaxWords,
     settings.dataset,
     settings.rangeStart,
     settings.rangeEnd,
@@ -542,7 +569,12 @@ export default function App() {
 
   const timerSessionWords: WordItem[] = useMemo(() => {
     const resumeDs = activeTimerResume?.dataset ?? activeTimerResume?.settings?.dataset;
-    const deck = resumeDs === 'idioms' && idiomWords.length > 0 ? idiomWords : masterWords;
+    const deck =
+      resumeDs === 'syntax' && syntaxWords.length > 0
+        ? syntaxWords
+        : resumeDs === 'idioms' && idiomWords.length > 0
+        ? idiomWords
+        : masterWords;
     if (activeTimerResume && activeTimerResume.wordIds.length > 0) {
       const byId = new Map<number, WordItem>();
       for (const w of deck) {
@@ -554,7 +586,7 @@ export default function App() {
       if (mapped.length > 0) return mapped;
     }
     return sessionWords;
-  }, [activeTimerResume, masterWords, idiomWords, sessionWords]);
+  }, [activeTimerResume, masterWords, idiomWords, syntaxWords, sessionWords]);
 
   const handleStart = useCallback(() => {
     setView('timer_setup');
@@ -725,6 +757,8 @@ export default function App() {
             onOpenWordbook={() => handleOpenWordbook('words')}
             onOpenIdioms={() => handleOpenWordbook('idioms')}
             idiomsCount={idiomWords.length}
+            onOpenSyntax={() => handleOpenWordbook('syntax')}
+            syntaxCount={syntaxWords.length}
             onOpenEtymology={() => setView('etymology')}
             onOpenConfusable={() => setView('confusable')}
             onOpenIrregularVerbs={() => setView('irregular_verbs')}
@@ -759,6 +793,7 @@ export default function App() {
           <TimerSetupScreen
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             settings={settings}
             theme={theme}
             onToggleTheme={handleToggleTheme}
@@ -820,6 +855,7 @@ export default function App() {
           <WordbookScreen
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             dataset={wordbookDataset}
             onChangeDataset={setWordbookDataset}
             settings={settings}
@@ -842,6 +878,7 @@ export default function App() {
           <QuizScreen
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             initialDataset={quizRange?.dataset ?? 'words'}
             settings={settings}
             theme={theme}
@@ -862,6 +899,7 @@ export default function App() {
           <ExamModeScreen
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             initialDataset={examScope?.dataset ?? 'words'}
             theme={theme}
             soundVolume={settings.soundVolume}
@@ -1010,8 +1048,10 @@ export default function App() {
             onClose={() => setIsDashboardOpen(false)}
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             onOpenWordbook={() => handleOpenWordbook('words')}
             onOpenIdioms={() => handleOpenWordbook('idioms')}
+            onOpenSyntax={() => handleOpenWordbook('syntax')}
             onOpenQuiz={() => handleOpenQuiz()}
           />
         </Suspense>
@@ -1062,6 +1102,7 @@ export default function App() {
             onClose={() => setIsProfileOpen(false)}
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             examGoal={examGoal}
             onOpenExamCountdown={() => {
               setIsProfileOpen(false);
@@ -1135,6 +1176,10 @@ export default function App() {
         onOpenIdioms={() => {
           setIsMenuOpen(false);
           handleOpenWordbook('idioms');
+        }}
+        onOpenSyntax={() => {
+          setIsMenuOpen(false);
+          handleOpenWordbook('syntax');
         }}
         onOpenQuickSearch={() => {
           setIsMenuOpen(false);
@@ -1230,6 +1275,7 @@ export default function App() {
             onClose={() => setIsQuickSearchOpen(false)}
             words={masterWords}
             idioms={idiomWords}
+            syntaxItems={syntaxWords}
             onMasteryChanged={bumpMasteryVersion}
           />
         </Suspense>
@@ -1245,6 +1291,8 @@ export default function App() {
             filteredWords={masterWords}
             allIdioms={idiomWords}
             filteredIdioms={idiomWords}
+            allSyntaxItems={syntaxWords}
+            filteredSyntaxItems={syntaxWords}
             customLists={customWordListsMemo}
             initialScopeLabel={`全単語 (${masterWords.length}語)`}
             initialMode="quiz"

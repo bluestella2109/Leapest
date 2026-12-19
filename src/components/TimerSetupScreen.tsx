@@ -55,6 +55,7 @@ import { RpgSigilDivider } from './RpgDecorations';
 interface TimerSetupScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   settings: TimerSettings;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -70,6 +71,7 @@ interface TimerSetupScreenProps {
 export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
   words: leapWords,
   idioms = [],
+  syntaxItems = [],
   settings,
   theme,
   onToggleTheme,
@@ -102,18 +104,19 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
   const activeDataset: StudyDataset = localSettings.dataset || 'words';
   const isIdiom = activeDataset === 'idioms';
-  const words = isIdiom ? idioms : leapWords;
+  const isSyntax = activeDataset === 'syntax';
+  const words = isSyntax ? syntaxItems : isIdiom ? idioms : leapWords;
   const activeParts = useMemo(
     () => getPartsForDataset(activeDataset, words.length > 0 ? Math.max(...words.map(w => w.id)) : undefined),
     [activeDataset, words]
   );
-  const unitLabel = isIdiom ? '熟語' : '語';
+  const unitLabel = isSyntax ? '構文' : isIdiom ? '熟語' : '語';
 
   const handleSwitchDataset = (next: StudyDataset) => {
     if (next === activeDataset) return;
-    const pool = next === 'idioms' ? idioms : leapWords;
+    const pool = next === 'syntax' ? syntaxItems : next === 'idioms' ? idioms : leapWords;
     const maxLen = Math.max(1, pool.length);
-    const defaultEnd = next === 'idioms' ? Math.min(100, maxLen) : Math.min(100, maxLen);
+    const defaultEnd = next === 'syntax' ? Math.min(50, maxLen) : Math.min(100, maxLen);
     setRangeStartInput('1');
     setRangeEndInput(String(defaultEnd));
     setLocalSettings(prev => ({
@@ -387,36 +390,51 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Left Column: Range + Speed + Display + Audio */}
           <div className="lg:col-span-8 space-y-4 sm:space-y-5">
-            {/* Dataset Selector: 英単語 / 英熟語 */}
-            {idioms.length > 0 && (
+            {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
+            {(idioms.length > 0 || syntaxItems.length > 0) && (
               <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
                 <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <span>出題する教材</span>
                 </div>
-                <div className="inline-flex p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
                   <button
                     type="button"
                     onClick={() => handleSwitchDataset('words')}
-                    className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                      !isIdiom
+                    className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                      activeDataset === 'words'
                         ? 'bg-purple-600 text-white shadow-sm'
                         : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
                     }`}
                   >
                     英単語 ({leapWords.length})
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchDataset('idioms')}
-                    className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                      isIdiom
-                        ? 'bg-purple-600 text-white shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
-                    }`}
-                  >
-                    英熟語 ({idioms.length})
-                  </button>
+                  {idioms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDataset('idioms')}
+                      className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        activeDataset === 'idioms'
+                          ? 'bg-purple-600 text-white shadow-sm'
+                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                      }`}
+                    >
+                      英熟語 ({idioms.length})
+                    </button>
+                  )}
+                  {syntaxItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchDataset('syntax')}
+                      className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        activeDataset === 'syntax'
+                          ? 'bg-purple-600 text-white shadow-sm'
+                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                      }`}
+                    >
+                      英語構文 ({syntaxItems.length})
+                    </button>
+                  )}
                 </div>
               </section>
             )}
@@ -446,7 +464,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     s: p.start,
                     e: p.end,
                   })),
-                  { label: isIdiom ? '全熟語' : '全単語', sub: `1-${totalAvailableWords}`, s: 1, e: totalAvailableWords },
+                  {
+                    label: isSyntax ? '全構文' : isIdiom ? '全熟語' : '全単語',
+                    sub: `1-${totalAvailableWords}`,
+                    s: 1,
+                    e: totalAvailableWords,
+                  },
                 ].map(p => {
                   const isActive =
                     Number(rangeStartInput) === p.s &&
@@ -481,7 +504,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 <div className="relative z-10 space-y-1.5 pt-1">
                   <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 flex items-center gap-1">
                     <FolderHeart className="w-3.5 h-3.5 text-purple-500" />
-                    <span>自分専用の単語リストから出題:</span>
+                    <span>自分専用の{isSyntax ? '構文' : isIdiom ? '熟語' : '単語'}リストから出題:</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {customLists.map(list => {
@@ -502,7 +525,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                               : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                           }`}
                         >
-                          {list.name} ({list.wordIds.length}語)
+                          {list.name} ({list.wordIds.length}{unitLabel})
                         </button>
                       );
                     })}
@@ -648,7 +671,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">未暗記のみ</div>
                             <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                              残り {unmemorizedCount}語
+                              残り {unmemorizedCount}{unitLabel}
                             </div>
                           </div>
                         </div>
@@ -668,7 +691,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">苦手自動抽出</div>
                             <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
-                              対象 {weakCount}語
+                              対象 {weakCount}{unitLabel}
                             </div>
                           </div>
                         </div>
@@ -1300,13 +1323,15 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">対象単語数</span>
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">
+                    対象{isSyntax ? '構文' : isIdiom ? '熟語' : '単語'}数
+                  </span>
                   <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300 text-sm">
-                    {matchedCount} 語
+                    {matchedCount} {unitLabel}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">1語あたり / 間隔</span>
+                  <span className="text-[#5D4B7A] dark:text-purple-300/75">1{unitLabel}あたり / 間隔</span>
                   <span className="font-mono font-bold text-[#241738] dark:text-white">
                     {localSettings.intervalSeconds.toFixed(1)}s / {localSettings.cooldownSeconds.toFixed(1)}s
                   </span>

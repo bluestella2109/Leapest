@@ -1,9 +1,10 @@
 import React from 'react';
 import { Volume2, Eye, Lightbulb, FileText, Tag, GitBranch, MessageSquareQuote, ArrowLeftRight, Puzzle, Target } from 'lucide-react';
 import { WordItem, StudyDataset } from '../types';
-import { parseWordEntries, RichBoldText, highlightIdiomInExample } from '../utils/wordFormat';
+import { parseWordEntries, RichBoldText, highlightIdiomInExample, highlightSyntaxInExample } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getIdiomInsights } from '../utils/idiomInsights';
+import { getSyntaxInsights } from '../utils/syntaxInsights';
 import { speakWord } from '../utils/audio';
 
 interface WordEntriesCardProps {
@@ -30,14 +31,19 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = React.memo(({
   compact = false,
 }) => {
   const isIdiom = dataset === 'idioms';
+  const isSyntax = dataset === 'syntax';
   const entries = React.useMemo(() => parseWordEntries(item), [item]);
   const insights = React.useMemo(
-    () => (showInsights && !isIdiom ? getWordInsights(item as WordItem) : null),
-    [item, showInsights, isIdiom]
+    () => (showInsights && !isIdiom && !isSyntax ? getWordInsights(item as WordItem) : null),
+    [item, showInsights, isIdiom, isSyntax]
   );
   const idiomInsights = React.useMemo(
     () => (showInsights && isIdiom ? getIdiomInsights(item as WordItem) : null),
     [item, showInsights, isIdiom]
+  );
+  const syntaxInsights = React.useMemo(
+    () => (showInsights && isSyntax ? getSyntaxInsights(item as WordItem) : null),
+    [item, showInsights, isSyntax]
   );
 
   if (isHidden) {
@@ -109,10 +115,12 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = React.memo(({
                       text={
                         isIdiom
                           ? highlightIdiomInExample(entry.exampleEn, item.word)
+                          : isSyntax
+                          ? highlightSyntaxInExample(entry.exampleEn, item.word)
                           : entry.exampleEn
                       }
                       boldClassName={
-                        isIdiom
+                        isIdiom || isSyntax
                           ? 'font-extrabold text-violet-900 dark:text-amber-100 bg-amber-200/80 dark:bg-amber-400/25 px-1 rounded underline decoration-amber-500/85 dark:decoration-amber-400/75 decoration-2 underline-offset-2'
                           : 'font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2'
                       }
@@ -234,8 +242,85 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = React.memo(({
         </div>
       )}
 
+      {/* Memory Tip, Topic, Grammar/Usage Notes & Lexical Breakdown (Syntax) */}
+      {showInsights && isSyntax && syntaxInsights && (
+        <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-purple-50/90 dark:bg-[#23193A] p-3.5 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-bold text-purple-700 dark:text-purple-300">
+            <span className="inline-flex items-center gap-1">
+              <Tag className="w-3.5 h-3.5" />
+              <span>{syntaxInsights.topic}</span>
+            </span>
+            <span className="text-purple-400 dark:text-purple-700">·</span>
+            <span className="text-[#5D4B7A] dark:text-purple-200/80">{syntaxInsights.patternLabel}</span>
+          </div>
+
+          <div className="flex items-start gap-2 text-[#362552] dark:text-purple-100/90 leading-relaxed">
+            <Lightbulb className="w-3.5 h-3.5 text-violet-600 dark:text-purple-300 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-purple-800 dark:text-purple-300 mr-1">構造・覚え方:</span>
+              <span>{syntaxInsights.memoryTip}</span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2 text-[#5D4B7A] dark:text-purple-200/85 leading-relaxed">
+            <Target className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-amber-800 dark:text-amber-300 mr-1">入試・テスト攻略:</span>
+              <span>{syntaxInsights.examTip}</span>
+            </div>
+          </div>
+
+          {syntaxInsights.synonyms.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
+                <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" />
+                <span>似た構文・言い換え表現</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {syntaxInsights.synonyms.slice(0, 4).map((syn, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/55 text-[11px]"
+                  >
+                    <span className="font-bold text-emerald-900 dark:text-emerald-200">{syn.phrase}</span>
+                    <span className="text-[#4B5A53] dark:text-emerald-100/80">({syn.meaning})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {syntaxInsights.antonyms.length > 0 && (
+            <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold text-rose-700 dark:text-rose-300 text-[11px]">
+                <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                <span>対義構文・対比表現</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {syntaxInsights.antonyms.slice(0, 4).map((ant, idx) => (
+                  <div
+                    key={idx}
+                    className="inline-flex flex-wrap items-center gap-1 px-2 py-1 rounded-lg bg-rose-50/90 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-800/55 text-[11px]"
+                  >
+                    <span className="font-bold text-rose-900 dark:text-rose-200">{ant.phrase}</span>
+                    <span className="text-[#5C454D] dark:text-rose-100/80">({ant.meaning})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {customNote && (
+            <div className="pt-1.5 border-t border-purple-200/70 dark:border-purple-800/50 text-[#362552] dark:text-purple-100 font-medium">
+              <span className="font-bold text-purple-700 dark:text-purple-300 mr-1">マイメモ:</span>
+              <span>{customNote}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Memory Tip, Topic, Grammar/Usage Notes & Lexical Breakdown (Words) */}
-      {showInsights && !isIdiom && insights && (
+      {showInsights && !isIdiom && !isSyntax && insights && (
         <div className="rounded-2xl border border-purple-300/75 dark:border-purple-800/60 bg-purple-50/90 dark:bg-[#23193A] p-3.5 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-purple-700 dark:text-purple-300">
             <span className="inline-flex items-center gap-1">

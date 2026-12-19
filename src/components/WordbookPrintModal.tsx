@@ -30,6 +30,8 @@ import {
   getPartsForDataset,
 } from '../types';
 import {
+  highlightIdiomInExample,
+  highlightSyntaxInExample,
   parseWordEntries,
   RichBoldText,
   splitByBackslash,
@@ -38,6 +40,7 @@ import {
 import { getWordPhonetic } from '../utils/phonetics';
 import { getWordInsights, getVerbConjugation } from '../utils/wordInsights';
 import { getIdiomInsights } from '../utils/idiomInsights';
+import { getSyntaxInsights } from '../utils/syntaxInsights';
 import { getWeakWords, getCustomWordLists } from '../utils/wordbook';
 import {
   getInitialGrammarSentences,
@@ -78,7 +81,7 @@ import {
 } from '../utils/pdfExport';
 import { PdfPreviewModal } from './PdfPreviewModal';
 
-type DatasetTab = 'leap' | 'idioms' | 'grammar';
+type DatasetTab = 'leap' | 'idioms' | 'syntax' | 'grammar';
 type ExportMode = 'wordbook' | 'quiz';
 type PrintScopeMode = 'filtered' | 'range' | 'part' | 'custom_list' | 'weak';
 type GrammarScopeMode = 'filtered' | 'all' | 'topic' | 'range' | 'weak' | 'bookmarked';
@@ -93,6 +96,8 @@ interface WordbookPrintModalProps {
   initialMode?: ExportMode;
   allIdioms?: WordItem[];
   filteredIdioms?: WordItem[];
+  allSyntaxItems?: WordItem[];
+  filteredSyntaxItems?: WordItem[];
   allGrammarItems?: GrammarSentenceItem[];
   filteredGrammarItems?: GrammarSentenceItem[];
   initialDataset?: DatasetTab;
@@ -182,6 +187,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
   initialMode = 'wordbook',
   allIdioms = [],
   filteredIdioms,
+  allSyntaxItems = [],
+  filteredSyntaxItems,
   allGrammarItems,
   filteredGrammarItems,
   initialDataset = 'leap',
@@ -191,26 +198,54 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
   const [exportMode, setExportMode] = useState<ExportMode>(initialMode);
 
   const isIdiomTab = datasetTab === 'idioms';
-  const activeVocabDataset: StudyDataset = isIdiomTab ? 'idioms' : 'words';
-  const isVocabTab = datasetTab === 'leap' || datasetTab === 'idioms';
+  const isSyntaxTab = datasetTab === 'syntax';
+  const activeVocabDataset: StudyDataset = isSyntaxTab
+    ? 'syntax'
+    : isIdiomTab
+    ? 'idioms'
+    : 'words';
+  const isVocabTab =
+    datasetTab === 'leap' || datasetTab === 'idioms' || datasetTab === 'syntax';
   const vocabAll = useMemo(
-    () => (isIdiomTab ? allIdioms : allWords),
-    [isIdiomTab, allIdioms, allWords]
+    () => (isSyntaxTab ? allSyntaxItems : isIdiomTab ? allIdioms : allWords),
+    [isSyntaxTab, allSyntaxItems, isIdiomTab, allIdioms, allWords]
   );
   const vocabFiltered = useMemo(
-    () => (isIdiomTab ? (filteredIdioms && filteredIdioms.length > 0 ? filteredIdioms : allIdioms) : filteredWords),
-    [isIdiomTab, filteredIdioms, allIdioms, filteredWords]
+    () =>
+      isSyntaxTab
+        ? filteredSyntaxItems && filteredSyntaxItems.length > 0
+          ? filteredSyntaxItems
+          : allSyntaxItems
+        : isIdiomTab
+        ? filteredIdioms && filteredIdioms.length > 0
+          ? filteredIdioms
+          : allIdioms
+        : filteredWords,
+    [
+      isSyntaxTab,
+      filteredSyntaxItems,
+      allSyntaxItems,
+      isIdiomTab,
+      filteredIdioms,
+      allIdioms,
+      filteredWords,
+    ]
   );
   const vocabParts = useMemo(
     () => getPartsForDataset(activeVocabDataset, vocabAll.length),
     [activeVocabDataset, vocabAll.length]
   );
   const vocabCustomLists = useMemo(
-    () => (isIdiomTab ? getCustomWordLists('idioms') : customLists),
-    [isIdiomTab, customLists]
+    () =>
+      isSyntaxTab
+        ? getCustomWordLists('syntax')
+        : isIdiomTab
+        ? getCustomWordLists('idioms')
+        : customLists,
+    [isSyntaxTab, isIdiomTab, customLists]
   );
-  const vocabUnit = isIdiomTab ? '熟語' : '語';
-  const vocabLabel = isIdiomTab ? '英熟語' : '英単語';
+  const vocabUnit = isSyntaxTab ? '構文' : isIdiomTab ? '熟語' : '語';
+  const vocabLabel = isSyntaxTab ? '英語構文' : isIdiomTab ? '英熟語' : '英単語';
 
   // ---------------- LEAP / IDIOM STATE ----------------
   const [scopeMode, setScopeMode] = useState<PrintScopeMode>('filtered');
@@ -329,6 +364,13 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     if (isOpen) {
       setDatasetTab(initialDataset);
       setExportMode(initialMode);
+      if (initialDataset === 'syntax') {
+        setSelectedPartId('syn1');
+      } else if (initialDataset === 'idioms') {
+        setSelectedPartId('sec1');
+      } else if (initialDataset === 'leap') {
+        setSelectedPartId('part1');
+      }
       if (
         initialDataset === 'grammar' &&
         filteredGrammarItems &&
@@ -410,11 +452,19 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
 
   const scopeTitle = useMemo(() => {
     if (scopeMode === 'filtered') {
-      return isIdiomTab ? `英熟語 (${initialScopeLabel})` : initialScopeLabel;
+      return isSyntaxTab
+        ? `英語構文 (${initialScopeLabel})`
+        : isIdiomTab
+        ? `英熟語 (${initialScopeLabel})`
+        : initialScopeLabel;
     }
     if (scopeMode === 'part') {
       if (selectedPartId === 'all') {
-        return isIdiomTab ? `全英熟語 (1〜${vocabAll.length})` : `全単語 (1〜${vocabAll.length})`;
+        return isSyntaxTab
+          ? `全英語構文 (1〜${vocabAll.length})`
+          : isIdiomTab
+          ? `全英熟語 (1〜${vocabAll.length})`
+          : `全単語 (1〜${vocabAll.length})`;
       }
       return vocabParts.find(p => p.id === selectedPartId)?.name || 'セクション別';
     }
@@ -422,10 +472,11 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     if (scopeMode === 'custom_list') {
       return vocabCustomLists.find(l => l.id === selectedListId)?.name || 'マイリスト';
     }
-    return isIdiomTab ? '苦手・要注意熟語' : '苦手・要注意単語';
+    return isSyntaxTab ? '苦手・要注意構文' : isIdiomTab ? '苦手・要注意熟語' : '苦手・要注意単語';
   }, [
     scopeMode,
     initialScopeLabel,
+    isSyntaxTab,
     isIdiomTab,
     vocabAll.length,
     vocabParts,
@@ -541,7 +592,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               redSheetMode,
               showWordNumber,
               showCheckboxes,
-              showPhonetics: !isIdiomTab && showPhonetics,
+              showPhonetics: !isIdiomTab && !isSyntaxTab && showPhonetics,
               showPosTag,
               showMeanings,
               maxMeanings,
@@ -549,10 +600,10 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               showExampleJp,
               showMemoryTip,
               showGrammarNote,
-              showVerbConjugation: !isIdiomTab && showVerbConjugation,
-              showDerivatives: !isIdiomTab && showDerivatives,
-              showIdioms: !isIdiomTab && showIdioms,
-              showSynAnt: isIdiomTab && showSynAnt,
+              showVerbConjugation: !isIdiomTab && !isSyntaxTab && showVerbConjugation,
+              showDerivatives: !isIdiomTab && !isSyntaxTab && showDerivatives,
+              showIdioms: !isIdiomTab && !isSyntaxTab && showIdioms,
+              showSynAnt: (isIdiomTab || isSyntaxTab) && showSynAnt,
             };
             const res = await buildWordbookPreviewPages(targetWords, opts, {
               isCancelled: () => cancelled,
@@ -674,6 +725,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     showExampleJp,
     isVocabTab,
     isIdiomTab,
+    isSyntaxTab,
     activeVocabDataset,
     vocabAll,
     showSynAnt,
@@ -778,7 +830,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             redSheetMode,
             showWordNumber,
             showCheckboxes,
-            showPhonetics: !isIdiomTab && showPhonetics,
+            showPhonetics: !isIdiomTab && !isSyntaxTab && showPhonetics,
             showPosTag,
             showMeanings,
             maxMeanings,
@@ -786,10 +838,10 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             showExampleJp,
             showMemoryTip,
             showGrammarNote,
-            showVerbConjugation: !isIdiomTab && showVerbConjugation,
-            showDerivatives: !isIdiomTab && showDerivatives,
-            showIdioms: !isIdiomTab && showIdioms,
-            showSynAnt: isIdiomTab && showSynAnt,
+            showVerbConjugation: !isIdiomTab && !isSyntaxTab && showVerbConjugation,
+            showDerivatives: !isIdiomTab && !isSyntaxTab && showDerivatives,
+            showIdioms: !isIdiomTab && !isSyntaxTab && showIdioms,
+            showSynAnt: (isIdiomTab || isSyntaxTab) && showSynAnt,
           };
           await generateWordbookPdf(targetWords, opts, {
             onProgress: (current, total, stage) => setPdfProgress({ current, total, stage }),
@@ -879,8 +931,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
       const stamp = new Date().toISOString().slice(0, 10);
       const filename = isVocabTab
         ? exportMode === 'wordbook'
-          ? `leapest_${isIdiomTab ? 'idioms' : 'wordbook'}_${stamp}.pdf`
-          : `leapest_${isIdiomTab ? 'idioms_quiz' : 'quiz'}_${stamp}.pdf`
+          ? `leapest_${isSyntaxTab ? 'syntax' : isIdiomTab ? 'idioms' : 'wordbook'}_${stamp}.pdf`
+          : `leapest_${isSyntaxTab ? 'syntax_quiz' : isIdiomTab ? 'idioms_quiz' : 'quiz'}_${stamp}.pdf`
         : exportMode === 'wordbook'
         ? `leapest_grammar_list_${stamp}.pdf`
         : `leapest_grammar_quiz_${stamp}.pdf`;
@@ -936,7 +988,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   高速 PDF作成 · リスト & 小テストジェネレーター
                 </h2>
                 <p className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75 truncate">
-                  英単語 (LEAP) と 論表例文データ を別タブで切り替えて、PDFリスト・小テストを即座に作成
+                  英単語・英熟語・英語構文・論表例文データを切り替えて、PDFリスト・小テストを即座に作成
                 </p>
               </div>
             </div>
@@ -953,8 +1005,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
 
           {/* Separate Dataset Tab Row + Output Type Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Top-Level Dataset Tabs: 英単語 (LEAP) vs 英熟語 vs 論表例文データ */}
-            <div className="flex items-center p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/70">
+            {/* Top-Level Dataset Tabs: 英単語 / 英熟語 / 英語構文 / 論表例文 */}
+            <div className="flex items-center flex-wrap p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/70">
               <button
                 type="button"
                 disabled={isGeneratingPdf}
@@ -989,6 +1041,25 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>英熟語</span>
+                </button>
+              )}
+              {allSyntaxItems.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isGeneratingPdf}
+                  onClick={() => {
+                    setDatasetTab('syntax');
+                    setSelectedPartId('syn1');
+                    setIsPreviewOpen(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    datasetTab === 'syntax'
+                      ? 'bg-[#2D1F4B] dark:bg-purple-500 text-white shadow-xs'
+                      : 'text-[#4B386B] dark:text-purple-200 hover:bg-purple-200/50 dark:hover:bg-purple-900/40'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>英語構文</span>
                 </button>
               )}
               <button
@@ -1027,6 +1098,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     ? '単語帳PDF'
                     : datasetTab === 'idioms'
                     ? '英熟語帳PDF'
+                    : datasetTab === 'syntax'
+                    ? '構文帳PDF'
                     : '例文リストPDF'}
                 </span>
               </button>
@@ -1046,6 +1119,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     ? '単語小テストPDF'
                     : datasetTab === 'idioms'
                     ? '熟語小テストPDF'
+                    : datasetTab === 'syntax'
+                    ? '構文小テストPDF'
                     : '文法小テストPDF'}
                 </span>
               </button>
@@ -1082,10 +1157,24 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     {(
                       [
                         { id: 'filtered', label: `表示中 (${vocabFiltered.length})` },
-                        { id: 'part', label: isIdiomTab ? 'セクション別' : 'パート別' },
+                        {
+                          id: 'part',
+                          label: isSyntaxTab
+                            ? '章・テーマ別'
+                            : isIdiomTab
+                            ? 'セクション別'
+                            : 'パート別',
+                        },
                         { id: 'range', label: '番号指定' },
                         { id: 'custom_list', label: 'マイリスト' },
-                        { id: 'weak', label: isIdiomTab ? '苦手熟語' : '苦手単語' },
+                        {
+                          id: 'weak',
+                          label: isSyntaxTab
+                            ? '苦手構文'
+                            : isIdiomTab
+                            ? '苦手熟語'
+                            : '苦手単語',
+                        },
                       ] as const
                     ).map(opt => (
                       <button
@@ -1348,7 +1437,18 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                        {(isIdiomTab
+                        {(isSyntaxTab
+                          ? [
+                              { checked: showWordNumber, toggle: () => setShowWordNumber(v => !v), label: '構文番号 (No.)' },
+                              { checked: showCheckboxes, toggle: () => setShowCheckboxes(v => !v), label: '習得チェック欄' },
+                              { checked: showMeanings, toggle: () => setShowMeanings(v => !v), label: '日本語の意味' },
+                              { checked: showExampleEn, toggle: () => setShowExampleEn(v => !v), label: '英語の例文' },
+                              { checked: showExampleJp, toggle: () => setShowExampleJp(v => !v), label: '例文の和訳' },
+                              { checked: showSynAnt, toggle: () => setShowSynAnt(v => !v), label: '似た構文・対義構文' },
+                              { checked: showMemoryTip, toggle: () => setShowMemoryTip(v => !v), label: '構造・覚え方' },
+                              { checked: showGrammarNote, toggle: () => setShowGrammarNote(v => !v), label: '分類・入試ポイント' },
+                            ]
+                          : isIdiomTab
                           ? [
                               { checked: showWordNumber, toggle: () => setShowWordNumber(v => !v), label: '熟語番号 (No.)' },
                               { checked: showCheckboxes, toggle: () => setShowCheckboxes(v => !v), label: '習得チェック欄' },
@@ -1428,11 +1528,20 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         >
                           {targetWords.slice(0, layoutMode === 'detailed_1col' ? 2 : 4).map(w => {
                             const entries = parseWordEntries(w);
-                            const phonetic = !isIdiomTab && showPhonetics ? getWordPhonetic(w) : '';
-                            const insights = isIdiomTab ? null : getWordInsights(w);
+                            const phonetic = !isIdiomTab && !isSyntaxTab && showPhonetics ? getWordPhonetic(w) : '';
+                            const insights = !isIdiomTab && !isSyntaxTab ? getWordInsights(w) : null;
                             const idiomIns = isIdiomTab ? getIdiomInsights(w) : null;
-                            const conj = !isIdiomTab && showVerbConjugation ? getVerbConjugation(w) : null;
+                            const syntaxIns = isSyntaxTab ? getSyntaxInsights(w) : null;
+                            const conj = !isIdiomTab && !isSyntaxTab && showVerbConjugation ? getVerbConjugation(w) : null;
                             const firstEx = entries.find(e => e.exampleEn || e.exampleJp);
+                            const highlightedExEn =
+                              firstEx?.exampleEn
+                                ? isSyntaxTab
+                                  ? highlightSyntaxInExample(firstEx.exampleEn, w.word)
+                                  : isIdiomTab
+                                  ? highlightIdiomInExample(firstEx.exampleEn, w.word)
+                                  : firstEx.exampleEn
+                                : '';
                             return (
                               <div
                                 key={w.id}
@@ -1495,8 +1604,17 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
 
                                 {(showExampleEn || showExampleJp) && firstEx && (
                                   <div className="pt-1 border-t border-gray-200 text-[11px] space-y-0.5">
-                                    {showExampleEn && firstEx.exampleEn && (
-                                      <div className="text-gray-800">{stripWordMarkup(firstEx.exampleEn)}</div>
+                                    {showExampleEn && highlightedExEn && (
+                                      <div className="text-gray-800">
+                                        {isIdiomTab || isSyntaxTab ? (
+                                          <RichBoldText
+                                            text={highlightedExEn}
+                                            boldClassName="font-extrabold text-purple-800 bg-purple-100/80 px-0.5 rounded"
+                                          />
+                                        ) : (
+                                          stripWordMarkup(highlightedExEn)
+                                        )}
+                                      </div>
                                     )}
                                     {showExampleJp && firstEx.exampleJp && (
                                       <div
@@ -1522,7 +1640,33 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                     活用: {conj.base} - {conj.past} - {conj.pp} - {conj.ing}
                                   </div>
                                 )}
-                                {isIdiomTab && idiomIns ? (
+                                {isSyntaxTab && syntaxIns ? (
+                                  <>
+                                    {showSynAnt && syntaxIns.synonyms.length > 0 && (
+                                      <div className="text-[10px] text-emerald-800">
+                                        似た構文・言い換え:{' '}
+                                        {syntaxIns.synonyms
+                                          .slice(0, 3)
+                                          .map(s => s.phrase)
+                                          .join(' / ')}
+                                      </div>
+                                    )}
+                                    {showSynAnt && syntaxIns.antonyms.length > 0 && (
+                                      <div className="text-[10px] text-rose-800">
+                                        対義・対比構文:{' '}
+                                        {syntaxIns.antonyms
+                                          .slice(0, 3)
+                                          .map(a => a.phrase)
+                                          .join(' / ')}
+                                      </div>
+                                    )}
+                                    {showMemoryTip && syntaxIns.memoryTip && (
+                                      <div className="text-[10px] text-gray-600">
+                                        構造・覚え方: {syntaxIns.memoryTip}
+                                      </div>
+                                    )}
+                                  </>
+                                ) : isIdiomTab && idiomIns ? (
                                   <>
                                     {showSynAnt && idiomIns.synonyms.length > 0 && (
                                       <div className="text-[10px] text-emerald-800">
@@ -2547,8 +2691,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               ? `${pdfProgress.stage || 'PDFを作成中'}... (${pdfProgress.current} / ${pdfProgress.total} ページ)`
               : isVocabTab
               ? exportMode === 'wordbook'
-                ? `高精細テキストPDFとして ${targetWords.length}${vocabUnit} の${isIdiomTab ? '英熟語帳' : '単語帳'}を直接保存します。`
-                : `全 ${effectiveQuizCount}問の${isIdiomTab ? '熟語' : '単語'}小テストPDF${includeAnswerPage ? '（独立解答ページ付き）' : ''}を直接保存します。`
+                ? `高精細テキストPDFとして ${targetWords.length}${vocabUnit} の${isSyntaxTab ? '英語構文帳' : isIdiomTab ? '英熟語帳' : '単語帳'}を直接保存します。`
+                : `全 ${effectiveQuizCount}問の${isSyntaxTab ? '構文' : isIdiomTab ? '熟語' : '単語'}小テストPDF${includeAnswerPage ? '（独立解答ページ付き）' : ''}を直接保存します。`
               : exportMode === 'wordbook'
               ? `高精細テキストPDFとして ${targetGrammarItems.length}文 の論表例文リストを直接保存します。`
               : `全 ${effectiveGrammarQuizCount}問の文法小テストPDF${grammarIncludeAnswerPage ? '（独立解答ページ付き）' : ''}を直接保存します。`}
@@ -2591,8 +2735,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   <span>
                     {isVocabTab
                       ? exportMode === 'wordbook'
-                        ? `${isIdiomTab ? '英熟語帳' : '単語帳'}PDFをダウンロード (${targetWords.length}${vocabUnit})`
-                        : `${isIdiomTab ? '熟語' : ''}小テストPDFをダウンロード (${effectiveQuizCount}問)`
+                        ? `${isSyntaxTab ? '英語構文帳' : isIdiomTab ? '英熟語帳' : '単語帳'}PDFをダウンロード (${targetWords.length}${vocabUnit})`
+                        : `${isSyntaxTab ? '構文' : isIdiomTab ? '熟語' : ''}小テストPDFをダウンロード (${effectiveQuizCount}問)`
                       : exportMode === 'wordbook'
                       ? `論表リストPDFをダウンロード (${targetGrammarItems.length}文)`
                       : `文法テストPDFをダウンロード (${effectiveGrammarQuizCount}問)`}

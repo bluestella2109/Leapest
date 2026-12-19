@@ -1,4 +1,4 @@
-export type StudyDataset = 'words' | 'idioms';
+export type StudyDataset = 'words' | 'idioms' | 'syntax';
 
 export interface WordItem {
   id: number;
@@ -101,7 +101,7 @@ export interface ExamGoal {
 }
 
 export interface TimerSettings {
-  /** 学習対象データセット: 英単語 ('words') or 英熟語 ('idioms') */
+  /** 学習対象データセット: 英単語 ('words') or 英熟語 ('idioms') or 構文 ('syntax') */
   dataset?: StudyDataset;
   /** 1単語あたりの秒数 (5 - 20秒、管理者解除時は0.5 - 60秒) */
   intervalSeconds: number;
@@ -248,6 +248,37 @@ export function getIdiomPart(id: number): IdiomPartDefinition | undefined {
   return IDIOM_PARTS.find(p => id >= p.start && id <= p.end);
 }
 
+/** 構文セクション定義（全209構文を4セクションに分類） */
+export interface SyntaxPartDefinition {
+  id: 'syn1' | 'syn2' | 'syn3' | 'syn4' | 'syn5';
+  name: string;
+  shortName: string;
+  start: number;
+  end: number;
+  description?: string;
+}
+
+export const SYNTAX_PARTS: SyntaxPartDefinition[] = [
+  { id: 'syn1', name: 'Section 1 (1〜50)', shortName: 'Sec 1', start: 1, end: 50, description: 'Core Patterns 1' },
+  { id: 'syn2', name: 'Section 2 (51〜100)', shortName: 'Sec 2', start: 51, end: 100, description: 'Core Patterns 2' },
+  { id: 'syn3', name: 'Section 3 (101〜150)', shortName: 'Sec 3', start: 101, end: 150, description: 'Exam Essentials' },
+  { id: 'syn4', name: 'Section 4 (151〜209)', shortName: 'Sec 4', start: 151, end: 209, description: 'Mastery Syntax' },
+];
+
+export function getSyntaxPart(id: number): SyntaxPartDefinition | undefined {
+  if (id > 209) {
+    return {
+      id: 'syn5',
+      name: 'Section +α (210〜)',
+      shortName: '+α',
+      start: 210,
+      end: Math.max(260, id),
+      description: 'Added Syntax',
+    };
+  }
+  return SYNTAX_PARTS.find(p => id >= p.start && id <= p.end);
+}
+
 export function getPartsForDataset(
   dataset: StudyDataset,
   maxId?: number
@@ -260,6 +291,15 @@ export function getPartsForDataset(
       ];
     }
     return IDIOM_PARTS;
+  }
+  if (dataset === 'syntax') {
+    if (maxId && maxId > 209) {
+      return [
+        ...SYNTAX_PARTS,
+        { id: 'syn5', name: `Section +α (210〜${maxId})`, shortName: '+α', start: 210, end: maxId, description: 'Added Syntax' },
+      ];
+    }
+    return SYNTAX_PARTS;
   }
   return LEAP_PARTS;
 }

@@ -98,6 +98,9 @@ import {
   getLastWrongIdiomsInfo,
   saveLastWrongIdioms,
   clearLastWrongIdioms,
+  getLastWrongSyntaxInfo,
+  saveLastWrongSyntax,
+  clearLastWrongSyntax,
   WrongWordsQueueInfo,
 } from '../utils/wrongQueue';
 
@@ -143,6 +146,7 @@ interface MatchPairRound {
 interface QuizScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   initialDataset?: StudyDataset;
   settings: TimerSettings;
   theme: ThemeMode;
@@ -527,6 +531,7 @@ interface SentenceWordTile {
 export const QuizScreen: React.FC<QuizScreenProps> = ({
   words: leapWords,
   idioms = [],
+  syntaxItems = [],
   initialDataset = 'words',
   settings,
   theme,
@@ -543,12 +548,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 }) => {
   const [dataset, setDataset] = useState<StudyDataset>(initialDataset);
   const isIdiom = dataset === 'idioms';
-  const words = isIdiom ? idioms : leapWords;
+  const isSyntax = dataset === 'syntax';
+  const words = isSyntax ? syntaxItems : isIdiom ? idioms : leapWords;
   const activeParts = useMemo(
     () => getPartsForDataset(dataset, words.length > 0 ? Math.max(...words.map(w => w.id)) : undefined),
     [dataset, words]
   );
-  const unitLabel = isIdiom ? '熟語' : '語';
+  const unitLabel = isSyntax ? '構文' : isIdiom ? '熟語' : '語';
+  const itemLabel = isSyntax ? '英語構文' : isIdiom ? '英熟語' : '英単語';
 
   const [customLists, setCustomLists] = useState<CustomWordList[]>(() => getCustomWordLists(initialDataset));
   const [selectedCustomListId, setSelectedCustomListId] = useState<string>(
@@ -561,10 +568,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     initialCustomListId ? 'custom_list' : 'current'
   );
   const [customStartInput, setCustomStartInput] = useState<string>(
-    String(initialRangeStart ?? (initialDataset === 'idioms' ? 1 : settings.rangeStart))
+    String(initialRangeStart ?? (initialDataset === 'words' ? settings.rangeStart : 1))
   );
   const [customEndInput, setCustomEndInput] = useState<string>(
-    String(initialRangeEnd ?? (initialDataset === 'idioms' ? Math.min(100, Math.max(1, idioms.length)) : settings.rangeEnd))
+    String(
+      initialRangeEnd ??
+        (initialDataset === 'syntax'
+          ? Math.min(50, Math.max(1, syntaxItems.length))
+          : initialDataset === 'idioms'
+          ? Math.min(100, Math.max(1, idioms.length))
+          : settings.rangeEnd)
+    )
   );
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(
     initialOnlyUnmemorized ?? settings.onlyUnmemorized ?? false
@@ -589,7 +603,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     loadSavedQuizSnapshot()
   );
   const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
-    initialDataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
+    initialDataset === 'syntax'
+      ? getLastWrongSyntaxInfo()
+      : initialDataset === 'idioms'
+      ? getLastWrongIdiomsInfo()
+      : getLastWrongWordsInfo()
   );
 
   const handleSwitchDataset = useCallback((next: StudyDataset) => {
@@ -604,12 +622,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setMissCounts({ ...getWordMissCounts(next) });
     setWordCorrectCounts({ ...getWordCorrectCounts(next) });
     setPriorities({ ...getWordPriorities(next) });
-    setLastWrongInfo(next === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo());
+    setLastWrongInfo(
+      next === 'syntax'
+        ? getLastWrongSyntaxInfo()
+        : next === 'idioms'
+        ? getLastWrongIdiomsInfo()
+        : getLastWrongWordsInfo()
+    );
     setRangePreset('all');
-    const poolLen = Math.max(1, (next === 'idioms' ? idioms : leapWords).length);
+    const pool = next === 'syntax' ? syntaxItems : next === 'idioms' ? idioms : leapWords;
+    const poolLen = Math.max(1, pool.length);
     setCustomStartInput('1');
-    setCustomEndInput(String(Math.min(100, poolLen)));
-  }, [dataset, idioms, leapWords]);
+    setCustomEndInput(String(Math.min(next === 'syntax' ? 50 : 100, poolLen)));
+  }, [dataset, idioms, syntaxItems, leapWords]);
 
   // Retro arcade confetti & combo animations
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
@@ -834,16 +859,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return words.filter(w => w.id >= effectiveStart && w.id <= effectiveEnd);
       case 'custom':
         return words.filter(w => w.id >= parsedCustomRange.start && w.id <= parsedCustomRange.end);
-      case 'part1':
-        return words.filter(w => w.id >= 1 && w.id <= 400);
-      case 'part2':
-        return words.filter(w => w.id >= 401 && w.id <= 1000);
-      case 'part3':
-        return words.filter(w => w.id >= 1001 && w.id <= 1400);
-      case 'part4':
-        return words.filter(w => w.id >= 1401 && w.id <= 2000);
-      case 'plusAlpha':
-        return words.filter(w => w.id >= 2001 && w.id <= 2300);
       case 'bookmarked':
         return words.filter(w => bookmarks.has(w.id));
       case 'weak':
@@ -857,11 +872,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         return words.filter(w => idSet.has(w.id));
       }
       case 'all':
-      default:
         return words;
+      default: {
+        const matchedPart = activeParts.find(p => p.id === rangePreset);
+        if (matchedPart) {
+          return words.filter(w => w.id >= matchedPart.start && w.id <= matchedPart.end);
+        }
+        return words;
+      }
     }
   }, [
     words,
+    activeParts,
     rangePreset,
     effectiveStart,
     effectiveEnd,
@@ -965,6 +987,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     };
   }, [
     stage,
+    dataset,
     mode,
     difficulty,
     rangePreset,
@@ -1011,7 +1034,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const handleResumeSavedQuiz = () => {
     if (!savedResume) return;
     const snapDs: StudyDataset = savedResume.dataset || 'words';
-    const snapPool = snapDs === 'idioms' ? idioms : leapWords;
+    const snapPool = snapDs === 'syntax' ? syntaxItems : snapDs === 'idioms' ? idioms : leapWords;
     if (snapDs !== dataset) {
       setDataset(snapDs);
       setCustomLists(getCustomWordLists(snapDs));
@@ -1021,7 +1044,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setMissCounts({ ...getWordMissCounts(snapDs) });
       setWordCorrectCounts({ ...getWordCorrectCounts(snapDs) });
       setPriorities({ ...getWordPriorities(snapDs) });
-      setLastWrongInfo(snapDs === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo());
+      setLastWrongInfo(
+        snapDs === 'syntax'
+          ? getLastWrongSyntaxInfo()
+          : snapDs === 'idioms'
+          ? getLastWrongIdiomsInfo()
+          : getLastWrongWordsInfo()
+      );
     }
     const wordMap = new Map(snapPool.map(w => [w.id, w]));
 
@@ -1205,12 +1234,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       const wrongIds = Array.from(missedIdsRef.current);
       if (wrongIds.length > 0) {
-        const saved = isIdiom
+        const saved = isSyntax
+          ? saveLastWrongSyntax(wrongIds, '構文クエスト')
+          : isIdiom
           ? saveLastWrongIdioms(wrongIds, '英熟語クエスト')
           : saveLastWrongWords(wrongIds, '単語クエスト');
         setLastWrongInfo(saved);
       } else if (rangePreset === 'last_wrong') {
-        if (isIdiom) clearLastWrongIdioms();
+        if (isSyntax) clearLastWrongSyntax();
+        else if (isIdiom) clearLastWrongIdioms();
         else clearLastWrongWords();
         setLastWrongInfo(null);
       }
@@ -1223,7 +1255,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       });
       setBestScore(updated.quizBestScore || 0);
       onQuizComplete();
-      if (!isIdiom) autoSyncLeaderboardToSheet();
+      if (!isIdiom && !isSyntax) autoSyncLeaderboardToSheet();
       setStage('result');
 
       playQuizSound('fanfare', settings.soundVolume);
@@ -1235,7 +1267,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         });
       } catch {}
     },
-    [onQuizComplete, rangePreset, settings.soundVolume, isIdiom]
+    [onQuizComplete, rangePreset, settings.soundVolume, isIdiom, isSyntax]
   );
 
   const recordWordMiss = useCallback(
@@ -1833,7 +1865,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
                   <RotateCcw className="w-4 h-4 shrink-0" />
-                  <span>前回の誤答 {lastWrongWords.length} 語が待機中</span>
+                  <span>前回の誤答 {lastWrongWords.length} {unitLabel}が待機中</span>
                 </div>
                 <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
                   出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · すぐに弱点だけをリベンジできます
@@ -1858,7 +1890,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    if (isIdiom) clearLastWrongIdioms();
+                    if (isSyntax) clearLastWrongSyntax();
+                    else if (isIdiom) clearLastWrongIdioms();
                     else clearLastWrongWords();
                     setLastWrongInfo(null);
                     if (rangePreset === 'last_wrong') setRangePreset('current');
@@ -1941,36 +1974,51 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </section>
 
-          {/* Dataset Selector: 英単語 / 英熟語 */}
-          {idioms.length > 0 && (
+          {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
+          {(idioms.length > 0 || syntaxItems.length > 0) && (
             <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
               <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 <span>出題する教材</span>
               </div>
-              <div className="inline-flex p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+              <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
                 <button
                   type="button"
                   onClick={() => handleSwitchDataset('words')}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                    !isIdiom
+                  className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    dataset === 'words'
                       ? 'bg-purple-600 text-white shadow-sm'
                       : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
                   }`}
                 >
                   英単語 ({leapWords.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSwitchDataset('idioms')}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
-                    isIdiom
-                      ? 'bg-purple-600 text-white shadow-sm'
-                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
-                  }`}
-                >
-                  英熟語 ({idioms.length})
-                </button>
+                {idioms.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchDataset('idioms')}
+                    className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                      dataset === 'idioms'
+                        ? 'bg-purple-600 text-white shadow-sm'
+                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                    }`}
+                  >
+                    英熟語 ({idioms.length})
+                  </button>
+                )}
+                {syntaxItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchDataset('syntax')}
+                    className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                      dataset === 'syntax'
+                        ? 'bg-purple-600 text-white shadow-sm'
+                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                    }`}
+                  >
+                    英語構文 ({syntaxItems.length})
+                  </button>
+                )}
               </div>
             </section>
           )}
@@ -1991,7 +2039,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 {[
                   { id: 'current', label: `現在 (${effectiveStart}-${effectiveEnd})` },
                   ...activeParts.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
-                  { id: 'all', label: `${isIdiom ? '全熟語' : '全単語'} (${words.length})` },
+                  { id: 'all', label: `${isSyntax ? '全構文' : isIdiom ? '全熟語' : '全単語'} (${words.length})` },
                   { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
                   { id: 'weak', label: `苦手自動 (${weakWords.length})` },
                   ...(lastWrongWords.length > 0
@@ -2414,14 +2462,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                     <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
                       <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-500 dark:text-purple-400">
-                        ENGLISH WORD
+                        {isSyntax ? 'ENGLISH SYNTAX' : isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD'}
                       </div>
-                      <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
+                      <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
                         <RichBoldText text={currentQuestion.target.word} />
                       </h2>
-                      <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
-                        {getWordPhonetic(currentQuestion.target)}
-                      </div>
+                      {!isIdiom && !isSyntax && (
+                        <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
+                          {getWordPhonetic(currentQuestion.target)}
+                        </div>
+                      )}
                     </div>
 
                     <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#6D5B8A] dark:text-purple-300/70">
@@ -2447,9 +2497,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
                           {stripWordMarkup(currentQuestion.target.word)}
                         </span>
-                        <span className="font-ipa text-xs sm:text-sm font-medium text-purple-600/90 dark:text-purple-300/90 truncate">
-                          {getWordPhonetic(currentQuestion.target)}
-                        </span>
+                        {!isIdiom && !isSyntax && (
+                          <span className="font-ipa text-xs sm:text-sm font-medium text-purple-600/90 dark:text-purple-300/90 truncate">
+                            {getWordPhonetic(currentQuestion.target)}
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -2570,13 +2622,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="font-editorial text-xs sm:text-lg font-bold block truncate">
                           {stripWordMarkup(w.word)}
                         </span>
-                        <span
-                          className={`font-ipa text-[10px] sm:text-xs block truncate ${
-                            isSelected ? 'text-purple-100/90' : 'text-purple-600/85 dark:text-purple-300/80'
-                          }`}
-                        >
-                          {getWordPhonetic(w)}
-                        </span>
+                        {!isIdiom && !isSyntax && (
+                          <span
+                            className={`font-ipa text-[10px] sm:text-xs block truncate ${
+                              isSelected ? 'text-purple-100/90' : 'text-purple-600/85 dark:text-purple-300/80'
+                            }`}
+                          >
+                            {getWordPhonetic(w)}
+                          </span>
+                        )}
                       </div>
                       <span className="hidden sm:inline font-mono text-[11px] opacity-70 shrink-0 ml-1">
                         No.{w.id}
@@ -2743,17 +2797,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {(mode === 'en_to_jp' || mode === 'survival') && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    この英単語の意味を選んでください
+                    この{itemLabel}の意味を選んでください
                   </div>
-                  <h2 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
+                  <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
                     <RichBoldText
                       text={currentQuestion.target.word}
                       boldClassName="font-extrabold underline decoration-purple-400 decoration-2 underline-offset-4"
                     />
                   </h2>
-                  <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
-                    {getWordPhonetic(currentQuestion.target)}
-                  </div>
+                  {!isIdiom && !isSyntax && (
+                    <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
+                      {getWordPhonetic(currentQuestion.target)}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -2769,7 +2825,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       className="px-6 py-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm flex items-center gap-2.5 shadow-lg shadow-purple-500/20 cursor-pointer"
                     >
                       <Headphones className="w-5 h-5" />
-                      <span>単語を発音する</span>
+                      <span>{itemLabel}を発音する</span>
                     </button>
                     {currentQuestion.exampleSentenceEn && (
                       <button
@@ -2788,7 +2844,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {mode === 'jp_to_en' && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    この意味を表す英単語を選んでください
+                    この意味を表す{itemLabel}を選んでください
                   </div>
                   <div className="text-xl sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed">
                     {currentQuestion.primaryMeaning}
@@ -2799,7 +2855,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {mode === 'example_fill' && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    空欄に入る最も適切な英単語を選んでください
+                    空欄に入る最も適切な{itemLabel}を選んでください
                   </div>
                   <div className="text-lg sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed bg-purple-50/80 dark:bg-[#23193A] p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50">
                     {currentQuestion.blankedSentence || `______ : ${currentQuestion.primaryMeaning}`}
@@ -3114,7 +3170,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="text-xs sm:text-base font-semibold leading-snug block">
                           {label}
                         </span>
-                        {(mode === 'jp_to_en' || mode === 'example_fill') && (
+                        {(mode === 'jp_to_en' || mode === 'example_fill') && !isIdiom && !isSyntax && (
                           <span className="font-ipa text-[11px] text-purple-700/80 dark:text-purple-300/80 font-normal block mt-0.5">
                             {getWordPhonetic(opt)}
                           </span>
@@ -3240,9 +3296,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <span className="font-editorial text-lg font-extrabold text-[#241738] dark:text-white">
                       {stripWordMarkup(currentQuestion.target.word)}
                     </span>
-                    <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
-                      {getWordPhonetic(currentQuestion.target)}
-                    </span>
+                    {!isIdiom && !isSyntax && (
+                      <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
+                        {getWordPhonetic(currentQuestion.target)}
+                      </span>
+                    )}
                     <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/85">
                       {currentQuestion.primaryMeaning}
                     </span>
@@ -3417,9 +3475,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
                           <RichBoldText text={mw.word} />
                         </span>
-                        <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
-                          {getWordPhonetic(mw)}
-                        </span>
+                        {!isIdiom && !isSyntax && (
+                          <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
+                            {getWordPhonetic(mw)}
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <WordStatusButtons

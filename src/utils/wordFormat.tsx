@@ -27,6 +27,7 @@ const groupedRunsCache = new Map<string, GroupedRichRun[]>();
 const stripMarkupCache = new Map<string, string>();
 const parsedEntriesCache = new Map<string, WordMeaningEntry[]>();
 const highlightIdiomCache = new Map<string, string>();
+const highlightSyntaxCache = new Map<string, string>();
 
 /**
  * Splits a string by half-width backslash `\` and guarantees no backslash remains.
@@ -417,6 +418,17 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
     return stripWordMarkup(exampleEn.replace(/\*\*[^*]+\*\*/g, '______'));
   }
 
+  // Structural syntax blanking (for syntax constructions with S, O, A, B, Japanese grammar placeholders, etc.)
+  if (
+    /(?:過去分詞|比較級|形容詞|名詞|動詞|金額|時間|人|前置詞句|数詞|wh-|\+|,)/i.test(cleanWord) ||
+    /\b(?:s|o|a|b|c|d|x)\b/.test(cleanWord)
+  ) {
+    const highlighted = highlightSyntaxInExample(cleanExample, targetWord);
+    if (highlighted !== cleanExample && highlighted.includes('**')) {
+      return stripWordMarkup(highlighted.replace(/\*\*[^*]+\*\*/g, '______'));
+    }
+  }
+
   // Multi-word idiom blanking (contains spaces or placeholders like ~ / …)
   if (cleanWord.includes(' ') || /[~～…・]/.test(cleanWord)) {
     const simplified = cleanWord
@@ -518,6 +530,12 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
       if (rx.test(cleanExample)) {
         return cleanExample.replace(rx, '______');
       }
+    }
+
+    // Pattern 4: Fallback to syntax/idiom structural highlighter when contraction/clause patterns weren't blanked
+    const highlighted = highlightSyntaxInExample(cleanExample, targetWord);
+    if (highlighted !== cleanExample && highlighted.includes('**')) {
+      return stripWordMarkup(highlighted.replace(/\*\*[^*]+\*\*/g, '______'));
     }
 
     return cleanExample;
@@ -944,4 +962,238 @@ function computeHighlightIdiomInExample(exampleEn: string, idiomPhrase: string):
 
   return cleanExample;
 }
+
+function wrapRegexGroups(text: string, rx: RegExp): string | null {
+  const m = text.match(rx);
+  if (!m || m.index === undefined) return null;
+  if (m.length <= 2) {
+    const seg = m[1] ?? m[0];
+    const start = m.index + (m[0].indexOf(seg) >= 0 ? m[0].indexOf(seg) : 0);
+    return `${text.slice(0, start)}**${seg}**${text.slice(start + seg.length)}`;
+  }
+  let cursor = 0;
+  let out = '';
+  for (let g = 1; g < m.length; g++) {
+    const seg = m[g];
+    if (seg === undefined || seg === '') continue;
+    const pos = m[0].indexOf(seg, cursor);
+    if (pos === -1) {
+      return `${text.slice(0, m.index)}**${m[0]}**${text.slice(m.index + m[0].length)}`;
+    }
+    if (pos > cursor) out += m[0].slice(cursor, pos);
+    out += `**${seg}**`;
+    cursor = pos + seg.length;
+  }
+  if (cursor < m[0].length) out += m[0].slice(cursor);
+  const merged = out.replace(/\*\*(\s+)\*\*/g, '$1');
+  return `${text.slice(0, m.index)}${merged}${text.slice(m.index + m[0].length)}`;
+}
+
+/**
+ * Automatically wraps matching English syntax pattern segments inside an example sentence with `**...**`.
+ * Handles structural placeholders (S, O, A, B, C, D, X, 比較級, 過去分詞, 形容詞, 名詞, 動詞, ~ing, to do)
+ * as well as contractions and fixed expressions without corrupting word boundaries.
+ */
+export function highlightSyntaxInExample(exampleEn: string, syntaxPhrase: string): string {
+  if (!exampleEn || !syntaxPhrase) return exampleEn || '';
+  if (exampleEn.includes('**')) return exampleEn;
+
+  const cacheKey = `${syntaxPhrase}\u0000${exampleEn}`;
+  const cached = highlightSyntaxCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const computed = computeHighlightSyntaxInExample(exampleEn, syntaxPhrase);
+  return setBoundedCache(highlightSyntaxCache, cacheKey, computed);
+}
+
+function computeHighlightSyntaxInExample(exampleEn: string, syntaxPhrase: string): string {
+  const s = exampleEn;
+  const raw = stripWordMarkup(syntaxPhrase).trim();
+  const low = raw.toLowerCase().replace(/\s+/g, ' ');
+
+  // Helper to apply first matching regex from an ordered list
+  const tryPatterns = (patterns: RegExp[]): string | null => {
+    for (const rx of patterns) {
+      const res = wrapRegexGroups(s, rx);
+      if (res) return res;
+    }
+    return null;
+  };
+
+  // 1. Specific comma/punctuation clauses
+  if (/^~\s*,\s*when\s*~$/i.test(low)) {
+    const res = s.replace(/(,\s*when)\b/i, '**$1**');
+    if (res !== s) return res;
+  }
+  if (/^~\s*,\s*where\s*~$/i.test(low)) {
+    const res = s.replace(/(,\s*where)\b/i, '**$1**');
+    if (res !== s) return res;
+  }
+  if (/^~\s*where\s*~$/i.test(low)) {
+    const res = s.replace(/\b(where)\b/i, '**$1**');
+    if (res !== s) return res;
+  }
+  if (/^~\s*,\s*which\s*~$/i.test(low)) {
+    const res = s.replace(/(,\s*which)\b/i, '**$1**');
+    if (res !== s) return res;
+  }
+  if (/^~\s*,\s*so\s+that$/i.test(low)) {
+    const res = s.replace(/(,\s*so that)\b/i, '**$1**');
+    if (res !== s) return res;
+  }
+
+  // 2. Specific structural rules covering Japanese grammar placeholders & S/O/A/B slots
+  const structuredMatchers: Array<[RegExp, RegExp[]]> = [
+    [/^not possibly$/, [/\b((?:can|could|will|would|may|might|do|does|did|should)(?:not|'t|\s+not)|not)\s+(possibly)\b/i]],
+    [/^not ~ in the least$/, [/\b(not)\b(?:\s+\S+){1,3}\s+\b(in the least)\b/i, /\b(in the least)\b/i]],
+    [/^not ~ either$/, [/\b(\S+(?:n't|\s+not))\b.+\b(either)\b/i]],
+    [/^not all ~$/, [/\b(not all)\b/i]],
+    [/^not necessarily$/, [/\b(not necessarily)\b/i]],
+    [/^not always$/, [/\b(not always)\b/i]],
+    [/^would rather ~ than ~$/, [/\b(would rather)\b.+\b(than)\b/i]],
+    [/^might as well ~ as ~$/, [/\b(might as well)\b.+\b(as)\b/i]],
+    [/^may as well do$/, [/\b(may as well)\b/i]],
+    [/^may well do$/, [/\b(may well)\b/i]],
+    [/^had better do$/, [/\b(had better(?:\s+not)?)\b/i, /('d better(?:\s+not)?)\b/i]],
+    [/^if s were to do$/, [/\b(if)\b\s+(?:\S+\s+){1,4}?(were to)\b/i]],
+    [/^if s should ~$/, [/\b(if)\b\s+(?:\S+\s+){1,4}?(should)\b/i]],
+    [/^were it not.*for ~$/, [/\b(were it not for|had it not been for)\b/i]],
+    [/^if it were not.*for ~$/, [/\b(if it were not for|if it had not been for)\b/i]],
+    [/^if s had 過去分詞,\s*s would have 過去分詞$/, [/\b(if)\b\s+\S+\s+(had\s+[a-z']+)\b.+\b(would have\s+[a-z']+)\b/i]],
+    [/^to one's \+ 感情を表す名詞$/, [/\b(to (?:my|your|his|her|its|our|their|[a-z]+'s)\s+(?:great\s+|much\s+)?[a-z]+)\b/i]],
+    [/^be s ~ \(or ~\)$/, [/^\s*(be)\b\s+\S+(?:\s+\S+){0,2}\s+\b(or)\b/i]],
+    [/^too ~ \(for a\) to do$/, [/\b(too)\b\s+[a-z-]+\s+(?:\bfor\s+\S+\s+)?(to\s+[a-z']+)\b/i]],
+    [/^~\s*enough to do$/, [/\b([a-z-]+\s+enough to\s+[a-z']+)\b/i]],
+    [/^so ~ that ~$/, [/\b(so)\b\s+[a-z-]+\s+\b(that)\b/i]],
+    [/^such.*形容詞 \+ 名詞 \+ that ~$/, [/\b(such)\b\s+(?:an?\s+)?[a-z-]+\s+[a-z-]+\s+\b(that)\b/i]],
+    [/^so that s will \(can; may\) ~$/, [/\b(so that)\b\s+\S+\s+\b(will|can|may|would|could|might)\b/i]],
+    [/^in order that s may \(can; will\)$/, [/\b(in order that)\b\s+\S+\s+\b(may|might|can|could|will|would)\b/i]],
+    [/^lest s \(should\) ~$/, [/\b(lest)\b\s+\S+\s+(should\s+)?/i]],
+    [/^no matter how \(s\) may ~$/, [/\b(no matter how)\b.+\b(may)\b/i, /\b(no matter how)\b/i]],
+    [/^no matter what \(may\) ~$/, [/\b(no matter what)\b/i]],
+    [/^whatever \(may\) ~$/, [/\b(whatever)\b/i]],
+    [/^s wish ~$/, [/\b(wish(?:es|ed)?)\b/i]],
+    [/^x times as ~ as ~$/, [/\b((?:twice|half|[a-z0-9-]+\s+times)\s+as)\b\s+[a-z-]+\s+\b(as)\b/i]],
+    [/^the 比較級 ~,\s*the 比較級 ~$/, [/\b(the\s+(?:more|less|better|worse|[a-z]+er))\b[^,]*,\s*\b(the\s+(?:more|less|better|worse|[a-z]+er))\b/i]],
+    [/^比較級 and 比較級$/, [/\b((?:more and more|less and less|better and better|worse and worse|[a-z]+er and [a-z]+er))\b/i]],
+    [/^比較級 \+ than any other ~$/, [/\b((?:more\s+[a-z]+|less\s+[a-z]+|better|worse|[a-z]+er)\s+than any other)\b/i]],
+    [/^that \(those\) of ~$/, [/\b((?:that|those) of)\b/i]],
+    [/^as ~ as one can$/, [/\b(as)\b\s+[a-z-]+\s+\b(as)\b\s+\S+\s+\b(can|could)\b/i]],
+    [/^as ~ as possible$/, [/\b(as)\b\s+[a-z-]+(?:\s+[a-z-]+)?\s+\b(as possible)\b/i]],
+    [/^as ~as \+ 数詞$/, [/\b(as)\b\s+[a-z-]+\s+\b(as\s+(?:[a-z0-9-]+))\b/i]],
+    [/^as ~ as any$/, [/\b(as)\b\s+[a-z-]+\s+\b(as any)\b/i]],
+    [/^as ~ as ever$/, [/\b(as)\b\s+[a-z-]+\s+\b(as ever)\b/i]],
+    [/^nothing is as \(so\) ~ as a$/, [/\b(nothing (?:is|was)\s+(?:as|so))\b\s+[a-z-]+\s+\b(as)\b/i]],
+    [/^a is not any more ~ than b is ~$/, [/\b(is not|are not)\b.+\b(any more)\b.+\b(than)\b.+\b(is|are)\b/i, /\b(not)\b.+\b(any more than)\b/i]],
+    [/^a is no less ~ than b is \( ~\)$/, [/\b(is no less|are no less)\b.+\b(than)\b.+\b(is|are)\b/i]],
+    [/^a is to b what c is to d$/, [/\b(is to)\b.+\b(what)\b.+\b(is to)\b/i]],
+    [/^a as well as b$/, [/\b(as well as)\b/i]],
+    [/^both a and b$/, [/\b(both)\b\s+(?:\S+\s+){1,3}?\b(and)\b/i]],
+    [/^either a or b$/, [/\b(either)\b\s+(?:\S+\s+){1,3}?\b(or)\b/i]],
+    [/^neither a nor b$/, [/\b(neither)\b\s+(?:\S+\s+){1,3}?\b(nor)\b/i]],
+    [/^not only a but \(also\) b$/, [/\b(not only)\b.+\b(but(?:\s+also)?)\b/i]],
+    [/^not a but b$/, [/\b(not)\b\s+(?:\S+\s+){1,3}?\b(but)\b/i]],
+    [/^not so much a as b$/, [/\b(not so much)\b.+\b(as)\b/i]],
+    [/^none the 比較級 because ~$/, [/\b(none the (?:more|less|better|worse|[a-z]+er)\s+because)\b/i]],
+    [/^it costs s ~ \(金額\) to do$/, [/\b(it costs?)\b.+\b(to\s+[a-z']+)\b/i]],
+    [/^it takes 時間 for 人 to do$/, [/\b(it takes?)\b.+\b(for)\b.+\b(to\s+[a-z']+)\b/i]],
+    [/^it is \(about\) time \(that\) ~$/, [/\b((?:it is|it's)\s+(?:about\s+|high\s+)?time(?:\s+that)?)\b/i]],
+    [/^it occurs \(to 人\) that ~$/, [/\b(it occurs? to|it occurred to)\b.+\b(that)\b/i]],
+    [/^it appears \(to ~\) that ~$/, [/\b(it appears?(?:\s+to\s+\S+)?\s+that)\b/i]],
+    [/^it doesn't matter whether ~$/, [/\b(it (?:doesn't|does not) matter whether)\b/i]],
+    [/^it won't be long before ~$/, [/\b(it (?:won't|will not) be long before)\b/i]],
+    [/^it is wh- ~$/, [/\b((?:it is|it's)\s+(?:not\s+)?[a-z-]+)\s+\b(who|what|which|when|where|why|how|whether)\b/i]],
+    [/^it is not until ~ that ~$/, [/\b(it (?:is|was) not until)\b.+\b(that)\b/i]],
+    [/^it is ~ for o to do$/, [/\b((?:it is|it's)\s+[a-z-]+\s+for)\b\s+\S+\s+\b(to\s+[a-z']+)\b/i]],
+    [/^it is ~ that ~$/, [/\b((?:it is|it's)\s+[a-z-]+)\s+\b(that)\b/i]],
+    [/^who is it that ~\?$/, [/\b(who (?:is|was) it that)\b/i]],
+    [/^that \(this\) is why ~$/, [/\b((?:that|this)(?:\s+is|'s)\s+why)\b/i]],
+    [/^intended to have \+ 過去分詞$/, [/\b(intended to have\s+[a-z']+)\b/i]],
+    [/^must have \+ 過去分詞$/, [/\b(must have\s+[a-z']+)\b/i]],
+    [/^should have \+ 過去分詞$/, [/\b(should have\s+[a-z']+)\b/i]],
+    [/^ought to have \+ 過去分詞$/, [/\b(ought to have\s+[a-z']+)\b/i]],
+    [/^need not have \+ 過去分詞$/, [/\b(need not have\s+[a-z']+)\b/i]],
+    [/^may have \+ 過去分詞$/, [/\b(may have\s+[a-z']+)\b/i]],
+    [/^will have \+ 過去分詞$/, [/\b(will have\s+[a-z']+)\b/i]],
+    [/^be said to have \+ 過去分詞$/, [/\b((?:is|are|was|were) said to have\s+[a-z']+)\b/i]],
+    [/^be being \+ 過去分詞$/, [/\b((?:is|are|was|were) being\s+[a-z']+)\b/i]],
+    [/^will be ~ing$/, [/\b(will be\s+[a-z']+ing)\b/i]],
+    [/^having \+ 過去分詞$/, [/\b(having\s+[a-z']+)\b/i]],
+    [/^not ~ing$/, [/\b(not\s+[a-z']+ing)\b/i]],
+    [/^動詞 \+ 過去分詞$/, [/\b(sat|stood|lay|lived|died|came|returned)\s+([a-z']+ed|[a-z']+en|born|surrounded|seated|dressed)\b/i]],
+    [/^watch \+ o \+ ~ing$/, [/\b(watch(?:ed|es|ing)?)\b\s+(?:\S+\s+){1,3}?\b([a-z']+ing)\b/i]],
+    [/^see o ~ing$/, [/\b((?:see|sees|saw|seen))\b\s+(?:\S+\s+){1,3}?\b([a-z']+ing)\b/i]],
+    [/^have \+ o \+ 原形$/, [/\b((?:have|has|had))\b\s+\S+\s+\b([a-z']+)\b/i]],
+    [/^get o to do$/, [/\b((?:get|gets|got))\b\s+\S+\s+\b(to\s+[a-z']+)\b/i]],
+    [/^let o do$/, [/\b(let)\b\s+\S+\s+\b([a-z']+)\b/i]],
+    [/^cause o to do$/, [/\b(cause(?:s|d)?)\b\s+(?:\S+\s+){1,3}?\b(to\s+[a-z']+)\b/i]],
+    [/^enable o to do$/, [/\b(enable(?:s|d)?)\b\s+(?:\S+\s+){1,2}?\b(to\s+[a-z']+)\b/i]],
+    [/^help o \(to\) do$/, [/\b(help(?:s|ed)?)\b\s+(?:\S+\s+){1,3}?\b((?:to\s+)?[a-z']+)\b/i]],
+    [/^what ~ for\?$/, [/\b(what)\b.+\b(for)\?/i]],
+    [/^what is s like\?$/, [/\b(what is)\b.+\b(like)\b/i]],
+    [/^what \+ 名詞$/, [/\b(what\s+[a-z']+)(?=\s+[a-z']+\s+(?:have|has|had|do|can))/i, /\b(what\s+[a-z']+)\b/i]],
+    [/^what is worse$/, [/\b(what (?:is|was) worse)\b/i]],
+    [/^what with a and \(what with\) b$/, [/\b(what with)\b\s+\S+\s+\b(and)\b/i]],
+    [/^do \+ 動詞$/, [/\b(do|does|did)\s+(be|[a-z']+)\b/i]],
+    [/^never without ~ing$/, [/\b(never)\b.+\b(without\s+[a-z']+ing)\b/i]],
+    [/^if ~ at all$/, [/\b(if)\b.+\b(at all)\b/i]],
+    [/^~ \(名詞\) \+ that ~$/, [/\b((?:news|fact|rumor|idea|hope|belief|thought|possibility|chance)\s+that)\b/i]],
+    [/^~ of ~$/, [/\b(hope of)\s+\S+\s+\b([a-z']+ing)\b/i, /\b((?:hope|idea|news|thought|possibility) of)\b/i]],
+    [/^need \(want\) ~ing$/, [/\b((?:need|needs|needed|want|wants|wanted)\s+[a-z']+ing)\b/i]],
+    [/^no sooner ~ than ~$/, [/\b(no sooner)\b.+\b(than)\b/i]],
+    [/^hardly ~ when \(before\) ~$/, [/\b(hardly|scarcely)\b.+\b(when|before)\b/i]],
+    [/^the \+ 形容詞$/, [/\b(the\s+(?:sick|old|rich|poor|young|blind|deaf|dead|injured|unemployed))\b/i]],
+    [/^live a life$/, [/\b((?:live|lives|lived)\s+a(?:\s+[a-z-]+)?\s+life)\b/i]],
+    [/^one ~,\s*another ~$/, [/\b(one)\b.+\b(another)\b/i]],
+    [/^one,\s*the other$/, [/\b(one)\b.+\b(the other)\b/i]],
+    [/^most \(one ; all ; some\) of wh-$/, [/\b((?:most|one|all|some|many|several|none|each|both|neither)\s+of\s+(?:which|whom|whose))\b/i]],
+    [/^形容詞 \+ as s is$/, [/^\s*([a-z-]+\s+as\s+\S+\s+(?:is|am|are|was|were))\b/i]],
+    [/^the last \( ~\) to do$/, [/\b(the last)\b(?:\s+\S+)?\s+\b(to\s+[a-z']+)\b/i]],
+    [/^with \+ o \+ 前置詞句$/, [/\b(with)\b\s+(?:\S+\s+){1,3}?\b((?:in|on|under|behind|at)\s+(?:his|her|my|your|their|its|the)\s+[a-z']+)\b/i]],
+    [/^upon\(on\) \+ 名詞$/, [/\b((?:upon|on)\s+(?:request|arrival|hearing|reflection|second thought|duty|[a-z]+))\b/i]],
+    [/^when \(while\) ~$/, [/\b((?:when|while)\s+(?:in|on|at|young|small|tired|asleep|[a-z]+ed|[a-z]+ing)\b)/i]],
+    [/^in ~ing$/, [/\b(in\s+[a-z']+ing)\b/i]],
+    [/^in ~$/, [/\b(in\s+a\s+few\s+[a-z']+|in\s+\d+\s+[a-z']+|in\s+time)\b/i]],
+    [/^on ~$/, [/\b(on\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+(?:morning|afternoon|evening|night))?)\b/i]],
+    [/^hold a by the b$/, [/\b(hold|holds|held)\b\s+\S+\s+\b(by the\s+[a-z']+)\b/i]],
+    [/^look in the eye \(face\)$/, [/\b(look|looks|looked|looking)\b\s+\S+\s+\b(in the (?:eye|eyes|face))\b/i]],
+    [/^cannot \(can't\) help ~ing$/, [/\b((?:can't|cannot|couldn't|could not)\s+help\s+[a-z']+ing)\b/i]],
+    [/^cannot help but do$/, [/\b((?:can't|cannot|couldn't|could not)\s+help but\s+[a-z']+)\b/i]],
+    [/^be on the verge \(point\) of ~ing$/, [/\b((?:is|are|was|were)\s+on the (?:verge|point) of\s+[a-z']+ing)\b/i]],
+    [/^what do you say to ~ing\?$/, [/\b(what do you say to\s+[a-z']+ing)\b/i]],
+    [/^there is no ~ing$/, [/\b(there (?:is|was) no\s+[a-z']+ing)\b/i]],
+    [/^feel like ~ing$/, [/\b(feel(?:s)?\s+like\s+[a-z']+ing)\b/i]],
+    [/^try ~ing$/, [/\b((?:try|tries|tried|trying)\s+[a-z']+ing)\b/i]],
+    [/^regret ~ing$/, [/\b((?:regret|regrets|regretted)\s+[a-z']+ing)\b/i]],
+    [/^forget ~ing$/, [/\b((?:forget|forgets|forgot|forgotten)\s+[a-z']+ing)\b/i]],
+    [/^on ~ing$/, [/\b(on\s+[a-z']+ing)\b/i]],
+    [/^as\(so\)long as ~$/, [/\b((?:as|so)\s*long as)\b/i]],
+    [/^it is no use \(good\) ~ing$/, [/\b((?:it is|it's) no (?:use|good)\s+[a-z']+ing)\b/i]],
+    [/^be worth ~ing$/, [/\b((?:is|are|was|were)\s+worth\s+[a-z']+ing)\b/i]],
+    [/^be busy ~ing\(with ~\)$/, [/\b((?:is|are|was|were)\s+busy\s+(?:[a-z']+ing|with))\b/i]],
+    [/^it follows that ~$/, [/\b(it (?:follows|doesn't follow|does not follow) that)\b/i]],
+    [/^by ~$/, [/\b(by\s+(?:seven|eight|nine|ten|\d+|next\s+\S+|then|the end|tomorrow|noon|[a-z0-9:]+))\b/i]],
+    [/^cannot do too ~$/, [/\b((?:can't|cannot|couldn't|could not)\s+[a-z']+\s+too)\b/i]],
+  ];
+
+  for (const [keyRx, patterns] of structuredMatchers) {
+    if (keyRx.test(low)) {
+      const matched = tryPatterns(patterns);
+      if (matched) return matched;
+    }
+  }
+
+  // 3. Fallback to generic idiom/phrase matcher (with common contraction expansion support)
+  const idiomPass = computeHighlightIdiomInExample(s, raw);
+  if (idiomPass !== s) return idiomPass;
+
+  // Retry after expanding leading contracted "It's" / "can't" if present in example
+  if (/\b(?:it's|that's|this's)\b/i.test(s)) {
+    const itRes = s.replace(/\b((?:it|that|this)'s)\b/i, '**$1**');
+    if (itRes !== s) return itRes;
+  }
+
+  return s;
+}
+
 

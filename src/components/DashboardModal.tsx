@@ -17,8 +17,9 @@ import {
   BarChart3,
   Target,
   Triangle,
+  Layers,
 } from 'lucide-react';
-import { WordItem, IDIOM_PARTS } from '../types';
+import { WordItem, IDIOM_PARTS, SYNTAX_PARTS } from '../types';
 import {
   getStoredSessions,
   getUserProfile,
@@ -44,8 +45,10 @@ interface DashboardModalProps {
   onClose: () => void;
   words: WordItem[];
   idioms?: WordItem[];
+  syntaxItems?: WordItem[];
   onOpenWordbook?: () => void;
   onOpenIdioms?: () => void;
+  onOpenSyntax?: () => void;
   onOpenQuiz?: () => void;
 }
 
@@ -54,8 +57,10 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   onClose,
   words,
   idioms = [],
+  syntaxItems = [],
   onOpenWordbook,
   onOpenIdioms,
+  onOpenSyntax,
   onOpenQuiz,
 }) => {
   const [rangeDays, setRangeDays] = useState<14 | 30>(14);
@@ -80,6 +85,12 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   const idiomWeakCount = useMemo(
     () => (idioms.length > 0 ? getWeakWords(idioms, undefined, 'idioms').length : 0),
     [idioms, refreshTick]
+  );
+  const syntaxMasteredIds = useMemo(() => getMasteredWords('syntax'), [refreshTick]);
+  const syntaxVagueIds = useMemo(() => getVagueWords('syntax'), [refreshTick]);
+  const syntaxWeakCount = useMemo(
+    () => (syntaxItems.length > 0 ? getWeakWords(syntaxItems, undefined, 'syntax').length : 0),
+    [syntaxItems, refreshTick]
   );
   const dailyNewMap = useMemo(() => getDailyNewMasteredMap(), [refreshTick]);
 
@@ -838,6 +849,65 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                 {IDIOM_PARTS.map(p => {
                   const seg = idioms.filter(w => w.id >= p.start && w.id <= p.end);
                   const done = seg.filter(w => idiomMasteredIds.has(w.id)).length;
+                  const pct = seg.length > 0 ? Math.round((done / seg.length) * 100) : 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span>{p.shortName}</span>
+                        <span className="font-mono text-purple-700 dark:text-purple-300">
+                          {done}/{seg.length}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-purple-200/70 dark:bg-purple-950 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-purple-500 to-emerald-500 transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {syntaxItems.length > 0 && (
+            <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                    英語構文 攻略進捗（全 {syntaxItems.length} 構文）
+                  </h3>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-mono">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                    習得 {syntaxMasteredIds.size}/{syntaxItems.length} (
+                    {Math.round((syntaxMasteredIds.size / syntaxItems.length) * 100)}%)
+                  </span>
+                  <span className="text-amber-600 dark:text-amber-400">微妙 {syntaxVagueIds.size}</span>
+                  <span className="text-rose-600 dark:text-rose-400">苦手 {syntaxWeakCount}</span>
+                  {onOpenSyntax && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenSyntax();
+                      }}
+                      className="text-purple-700 dark:text-purple-300 font-sans font-bold hover:underline cursor-pointer"
+                    >
+                      構文帳へ
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {SYNTAX_PARTS.map(p => {
+                  const seg = syntaxItems.filter(w => w.id >= p.start && w.id <= p.end);
+                  const done = seg.filter(w => syntaxMasteredIds.has(w.id)).length;
                   const pct = seg.length > 0 ? Math.round((done / seg.length) * 100) : 0;
                   return (
                     <div

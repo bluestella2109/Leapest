@@ -253,6 +253,10 @@ export function speakWord(
     }
     const cleanWord = stripWordMarkup(text)
       .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, '')
+      .replace(/(?:感情を表す)?(?:過去分詞|現在分詞|比較級|最上級|形容詞|名詞|動詞|副詞|金額|時間|人|前置詞句|数詞|原形)/g, ' ')
+      .replace(/[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+/g, ' ')
+      .replace(/[～〜~…・《》+]+/g, ' ')
+      .replace(/\s+/g, ' ')
       .trim();
     if (!cleanWord) {
       onEnd?.();

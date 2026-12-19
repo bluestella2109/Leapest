@@ -34,6 +34,7 @@ import {
   Zap,
   BookOpenCheck,
   QrCode,
+  Layers,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -64,6 +65,8 @@ interface HomeScreenProps {
   onOpenWordbook: () => void;
   onOpenIdioms?: () => void;
   idiomsCount?: number;
+  onOpenSyntax?: () => void;
+  syntaxCount?: number;
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
@@ -104,6 +107,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenWordbook,
   onOpenIdioms,
   idiomsCount = 404,
+  onOpenSyntax,
+  syntaxCount = 209,
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
@@ -127,11 +132,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [idiomMasteredCount, setIdiomMasteredCount] = useState<number>(
     () => getMasteredWords('idioms').size
   );
+  const [syntaxMasteredCount, setSyntaxMasteredCount] = useState<number>(
+    () => getMasteredWords('syntax').size
+  );
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
 
   useEffect(() => {
     setMasteredIds(getMasteredWords());
     setIdiomMasteredCount(getMasteredWords('idioms').size);
+    setSyntaxMasteredCount(getMasteredWords('syntax').size);
     setBookmarkIds(getWordBookmarks());
   }, [words, masteryVersion]);
 
@@ -237,6 +246,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 >
                   <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                   <span>英熟語</span>
+                </button>
+              )}
+              {onOpenSyntax && (
+                <button
+                  type="button"
+                  onClick={onOpenSyntax}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Layers className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>英語構文</span>
                 </button>
               )}
               {onOpenGrammar && (
@@ -705,7 +724,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className={`relative z-10 grid grid-cols-1 ${onOpenSyntax ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-3`}>
             {onOpenIdioms && (
               <button
                 type="button"
@@ -724,6 +743,30 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                   <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
                     言い換え・対義熟語・前置詞イメージ付き詳細画面＆クイズ・模試・PDF完全対応
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+              </button>
+            )}
+
+            {onOpenSyntax && (
+              <button
+                type="button"
+                onClick={onOpenSyntax}
+                className="w-full group p-3.5 sm:p-4 rounded-2xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/45 bg-[#F3EFFF] dark:bg-[#24183C] hover:border-purple-500 flex items-center gap-3.5 text-left transition cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#3D2568] dark:bg-purple-300 text-[#E4C988] dark:text-[#160F24] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white flex items-center gap-2 flex-wrap">
+                    <span>英語構文帳 &amp; 似た構文・対義構文</span>
+                    <span className="text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300">
+                      · {syntaxMasteredCount}/{syntaxCount} 構文習得
+                    </span>
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                    似た構文・対義構文・構造イメージ＆例文マーカー・クエスト・模試・PDF完全対応
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
@@ -779,6 +822,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onStartTimer={onStart}
         onOpenWordbook={onOpenWordbook}
         onOpenIdioms={onOpenIdioms}
+        onOpenSyntax={onOpenSyntax}
         onOpenEtymology={onOpenEtymology}
         onOpenConfusable={onOpenConfusable}
         onOpenIrregularVerbs={onOpenIrregularVerbs}

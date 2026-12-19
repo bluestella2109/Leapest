@@ -28,6 +28,7 @@ import {
   FileDown,
   BookOpenCheck,
   QrCode,
+  Layers,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -39,6 +40,7 @@ interface HamburgerMenuDrawerProps {
   onStartTimer: () => void;
   onOpenWordbook: () => void;
   onOpenIdioms?: () => void;
+  onOpenSyntax?: () => void;
   onOpenQuickSearch?: () => void;
   onOpenSpeedReview?: () => void;
   onOpenPdfQuiz?: () => void;
@@ -75,6 +77,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onStartTimer,
   onOpenWordbook,
   onOpenIdioms,
+  onOpenSyntax,
   onOpenQuickSearch,
   onOpenSpeedReview,
   onOpenPdfQuiz,
@@ -155,6 +158,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             label: '英熟語帳',
             icon: Zap,
             onClick: () => navigate(onOpenIdioms),
+          },
+        ]
+      : []),
+    ...(onOpenSyntax
+      ? [
+          {
+            label: '英語構文帳',
+            icon: Layers,
+            onClick: () => navigate(onOpenSyntax),
           },
         ]
       : []),
