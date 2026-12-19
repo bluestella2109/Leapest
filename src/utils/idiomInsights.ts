@@ -376,14 +376,25 @@ const ALL_ANTONYM_PAIRS: Array<[string, string, string, string, string?]> = [
   ...EXTRA_ANTONYM_PAIRS,
 ];
 
+const normPhraseCache = new Map<string, string>();
+const NORM_CACHE_MAX = 4000;
+
 function normalizePhraseKey(raw: string): string {
-  return stripWordMarkup(raw)
+  const cached = normPhraseCache.get(raw);
+  if (cached !== undefined) return cached;
+  const result = stripWordMarkup(raw)
     .toLowerCase()
     .replace(/[（(][^）)]*[）)]/g, ' ')
     .replace(/\.{3}\s*ing|…\s*ing/g, ' ing')
     .replace(/[~〜…・＝=?!.,;:]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  if (normPhraseCache.size >= NORM_CACHE_MAX) {
+    const oldestKey = normPhraseCache.keys().next().value;
+    if (oldestKey !== undefined) normPhraseCache.delete(oldestKey);
+  }
+  normPhraseCache.set(raw, result);
+  return result;
 }
 
 function detectCorePreposition(phrase: string): string | null {
@@ -461,18 +472,95 @@ function classifyIdiomTopic(phrase: string, meaning: string): string {
   return '重要慣用・入試頻出表現';
 }
 
+let synonymIndexByNorm: Map<string, Array<Array<[string, string]>>> | null = null;
+let synonymIndexByRaw: Map<string, Array<Array<[string, string]>>> | null = null;
+let antonymIndexByNorm: Map<string, Array<{ targetNorm: string; relation: IdiomRelation }>> | null = null;
+let antonymIndexByRaw: Map<string, Array<{ targetNorm: string; relation: IdiomRelation }>> | null = null;
+
+function ensureRelationIndexes(): void {
+  if (synonymIndexByNorm && antonymIndexByNorm) return;
+
+  const synNorm = new Map<string, Array<Array<[string, string]>>>();
+  const synRaw = new Map<string, Array<Array<[string, string]>>>();
+  for (const cluster of ALL_SYNONYM_CLUSTERS) {
+    const seenNormInCluster = new Set<string>();
+    const seenRawInCluster = new Set<string>();
+    for (const [p] of cluster) {
+      const np = normalizePhraseKey(p);
+      if (np && !seenNormInCluster.has(np)) {
+        seenNormInCluster.add(np);
+        let arr = synNorm.get(np);
+        if (!arr) {
+          arr = [];
+          synNorm.set(np, arr);
+        }
+        arr.push(cluster);
+      }
+      const rl = p.toLowerCase().trim();
+      if (rl && !seenRawInCluster.has(rl)) {
+        seenRawInCluster.add(rl);
+        let arr = synRaw.get(rl);
+        if (!arr) {
+          arr = [];
+          synRaw.set(rl, arr);
+        }
+        arr.push(cluster);
+      }
+    }
+  }
+  synonymIndexByNorm = synNorm;
+  synonymIndexByRaw = synRaw;
+
+  const antNorm = new Map<string, Array<{ targetNorm: string; relation: IdiomRelation }>>();
+  const antRaw = new Map<string, Array<{ targetNorm: string; relation: IdiomRelation }>>();
+  const pushAnt = (
+    map: Map<string, Array<{ targetNorm: string; relation: IdiomRelation }>>,
+    key: string,
+    targetNorm: string,
+    relation: IdiomRelation
+  ) => {
+    if (!key) return;
+    let arr = map.get(key);
+    if (!arr) {
+      arr = [];
+      map.set(key, arr);
+    }
+    arr.push({ targetNorm, relation });
+  };
+
+  for (const [pA, mA, pB, mB, nuance] of ALL_ANTONYM_PAIRS) {
+    const nA = normalizePhraseKey(pA);
+    const nB = normalizePhraseKey(pB);
+    const rA = pA.toLowerCase().trim();
+    const rB = pB.toLowerCase().trim();
+    const relB: IdiomRelation = { phrase: pB, meaning: mB, nuance: nuance || undefined };
+    const relA: IdiomRelation = { phrase: pA, meaning: mA, nuance: nuance || undefined };
+    pushAnt(antNorm, nA, nB, relB);
+    if (rA !== nA) pushAnt(antRaw, rA, nB, relB);
+    pushAnt(antNorm, nB, nA, relA);
+    if (rB !== nB) pushAnt(antRaw, rB, nA, relA);
+  }
+  antonymIndexByNorm = antNorm;
+  antonymIndexByRaw = antRaw;
+}
+
 function findCuratedSynonyms(target: WordItem): IdiomRelation[] {
+  ensureRelationIndexes();
   const normTarget = normalizePhraseKey(target.word);
   const rawLow = stripWordMarkup(target.word).toLowerCase().trim();
   const seen = new Set<string>([normTarget]);
   const out: IdiomRelation[] = [];
 
-  for (const cluster of ALL_SYNONYM_CLUSTERS) {
-    const matched = cluster.some(([p]) => {
-      const np = normalizePhraseKey(p);
-      return np === normTarget || p.toLowerCase().trim() === rawLow;
-    });
-    if (!matched) continue;
+  const matchedClusters = new Set<Array<[string, string]>>();
+  const byNorm = synonymIndexByNorm!.get(normTarget);
+  const byRaw = rawLow !== normTarget ? synonymIndexByRaw!.get(rawLow) : undefined;
+  const candidateLists: Array<Array<[string, string]>> = [];
+  if (byNorm) candidateLists.push(...byNorm);
+  if (byRaw) candidateLists.push(...byRaw);
+
+  for (const cluster of candidateLists) {
+    if (matchedClusters.has(cluster)) continue;
+    matchedClusters.add(cluster);
     for (const [p, m] of cluster) {
       const np = normalizePhraseKey(p);
       if (!np || seen.has(np)) continue;
@@ -484,23 +572,27 @@ function findCuratedSynonyms(target: WordItem): IdiomRelation[] {
 }
 
 function findCuratedAntonyms(target: WordItem): IdiomRelation[] {
+  ensureRelationIndexes();
   const normTarget = normalizePhraseKey(target.word);
   const rawLow = stripWordMarkup(target.word).toLowerCase().trim();
   const seen = new Set<string>([normTarget]);
   const out: IdiomRelation[] = [];
 
-  for (const [pA, mA, pB, mB, nuance] of ALL_ANTONYM_PAIRS) {
-    const nA = normalizePhraseKey(pA);
-    const nB = normalizePhraseKey(pB);
-    if (nA === normTarget || pA.toLowerCase().trim() === rawLow) {
-      if (!seen.has(nB)) {
-        seen.add(nB);
-        out.push({ phrase: pB, meaning: mB, nuance: nuance || undefined });
+  const byNorm = antonymIndexByNorm!.get(normTarget);
+  const byRaw = rawLow !== normTarget ? antonymIndexByRaw!.get(rawLow) : undefined;
+  if (byNorm) {
+    for (const entry of byNorm) {
+      if (!seen.has(entry.targetNorm)) {
+        seen.add(entry.targetNorm);
+        out.push(entry.relation);
       }
-    } else if (nB === normTarget || pB.toLowerCase().trim() === rawLow) {
-      if (!seen.has(nA)) {
-        seen.add(nA);
-        out.push({ phrase: pA, meaning: mA, nuance: nuance || undefined });
+    }
+  }
+  if (byRaw) {
+    for (const entry of byRaw) {
+      if (!seen.has(entry.targetNorm)) {
+        seen.add(entry.targetNorm);
+        out.push(entry.relation);
       }
     }
   }
@@ -543,7 +635,13 @@ function buildExamTip(phrase: string, meaning: string, prep: string | null): str
   return `「${meaning.split(/[，、]/)[0]}」の意味を和訳問題で問われたら、直訳ではなく自然な日本語で言い換えられるようにしましょう。`;
 }
 
+const idiomInsightsCache = new Map<string, IdiomInsights>();
+
 export function getIdiomInsights(item: WordItem): IdiomInsights {
+  const key = `${item.id}:${item.word}:${item.meaning}:${item.example || ''}`;
+  const cached = idiomInsightsCache.get(key);
+  if (cached) return cached;
+
   const partDef = getIdiomPart(item.id);
   const cleanPhrase = stripWordMarkup(item.word);
   const cleanMeaning = stripWordMarkup(item.meaning);
@@ -579,7 +677,7 @@ export function getIdiomInsights(item: WordItem): IdiomInsights {
           corePrep ? `後ろの前置詞・副詞「${corePrep}」をセットで保持し、` : ''
         }${exampleSnippet ? `例文の形「${exampleSnippet.slice(0, 48)}${exampleSnippet.length > 48 ? '…' : ''}」ごと音読すると語順が固定されます。` : '代名詞（it / them）を目的語に取る場合の語順に注意しましょう。'}`;
 
-  return {
+  const result: IdiomInsights = {
     topic,
     levelLabel: partDef ? `${partDef.name} · ${partDef.description || ''}`.trim() : '英熟語コア',
     patternLabel,
@@ -591,6 +689,45 @@ export function getIdiomInsights(item: WordItem): IdiomInsights {
     synonyms: curatedSyns.length > 0 ? curatedSyns : buildFallbackSynonyms(item),
     antonyms: curatedAnts,
   };
+  idiomInsightsCache.set(key, result);
+  return result;
+}
+
+interface DeckIdiomMeta {
+  item: WordItem;
+  norm: string;
+  words: string[];
+  prep: string | null;
+}
+
+const RELATED_STOP_WORDS = new Set(['the', 'one', 'ones', 'with', 'for', 'from', 'into', 'about']);
+const deckMetaCache = new WeakMap<WordItem[], { metas: DeckIdiomMeta[]; normToId: Map<string, number> }>();
+
+function getDeckIndex(deck: WordItem[]) {
+  const existing = deckMetaCache.get(deck);
+  if (existing) return existing;
+
+  const normToId = new Map<string, number>();
+  const metas: DeckIdiomMeta[] = new Array(deck.length);
+  for (let i = 0; i < deck.length; i++) {
+    const item = deck[i];
+    const norm = normalizePhraseKey(item.word);
+    if (norm && !normToId.has(norm)) normToId.set(norm, item.id);
+    const words = stripWordMarkup(item.word)
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3 && !RELATED_STOP_WORDS.has(w));
+    metas[i] = {
+      item,
+      norm,
+      words,
+      prep: detectCorePreposition(item.word),
+    };
+  }
+  const built = { metas, normToId };
+  deckMetaCache.set(deck, built);
+  return built;
 }
 
 /**
@@ -610,38 +747,44 @@ export function findRelatedIdiomsInDeck(
     .toLowerCase()
     .replace(/[^a-z\s]/g, ' ')
     .split(/\s+/)
-    .filter(w => w.length >= 3 && !['the', 'one', 'ones', 'with', 'for', 'from', 'into', 'about'].includes(w));
+    .filter(w => w.length >= 3 && !RELATED_STOP_WORDS.has(w));
+  const targetWordSet = new Set(targetWords);
   const targetHead = targetWords[0] || '';
   const targetPrep = insights.corePreposition;
 
+  const { metas } = getDeckIndex(deck);
   const scored: Array<{ item: WordItem; score: number; relation: string }> = [];
 
-  for (const cand of deck) {
+  for (let i = 0; i < metas.length; i++) {
+    const meta = metas[i];
+    const cand = meta.item;
     if (cand.id === target.id) continue;
-    const cn = normalizePhraseKey(cand.word);
-    if (synNorms.has(cn)) {
+    if (synNorms.has(meta.norm)) {
       scored.push({ item: cand, score: 120, relation: '言い換え・類義' });
       continue;
     }
-    if (antNorms.has(cn)) {
+    if (antNorms.has(meta.norm)) {
       scored.push({ item: cand, score: 115, relation: '反対の意味・対比' });
       continue;
     }
-    const candLow = stripWordMarkup(cand.word).toLowerCase();
-    const candWords = candLow
-      .replace(/[^a-z\s]/g, ' ')
-      .split(/\s+/)
-      .filter(w => w.length >= 3 && !['the', 'one', 'ones', 'with', 'for', 'from', 'into', 'about'].includes(w));
+    const candWords = meta.words;
     if (targetHead && targetHead !== 'be' && candWords[0] === targetHead) {
       scored.push({ item: cand, score: 75, relation: `同じ動詞 (${targetHead})` });
       continue;
     }
-    const sharedContent = candWords.filter(w => targetWords.includes(w) && w !== 'not' && w !== 'get' && w !== 'make' && w !== 'take');
-    if (sharedContent.length >= 1) {
-      scored.push({ item: cand, score: 60, relation: `共通語 (${sharedContent[0]})` });
+    let firstShared: string | null = null;
+    for (let j = 0; j < candWords.length; j++) {
+      const cw = candWords[j];
+      if (targetWordSet.has(cw) && cw !== 'not' && cw !== 'get' && cw !== 'make' && cw !== 'take') {
+        firstShared = cw;
+        break;
+      }
+    }
+    if (firstShared) {
+      scored.push({ item: cand, score: 60, relation: `共通語 (${firstShared})` });
       continue;
     }
-    if (targetPrep && Math.abs(cand.id - target.id) <= 80 && detectCorePreposition(cand.word) === targetPrep) {
+    if (targetPrep && Math.abs(cand.id - target.id) <= 80 && meta.prep === targetPrep) {
       scored.push({ item: cand, score: 25, relation: `同じ前置詞 (${targetPrep})` });
     }
   }
@@ -661,8 +804,8 @@ export function findRelatedIdiomsInDeck(
 export function findIdiomIdByPhrase(phrase: string, deck: WordItem[]): number | null {
   const norm = normalizePhraseKey(phrase);
   if (!norm) return null;
-  const hit = deck.find(it => normalizePhraseKey(it.word) === norm);
-  return hit ? hit.id : null;
+  const { normToId } = getDeckIndex(deck);
+  return normToId.get(norm) ?? null;
 }
 
 /**

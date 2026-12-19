@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useDeferredValue, lazy, Suspense } from 'react';
 import {
   ArrowLeft,
   Search,
@@ -98,11 +98,16 @@ import {
 } from '../utils/idiomInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
-import { WordDetailFullscreenModal } from './WordDetailFullscreenModal';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordPriorityControl, WordPriorityBadge } from './WordPriorityControl';
-import { WordbookPrintModal } from './WordbookPrintModal';
 import { ContinuousAudioPlayer, AudioPlayableItem } from './ContinuousAudioPlayer';
+
+const WordDetailFullscreenModal = lazy(() =>
+  import('./WordDetailFullscreenModal').then(m => ({ default: m.WordDetailFullscreenModal }))
+);
+const WordbookPrintModal = lazy(() =>
+  import('./WordbookPrintModal').then(m => ({ default: m.WordbookPrintModal }))
+);
 
 const VIEW_MODE_STORAGE_KEY = 'leapest_wordbook_view_mode_v1';
 
@@ -185,6 +190,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     [isIdiom]
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedPart, setSelectedPart] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterMode>('all');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilterMode>('all');
@@ -416,22 +422,23 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     return words;
   }, [words, selectedPart, bookmarks, customLists, activeParts]);
 
-  const partUnmemorizedCount = useMemo(
-    () => partBaseWords.filter(w => !mastered.has(w.id)).length,
-    [partBaseWords, mastered]
-  );
-
-  const partVagueCount = useMemo(
-    () => partBaseWords.filter(w => vague.has(w.id)).length,
-    [partBaseWords, vague]
-  );
-
-  const partWeakCount = useMemo(
-    () => partBaseWords.filter(w => isWeakWord(w.id, vague, missCounts, mastered, dataset)).length,
-    [partBaseWords, vague, missCounts, mastered, dataset]
-  );
-
-  const partMasteredCount = partBaseWords.length - partUnmemorizedCount;
+  const { partUnmemorizedCount, partVagueCount, partWeakCount, partMasteredCount } = useMemo(() => {
+    let unmem = 0;
+    let vag = 0;
+    let weak = 0;
+    for (let i = 0; i < partBaseWords.length; i++) {
+      const id = partBaseWords[i].id;
+      if (!mastered.has(id)) unmem++;
+      if (vague.has(id)) vag++;
+      if (isWeakWord(id, vague, missCounts, mastered, dataset)) weak++;
+    }
+    return {
+      partUnmemorizedCount: unmem,
+      partVagueCount: vag,
+      partWeakCount: weak,
+      partMasteredCount: partBaseWords.length - unmem,
+    };
+  }, [partBaseWords, mastered, vague, missCounts, dataset]);
 
   const filteredWords = useMemo(() => {
     let list = partBaseWords;
@@ -473,8 +480,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       }
     }
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
+    if (deferredSearchQuery.trim()) {
+      const q = deferredSearchQuery.toLowerCase().trim();
       const numMatch = Number(q);
       list = list.filter(w => {
         if (!Number.isNaN(numMatch) && String(w.id) === q) return true;
@@ -540,19 +547,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       return arr;
     }
     return list;
-  }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, searchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed]);
+  }, [partBaseWords, statusFilter, priorityFilter, priorities, onlyWithNotes, posFilter, deferredSearchQuery, mastered, vague, missCounts, userNotes, sortMode, shuffleSeed, isIdiom, dataset]);
 
-  const audioPlayableItems: AudioPlayableItem[] = useMemo(
-    () =>
-      filteredWords.map(w => ({
-        id: w.id,
-        primaryEn: stripWordMarkup(w.word),
-        secondaryEn: w.example ? stripWordMarkup(w.example) : undefined,
-        meaningJp: stripWordMarkup(w.meaning),
-        subLabel: isIdiom ? getIdiomInsights(w).patternLabel : getWordPhonetic(w) || `No.${w.id}`,
-      })),
-    [filteredWords, isIdiom]
-  );
+  const audioPlayableItems: AudioPlayableItem[] = useMemo(() => {
+    if (!isAudioPlayerActive) return [];
+    return filteredWords.map(w => ({
+      id: w.id,
+      primaryEn: stripWordMarkup(w.word),
+      secondaryEn: w.example ? stripWordMarkup(w.example) : undefined,
+      meaningJp: stripWordMarkup(w.meaning),
+      subLabel: isIdiom ? getIdiomInsights(w).patternLabel : getWordPhonetic(w) || `No.${w.id}`,
+    }));
+  }, [filteredWords, isIdiom, isAudioPlayerActive]);
 
   const handleBulkStatus = (targetStatus: WordStatus) => {
     const ids = filteredWords.map(w => w.id);
@@ -1725,7 +1731,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <div
                   key={w.id}
                   id={`word-card-${w.id}`}
-                  className={`transition-colors ${
+                  className={`cv-word-row transition-colors ${
                     activeAudioWordId === w.id
                       ? 'bg-amber-50/75 dark:bg-amber-950/35 ring-2 ring-amber-400/70'
                       : isHighMiss
@@ -2103,7 +2109,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <div
                   key={w.id}
                   id={`word-card-${w.id}`}
-                  className={`relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 shadow-sm transition-all space-y-3 sm:space-y-4 overflow-hidden ${
+                  className={`cv-word-card relative rounded-2xl sm:rounded-3xl border p-4 sm:p-6 shadow-sm transition-all space-y-3 sm:space-y-4 overflow-hidden ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
                     activeAudioWordId === w.id
@@ -2393,7 +2399,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       setSelectedDetailWordId(w.id);
                     }
                   }}
-                  className={`rounded-2xl border p-3 sm:p-3.5 shadow-xs transition-all flex flex-col justify-between gap-2 cursor-pointer ${
+                  className={`cv-word-card-sm rounded-2xl border p-3 sm:p-3.5 shadow-xs transition-all flex flex-col justify-between gap-2 cursor-pointer ${
                     isPop ? 'animate-pop-spring' : ''
                   } ${
                     activeAudioWordId === w.id
@@ -2599,54 +2605,54 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       </main>
 
       {/* Fullscreen Word / Idiom Detail Window */}
-      <WordDetailFullscreenModal
-        word={
-          selectedDetailWordId !== null
-            ? words.find(w => w.id === selectedDetailWordId) || null
-            : null
-        }
-        wordsList={filteredWords}
-        allWords={words}
-        dataset={dataset}
-        wordStatus={
-          selectedDetailWordId !== null
-            ? mastered.has(selectedDetailWordId)
-              ? 'mastered'
-              : vague.has(selectedDetailWordId)
-              ? 'vague'
-              : 'unmemorized'
-            : 'unmemorized'
-        }
-        priority={selectedDetailWordId !== null ? priorities[selectedDetailWordId] || 'none' : 'none'}
-        missCount={selectedDetailWordId !== null ? Number(missCounts[selectedDetailWordId] || 0) : 0}
-        correctCount={
-          selectedDetailWordId !== null ? Number(correctCounts[selectedDetailWordId] || 0) : 0
-        }
-        isBookmarked={selectedDetailWordId !== null ? bookmarks.has(selectedDetailWordId) : false}
-        customNote={selectedDetailWordId !== null ? userNotes[selectedDetailWordId] : undefined}
-        onClose={() => setSelectedDetailWordId(null)}
-        onSelectWordId={id => setSelectedDetailWordId(id)}
-        onSelectStatus={handleSelectStatus}
-        onChangePriority={handleChangePriority}
-        onToggleBookmark={handleToggleBookmark}
-        onSaveNote={(id, note) => {
-          const next = persistNote(id, note);
-          setUserNotes(next);
-        }}
-      />
+      {selectedDetailWordId !== null && (
+        <Suspense fallback={null}>
+          <WordDetailFullscreenModal
+            word={words.find(w => w.id === selectedDetailWordId) || null}
+            wordsList={filteredWords}
+            allWords={words}
+            dataset={dataset}
+            wordStatus={
+              mastered.has(selectedDetailWordId)
+                ? 'mastered'
+                : vague.has(selectedDetailWordId)
+                ? 'vague'
+                : 'unmemorized'
+            }
+            priority={priorities[selectedDetailWordId] || 'none'}
+            missCount={Number(missCounts[selectedDetailWordId] || 0)}
+            correctCount={Number(correctCounts[selectedDetailWordId] || 0)}
+            isBookmarked={bookmarks.has(selectedDetailWordId)}
+            customNote={userNotes[selectedDetailWordId]}
+            onClose={() => setSelectedDetailWordId(null)}
+            onSelectWordId={id => setSelectedDetailWordId(id)}
+            onSelectStatus={handleSelectStatus}
+            onChangePriority={handleChangePriority}
+            onToggleBookmark={handleToggleBookmark}
+            onSaveNote={(id, note) => {
+              const next = persistNote(id, note);
+              setUserNotes(next);
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Multi-Page PDF Print Modal */}
-      <WordbookPrintModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        allWords={leapWords}
-        filteredWords={!isIdiom ? filteredWords : leapWords}
-        allIdioms={idioms}
-        filteredIdioms={isIdiom ? filteredWords : idioms}
-        customLists={customLists}
-        initialScopeLabel={scopeDisplayLabel}
-        initialDataset={isIdiom ? 'idioms' : 'leap'}
-      />
+      {isPrintModalOpen && (
+        <Suspense fallback={null}>
+          <WordbookPrintModal
+            isOpen={isPrintModalOpen}
+            onClose={() => setIsPrintModalOpen(false)}
+            allWords={leapWords}
+            filteredWords={!isIdiom ? filteredWords : leapWords}
+            allIdioms={idioms}
+            filteredIdioms={isIdiom ? filteredWords : idioms}
+            customLists={customLists}
+            initialScopeLabel={scopeDisplayLabel}
+            initialDataset={isIdiom ? 'idioms' : 'leap'}
+          />
+        </Suspense>
+      )}
 
       {/* Dockable Continuous Audio & Shadowing Player */}
       <ContinuousAudioPlayer

@@ -39,13 +39,13 @@ const PARTICLES: LetterParticle[] = Array.from({ length: 10 }, (_, i) => {
   };
 });
 
-export const FallingAlphabetOverlay: React.FC<FallingAlphabetOverlayProps> = ({ enabled = true }) => {
+export const FallingAlphabetOverlay: React.FC<FallingAlphabetOverlayProps> = React.memo(({ enabled = true }) => {
   if (!enabled) return null;
 
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none overflow-hidden z-[100] select-none"
+      className="fixed inset-0 pointer-events-none overflow-hidden z-[100] select-none contain-strict"
     >
       {PARTICLES.map(p => (
         <span
@@ -77,4 +77,4 @@ export const FallingAlphabetOverlay: React.FC<FallingAlphabetOverlayProps> = ({ 
       ))}
     </div>
   );
-};
+});

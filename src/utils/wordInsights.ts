@@ -14,25 +14,49 @@ export interface VerbConjugationInfo {
   note?: string;
 }
 
-export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
-  const isVerb = /\[(?:他|自|動)\]/.test(word.meaning) || /〈動〉/.test(word.meaning);
-  if (!isVerb) return null;
+let irregularVerbMap: Map<string, VerbConjugationInfo> | null = null;
+const verbConjugationCache = new Map<string, VerbConjugationInfo | null>();
 
-  const cleanWord = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
-  const found = IRREGULAR_VERBS_LIST.find(v => v.base.toLowerCase() === cleanWord);
-  if (found) {
-    return {
-      base: found.base,
-      past: found.past,
-      pp: found.pp,
-      ing: found.ing,
-      third: found.third,
-      pattern: found.pattern,
-      note: found.note,
-    };
+function getIrregularVerbMap(): Map<string, VerbConjugationInfo> {
+  if (irregularVerbMap) return irregularVerbMap;
+  const map = new Map<string, VerbConjugationInfo>();
+  for (const v of IRREGULAR_VERBS_LIST) {
+    map.set(v.base.toLowerCase(), {
+      base: v.base,
+      past: v.past,
+      pp: v.pp,
+      ing: v.ing,
+      third: v.third,
+      pattern: v.pattern,
+      note: v.note,
+    });
+  }
+  irregularVerbMap = map;
+  return map;
+}
+
+export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
+  const cacheKey = `${word.word}\u0000${word.meaning}`;
+  const cached = verbConjugationCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const isVerb = /\[(?:他|自|動)\]/.test(word.meaning) || /〈動〉/.test(word.meaning);
+  if (!isVerb) {
+    verbConjugationCache.set(cacheKey, null);
+    return null;
   }
 
-  if (cleanWord.split(' ').length > 1) return null;
+  const cleanWord = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const found = getIrregularVerbMap().get(cleanWord);
+  if (found) {
+    verbConjugationCache.set(cacheKey, found);
+    return found;
+  }
+
+  if (cleanWord.split(' ').length > 1) {
+    verbConjugationCache.set(cacheKey, null);
+    return null;
+  }
 
   const base = stripWordMarkup(word.word).trim();
   const lower = cleanWord;
@@ -75,7 +99,7 @@ export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
     third = `${base}s`;
   }
 
-  return {
+  const result: VerbConjugationInfo = {
     base,
     past,
     pp,
@@ -83,6 +107,8 @@ export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
     third,
     pattern: isVerb ? '規則変化 (Regular)' : undefined,
   };
+  verbConjugationCache.set(cacheKey, result);
+  return result;
 }
 
 export interface WordDerivative {

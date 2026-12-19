@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import {
   TimerSettings,
@@ -35,30 +35,76 @@ import {
   fetchRealtimeIdioms,
 } from './utils/idiomSheets';
 import { HomeScreen } from './components/HomeScreen';
-import { TimerSetupScreen } from './components/TimerSetupScreen';
-import { TimerScreen } from './components/TimerScreen';
-import { SettingsModal } from './components/SettingsModal';
-import { HistoryModal } from './components/HistoryModal';
-import { AdminModal } from './components/AdminModal';
-import { DashboardModal } from './components/DashboardModal';
-import { WordbookScreen } from './components/WordbookScreen';
-import { QuizScreen } from './components/QuizScreen';
-import { ExamModeScreen, ExamScopeInitial } from './components/ExamModeScreen';
-import { LeaderboardModal } from './components/LeaderboardModal';
-import { LearnerProfileModal } from './components/LearnerProfileModal';
-import { ExamCountdownModal } from './components/ExamCountdownModal';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
-import { OnboardingGuideModal, ONBOARDING_SEEN_KEY } from './components/OnboardingGuideModal';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
-import { EtymologyReferenceScreen } from './components/EtymologyReferenceScreen';
-import { ConfusableWordsScreen } from './components/ConfusableWordsScreen';
-import { IrregularVerbsScreen } from './components/IrregularVerbsScreen';
-import { PronounsReferenceScreen } from './components/PronounsReferenceScreen';
-import { GrammarStudioScreen } from './components/GrammarStudioScreen';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
-import { QuickDictionaryModal } from './components/QuickDictionaryModal';
-import { WordbookPrintModal } from './components/WordbookPrintModal';
-import { TransferSyncModal } from './components/TransferSyncModal';
+import type { ExamScopeInitial } from './components/ExamModeScreen';
+
+const ONBOARDING_SEEN_KEY = 'leapest_onboarding_seen_v1';
+
+const TimerSetupScreen = lazy(() =>
+  import('./components/TimerSetupScreen').then(m => ({ default: m.TimerSetupScreen }))
+);
+const TimerScreen = lazy(() =>
+  import('./components/TimerScreen').then(m => ({ default: m.TimerScreen }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then(m => ({ default: m.SettingsModal }))
+);
+const HistoryModal = lazy(() =>
+  import('./components/HistoryModal').then(m => ({ default: m.HistoryModal }))
+);
+const AdminModal = lazy(() =>
+  import('./components/AdminModal').then(m => ({ default: m.AdminModal }))
+);
+const DashboardModal = lazy(() =>
+  import('./components/DashboardModal').then(m => ({ default: m.DashboardModal }))
+);
+const WordbookScreen = lazy(() =>
+  import('./components/WordbookScreen').then(m => ({ default: m.WordbookScreen }))
+);
+const QuizScreen = lazy(() =>
+  import('./components/QuizScreen').then(m => ({ default: m.QuizScreen }))
+);
+const ExamModeScreen = lazy(() =>
+  import('./components/ExamModeScreen').then(m => ({ default: m.ExamModeScreen }))
+);
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then(m => ({ default: m.LeaderboardModal }))
+);
+const LearnerProfileModal = lazy(() =>
+  import('./components/LearnerProfileModal').then(m => ({ default: m.LearnerProfileModal }))
+);
+const ExamCountdownModal = lazy(() =>
+  import('./components/ExamCountdownModal').then(m => ({ default: m.ExamCountdownModal }))
+);
+const OnboardingGuideModal = lazy(() =>
+  import('./components/OnboardingGuideModal').then(m => ({ default: m.OnboardingGuideModal }))
+);
+const EtymologyReferenceScreen = lazy(() =>
+  import('./components/EtymologyReferenceScreen').then(m => ({ default: m.EtymologyReferenceScreen }))
+);
+const ConfusableWordsScreen = lazy(() =>
+  import('./components/ConfusableWordsScreen').then(m => ({ default: m.ConfusableWordsScreen }))
+);
+const IrregularVerbsScreen = lazy(() =>
+  import('./components/IrregularVerbsScreen').then(m => ({ default: m.IrregularVerbsScreen }))
+);
+const PronounsReferenceScreen = lazy(() =>
+  import('./components/PronounsReferenceScreen').then(m => ({ default: m.PronounsReferenceScreen }))
+);
+const GrammarStudioScreen = lazy(() =>
+  import('./components/GrammarStudioScreen').then(m => ({ default: m.GrammarStudioScreen }))
+);
+const QuickDictionaryModal = lazy(() =>
+  import('./components/QuickDictionaryModal').then(m => ({ default: m.QuickDictionaryModal }))
+);
+const WordbookPrintModal = lazy(() =>
+  import('./components/WordbookPrintModal').then(m => ({ default: m.WordbookPrintModal }))
+);
+const TransferSyncModal = lazy(() =>
+  import('./components/TransferSyncModal').then(m => ({ default: m.TransferSyncModal }))
+);
 import { autoSyncLeaderboardToSheet } from './utils/rankingService';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
@@ -225,6 +271,10 @@ export default function App() {
   const userProfile = useMemo(() => getUserProfile(), [masteryVersion, isProfileOpen]);
   const rankInfo = useMemo(() => getLearnerRankInfo(userProfile.xp || 0), [userProfile.xp]);
   const masteredCount = useMemo(() => getMasteredWords().size, [masteryVersion]);
+  const customWordListsMemo = useMemo(
+    () => getCustomWordLists(),
+    [masteryVersion, view, isPdfModalOpen]
+  );
 
   // Background auto-sync of stats to Google Sheets on start & check ?transfer= param
   useEffect(() => {
@@ -704,6 +754,7 @@ export default function App() {
           />
         )}
 
+        <Suspense fallback={null}>
         {view === 'timer_setup' && (
           <TimerSetupScreen
             words={masterWords}
@@ -872,7 +923,7 @@ export default function App() {
           <GrammarStudioScreen
             items={grammarItems}
             allWords={masterWords}
-            customLists={getCustomWordLists()}
+            customLists={customWordListsMemo}
             theme={theme}
             soundVolume={settings.soundVolume}
             onToggleTheme={handleToggleTheme}
@@ -885,6 +936,7 @@ export default function App() {
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
+        </Suspense>
       </div>
 
       {showMobileBottomNav && (
@@ -922,117 +974,149 @@ export default function App() {
       )}
 
       {/* Settings Modal */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onSave={newSettings => setSettings(newSettings)}
-        theme={theme}
-        onChangeTheme={setTheme}
-        appearance={appearance}
-        onChangeAppearance={setAppearance}
-        totalAvailableWords={masterWords.length}
-        initialTab={settingsTab}
-      />
+      {isSettingsOpen && (
+        <Suspense fallback={null}>
+          <SettingsModal
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            settings={settings}
+            onSave={newSettings => setSettings(newSettings)}
+            theme={theme}
+            onChangeTheme={setTheme}
+            appearance={appearance}
+            onChangeAppearance={setAppearance}
+            totalAvailableWords={masterWords.length}
+            initialTab={settingsTab}
+          />
+        </Suspense>
+      )}
 
       {/* History Modal */}
-      <HistoryModal
-        isOpen={isHistoryOpen}
-        onClose={() => setIsHistoryOpen(false)}
-        onOpenDashboard={() => setIsDashboardOpen(true)}
-      />
+      {isHistoryOpen && (
+        <Suspense fallback={null}>
+          <HistoryModal
+            isOpen={isHistoryOpen}
+            onClose={() => setIsHistoryOpen(false)}
+            onOpenDashboard={() => setIsDashboardOpen(true)}
+          />
+        </Suspense>
+      )}
 
       {/* Analytics & Mastery Dashboard Modal */}
-      <DashboardModal
-        isOpen={isDashboardOpen}
-        onClose={() => setIsDashboardOpen(false)}
-        words={masterWords}
-        idioms={idiomWords}
-        onOpenWordbook={() => handleOpenWordbook('words')}
-        onOpenIdioms={() => handleOpenWordbook('idioms')}
-        onOpenQuiz={() => handleOpenQuiz()}
-      />
+      {isDashboardOpen && (
+        <Suspense fallback={null}>
+          <DashboardModal
+            isOpen={isDashboardOpen}
+            onClose={() => setIsDashboardOpen(false)}
+            words={masterWords}
+            idioms={idiomWords}
+            onOpenWordbook={() => handleOpenWordbook('words')}
+            onOpenIdioms={() => handleOpenWordbook('idioms')}
+            onOpenQuiz={() => handleOpenQuiz()}
+          />
+        </Suspense>
+      )}
 
       {/* Admin Modal */}
-      <AdminModal
-        isOpen={isAdminOpen}
-        onClose={() => setIsAdminOpen(false)}
-        masterWords={masterWords}
-        settings={settings}
-        onUpdateSettings={s => setSettings(s)}
-        isSyncingSheet={isSyncingSheet}
-        lastSyncedTime={lastSyncedTime}
-        onSyncSheet={() => handleSyncSheet(true)}
-        rawCsvText={rawCsvText}
-        wordOverrides={wordOverrides}
-        onSaveWordOverride={handleSaveWordOverride}
-        onRemoveWordOverride={handleRemoveWordOverride}
-        onClearAllWordOverrides={handleClearAllWordOverrides}
-        onForceSyncWithCsv={async () => {
-          await handleSyncSheet(true);
-          setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
-        }}
-        onMasteryChanged={bumpMasteryVersion}
-      />
+      {isAdminOpen && (
+        <Suspense fallback={null}>
+          <AdminModal
+            isOpen={isAdminOpen}
+            onClose={() => setIsAdminOpen(false)}
+            masterWords={masterWords}
+            settings={settings}
+            onUpdateSettings={s => setSettings(s)}
+            isSyncingSheet={isSyncingSheet}
+            lastSyncedTime={lastSyncedTime}
+            onSyncSheet={() => handleSyncSheet(true)}
+            rawCsvText={rawCsvText}
+            wordOverrides={wordOverrides}
+            onSaveWordOverride={handleSaveWordOverride}
+            onRemoveWordOverride={handleRemoveWordOverride}
+            onClearAllWordOverrides={handleClearAllWordOverrides}
+            onForceSyncWithCsv={async () => {
+              await handleSyncSheet(true);
+              setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
+            }}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        </Suspense>
+      )}
       {/* Leaderboard Modal */}
-      <LeaderboardModal
-        isOpen={isLeaderboardOpen}
-        onClose={() => setIsLeaderboardOpen(false)}
-        words={masterWords}
-        theme={theme}
-      />
+      {isLeaderboardOpen && (
+        <Suspense fallback={null}>
+          <LeaderboardModal
+            isOpen={isLeaderboardOpen}
+            onClose={() => setIsLeaderboardOpen(false)}
+            words={masterWords}
+            theme={theme}
+          />
+        </Suspense>
+      )}
 
       {/* Learner Profile Modal */}
-      <LearnerProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-        words={masterWords}
-        idioms={idiomWords}
-        examGoal={examGoal}
-        onOpenExamCountdown={() => {
-          setIsProfileOpen(false);
-          setIsExamCountdownOpen(true);
-        }}
-        onOpenDashboard={() => {
-          setIsProfileOpen(false);
-          setIsDashboardOpen(true);
-        }}
-        onOpenTransfer={() => {
-          setIsProfileOpen(false);
-          setIncomingTransferCode(null);
-          setIsTransferModalOpen(true);
-        }}
-        onStartWeakTimer={() => {
-          setIsProfileOpen(false);
-          setActiveTimerResume(null);
-          setSettings(prev => ({
-            ...prev,
-            dataset: 'words',
-            rangeStart: 1,
-            rangeEnd: masterWords.length,
-            weakWordsOnly: true,
-            customListId: undefined,
-          }));
-          setSessionShuffleSeed(s => s + 1);
-          setView('timer');
-        }}
-      />
+      {isProfileOpen && (
+        <Suspense fallback={null}>
+          <LearnerProfileModal
+            isOpen={isProfileOpen}
+            onClose={() => setIsProfileOpen(false)}
+            words={masterWords}
+            idioms={idiomWords}
+            examGoal={examGoal}
+            onOpenExamCountdown={() => {
+              setIsProfileOpen(false);
+              setIsExamCountdownOpen(true);
+            }}
+            onOpenDashboard={() => {
+              setIsProfileOpen(false);
+              setIsDashboardOpen(true);
+            }}
+            onOpenTransfer={() => {
+              setIsProfileOpen(false);
+              setIncomingTransferCode(null);
+              setIsTransferModalOpen(true);
+            }}
+            onStartWeakTimer={() => {
+              setIsProfileOpen(false);
+              setActiveTimerResume(null);
+              setSettings(prev => ({
+                ...prev,
+                dataset: 'words',
+                rangeStart: 1,
+                rangeEnd: masterWords.length,
+                weakWordsOnly: true,
+                customListId: undefined,
+              }));
+              setSessionShuffleSeed(s => s + 1);
+              setView('timer');
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Exam Countdown Goal Modal */}
-      <ExamCountdownModal
-        isOpen={isExamCountdownOpen}
-        onClose={() => setIsExamCountdownOpen(false)}
-        currentGoal={examGoal}
-        onGoalChanged={goal => setExamGoal(goal)}
-      />
+      {isExamCountdownOpen && (
+        <Suspense fallback={null}>
+          <ExamCountdownModal
+            isOpen={isExamCountdownOpen}
+            onClose={() => setIsExamCountdownOpen(false)}
+            currentGoal={examGoal}
+            onGoalChanged={goal => setExamGoal(goal)}
+          />
+        </Suspense>
+      )}
 
       {/* First-Time Onboarding Guide Modal */}
-      <OnboardingGuideModal
-        isOpen={isGuideOpen}
-        onClose={() => setIsGuideOpen(false)}
-        onStartTimer={() => setView('timer_setup')}
-        onOpenQuiz={() => handleOpenQuiz()}
-      />
+      {isGuideOpen && (
+        <Suspense fallback={null}>
+          <OnboardingGuideModal
+            isOpen={isGuideOpen}
+            onClose={() => setIsGuideOpen(false)}
+            onStartTimer={() => setView('timer_setup')}
+            onOpenQuiz={() => handleOpenQuiz()}
+          />
+        </Suspense>
+      )}
 
       {/* Global Hamburger Menu Drawer across all screens & devices */}
       <HamburgerMenuDrawer
@@ -1139,38 +1223,50 @@ export default function App() {
       />
 
       {/* Global Quick Dictionary Search Modal */}
-      <QuickDictionaryModal
-        isOpen={isQuickSearchOpen}
-        onClose={() => setIsQuickSearchOpen(false)}
-        words={masterWords}
-        idioms={idiomWords}
-        onMasteryChanged={bumpMasteryVersion}
-      />
+      {isQuickSearchOpen && (
+        <Suspense fallback={null}>
+          <QuickDictionaryModal
+            isOpen={isQuickSearchOpen}
+            onClose={() => setIsQuickSearchOpen(false)}
+            words={masterWords}
+            idioms={idiomWords}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        </Suspense>
+      )}
 
       {/* Global Wordbook & Mini-Quiz PDF Generator Modal */}
-      <WordbookPrintModal
-        isOpen={isPdfModalOpen}
-        onClose={() => setIsPdfModalOpen(false)}
-        allWords={masterWords}
-        filteredWords={masterWords}
-        allIdioms={idiomWords}
-        filteredIdioms={idiomWords}
-        customLists={getCustomWordLists()}
-        initialScopeLabel={`全単語 (${masterWords.length}語)`}
-        initialMode="quiz"
-        allGrammarItems={grammarItems}
-      />
+      {isPdfModalOpen && (
+        <Suspense fallback={null}>
+          <WordbookPrintModal
+            isOpen={isPdfModalOpen}
+            onClose={() => setIsPdfModalOpen(false)}
+            allWords={masterWords}
+            filteredWords={masterWords}
+            allIdioms={idiomWords}
+            filteredIdioms={idiomWords}
+            customLists={customWordListsMemo}
+            initialScopeLabel={`全単語 (${masterWords.length}語)`}
+            initialMode="quiz"
+            allGrammarItems={grammarItems}
+          />
+        </Suspense>
+      )}
 
       {/* QR & Transfer Code Device Sync Modal */}
-      <TransferSyncModal
-        isOpen={isTransferModalOpen}
-        onClose={() => {
-          setIsTransferModalOpen(false);
-          setIncomingTransferCode(null);
-        }}
-        initialTab={incomingTransferCode ? 'receive' : 'send'}
-        initialTransferInput={incomingTransferCode}
-      />
+      {isTransferModalOpen && (
+        <Suspense fallback={null}>
+          <TransferSyncModal
+            isOpen={isTransferModalOpen}
+            onClose={() => {
+              setIsTransferModalOpen(false);
+              setIncomingTransferCode(null);
+            }}
+            initialTab={incomingTransferCode ? 'receive' : 'send'}
+            initialTransferInput={incomingTransferCode}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

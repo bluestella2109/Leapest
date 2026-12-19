@@ -14,6 +14,20 @@ const CIRCLED_NUM_RE = /[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱�
 const LEADING_CIRCLED_RE = /^([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])\s*/;
 const POS_AND_NUM_RE = /^((?:\[[^\]]+\]\s*)+)?([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])?\s*(.*)$/;
 
+function setBoundedCache<K, V>(map: Map<K, V>, key: K, value: V, maxSize = 3500): V {
+  if (map.size >= maxSize) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+  return value;
+}
+
+const groupedRunsCache = new Map<string, GroupedRichRun[]>();
+const stripMarkupCache = new Map<string, string>();
+const parsedEntriesCache = new Map<string, WordMeaningEntry[]>();
+const highlightIdiomCache = new Map<string, string>();
+
 /**
  * Splits a string by half-width backslash `\` and guarantees no backslash remains.
  */
@@ -107,6 +121,9 @@ export type GroupedRichRun =
  * so marker backgrounds, underlines, and conceal blocks never split mid-word.
  */
 export function groupRichMarkupRuns(raw?: string): GroupedRichRun[] {
+  if (!raw) return [];
+  const cached = groupedRunsCache.get(raw);
+  if (cached) return cached;
   const tokens = parseRichMarkupTokens(raw);
   const grouped: GroupedRichRun[] = [];
   for (const tok of tokens) {
@@ -121,7 +138,7 @@ export function groupRichMarkupRuns(raw?: string): GroupedRichRun[] {
       grouped.push({ kind: 'plain', token: tok });
     }
   }
-  return grouped;
+  return setBoundedCache(groupedRunsCache, raw, grouped);
 }
 
 /**
@@ -129,13 +146,16 @@ export function groupRichMarkupRuns(raw?: string): GroupedRichRun[] {
  */
 export function stripWordMarkup(raw?: string): string {
   if (!raw) return '';
+  const cached = stripMarkupCache.get(raw);
+  if (cached !== undefined) return cached;
   const joined = parseRichMarkupTokens(raw.replace(/\\/g, ' '))
     .map(t => t.text)
     .join('');
-  return joined
+  const result = joined
     .replace(/\*\*/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+  return setBoundedCache(stripMarkupCache, raw, result);
 }
 
 /**
@@ -143,6 +163,9 @@ export function stripWordMarkup(raw?: string): string {
  * by circled number (①, ②, ③...) or index alignment.
  */
 export function parseWordEntries(item: Pick<WordItem, 'meaning' | 'example' | 'exampleJp'>): WordMeaningEntry[] {
+  const cacheKey = `${item.meaning}\u0000${item.example || ''}\u0000${item.exampleJp || ''}`;
+  const cached = parsedEntriesCache.get(cacheKey);
+  if (cached) return cached;
   const meaningParts = splitByBackslash(item.meaning);
   const exampleParts = splitByBackslash(item.example);
   const exampleJpParts = splitByBackslash(item.exampleJp);
@@ -166,7 +189,7 @@ export function parseWordEntries(item: Pick<WordItem, 'meaning' | 'example' | 'e
   });
 
   if (meaningParts.length === 0) {
-    return [
+    const emptyResult = [
       {
         index: 0,
         circledNum: null,
@@ -176,9 +199,10 @@ export function parseWordEntries(item: Pick<WordItem, 'meaning' | 'example' | 'e
         exampleJp: exampleJpParts[0] || null,
       },
     ];
+    return setBoundedCache(parsedEntriesCache, cacheKey, emptyResult);
   }
 
-  return meaningParts.map((seg, idx) => {
+  const parsed = meaningParts.map((seg, idx) => {
     const match = seg.match(POS_AND_NUM_RE);
     const posTag = match?.[1]?.trim() || null;
     const circledNum = match?.[2] || null;
@@ -208,6 +232,7 @@ export function parseWordEntries(item: Pick<WordItem, 'meaning' | 'example' | 'e
       exampleJp: exJp,
     };
   });
+  return setBoundedCache(parsedEntriesCache, cacheKey, parsed);
 }
 
 /**
@@ -219,7 +244,7 @@ export const RichBoldText: React.FC<{
   boldClassName?: string;
   italicClassName?: string;
   className?: string;
-}> = ({
+}> = React.memo(({
   text,
   boldClassName = 'font-extrabold text-purple-700 dark:text-purple-300 bg-purple-100/80 dark:bg-purple-500/20 px-0.5 rounded',
   italicClassName = 'italic font-normal',
@@ -257,7 +282,7 @@ export const RichBoldText: React.FC<{
       })}
     </span>
   );
-};
+});
 
 const IRREGULAR_HEAD_VERBS: Record<string, string[]> = {
   be: ['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being', "'m", "'s", "'re"],
@@ -635,6 +660,15 @@ export function highlightIdiomInExample(exampleEn: string, idiomPhrase: string):
   if (!exampleEn || !idiomPhrase) return exampleEn || '';
   if (exampleEn.includes('**')) return exampleEn;
 
+  const cacheKey = `${idiomPhrase}\u0000${exampleEn}`;
+  const cached = highlightIdiomCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  const computed = computeHighlightIdiomInExample(exampleEn, idiomPhrase);
+  return setBoundedCache(highlightIdiomCache, cacheKey, computed);
+}
+
+function computeHighlightIdiomInExample(exampleEn: string, idiomPhrase: string): string {
   const cleanExample = exampleEn;
   const variants = expandIdiomVariants(idiomPhrase);
 

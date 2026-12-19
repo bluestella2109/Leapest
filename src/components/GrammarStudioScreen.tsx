@@ -86,8 +86,11 @@ import {
 } from '../utils/grammarInsights';
 import { recordQuizResult, awardLearningXp } from '../utils/history';
 import { GrammarDetailFullscreenModal } from './GrammarDetailFullscreenModal';
-import { WordbookPrintModal } from './WordbookPrintModal';
 import { ContinuousAudioPlayer, AudioPlayableItem } from './ContinuousAudioPlayer';
+
+const WordbookPrintModal = React.lazy(() =>
+  import('./WordbookPrintModal').then(m => ({ default: m.WordbookPrintModal }))
+);
 import {
   getLastWrongGrammarInfo,
   saveLastWrongGrammar,
@@ -2615,17 +2618,21 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
       />
 
       {/* Separate Tab PDF List & Mini-Quiz Modal */}
-      <WordbookPrintModal
-        isOpen={isPdfModalOpen}
-        onClose={() => setIsPdfModalOpen(false)}
-        allWords={allWords}
-        filteredWords={allWords}
-        customLists={customLists}
-        initialDataset="grammar"
-        allGrammarItems={items}
-        filteredGrammarItems={filteredItems}
-        initialGrammarScopeLabel={activeScopeLabel}
-      />
+      {isPdfModalOpen && (
+        <React.Suspense fallback={null}>
+          <WordbookPrintModal
+            isOpen={isPdfModalOpen}
+            onClose={() => setIsPdfModalOpen(false)}
+            allWords={allWords}
+            filteredWords={allWords}
+            customLists={customLists}
+            initialDataset="grammar"
+            allGrammarItems={items}
+            filteredGrammarItems={filteredItems}
+            initialGrammarScopeLabel={activeScopeLabel}
+          />
+        </React.Suspense>
+      )}
 
       {/* Dockable Continuous Audio & Shadowing Player */}
       <ContinuousAudioPlayer

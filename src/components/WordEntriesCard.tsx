@@ -18,7 +18,7 @@ interface WordEntriesCardProps {
   compact?: boolean;
 }
 
-export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
+export const WordEntriesCard: React.FC<WordEntriesCardProps> = React.memo(({
   item,
   dataset = 'words',
   showMeaning = true,
@@ -418,4 +418,4 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
       )}
     </div>
   );
-};
+});
