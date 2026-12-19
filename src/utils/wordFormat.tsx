@@ -330,6 +330,8 @@ const IRREGULAR_HEAD_VERBS: Record<string, string[]> = {
   sell: ['sell', 'sells', 'sold', 'selling'],
   buy: ['buy', 'buys', 'bought', 'buying'],
   sleep: ['sleep', 'sleeps', 'slept', 'sleeping'],
+  die: ['die', 'dies', 'died', 'dying'],
+  do: ['do', 'does', 'did', 'done', 'doing'],
 };
 
 function escapeRegExp(s: string): string {
@@ -351,10 +353,14 @@ function tokenToRegexPart(tok: string): string {
   if (low === 'is') {
     return "(?:is|'s)";
   }
-  // Words ending in -y (e.g. try -> tried, tries, trying)
+  // Words ending in -y (e.g. try -> tried, tries, trying; worthy -> worthier, worthiest)
   if (/^[a-z]+[^aeiou]y$/.test(low) && low.length >= 3) {
     const yStem = escapeRegExp(low.slice(0, -1));
-    return `${yStem}(?:y|ys|ies|ied|ying)`;
+    return `${yStem}(?:y|ys|ies|ied|ying|ier|iest)`;
+  }
+  // Support "a" / "an" / "no" / "some" determiner flexibility in idioms (e.g. "make no difference", "have a significant effect")
+  if (low === 'a' || low === 'an') {
+    return '(?:a|an|no|some|any)';
   }
   // Words ending in -e (keep 'e' in the match so "incapable", "because", "spite", "make" match!)
   if (low.length > 3 && low.endsWith('e') && /^[a-z]+$/.test(low)) {
@@ -511,8 +517,8 @@ function expandIdiomVariants(rawPhrase: string): string[] {
     .replace(/（[^）]*）/g, ' ')
     .replace(/［[^］]*］/g, ' ')
     .replace(/\(=[^)]*\)/g, ' ')
-    .replace(/…ing|\.{3}ing/gi, ' ~ ')
-    .replace(/\.\.\.|…/g, ' ~ ')
+    .replace(/~ing|～ing|〜ing|…ing|\.{3}ing|･+ing/gi, ' ~ ')
+    .replace(/\.\.\.|…|･+/g, ' ~ ')
     .replace(/〜|～|~/g, ' ~ ')
     .replace(/[+＋]/g, ' ')
     .replace(/\([^)]*不可算名詞[^)]*\)|不可算名詞/g, ' ~ ')
@@ -552,32 +558,57 @@ function expandIdiomVariants(rawPhrase: string): string[] {
     const alts = inner.split(/[;/／]/).map(a => a.trim()).filter(Boolean);
 
     // 1. Keep previous word, drop optional parenthesized part
-    expandRecursive(`${before}${prevWord} ${after}`, depth + 1);
+    expandRecursive(`${before} ${prevWord} ${after}`, depth + 1);
 
     // 2. Replace previous word with alternative (when prevWord exists & alt is a short phrase/preposition)
     if (prevWord) {
       for (const alt of alts) {
-        expandRecursive(`${before}${alt} ${after}`, depth + 1);
+        expandRecursive(`${before} ${alt} ${after}`, depth + 1);
       }
       // 3. Also keep prevWord followed by alt (e.g. "go on (with ~)", "watch out (for ~)", "in contrast (to ~)")
       if (alts[0] && /^(?:with|for|to|of|on|in|from|about|by|at|into|as|that|it|a|an|one's|the)\b/i.test(alts[0])) {
         for (const alt of alts) {
-          expandRecursive(`${before}${prevWord} ${alt} ${after}`, depth + 1);
+          expandRecursive(`${before} ${prevWord} ${alt} ${after}`, depth + 1);
         }
       }
     } else {
       // Optional leading parenthesized group e.g. "(at) first hand", "(just) around the corner"
       for (const alt of alts) {
-        expandRecursive(`${before}${alt} ${after}`, depth + 1);
+        expandRecursive(`${before} ${alt} ${after}`, depth + 1);
       }
     }
   };
 
-  expandRecursive(s);
+  // Also split top-level slash alternatives like "do ~ harm / do harm to ~"
+  if (s.includes(' / ')) {
+    for (const part of s.split(' / ')) {
+      expandRecursive(part.trim(), 0);
+    }
+  } else {
+    expandRecursive(s);
+  }
 
   // Also include simple stripped version (removing parens) and dropping optional parens completely
   addWithParens(s.replace(/\([^()]*\)/g, ' '));
   addWithParens(s.replace(/[()]/g, ' '));
+  // Explicit variants for tricky patterns like "see little (much; nothing) of~" and "be convinced that~ (of ~)"
+  const strippedSimple = s.replace(/\s+/g, ' ');
+  if (/\b(?:little|impact|that)\s*~?\s*\(/.test(strippedSimple)) {
+    const m2 = strippedSimple.match(/(\S+)\s*\(([^()]+)\)/);
+    if (m2) {
+      for (const alt of m2[2].split(/[;/／]/).map(a => a.trim()).filter(Boolean)) {
+        addWithParens(strippedSimple.replace(m2[0], ` ${alt} `));
+      }
+    }
+  }
+  if (/^(?:be\s+)?convinced\b/i.test(strippedSimple)) {
+    addWithParens('convinced of ~');
+    addWithParens('convinced that ~');
+  }
+  if (/^see little\b/i.test(strippedSimple)) {
+    addWithParens('see much of ~');
+    addWithParens('see nothing of ~');
+  }
 
   // Add singular/plural tweaks like "eyes" / "eye"
   return Array.from(variants)
@@ -586,7 +617,7 @@ function expandIdiomVariants(rawPhrase: string): string[] {
     .sort((a, b) => b.length - a.length);
 }
 
-const IDIOM_SLOT_SET = new Set(['~', 'sth', 'sb', 'wh-~', 'wh-']);
+const IDIOM_SLOT_SET = new Set(['~', 'sth', 'sb', 'wh-~', 'wh-', 'ing']);
 const FIXED_ARTICLE_PREV = new Set([
   'in', 'for', 'at', 'on', 'of', 'by', 'as', 'from', 'into', 'with',
   'make', 'take', 'have', 'give', 'quite', 'many', 'once', 'such', 'what',
@@ -738,7 +769,7 @@ export function highlightIdiomInExample(exampleEn: string, idiomPhrase: string):
           const valLow = wordTokens[i].value.toLowerCase();
           alignedFlexGroups.push(
             valLow === 'a' || valLow === 'an'
-              ? '(a|an)'
+              ? '(a|an|no|some|any)'
               : `(${tokenToRegexPart(wordTokens[i].value)})`
           );
           if (i < wordTokens.length - 1) {

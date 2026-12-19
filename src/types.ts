@@ -212,9 +212,9 @@ export function getLeapPart(id: number): LeapPartDefinition | undefined {
   return LEAP_PARTS.find(p => id >= p.start && id <= p.end);
 }
 
-/** 英熟語セクション定義（1〜100, 101〜200, 201〜300, 301〜404+） */
+/** 英熟語セクション定義（全875熟語を9セクションに分類） */
 export interface IdiomPartDefinition {
-  id: 'sec1' | 'sec2' | 'sec3' | 'sec4' | 'sec5';
+  id: 'sec1' | 'sec2' | 'sec3' | 'sec4' | 'sec5' | 'sec6' | 'sec7' | 'sec8' | 'sec9' | 'sec10';
   name: string;
   shortName: string;
   start: number;
@@ -226,17 +226,22 @@ export const IDIOM_PARTS: IdiomPartDefinition[] = [
   { id: 'sec1', name: 'Section 1 (1〜100)', shortName: 'Sec 1', start: 1, end: 100, description: 'Core Idioms' },
   { id: 'sec2', name: 'Section 2 (101〜200)', shortName: 'Sec 2', start: 101, end: 200, description: 'Standard Phrases' },
   { id: 'sec3', name: 'Section 3 (201〜300)', shortName: 'Sec 3', start: 201, end: 300, description: 'Exam Essentials' },
-  { id: 'sec4', name: 'Section 4 (301〜404)', shortName: 'Sec 4', start: 301, end: 404, description: 'Mastery Phrases' },
+  { id: 'sec4', name: 'Section 4 (301〜400)', shortName: 'Sec 4', start: 301, end: 400, description: 'High-Frequency' },
+  { id: 'sec5', name: 'Section 5 (401〜500)', shortName: 'Sec 5', start: 401, end: 500, description: 'Applied Verbs' },
+  { id: 'sec6', name: 'Section 6 (501〜600)', shortName: 'Sec 6', start: 501, end: 600, description: 'Reading Power' },
+  { id: 'sec7', name: 'Section 7 (601〜700)', shortName: 'Sec 7', start: 601, end: 700, description: 'Preposition Mastery' },
+  { id: 'sec8', name: 'Section 8 (701〜800)', shortName: 'Sec 8', start: 701, end: 800, description: 'Advanced Nuance' },
+  { id: 'sec9', name: 'Section 9 (801〜875)', shortName: 'Sec 9', start: 801, end: 875, description: 'Final Challenge' },
 ];
 
 export function getIdiomPart(id: number): IdiomPartDefinition | undefined {
-  if (id > 404) {
+  if (id > 875) {
     return {
-      id: 'sec5',
-      name: 'Section +α (405〜)',
+      id: 'sec10',
+      name: 'Section +α (876〜)',
       shortName: '+α',
-      start: 405,
-      end: Math.max(500, id),
+      start: 876,
+      end: Math.max(950, id),
       description: 'Added Idioms',
     };
   }
@@ -248,10 +253,10 @@ export function getPartsForDataset(
   maxId?: number
 ): Array<{ id: string; name: string; shortName: string; start: number; end: number; description?: string }> {
   if (dataset === 'idioms') {
-    if (maxId && maxId > 404) {
+    if (maxId && maxId > 875) {
       return [
         ...IDIOM_PARTS,
-        { id: 'sec5', name: `Section +α (405〜${maxId})`, shortName: '+α', start: 405, end: maxId, description: 'Added Idioms' },
+        { id: 'sec10', name: `Section +α (876〜${maxId})`, shortName: '+α', start: 876, end: maxId, description: 'Added Idioms' },
       ];
     }
     return IDIOM_PARTS;

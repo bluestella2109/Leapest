@@ -2,6 +2,7 @@ import { WordItem, getLeapPart } from '../types';
 import { parseWordEntries, stripWordMarkup } from './wordFormat';
 import { LEAP_LEXICON_BY_ID } from '../data/leapLexicon';
 import { IRREGULAR_VERBS_LIST } from '../data/referenceData';
+import { getCustomWordTip } from '../data/wordTips';
 
 export interface VerbConjugationInfo {
   base: string;
@@ -444,7 +445,7 @@ const ROOTS: Array<{ root: string; meaning: string }> = [
   { root: 'prov', meaning: '試す・証明 (prov)' },
   { root: 'psych', meaning: '心・精神 (psych)' },
   { root: 'publ', meaning: '公の・人々 (publ)' },
-  { root: 'rat', meaning: '考える・割合 (rat)' },
+  { root: 'ratio', meaning: '割合・計算 (ratio)' },
   { root: 'rect', meaning: 'まっすぐな・正す (rect)' },
   { root: 'reg', meaning: '支配・真っ直ぐ (reg)' },
   { root: 'rog', meaning: '問う・求める (rog)' },
@@ -519,7 +520,7 @@ const SUFFIXES: Array<{ suffix: string; meaning: string; minRest?: number }> = [
   { suffix: 'ate', meaning: '「〜にする・〜させる」（動詞/形容詞）', minRest: 3 },
   { suffix: 'ic', meaning: '「〜に関する・〜的な」（形容詞）', minRest: 3 },
   { suffix: 'al', meaning: '「〜の / 〜すること」（形容詞/名詞）', minRest: 3 },
-  { suffix: 'ly', meaning: '「〜のように / 〜な」（副詞/形容詞）', minRest: 3 },
+  { suffix: 'ly', meaning: '「〜のように / 〜な」（副詞/形容詞）', minRest: 4 },
   { suffix: 'er', meaning: '「〜する人・もの」（名詞）', minRest: 3 },
   { suffix: 'or', meaning: '「〜する人・もの」（名詞）', minRest: 3 },
   { suffix: 'ty', meaning: '「状態・性質」（名詞）', minRest: 3 },
@@ -998,93 +999,123 @@ function splitSyllableHint(rawWord: string): string {
   return parts.length >= 2 ? parts.join(' · ') : clean;
 }
 
+function shortMeaningText(raw: string): string {
+  return stripWordMarkup(raw)
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/〈[^〉]*〉/g, '')
+    .replace(/（[^）]*）/g, '')
+    .replace(/^[①②③④⑤⑥⑦⑧⑨⑩\s]+/, '')
+    .split(/[，,、；;\\]/)[0]
+    .trim()
+    .slice(0, 22);
+}
+
 function buildMemoryTip(
   word: WordItem,
   entries: ReturnType<typeof parseWordEntries>,
   cleanExample: string | null,
   affixes: WordAffixPart[]
 ): string {
+  const custom = getCustomWordTip(word.word);
+  if (custom?.tip) return custom.tip;
+
   const parts: string[] = [];
   const cleanHead = stripWordMarkup(word.word).trim();
-  const firstMeaning = stripWordMarkup(entries[0]?.meaningText || word.meaning)
-    .replace(/（[^）]*）/g, '')
-    .split(/[，,、；;]/)[0]
-    .trim()
-    .slice(0, 18);
+  const firstMeaning = shortMeaningText(entries[0]?.meaningText || word.meaning);
 
   const realAffixes = affixes.filter(a => a.kind !== '語構造');
   if (realAffixes.length >= 2) {
-    parts.push(`語源分解: ${realAffixes.map(a => `${a.kind} ${a.token}(${a.meaning})`).join(' ＋ ')} の組み合わせで意味をイメージできます。`);
+    parts.push(`パーツ分解：${realAffixes.map(a => `${a.token}(${a.meaning})`).join(' ＋ ')} → 「${firstMeaning}」。`);
   } else if (realAffixes.length === 1) {
     const a = realAffixes[0];
-    parts.push(`${a.kind} ${a.token}（${a.meaning}）を手がかりにすると、同じパーツを持つ関連語とまとめて定着します。`);
+    parts.push(`${a.kind}「${a.token}（${a.meaning}）」が手がかり。${cleanHead} は「${firstMeaning}」と関連づけて押さえよう。`);
   } else {
     const rhythm = splitSyllableHint(cleanHead);
     if (rhythm !== cleanHead) {
-      parts.push(`音のリズム「${rhythm}」で区切って発音しながら、「${firstMeaning}」の場面を頭の中で映像化すると記憶に残りやすくなります。`);
+      parts.push(`音のかたまり「${rhythm}」と声に出しながら、「${firstMeaning}」の具体的な場面を1つ思い浮かべて結びつけよう。`);
+    } else {
+      parts.push(`「${cleanHead}」は「${firstMeaning}」を直結イメージにして、短文ごと口に出して定着させよう。`);
     }
   }
 
   if (entries.length >= 2) {
-    const second = stripWordMarkup(entries[1].meaningText).replace(/（[^）]*）/g, '').slice(0, 18);
-    parts.push(`「${firstMeaning}」のコアイメージから「${second}」へ意味が広がる多義語として整理すると忘れにくくなります。`);
+    const second = shortMeaningText(entries[1].meaningText);
+    if (second && second !== firstMeaning) {
+      parts.push(`意味の広がり：①「${firstMeaning}」→ ②「${second}」。`);
+    }
   } else if (cleanExample) {
-    parts.push(`例文「${cleanExample}」をセットで音読し、前後の前置詞や目的語ごと塊で覚えましょう。`);
-  }
-
-  if (parts.length === 0) {
-    parts.push(`「${cleanHead} ＝ ${firstMeaning}」を音読しながら3回素早く想起して回路を作ります。`);
+    const snippet = cleanExample.split(/[.?!]/)[0].trim().slice(0, 44);
+    parts.push(`塊フレーズ：「${snippet}」を丸ごと記憶。`);
   }
 
   return parts.join(' ');
 }
 
-function buildGrammarNote(word: WordItem): string {
+function buildGrammarNote(
+  word: WordItem,
+  entries: ReturnType<typeof parseWordEntries>,
+  cleanExample: string | null,
+  derivatives: WordDerivative[]
+): string {
+  const custom = getCustomWordTip(word.word);
+  if (custom?.grammar) return custom.grammar;
+
+  const cleanHead = stripWordMarkup(word.word).trim();
+  const firstMeaning = shortMeaningText(entries[0]?.meaningText || word.meaning);
   const raw = `${word.meaning} ${word.example || ''}`;
   const notes: string[] = [];
 
   const errMatch = raw.match(/\[×([^\]]+)\]/);
   if (errMatch) {
-    notes.push(`誤用注意: 「${errMatch[1].trim()}」の形にしないよう頻出ポイントです。`);
+    notes.push(`誤用注意：×「${errMatch[1].trim()}」は避けましょう。`);
+  }
+
+  const prepMatch = word.meaning.match(/（((?:with|to|for|from|on|in|of|at|about|against|into|between|over|by|upon)[^）]*)）/);
+  if (prepMatch) {
+    notes.push(`「${cleanHead}」は「${prepMatch[1].trim()}」と組む語法が定番。`);
+  } else if (raw.includes('[他]') && raw.includes('[自]')) {
+    notes.push(`「${cleanHead}」は他・自の両用。直後に目的語が来るかで「${firstMeaning}」等の意味が切り替わります。`);
+  } else if (raw.includes('[他]')) {
+    notes.push(
+      cleanExample
+        ? `「${cleanHead}」は他動詞。前置詞なしで目的語を続けます（例：${cleanExample.split(/[.?!]/)[0].trim().slice(0, 38)}）。`
+        : `「${cleanHead}」は他動詞。「${firstMeaning}」の対象を前置詞なしで直接後ろに置きます。`
+    );
+  } else if (raw.includes('[自]')) {
+    notes.push(
+      cleanExample
+        ? `「${cleanHead}」は自動詞。例文「${cleanExample.split(/[.?!]/)[0].trim().slice(0, 38)}」の後ろの前置詞ごと暗記。`
+        : `「${cleanHead}」は自動詞のため「${firstMeaning}」の対象を続けるときは対応する前置詞を挟みます。`
+    );
   }
 
   if (raw.includes('〈不可算〉')) {
-    notes.push('不可算名詞のため複数形 -s や不定冠詞 a/an は付きません。');
+    notes.push(`「${cleanHead}」は不可算名詞（a や複数 -s 不可）。`);
   } else if (raw.includes('〈可算〉')) {
-    notes.push('可算名詞のため単数では a/the を補い、複数は -s を付けます。');
-  }
-
-  if (raw.includes('[他]') && raw.includes('[自]')) {
-    notes.push('他動詞・自動詞の両方で使われ、後ろの目的語や前置詞の有無で意味を見分けます。');
-  } else if (raw.includes('[他]')) {
-    notes.push('他動詞のため直後に前置詞をはさまず直接目的語を取ります。');
-  } else if (raw.includes('[自]')) {
-    notes.push('自動詞として使われるため、対象を続ける際は決まった前置詞とセットで覚えます。');
-  }
-
-  const prepMatch = word.meaning.match(/（((?:with|to|for|from|on|in|of|at|about|against|into)[^）]*)）/);
-  if (prepMatch) {
-    notes.push(`頻出前置詞パターン: ${prepMatch[1]} とセットで出題されやすい表現です。`);
+    notes.push(`「${cleanHead}」は可算名詞（単数は a/the、複数は -s）。`);
   }
 
   if (word.meaning.includes('thatSV') || word.meaning.includes('that SV')) {
-    notes.push('that節（that S+V）を目的語に取れる重要構文タイプです。');
+    notes.push(`「${cleanHead} that S+V」の節を取る重要構文。`);
   }
   if (word.meaning.includes('todo') || word.meaning.includes('to do')) {
-    notes.push('to不定詞を伴う語法が受験や長文で狙われます。');
+    notes.push(`後ろに to不定詞を従えるパターンが頻出。`);
   }
 
   const synMatch = raw.match(/（[≒=]([^）]+)）/);
   if (synMatch) {
-    notes.push(`言い換え表現: ${synMatch[1].trim()} と合わせて押さえると実戦的です。`);
+    notes.push(`言い換え候補：${synMatch[1].trim()}。`);
   }
 
   if (notes.length === 0) {
-    const part = getLeapPart(word.id);
-    if (part) {
-      notes.push(`${part.shortName}（${part.description || '重要語彙'}）の必修語。品詞と例文内の語順セットで確認しましょう。`);
+    if (cleanExample) {
+      const snippet = cleanExample.split(/[.?!]/)[0].trim().slice(0, 42);
+      notes.push(`「${cleanHead}（${firstMeaning}）」は例文「${snippet}」の語順・品詞の働きごと押さえよう。`);
+    } else if (derivatives.length > 0) {
+      notes.push(`派生語「${derivatives[0].word}（${derivatives[0].pos}）」と品詞・語尾の違いを並べると使い方が明確になります。`);
     } else {
-      notes.push('品詞の働きと例文内のコロケーションをセットで確認しましょう。');
+      const posLabel = word.meaning.match(/\[(名|他|自|動|形|副|前|接)\]/)?.[1];
+      notes.push(`「${cleanHead}」${posLabel ? `（${posLabel}）` : ''}は「${firstMeaning}」の働きを文中の位置（主語・動詞・修飾）で確認しよう。`);
     }
   }
 
@@ -1094,32 +1125,61 @@ function buildGrammarNote(word: WordItem): string {
 function buildExamTip(
   word: WordItem,
   entries: ReturnType<typeof parseWordEntries>,
-  contrasts: WordContrast[]
+  contrasts: WordContrast[],
+  derivatives: WordDerivative[],
+  cleanExample: string | null
 ): string {
-  const lower = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const custom = getCustomWordTip(word.word);
+  if (custom?.point) return custom.point;
+
+  const cleanHead = stripWordMarkup(word.word).trim();
+  const lower = cleanHead.toLowerCase().replace(/[^a-z ]/g, '').trim();
+  const firstMeaning = shortMeaningText(entries[0]?.meaningText || word.meaning);
   const pairLabel = EXTRA_CONTRASTS[lower]?.[0]?.[0] || contrasts[0]?.pair;
   if (EXTRA_CONTRASTS[lower] && pairLabel) {
-    return `入試・模試の定番トラップ: 「${pairLabel}」の識別は4択・語彙問題で頻出です。違いを一言で言えるようにしましょう。`;
+    return `頻出の識別トラップ：「${pairLabel}」。4択・空所問題で即答できるよう意味・語法の差を言い切ろう。`;
+  }
+
+  const errMatch = `${word.meaning} ${word.example || ''}`.match(/\[×([^\]]+)\]/);
+  if (errMatch) {
+    return `正誤問題のポイント：×「${errMatch[1].trim()}」の誤答パターンを引っかけてくるため要注意！`;
+  }
+
+  if (entries.length >= 2) {
+    const alt = shortMeaningText(entries[1].meaningText);
+    if (alt && alt !== firstMeaning) {
+      const alt2 = entries[2] ? shortMeaningText(entries[2].meaningText) : '';
+      return `長文では第1義「${firstMeaning}」だけでなく、第2義「${alt}」${alt2 ? `／第3義「${alt2}」` : ''}で問われることが多い多義語！文脈で訳を切り替えよう。`;
+    }
   }
 
   if (word.meaning.includes('〈不可算〉') && !word.meaning.includes('〈可算〉')) {
-    return '正誤・空所問題で「a + 名詞」や「-s」が付いた誤答選択肢が定番のひっかけになります。much / a piece of などとの共起も確認。';
+    return `「${cleanHead}」は不可算なので a ${cleanHead} や ${cleanHead}s の形はNG。much / some / a piece of との相性をチェック。`;
   }
+
+  const prepMatch = word.meaning.match(/（((?:with|to|for|from|on|in|of|at|about|against|into)[^）]*)）/);
+  if (prepMatch) {
+    return `空所補充・整序で「${cleanHead}」の相方（${prepMatch[1].trim()}）の抜けや前置詞入れ替えが狙われます。`;
+  }
+
   if (word.meaning.includes('[他]') && !word.meaning.includes('[自]')) {
-    return '日本語で「〜について／〜に」と訳すため前置詞を足してしまうミスが狙われます。直後に目的語を直接置く語法を徹底。';
+    return `「${cleanHead}（${firstMeaning}）」は他動詞。日本語訳につられて余計な前置詞（about / to / with 等）を足さないのが鉄則。`;
   }
   if (word.meaning.includes('[自]') && !word.meaning.includes('[他]')) {
-    return '自動詞なので目的語を続ける際は対応する前置詞が必要です。前置詞空所補充問題や受動態の可否チェックで差がつきます。';
+    return `「${cleanHead}（${firstMeaning}）」は自動詞。直後に名詞が続くときは決まった前置詞が必要で、原則受動態にできません。`;
   }
-  if (entries.length >= 2) {
-    const alt = stripWordMarkup(entries[1].meaningText).replace(/（[^）]*）/g, '').slice(0, 18);
-    return `長文読解の選択肢では第1義だけでなく「${alt}」などの第2義で言い換えられることが多く、文脈での意味切り替えがカギです。`;
+
+  if (derivatives.length > 0) {
+    const d = derivatives[0];
+    return `品詞問題のヒント：「${cleanHead}（${firstMeaning}）」と派生語「${d.word}（${d.pos}：${shortMeaningText(d.meaning)}）」の使い分けを確認しよう。`;
   }
-  const part = getLeapPart(word.id);
-  if (part && part.start >= 1401) {
-    return '上位長文・英検準1級〜2級以上でパラフレーズ（同義言い換え）として狙われる重要語彙。類義語とのニュアンス差も意識すると得点源になります。';
+
+  if (cleanExample) {
+    const snippet = cleanExample.split(/[.?!]/)[0].trim().slice(0, 40);
+    return `実戦での目印：「${snippet}」のようなコロケーションで覚えておくと、長文・リスニングで「${firstMeaning}」が瞬時に浮かびます。`;
   }
-  return '読解でも英作文でも登場回数が多い基礎語です。見たら1秒以内に意味と品詞が反応するまで音声と例文で反復しましょう。';
+
+  return `言い換え・和訳では「${cleanHead}」を「${firstMeaning}」の自然な日本語・同義語に瞬時に変換できるよう反復しよう。`;
 }
 
 const cache = new Map<string, WordInsights>();
@@ -1145,8 +1205,8 @@ export function getWordInsights(word: WordItem): WordInsights {
     topic: detectTopic(word),
     levelLabel,
     memoryTip: buildMemoryTip(word, entries, keyCollocation, affixes),
-    grammarNote: buildGrammarNote(word),
-    examTip: buildExamTip(word, entries, contrasts),
+    grammarNote: buildGrammarNote(word, entries, keyCollocation, derivatives),
+    examTip: buildExamTip(word, entries, contrasts, derivatives, keyCollocation),
     keyCollocation,
     derivatives,
     idioms,

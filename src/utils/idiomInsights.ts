@@ -1,5 +1,7 @@
 import { WordItem, getIdiomPart } from '../types';
 import { stripWordMarkup } from './wordFormat';
+import { EXTRA_SYNONYM_CLUSTERS, EXTRA_ANTONYM_PAIRS } from '../data/idiomRelations';
+import { getCustomIdiomTip } from '../data/idiomTips';
 
 export interface IdiomRelation {
   phrase: string;
@@ -364,11 +366,22 @@ const PREPOSITION_CORE_IMAGES: Record<string, string> = {
   against: '「against ＝ 対抗・接触」。向かって押しかえす力から「反対・備え」を表す。',
 };
 
+const ALL_SYNONYM_CLUSTERS: Array<Array<[string, string]>> = [
+  ...SYNONYM_CLUSTERS,
+  ...EXTRA_SYNONYM_CLUSTERS,
+];
+
+const ALL_ANTONYM_PAIRS: Array<[string, string, string, string, string?]> = [
+  ...ANTONYM_PAIRS,
+  ...EXTRA_ANTONYM_PAIRS,
+];
+
 function normalizePhraseKey(raw: string): string {
   return stripWordMarkup(raw)
     .toLowerCase()
-    .replace(/[（(][^）)]*[）)]/g, '')
-    .replace(/[~〜…・]/g, '')
+    .replace(/[（(][^）)]*[）)]/g, ' ')
+    .replace(/\.{3}\s*ing|…\s*ing/g, ' ing')
+    .replace(/[~〜…・＝=?!.,;:]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -454,7 +467,7 @@ function findCuratedSynonyms(target: WordItem): IdiomRelation[] {
   const seen = new Set<string>([normTarget]);
   const out: IdiomRelation[] = [];
 
-  for (const cluster of SYNONYM_CLUSTERS) {
+  for (const cluster of ALL_SYNONYM_CLUSTERS) {
     const matched = cluster.some(([p]) => {
       const np = normalizePhraseKey(p);
       return np === normTarget || p.toLowerCase().trim() === rawLow;
@@ -476,7 +489,7 @@ function findCuratedAntonyms(target: WordItem): IdiomRelation[] {
   const seen = new Set<string>([normTarget]);
   const out: IdiomRelation[] = [];
 
-  for (const [pA, mA, pB, mB, nuance] of ANTONYM_PAIRS) {
+  for (const [pA, mA, pB, mB, nuance] of ALL_ANTONYM_PAIRS) {
     const nA = normalizePhraseKey(pA);
     const nB = normalizePhraseKey(pB);
     if (nA === normTarget || pA.toLowerCase().trim() === rawLow) {
@@ -541,21 +554,30 @@ export function getIdiomInsights(item: WordItem): IdiomInsights {
   const curatedAnts = findCuratedAntonyms(item);
 
   const prepNote = corePrep ? PREPOSITION_CORE_IMAGES[corePrep] || null : null;
+  const customTip = getCustomIdiomTip(item.id);
 
-  const memoryTip = corePrep && prepNote
+  const memoryTip = customTip
+    ? customTip.tip
+    : corePrep && prepNote
     ? `核心は前置詞「${corePrep}」。${prepNote}`
     : `「${cleanPhrase}」は例文ごとのリズム（塊＝チャンク）で丸ごと音読し、主語や時制を変えたミニ文を1つ作ると一気に定着します。`;
 
+  const exampleSnippet = stripWordMarkup(item.example || '')
+    .split(/[.?!]/)[0]
+    ?.trim();
+
   const grammarNote =
     patternLabel === '動詞＋A＋前置詞＋B 型'
-      ? `「${cleanPhrase}」は目的語を2つ取る頻出型。Aに「人・対象」、Bに「内容・基準」が入り、受動態「A be 過去分詞 ${corePrep || ''} B」の形も長文で頻出です。`
+      ? `「${cleanPhrase}」は目的語を2つ取る型。Aに「人・対象」、Bに「内容・基準」が入り、受動態「A be 過去分詞 ${corePrep || ''} B」への言い換えが頻出です。`
       : patternLabel === 'be動詞＋形容詞/前置詞句'
-      ? `形容詞句の塊として働きます。get / become / seem に置き換えてニュアンス（変化・印象）を表すこともあります。`
+      ? `「${cleanPhrase}」は形容詞の塊として働きます。主語に合わせて be 動詞を変え、get / become / seem に置き換えると変化・印象が出せます。`
       : patternLabel === '前置詞句・副詞句'
-      ? `文頭（コンマ付き）または文末に置かれ、文全体の時・程度・態度・論理関係を決めるサイン（ディスコースマーカー）として重要です。`
+      ? `「${cleanPhrase}」は文頭（コンマ付き）または文末で、時・程度・論理関係を示すサインとして働きます。冠詞や前置詞の抜けに注意。`
       : patternLabel === '談話標識・重要構文'
-      ? `長文読解の接続・強調・言い換えの合図として非常によく出題されます。直後の主張の方向をつかむ目印にしましょう。`
-      : `句動詞（動詞＋副詞/前置詞）として1つの他動詞のように働きます。代名詞（it / them）を目的語に取る場合は語順に注意しましょう。`;
+      ? `「${cleanPhrase}」は長文で主張の切り替え・要約・強調を示す重要な合図です。直後の文の方向を予測しながら読みましょう。`
+      : `「${cleanPhrase}」は1つのまとまった動詞句として働きます。${
+          corePrep ? `後ろの前置詞・副詞「${corePrep}」をセットで保持し、` : ''
+        }${exampleSnippet ? `例文の形「${exampleSnippet.slice(0, 48)}${exampleSnippet.length > 48 ? '…' : ''}」ごと音読すると語順が固定されます。` : '代名詞（it / them）を目的語に取る場合の語順に注意しましょう。'}`;
 
   return {
     topic,
@@ -565,7 +587,7 @@ export function getIdiomInsights(item: WordItem): IdiomInsights {
     prepositionNote: prepNote,
     memoryTip,
     grammarNote,
-    examTip: buildExamTip(cleanPhrase, cleanMeaning, corePrep),
+    examTip: customTip ? customTip.point : buildExamTip(cleanPhrase, cleanMeaning, corePrep),
     synonyms: curatedSyns.length > 0 ? curatedSyns : buildFallbackSynonyms(item),
     antonyms: curatedAnts,
   };

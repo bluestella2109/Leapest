@@ -164,11 +164,13 @@ export function getInitialIdioms(): WordItem[] {
     return inMemoryIdioms;
   }
 
+  const bundled = getBundledIdioms();
+
   try {
     const raw = localStorage.getItem(IDIOM_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length >= 50) {
+      if (Array.isArray(parsed) && parsed.length >= bundled.length) {
         inMemoryIdioms = parsed;
         const lastSyncRaw = localStorage.getItem(IDIOM_LAST_SYNC_KEY);
         if (lastSyncRaw) inMemoryIdiomLastSync = Number(lastSyncRaw);
@@ -179,7 +181,6 @@ export function getInitialIdioms(): WordItem[] {
     console.warn('Failed to read cached idioms from localStorage:', e);
   }
 
-  const bundled = getBundledIdioms();
   inMemoryIdioms = bundled;
   return bundled;
 }
