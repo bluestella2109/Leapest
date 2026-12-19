@@ -131,21 +131,24 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     ...DEFAULT_TIMER_DISPLAY_PREFS,
     ...(settings.displayPrefs || {}),
   }));
+  const displayPrefsRef = useRef<TimerDisplayPrefs>(displayPrefs);
+  displayPrefsRef.current = displayPrefs;
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
 
   useEffect(() => {
-    setDisplayPrefs({
+    const synced = {
       ...DEFAULT_TIMER_DISPLAY_PREFS,
       ...(settings.displayPrefs || {}),
-    });
+    };
+    displayPrefsRef.current = synced;
+    setDisplayPrefs(synced);
   }, [settings.displayPrefs]);
 
   const updatePref = <K extends keyof TimerDisplayPrefs>(key: K, value: TimerDisplayPrefs[K]) => {
-    setDisplayPrefs(prev => {
-      const next = { ...prev, [key]: value };
-      onUpdateDisplayPrefs?.(next);
-      return next;
-    });
+    const next = { ...displayPrefsRef.current, [key]: value };
+    displayPrefsRef.current = next;
+    setDisplayPrefs(next);
+    onUpdateDisplayPrefs?.(next);
   };
 
   const speedMultiplier = settings.speedMultiplier || 1;
@@ -178,6 +181,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     resumeSnapshot ? Math.floor(resumeSnapshot.elapsedMsTotal / 1000) : 0
   );
   const [sessionSaved, setSessionSaved] = useState(false);
+  const sessionSavedRef = useRef<boolean>(false);
+  sessionSavedRef.current = sessionSaved;
 
   const lastTickTimeRef = useRef<number>(Date.now());
   const phaseRef = useRef<TimerPhase>(phase);
@@ -188,6 +193,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const sessionWordsDoneRef = useRef<number>(sessionWordsDone);
   const studyDirectionRef = useRef<StudyDirection>(studyDirection);
   const jpSpeechModeRef = useRef<JpSpeechMode>(jpSpeechMode);
+  const manualRevealRef = useRef<boolean>(manualReveal);
   const elapsedAccumulatorRef = useRef<number>(resumeSnapshot ? resumeSnapshot.elapsedMsTotal : 0);
   const flushedSecondsRef = useRef<number>(resumeSnapshot ? resumeSnapshot.flushedSeconds : 0);
   const spokenEnKeyRef = useRef<string>('');
@@ -201,6 +207,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   sessionWordsDoneRef.current = sessionWordsDone;
   studyDirectionRef.current = studyDirection;
   jpSpeechModeRef.current = jpSpeechMode;
+  manualRevealRef.current = manualReveal;
 
   const currentWord = sessionList[currentIndex] || null;
   const totalWords = sessionList.length;
@@ -243,7 +250,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         clearSavedTimerSnapshot();
         onSavedSnapshotChange?.(null);
       }
-      if (sessionSaved) return;
+      if (sessionSavedRef.current) return;
       if (delta < 2 && !completed) return;
 
       const recordSec = Math.max(completed ? 2 : 0, delta);
@@ -262,11 +269,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         autoSyncLeaderboardToSheet();
       }
       if (completed) {
+        sessionSavedRef.current = true;
         setSessionSaved(true);
       }
     },
     [
-      sessionSaved,
       settings.rangeStart,
       settings.rangeEnd,
       settings.displayMode,
@@ -281,44 +288,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     },
     [flushUnrecordedTime]
   );
-
-  if (totalWords === 0 || !currentWord) {
-    return (
-      <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col items-center justify-center p-6 relative z-10">
-        <div className="relative max-w-md w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-8 text-center shadow-xl space-y-5 animate-card-enter overflow-hidden">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-md">
-            <CheckCircle2 className="w-7 h-7" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-extrabold text-[#241738] dark:text-white">
-              対象の{itemLabel}がありません
-            </h2>
-            <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75 leading-relaxed">
-              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）に条件へ一致する{itemLabel}が見つかりませんでした。
-            </p>
-          </div>
-          <div className="flex flex-col gap-2.5">
-            {(settings.onlyUnmemorized || settings.weakWordsOnly) && (
-              <button
-                type="button"
-                onClick={onDisableUnmemorizedFilter}
-                className="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer"
-              >
-                抽出フィルターを解除してホームに戻る
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onExit}
-              className="w-full py-3 rounded-2xl border border-purple-300 dark:border-purple-700 text-[#3D2B5A] dark:text-purple-200 font-bold text-xs cursor-pointer"
-            >
-              ホーム画面へ戻る
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const isTargetRevealed = useMemo(() => {
     if (phase === 'cooldown') return true;
@@ -349,10 +318,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   ]);
 
   useEffect(() => {
+    manualRevealRef.current = false;
     setManualReveal(false);
     spokenEnKeyRef.current = '';
     spokenJpKeyRef.current = '';
-  }, [currentIndex, currentWord.id, studyDirection]);
+  }, [currentIndex, currentWord?.id, studyDirection]);
 
   useEffect(() => {
     return () => {
@@ -388,7 +358,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   }, [isPaused]);
 
   useEffect(() => {
-    if (phase !== 'word' || isPaused || settings.displayMode !== 'word_and_timer') return;
+    if (!currentWord || phase !== 'word' || isPaused || settings.displayMode !== 'word_and_timer') return;
 
     const speechKey = `${currentIndex}:${currentWord.id}:${studyDirection}`;
     const needEn =
@@ -427,9 +397,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     }
   }, [
     currentIndex,
-    currentWord.id,
-    currentWord.word,
-    currentWord.meaning,
+    currentWord,
     phase,
     isPaused,
     isTargetRevealed,
@@ -440,6 +408,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   ]);
 
   useEffect(() => {
+    if (totalWords === 0) return;
     lastTickTimeRef.current = Date.now();
     const intervalId = setInterval(() => {
       const now = Date.now();
@@ -454,50 +423,63 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       setSessionElapsedSec(Math.floor(elapsedAccumulatorRef.current / 1000));
 
       const effectiveDelta = rawDelta * speedMultiplier;
+      const next = timeLeftMsRef.current - effectiveDelta;
+      if (next > 0) {
+        timeLeftMsRef.current = next;
+        setTimeLeftMs(next);
+        return;
+      }
 
-      setTimeLeftMs(prev => {
-        const next = prev - effectiveDelta;
-        if (next > 0) return next;
-
-        if (phaseRef.current === 'word') {
-          if (!isSoundMuted) {
-            playAlertSound(settings.soundType, settings.soundVolume);
-          }
-          setPhase('cooldown');
-          return Math.round(settings.cooldownSeconds * 1000);
+      if (phaseRef.current === 'word') {
+        if (!isSoundMuted) {
+          playAlertSound(settings.soundType, settings.soundVolume);
         }
+        const cooldownMs = Math.round(settings.cooldownSeconds * 1000);
+        phaseRef.current = 'cooldown';
+        timeLeftMsRef.current = cooldownMs;
+        setPhase('cooldown');
+        setTimeLeftMs(cooldownMs);
+        return;
+      }
 
-        if (phaseRef.current === 'cooldown') {
-          const nextIdx = currentIndexRef.current + 1;
-          setSessionWordsDone(d => d + 1);
+      if (phaseRef.current === 'cooldown') {
+        const nextIdx = currentIndexRef.current + 1;
+        setSessionWordsDone(d => d + 1);
 
-          if (nextIdx >= totalWords) {
-            if (settings.loop) {
-              if (settings.shuffle) {
-                setSessionList(prev => shuffleWordArray(prev));
-              }
-              spokenEnKeyRef.current = '';
-              spokenJpKeyRef.current = '';
-              setCurrentIndex(0);
-              setPhase('word');
-              return Math.round(settings.intervalSeconds * 1000);
-            } else {
-              setPhase('finished');
-              saveCompletedSession(true, totalWords);
-              try {
-                confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
-              } catch {}
-              return 0;
+        if (nextIdx >= totalWords) {
+          if (settings.loop) {
+            if (settings.shuffle) {
+              setSessionList(prev => shuffleWordArray(prev));
             }
-          } else {
-            setCurrentIndex(nextIdx);
+            spokenEnKeyRef.current = '';
+            spokenJpKeyRef.current = '';
+            const wordMs = Math.round(settings.intervalSeconds * 1000);
+            currentIndexRef.current = 0;
+            phaseRef.current = 'word';
+            timeLeftMsRef.current = wordMs;
+            setCurrentIndex(0);
             setPhase('word');
-            return Math.round(settings.intervalSeconds * 1000);
+            setTimeLeftMs(wordMs);
+          } else {
+            phaseRef.current = 'finished';
+            timeLeftMsRef.current = 0;
+            setPhase('finished');
+            setTimeLeftMs(0);
+            saveCompletedSession(true, totalWords);
+            try {
+              confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+            } catch {}
           }
+        } else {
+          const wordMs = Math.round(settings.intervalSeconds * 1000);
+          currentIndexRef.current = nextIdx;
+          phaseRef.current = 'word';
+          timeLeftMsRef.current = wordMs;
+          setCurrentIndex(nextIdx);
+          setPhase('word');
+          setTimeLeftMs(wordMs);
         }
-
-        return 0;
-      });
+      }
     }, 25);
 
     return () => clearInterval(intervalId);
@@ -536,9 +518,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   );
 
   const handleToggleBookmarkCurrent = useCallback(() => {
+    if (!currentWord) return;
     toggleWordBookmark(currentWord.id, dataset);
     setBookmarkIds(new Set(getWordBookmarks(dataset)));
-  }, [currentWord.id, dataset]);
+  }, [currentWord, dataset]);
 
   const handleChangePriority = useCallback((wordId: number, priority: WordPriority) => {
     const next = setWordPriority(wordId, priority, dataset);
@@ -547,9 +530,14 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   const handlePrevWord = useCallback(() => {
     if (currentIndex <= 0) return;
-    setCurrentIndex(i => Math.max(0, i - 1));
+    const nextIdx = Math.max(0, currentIndex - 1);
+    const wordMs = Math.round(settings.intervalSeconds * 1000);
+    currentIndexRef.current = nextIdx;
+    phaseRef.current = 'word';
+    timeLeftMsRef.current = wordMs;
+    setCurrentIndex(nextIdx);
     setPhase('word');
-    setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
+    setTimeLeftMs(wordMs);
   }, [currentIndex, settings.intervalSeconds]);
 
   const handleNextWord = useCallback(() => {
@@ -560,19 +548,31 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         }
         spokenEnKeyRef.current = '';
         spokenJpKeyRef.current = '';
+        const wordMs = Math.round(settings.intervalSeconds * 1000);
+        currentIndexRef.current = 0;
+        phaseRef.current = 'word';
+        timeLeftMsRef.current = wordMs;
         setCurrentIndex(0);
         setPhase('word');
-        setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
+        setTimeLeftMs(wordMs);
       } else {
+        phaseRef.current = 'finished';
+        timeLeftMsRef.current = 0;
         setPhase('finished');
+        setTimeLeftMs(0);
         saveCompletedSession(true, totalWords);
       }
       return;
     }
-    setCurrentIndex(i => i + 1);
+    const nextIdx = currentIndex + 1;
+    const wordMs = Math.round(settings.intervalSeconds * 1000);
+    currentIndexRef.current = nextIdx;
+    phaseRef.current = 'word';
+    timeLeftMsRef.current = wordMs;
+    setCurrentIndex(nextIdx);
     setSessionWordsDone(d => d + 1);
     setPhase('word');
-    setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
+    setTimeLeftMs(wordMs);
   }, [currentIndex, totalWords, settings.loop, settings.shuffle, settings.intervalSeconds, saveCompletedSession]);
 
   const handleRestartSession = () => {
@@ -583,10 +583,15 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     }
     spokenEnKeyRef.current = '';
     spokenJpKeyRef.current = '';
+    const wordMs = Math.round(settings.intervalSeconds * 1000);
+    currentIndexRef.current = 0;
+    phaseRef.current = 'word';
+    timeLeftMsRef.current = wordMs;
+    sessionSavedRef.current = false;
     setCurrentIndex(0);
     setPhase('word');
     setIsPaused(false);
-    setTimeLeftMs(Math.round(settings.intervalSeconds * 1000));
+    setTimeLeftMs(wordMs);
     setSessionWordsDone(0);
     setSessionElapsedSec(0);
     elapsedAccumulatorRef.current = 0;
@@ -608,14 +613,14 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   }, [saveCompletedSession, buildCurrentSnapshot, onSavedSnapshotChange, onExit]);
 
   const handleToggleManualReveal = useCallback(() => {
-    setManualReveal(prev => {
-      const next = !prev;
-      playRedSheetSlideSound(next, settings.soundVolume);
-      return next;
-    });
+    const next = !manualRevealRef.current;
+    manualRevealRef.current = next;
+    setManualReveal(next);
+    playRedSheetSlideSound(next, settings.soundVolume);
   }, [settings.soundVolume]);
 
   useEffect(() => {
+    if (!currentWord) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         e.preventDefault();
@@ -658,9 +663,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     handlePrevWord,
     handleSelectWordStatus,
     handleToggleManualReveal,
-    currentWord.id,
-    currentWord.word,
-    currentWord.meaning,
+    currentWord,
     currentStatus,
     handleExitWithSave,
   ]);
@@ -668,7 +671,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const phaseTotalMs =
     phase === 'cooldown' ? settings.cooldownSeconds * 1000 : settings.intervalSeconds * 1000;
   const timerProgressPct = Math.max(0, Math.min(100, (timeLeftMs / Math.max(1, phaseTotalMs)) * 100));
-  const sessionProgressPct = Math.round(((currentIndex + (phase === 'finished' ? 1 : 0)) / totalWords) * 100);
+  const sessionProgressPct =
+    totalWords > 0
+      ? Math.round(((currentIndex + (phase === 'finished' ? 1 : 0)) / totalWords) * 100)
+      : 0;
 
   const currentInsights = useMemo(
     () => {
@@ -689,6 +695,44 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     },
     [currentWord, isIdiom, isSyntax]
   );
+
+  if (totalWords === 0 || !currentWord) {
+    return (
+      <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col items-center justify-center p-6 relative z-10">
+        <div className="relative max-w-md w-full bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-8 text-center shadow-xl space-y-5 animate-card-enter overflow-hidden">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-md">
+            <CheckCircle2 className="w-7 h-7" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-extrabold text-[#241738] dark:text-white">
+              対象の{itemLabel}がありません
+            </h2>
+            <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75 leading-relaxed">
+              選択された範囲（No.{settings.rangeStart}〜{settings.rangeEnd}）に条件へ一致する{itemLabel}が見つかりませんでした。
+            </p>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            {(settings.onlyUnmemorized || settings.weakWordsOnly) && (
+              <button
+                type="button"
+                onClick={onDisableUnmemorizedFilter}
+                className="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs cursor-pointer"
+              >
+                抽出フィルターを解除してホームに戻る
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onExit}
+              className="w-full py-3 rounded-2xl border border-purple-300 dark:border-purple-700 text-[#3D2B5A] dark:text-purple-200 font-bold text-xs cursor-pointer"
+            >
+              ホーム画面へ戻る
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-dvh max-h-dvh overflow-hidden warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
