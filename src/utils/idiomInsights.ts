@@ -54,7 +54,7 @@ export function saveUserIdiomNote(id: number, note: string): Record<number, stri
 }
 
 // Curated synonym clusters (paraphrases & equivalent expressions)
-const SYNONYM_CLUSTERS: Array<Array<[string, string]>> = [
+export const SYNONYM_CLUSTERS: Array<Array<[string, string]>> = [
   [['once in a while', '時々'], ['from time to time', '時々'], ['at times', '時々・たまには'], ['(every) now and then (again)', '時々'], ['occasionally', '時々（1語言い換え）']],
   [['lose oneself in ~', '～に没頭する'], ['be absorbed in ~', '～に夢中になる'], ['be engrossed in ~', '～に没頭している'], ['be buried in ~', '～に没頭している'], ['devote oneself to ~', '～に専念する']],
   [['be incapable of …ing', '～することができない'], ['be unable to do', '～することができない'], ['cannot afford to do', '～する余裕がない']],
@@ -233,7 +233,7 @@ const SYNONYM_CLUSTERS: Array<Array<[string, string]>> = [
 ];
 
 // Curated antonym pairs ([A phrase, A meaning, B phrase, B meaning, nuance?])
-const ANTONYM_PAIRS: Array<[string, string, string, string, string?]> = [
+export const ANTONYM_PAIRS: Array<[string, string, string, string, string?]> = [
   ['be late for ~', '～に遅れる', 'in time (for ~)', '～に間に合って', 'on time は「時間ぴったりに」'],
   ['be late for ~', '～に遅れる', 'on time', '時間通りに', ''],
   ['be incapable of …ing', '～することができない', 'be capable of ~', '～する能力がある', 'in- 否定接頭辞の有無に注意'],

@@ -42,8 +42,8 @@ import {
 } from '../utils/wordFormat';
 import {
   buildTrickyWordMeaningSelection,
+  buildTrickyWordEnglishSelection,
   formatWordMeaningOption,
-  pickTrickyWordDistractors,
 } from '../utils/trickyDistractors';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord, playQuizSound } from '../utils/audio';
@@ -149,7 +149,13 @@ function buildExamQuestions(
 
   return selected.map((target, idx) => {
     const entries = parseWordEntries(target);
-    const entryWithEx = entries.find(e => e.exampleEn && e.exampleEn.trim().length > 4);
+    const entryWithEx =
+      entries.find(
+        e =>
+          e.exampleEn &&
+          e.exampleEn.trim().length > 4 &&
+          buildBlankedExample(e.exampleEn, target.word) !== stripWordMarkup(e.exampleEn)
+      ) || entries.find(e => e.exampleEn && e.exampleEn.trim().length > 4);
     const canExampleFill = Boolean(entryWithEx);
 
     let qFormat: SingleQuestionFormat;
@@ -186,13 +192,13 @@ function buildExamQuestions(
       };
     }
 
-    const distractors = pickTrickyWordDistractors(
+    const { distractors, optionLabelOverrides } = buildTrickyWordEnglishSelection(
       target,
       distractorPool,
       qFormat,
       3,
       'hard',
-      item => stripWordMarkup(item.word).toLowerCase()
+      false
     );
 
     return {
@@ -200,6 +206,7 @@ function buildExamQuestions(
       format: qFormat,
       target,
       options: shuffleArr([target, ...distractors]),
+      optionLabelOverrides,
       primaryMeaning: getPrimaryMeaning(target),
       blankedSentence: entryWithEx?.exampleEn
         ? buildBlankedExample(entryWithEx.exampleEn, target.word)
@@ -1224,9 +1231,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 {currentQuestion.options.map((opt, oIdx) => {
                   const isSelected = answers[currentQuestion.index] === opt.id;
                   const labelText =
-                    currentQuestion.format === 'en_to_jp'
-                      ? currentQuestion.optionLabelOverrides?.[opt.id] ?? formatWordMeaningOption(opt)
-                      : stripWordMarkup(opt.word);
+                    currentQuestion.optionLabelOverrides?.[opt.id] ??
+                    (currentQuestion.format === 'en_to_jp'
+                      ? formatWordMeaningOption(opt)
+                      : stripWordMarkup(opt.word));
 
                   return (
                     <button
@@ -1544,9 +1552,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       {!isRight && chosenOpt && (
                         <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
                           あなたの解答:{' '}
-                          {q.format === 'en_to_jp'
-                            ? q.optionLabelOverrides?.[chosenOpt.id] ?? formatWordMeaningOption(chosenOpt)
-                            : stripWordMarkup(chosenOpt.word)}
+                          {q.optionLabelOverrides?.[chosenOpt.id] ??
+                            (q.format === 'en_to_jp'
+                              ? formatWordMeaningOption(chosenOpt)
+                              : stripWordMarkup(chosenOpt.word))}
                         </span>
                       )}
                     </div>

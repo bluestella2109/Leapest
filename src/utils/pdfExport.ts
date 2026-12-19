@@ -17,9 +17,9 @@ import { classifyGrammarTopic } from './grammarInsights';
 import { generateGrammarQuizQuestions, pickGrammarWordBankExtras, pickPrimaryPair } from './grammarQuiz';
 import {
   buildTrickyWordMeaningSelection,
+  buildTrickyWordEnglishSelection,
   formatWordMeaningOption,
   pickTrickyWordBankExtras,
-  pickTrickyWordDistractors,
 } from './trickyDistractors';
 
 export type PdfDensity = 'compact' | 'standard' | 'relaxed';
@@ -1766,13 +1766,13 @@ function buildMcqOptions(
   }
 
   const getVal = (w: WordItem) => stripWordMarkup(w.word);
-  const distractors = pickTrickyWordDistractors(
+  const { distractors, optionLabelOverrides } = buildTrickyWordEnglishSelection(
     target,
     pool,
     'pdf_jp_to_en',
     3,
     'hard',
-    getVal
+    false
   );
 
   const combined = shuffleArray([
@@ -1782,7 +1782,9 @@ function buildMcqOptions(
 
   return combined.map((item, idx) => ({
     label: labels[idx] || String(idx + 1),
-    text: getVal(item.word),
+    text: item.isCorrect
+      ? getVal(item.word)
+      : optionLabelOverrides[item.word.id] ?? getVal(item.word),
     isCorrect: item.isCorrect,
   }));
 }

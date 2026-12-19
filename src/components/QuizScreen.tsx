@@ -58,6 +58,7 @@ import {
 import {
   pickTrickyWordDistractors,
   buildTrickyWordMeaningSelection,
+  buildTrickyWordEnglishSelection,
   formatWordMeaningOption,
   WordDistractorMode,
 } from '../utils/trickyDistractors';
@@ -417,11 +418,6 @@ function buildQuestionList(
   const isMeaningChoiceMode =
     mode === 'en_to_jp' || mode === 'listening' || mode === 'survival';
 
-  const getOptionDisplayKey = (item: WordItem) =>
-    isMeaningChoiceMode
-      ? formatWordMeaningOption(item)
-      : stripWordMarkup(item.word).toLowerCase();
-
   return selected.map((target, qIdx) => {
     const isNoneCorrect = isChoiceMode && noneIndices.has(qIdx);
     const neededDistractors = isNoneCorrect ? 4 : 3;
@@ -442,14 +438,16 @@ function buildQuestionList(
         distractors = built.distractors;
         optionLabelOverrides = built.optionLabelOverrides;
       } else {
-        distractors = pickTrickyWordDistractors(
+        const built = buildTrickyWordEnglishSelection(
           target,
           distractorSource,
           mode as WordDistractorMode,
           neededDistractors,
           difficulty,
-          getOptionDisplayKey
+          isNoneCorrect
         );
+        distractors = built.distractors;
+        optionLabelOverrides = built.optionLabelOverrides;
       }
     }
 
@@ -460,7 +458,15 @@ function buildQuestionList(
       : shuffleArray([target, ...distractors]);
 
     const entries = parseWordEntries(target);
-    let entryWithEx = entries.find(e => e.exampleEn) || entries[0];
+    let entryWithEx =
+      entries.find(
+        e =>
+          e.exampleEn &&
+          e.exampleEn.trim().length > 4 &&
+          buildBlankedExample(e.exampleEn, target.word) !== stripWordMarkup(e.exampleEn)
+      ) ||
+      entries.find(e => e.exampleEn) ||
+      entries[0];
     let orderedWords: string[] | undefined;
     let sentencePunctuation: string | undefined;
 
@@ -503,10 +509,38 @@ function buildQuestionList(
 }
 
 function buildMatchRounds(pool: WordItem[], targetCount: number): MatchPairRound[] {
-  const usable = shuffleArray(pool).slice(0, Math.min(pool.length, Math.max(6, targetCount)));
+  const desiredTotal = Math.min(pool.length, Math.max(6, targetCount));
+  let remaining = shuffleArray(pool);
   const rounds: MatchPairRound[] = [];
-  for (let i = 0; i < usable.length; i += 6) {
-    const chunk = usable.slice(i, i + 6);
+  let pickedCount = 0;
+
+  while (remaining.length >= 2 && pickedCount < desiredTotal) {
+    const chunkSize = Math.min(6, remaining.length);
+    const seed = remaining[0];
+    const rest = remaining.slice(1);
+    const trickyPartners =
+      chunkSize > 1
+        ? pickTrickyWordDistractors(
+            seed,
+            remaining,
+            'en_to_jp',
+            chunkSize - 1,
+            'hard'
+          )
+        : [];
+    const chunkSet = new Set<number>([seed.id, ...trickyPartners.map(p => p.id)]);
+    const chunk = [seed, ...trickyPartners];
+    if (chunk.length < chunkSize) {
+      for (const candidate of rest) {
+        if (chunk.length >= chunkSize) break;
+        if (!chunkSet.has(candidate.id)) {
+          chunkSet.add(candidate.id);
+          chunk.push(candidate);
+        }
+      }
+    }
+    remaining = remaining.filter(w => !chunkSet.has(w.id));
+    pickedCount += chunk.length;
     if (chunk.length >= 2) {
       rounds.push({
         items: chunk,
@@ -3136,9 +3170,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   const isTarget = !currentQuestion.isNoneCorrect && opt.id === currentQuestion.target.id;
                   const isChosen = selectedChoiceKey === String(opt.id);
                   const label =
-                    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
-                      ? currentQuestion.optionLabelOverrides?.[opt.id] ?? formatWordMeaningOption(opt)
-                      : stripWordMarkup(opt.word);
+                    currentQuestion.optionLabelOverrides?.[opt.id] ??
+                    (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
+                      ? formatWordMeaningOption(opt)
+                      : stripWordMarkup(opt.word));
 
                   let btnStyle =
                     'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100';

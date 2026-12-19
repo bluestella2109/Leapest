@@ -418,10 +418,11 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
     return stripWordMarkup(exampleEn.replace(/\*\*[^*]+\*\*/g, '______'));
   }
 
-  // Structural syntax blanking (for syntax constructions with S, O, A, B, Japanese grammar placeholders, etc.)
+  // Structural syntax & idiom blanking (handles split A...B, parenthesized variants, inflected verbs, etc.)
   if (
-    /(?:過去分詞|比較級|形容詞|名詞|動詞|金額|時間|人|前置詞句|数詞|wh-|\+|,)/i.test(cleanWord) ||
-    /\b(?:s|o|a|b|c|d|x)\b/.test(cleanWord)
+    cleanWord.includes(' ') ||
+    /[~～…+＋,()（）]/.test(cleanWord) ||
+    /(?:過去分詞|比較級|最上級|形容詞|名詞|動詞|金額|時間|人|前置詞句|数詞|wh-)/i.test(cleanWord)
   ) {
     const highlighted = highlightSyntaxInExample(cleanExample, targetWord);
     if (highlighted !== cleanExample && highlighted.includes('**')) {
@@ -429,7 +430,7 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
     }
   }
 
-  // Multi-word idiom blanking (contains spaces or placeholders like ~ / …)
+  // Multi-word idiom fallback blanking (contains spaces or placeholders like ~ / …)
   if (cleanWord.includes(' ') || /[~～…・]/.test(cleanWord)) {
     const simplified = cleanWord
       .replace(/\([^)]*\)/g, ' ')
