@@ -23,7 +23,7 @@ import {
   Link2,
 } from 'lucide-react';
 import { WordItem, WordStatus, WordPriority, StudyDataset, getLeapPart, getIdiomPart } from '../types';
-import { parseWordEntries, RichBoldText, stripWordMarkup } from '../utils/wordFormat';
+import { parseWordEntries, RichBoldText, stripWordMarkup, highlightIdiomInExample } from '../utils/wordFormat';
 import { getWordInsights, getVerbConjugation, findRelatedWordsInDeck } from '../utils/wordInsights';
 import { getIdiomInsights, findRelatedIdiomsInDeck, findIdiomIdByPhrase } from '../utils/idiomInsights';
 import { getWordPhonetic } from '../utils/phonetics';
@@ -543,8 +543,16 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                                 </span>
                               )}
                               <RichBoldText
-                                text={entry.exampleEn}
-                                boldClassName="font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2"
+                                text={
+                                  isIdiom
+                                    ? highlightIdiomInExample(entry.exampleEn, word.word)
+                                    : entry.exampleEn
+                                }
+                                boldClassName={
+                                  isIdiom
+                                    ? 'font-extrabold text-violet-900 dark:text-amber-100 bg-amber-200/80 dark:bg-amber-400/25 px-1 rounded underline decoration-amber-500/85 dark:decoration-amber-400/75 decoration-2 underline-offset-2'
+                                    : 'font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2'
+                                }
                               />
                             </p>
                             <button

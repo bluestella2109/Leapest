@@ -347,9 +347,27 @@ function tokenToRegexPart(tok: string): string {
   if (IRREGULAR_HEAD_VERBS[low]) {
     return `(?:${IRREGULAR_HEAD_VERBS[low].map(escapeRegExp).join('|')})`;
   }
-  const stem = low.length > 4 && low.endsWith('e') ? low.slice(0, -1) : low;
-  if (/^[a-z]+$/.test(stem) && stem.length >= 2) {
-    return `${escapeRegExp(stem)}(?:s|es|ed|d|ing|ies|ied)?`;
+  // Support contractions like "what is" -> "what's"
+  if (low === 'is') {
+    return "(?:is|'s)";
+  }
+  // Words ending in -y (e.g. try -> tried, tries, trying)
+  if (/^[a-z]+[^aeiou]y$/.test(low) && low.length >= 3) {
+    const yStem = escapeRegExp(low.slice(0, -1));
+    return `${yStem}(?:y|ys|ies|ied|ying)`;
+  }
+  // Words ending in -e (keep 'e' in the match so "incapable", "because", "spite", "make" match!)
+  if (low.length > 3 && low.endsWith('e') && /^[a-z]+$/.test(low)) {
+    const eStem = escapeRegExp(low.slice(0, -1));
+    return `${eStem}(?:e|es|ed|ing|er|ers)?`;
+  }
+  // Words ending in single consonant after vowel (bar -> barred, commit -> committed, drop -> dropped)
+  if (/^[a-z]+[aeiou]([bdgklmnprtz])$/.test(low) && low.length >= 3) {
+    const last = low[low.length - 1];
+    return `${escapeRegExp(low)}(?:${last}ed|${last}ing|s|es|ed|d|ing)?`;
+  }
+  if (/^[a-z]+$/.test(low) && low.length >= 2) {
+    return `${escapeRegExp(low)}(?:s|es|ed|d|ing|ies|ied)?`;
   }
   return escapeRegExp(low);
 }
@@ -481,3 +499,384 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
   const replaced = cleanExample.replace(regex, '______');
   return replaced !== cleanExample ? replaced : cleanExample;
 }
+
+/**
+ * Generates candidate normalized phrase variants from an idiom heading with
+ * parenthesized options (e.g. "keep (bear) ~ in mind", "go on (with ~)",
+ * "be bored with (of)", "at (one's) ease", "prior to ~").
+ */
+function expandIdiomVariants(rawPhrase: string): string[] {
+  let s = stripWordMarkup(rawPhrase)
+    .replace(/《[^》]*》/g, ' ')
+    .replace(/（[^）]*）/g, ' ')
+    .replace(/［[^］]*］/g, ' ')
+    .replace(/\(=[^)]*\)/g, ' ')
+    .replace(/…ing|\.{3}ing/gi, ' ~ ')
+    .replace(/\.\.\.|…/g, ' ~ ')
+    .replace(/〜|～|~/g, ' ~ ')
+    .replace(/[+＋]/g, ' ')
+    .replace(/\([^)]*不可算名詞[^)]*\)|不可算名詞/g, ' ~ ')
+    .replace(/比較級/g, ' ~ ')
+    .replace(/[,，;；!?！？]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Keep a small set of expanded forms for common parenthesized alternations
+  const variants = new Set<string>();
+
+  // Helper: flatten nested parens to outer choices first
+  const addWithParens = (str: string) => {
+    const cleaned = str.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+    variants.add(cleaned);
+  };
+
+  // Match "word1 (word2)" alternation OR optional "(...)"
+  const parenRegex = /([a-zA-Z'~-]+)?\s*\(([^()]+)\)/;
+  const expandRecursive = (str: string, depth = 0) => {
+    if (depth > 3 || variants.size >= 24) {
+      addWithParens(str.replace(/[()]/g, ' '));
+      return;
+    }
+    const m = str.match(parenRegex);
+    if (!m || m.index === undefined) {
+      addWithParens(str.replace(/[()]/g, ' '));
+      return;
+    }
+    const before = str.slice(0, m.index);
+    const prevWord = m[1] || '';
+    const inner = m[2].trim();
+    const after = str.slice(m.index + m[0].length);
+
+    // Semicolon inside parens means alternative tokens, e.g. "(toward(s); in)"
+    const alts = inner.split(/[;/／]/).map(a => a.trim()).filter(Boolean);
+
+    // 1. Keep previous word, drop optional parenthesized part
+    expandRecursive(`${before}${prevWord} ${after}`, depth + 1);
+
+    // 2. Replace previous word with alternative (when prevWord exists & alt is a short phrase/preposition)
+    if (prevWord) {
+      for (const alt of alts) {
+        expandRecursive(`${before}${alt} ${after}`, depth + 1);
+      }
+      // 3. Also keep prevWord followed by alt (e.g. "go on (with ~)", "watch out (for ~)", "in contrast (to ~)")
+      if (alts[0] && /^(?:with|for|to|of|on|in|from|about|by|at|into|as|that|it|a|an|one's|the)\b/i.test(alts[0])) {
+        for (const alt of alts) {
+          expandRecursive(`${before}${prevWord} ${alt} ${after}`, depth + 1);
+        }
+      }
+    } else {
+      // Optional leading parenthesized group e.g. "(at) first hand", "(just) around the corner"
+      for (const alt of alts) {
+        expandRecursive(`${before}${alt} ${after}`, depth + 1);
+      }
+    }
+  };
+
+  expandRecursive(s);
+
+  // Also include simple stripped version (removing parens) and dropping optional parens completely
+  addWithParens(s.replace(/\([^()]*\)/g, ' '));
+  addWithParens(s.replace(/[()]/g, ' '));
+
+  // Add singular/plural tweaks like "eyes" / "eye"
+  return Array.from(variants)
+    .map(v => v.replace(/\s+/g, ' ').trim())
+    .filter(v => v.length >= 2)
+    .sort((a, b) => b.length - a.length);
+}
+
+const IDIOM_SLOT_SET = new Set(['~', 'sth', 'sb', 'wh-~', 'wh-']);
+const FIXED_ARTICLE_PREV = new Set([
+  'in', 'for', 'at', 'on', 'of', 'by', 'as', 'from', 'into', 'with',
+  'make', 'take', 'have', 'give', 'quite', 'many', 'once', 'such', 'what',
+  'go', 'something', 'without', 'after', 'before', 'like', 'worth', 'not',
+  'all', 'commit', 'find', 'play', 'keep', 'pay', 'put', 'get', 'set',
+]);
+
+/**
+ * Automatically wraps matching English idiom segments inside an example sentence with `**...**`
+ * so `RichBoldText` renders bold + highlight marker on the exact idiom expression.
+ * Handles inflected verbs, one's/oneself, optional parenthesized variants, and A/B slots.
+ * If the example already contains `**`, returns it unchanged to respect manual spreadsheet markup.
+ */
+export function highlightIdiomInExample(exampleEn: string, idiomPhrase: string): string {
+  if (!exampleEn || !idiomPhrase) return exampleEn || '';
+  if (exampleEn.includes('**')) return exampleEn;
+
+  const cleanExample = exampleEn;
+  const variants = expandIdiomVariants(idiomPhrase);
+
+  // Helper: wrap tokens in a match using fixed vs slot positions
+  const buildIdiomRegexes = (
+    variant: string
+  ): Array<{ rx: RegExp; splitBySlot: boolean }> => {
+    const tokens = variant.split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+
+    // Filter out pure trailing/leading placeholders
+    const normalized: Array<{ kind: 'word' | 'gap'; value: string; maxGap?: number; minGap?: number }> = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const low = t.toLowerCase();
+
+      if (IDIOM_SLOT_SET.has(low) || low === 'wh' || low === 'that' && i === tokens.length - 1 && tokens.length >= 3) {
+        if (low === 'that' && i === tokens.length - 1) {
+          normalized.push({ kind: 'word', value: 'that' });
+        } else if (normalized.length > 0 && i < tokens.length - 1) {
+          normalized.push({ kind: 'gap', value: '~', minGap: 0, maxGap: 4 });
+        }
+        continue;
+      }
+
+      if ((low === 'a' || low === 'b' || low === 'c') && tokens.length >= 2) {
+        const prevLow = i > 0 ? tokens[i - 1].toLowerCase() : '';
+        const hasBToken = tokens.some(tok => tok.toLowerCase() === 'b');
+        const isPlaceholderAB =
+          low === 'b' ||
+          low === 'c' ||
+          (low === 'a' && i === 0) ||
+          (low === 'a' && hasBToken) ||
+          (low === 'a' && !FIXED_ARTICLE_PREV.has(prevLow) && prevLow !== '~');
+
+        if (isPlaceholderAB) {
+          // If leading "A is exposed to B", drop leading placeholder
+          if (normalized.length > 0 && i < tokens.length - 1) {
+            normalized.push({ kind: 'gap', value: 'AB', minGap: 1, maxGap: 5 });
+          }
+          continue;
+        }
+      }
+
+      if ((low === 'do' || low === 'doing') && i === tokens.length - 1 && tokens.length >= 3) {
+        continue;
+      }
+
+      // Skip lone punctuation/non-ascii remnants
+      if (!/[a-zA-Z]/.test(t)) continue;
+
+      // Special token: "to" right before optional verb/infinitive stays as word
+      normalized.push({ kind: 'word', value: t });
+    }
+
+    // Trim leading/trailing gaps
+    while (normalized.length > 0 && normalized[0].kind === 'gap') normalized.shift();
+    while (normalized.length > 0 && normalized[normalized.length - 1].kind === 'gap') normalized.pop();
+
+    const wordTokens = normalized.filter(n => n.kind === 'word');
+    if (wordTokens.length === 0) return [];
+
+    // Avoid highlighting a single ultra-common word by itself (e.g. just "be" or "in")
+    if (wordTokens.length === 1 && wordTokens[0].value.length <= 3) return [];
+
+    const out: Array<{ rx: RegExp; splitBySlot: boolean }> = [];
+
+    // Build capture-group regex so non-idiom slot words (like A/B in "see A as B") stay unbolded
+    // while contiguous fixed idiom segments get bolded cleanly!
+    const buildParts = (useCapture: boolean, allowInternalGaps: boolean) => {
+      const parts: string[] = [];
+      let currentGroup: string[] = [];
+
+      const flushGroup = () => {
+        if (currentGroup.length === 0) return;
+        const inner = currentGroup.join('\\s+');
+        parts.push(useCapture ? `(${inner})` : inner);
+        currentGroup = [];
+      };
+
+      for (let i = 0; i < normalized.length; i++) {
+        const seg = normalized[i];
+        if (seg.kind === 'word') {
+          const rxWord = tokenToRegexPart(seg.value);
+          // For "be" followed by contracted form like "I'm" / "he's" / "we're"
+          currentGroup.push(rxWord);
+        } else if (seg.kind === 'gap') {
+          if (useCapture) {
+            flushGroup();
+            const minG = seg.minGap ?? 0;
+            const maxG = seg.maxGap ?? 4;
+            parts.push(`((?:\\s+\\S+){${minG},${maxG}})\\s+`);
+          } else if (allowInternalGaps) {
+            const minG = seg.minGap ?? 0;
+            const maxG = seg.maxGap ?? 4;
+            currentGroup.push(`(?:\\S+\\s+){${minG},${maxG}}`);
+          }
+        }
+      }
+      flushGroup();
+
+      // Join parts cleanly (avoid double \s+ around gap captures)
+      let joined = '';
+      for (let i = 0; i < parts.length; i++) {
+        joined += parts[i];
+      }
+      return joined;
+    };
+
+    const hasGaps = normalized.some(n => n.kind === 'gap');
+    if (hasGaps) {
+      const pattern = buildParts(true, true);
+      try {
+        out.push({
+          rx: new RegExp(`(?<![a-zA-Z])(?:${pattern})(?![a-zA-Z])`, 'i'),
+          splitBySlot: true,
+        });
+      } catch {}
+    } else {
+      const pattern = normalized.map(n => tokenToRegexPart(n.value)).join('\\s+');
+      try {
+        out.push({
+          rx: new RegExp(`(?<![a-zA-Z])(${pattern})(?![a-zA-Z])`, 'i'),
+          splitBySlot: false,
+        });
+      } catch {}
+
+      // Also allow 1-2 inserted modifier/object words (e.g. "be of GREAT use", "make A BIG mistake", "commit A SERIOUS error")
+      if (wordTokens.length >= 2) {
+        const alignedFlexGroups: string[] = [];
+        for (let i = 0; i < wordTokens.length; i++) {
+          const valLow = wordTokens[i].value.toLowerCase();
+          alignedFlexGroups.push(
+            valLow === 'a' || valLow === 'an'
+              ? '(a|an)'
+              : `(${tokenToRegexPart(wordTokens[i].value)})`
+          );
+          if (i < wordTokens.length - 1) {
+            alignedFlexGroups.push('((?:\\s+\\S+){0,2})\\s+');
+          }
+        }
+        try {
+          out.push({
+            rx: new RegExp(`(?<![a-zA-Z])${alignedFlexGroups.join('')}(?![a-zA-Z])`, 'i'),
+            splitBySlot: true,
+          });
+        } catch {}
+      }
+    }
+
+    return out;
+  };
+
+  // Pass 1: Strict exact/gap matches across all variants (best match first)
+  for (const variant of variants) {
+    const regexList = buildIdiomRegexes(variant);
+    if (regexList.length === 0) continue;
+    const first = regexList[0];
+    const m = cleanExample.match(first.rx);
+    if (m && m.index !== undefined) {
+      if (!first.splitBySlot) {
+        return (
+          cleanExample.slice(0, m.index) +
+          `**${m[0]}**` +
+          cleanExample.slice(m.index + m[0].length)
+        );
+      }
+      // Rebuild cleanly from m[0] preserving original whitespace and merging adjacent bold chunks
+      let cursor = 0;
+      let out = '';
+      for (let g = 1; g < m.length; g++) {
+        const seg = m[g];
+        if (seg === undefined || seg === '') continue;
+        const pos = m[0].indexOf(seg, cursor);
+        if (pos === -1) {
+          return (
+            cleanExample.slice(0, m.index) +
+            `**${m[0]}**` +
+            cleanExample.slice(m.index + m[0].length)
+          );
+        }
+        if (pos > cursor) out += m[0].slice(cursor, pos);
+        out += g % 2 === 1 ? `**${seg}**` : seg;
+        cursor = pos + seg.length;
+      }
+      if (cursor < m[0].length) out += m[0].slice(cursor);
+      const merged = out.replace(/\*\*(\s+)\*\*/g, '$1');
+      return (
+        cleanExample.slice(0, m.index) +
+        merged +
+        cleanExample.slice(m.index + m[0].length)
+      );
+    }
+  }
+
+  // Pass 2: Flexible modifier match (handles "be of great use", "make a big mistake", "hand it down", etc.)
+  for (const variant of variants) {
+    const regexList = buildIdiomRegexes(variant);
+    if (regexList.length < 2) continue;
+    const flex = regexList[1];
+    const m = cleanExample.match(flex.rx);
+    if (m && m.index !== undefined) {
+      let cursor = 0;
+      let out = '';
+      for (let g = 1; g < m.length; g++) {
+        const seg = m[g];
+        if (seg === undefined || seg === '') continue;
+        const pos = m[0].indexOf(seg, cursor);
+        if (pos === -1) {
+          return (
+            cleanExample.slice(0, m.index) +
+            `**${m[0]}**` +
+            cleanExample.slice(m.index + m[0].length)
+          );
+        }
+        if (pos > cursor) out += m[0].slice(cursor, pos);
+        out += g % 2 === 1 ? `**${seg}**` : seg;
+        cursor = pos + seg.length;
+      }
+      if (cursor < m[0].length) out += m[0].slice(cursor);
+      // Merge adjacent bold tags separated by a single space (e.g. "**be** **late** **for**" -> "**be late for**")
+      const merged = out.replace(/\*\*(\s+)\*\*/g, '$1');
+      return (
+        cleanExample.slice(0, m.index) +
+        merged +
+        cleanExample.slice(m.index + m[0].length)
+      );
+    }
+  }
+
+  // Pass 3: Special handling for "by far / on the one hand ... on the other hand / ~ one thing, ... another"
+  const lowIdiom = stripWordMarkup(idiomPhrase).toLowerCase();
+  if (lowIdiom.includes('one thing') && lowIdiom.includes('another')) {
+    return cleanExample.replace(/\b(one thing)\b/i, '**$1**').replace(/\b(another)\b/i, '**$1**');
+  }
+  if (lowIdiom.includes('on the other hand')) {
+    return cleanExample
+      .replace(/\b(on (?:the )?one hand)\b/i, '**$1**')
+      .replace(/\b(on the other hand)\b/i, '**$1**');
+  }
+  if (lowIdiom.includes('no more than') || lowIdiom.includes('no less than')) {
+    const rx = /\b(no (?:more|less) than)\b/i;
+    if (rx.test(cleanExample)) return cleanExample.replace(rx, '**$1**');
+  }
+  if (lowIdiom.includes('what is more')) {
+    const rx = /\b(what(?:\s+is|'s)\s+more)\b/i;
+    if (rx.test(cleanExample)) return cleanExample.replace(rx, '**$1**');
+  }
+
+  // Pass 4: Drop leading "be " (handles contracted "I'm not", "he's", "we're" and noun-modifier uses)
+  if (lowIdiom.startsWith('be ')) {
+    const withoutBe = stripWordMarkup(idiomPhrase).replace(/^be\s+/i, '');
+    const sub = highlightIdiomInExample(cleanExample, withoutBe);
+    if (sub !== cleanExample) return sub;
+  }
+
+  // Pass 5: Try stripping trailing/leading preposition or matching core 2-word head
+  const fallbackWords = variants[0]
+    ?.split(/\s+/)
+    .filter(t => /^[a-z']+$/i.test(t) && !IDIOM_SLOT_SET.has(t.toLowerCase()) && !/^(a|b|c|do|doing)$/i.test(t)) || [];
+  if (fallbackWords.length >= 2) {
+    // Try contiguous 2-word pairs from the idiom
+    for (let i = 0; i < fallbackWords.length - 1; i++) {
+      const pairRx = new RegExp(
+        `(?<![a-zA-Z])(${tokenToRegexPart(fallbackWords[i])}\\s+${tokenToRegexPart(fallbackWords[i + 1])})(?![a-zA-Z])`,
+        'i'
+      );
+      if (pairRx.test(cleanExample)) {
+        return cleanExample.replace(pairRx, '**$1**');
+      }
+    }
+  }
+
+  return cleanExample;
+}
+

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Volume2, Eye, Lightbulb, FileText, Tag, GitBranch, MessageSquareQuote, ArrowLeftRight, Puzzle, Target } from 'lucide-react';
 import { WordItem, StudyDataset } from '../types';
-import { parseWordEntries, RichBoldText } from '../utils/wordFormat';
+import { parseWordEntries, RichBoldText, highlightIdiomInExample } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
 import { getIdiomInsights } from '../utils/idiomInsights';
 import { speakWord } from '../utils/audio';
@@ -71,7 +71,7 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
         <div
           key={entry.index}
           className={`rounded-2xl border border-purple-200/80 dark:border-purple-900/50 bg-purple-50/65 dark:bg-[#23193A]/85 ${
-            compact ? 'p-2.5' : 'p-3.5 sm:p-4'
+            compact ? 'p-2.5' : 'p-3 sm:p-4'
           } space-y-1.5 transition-colors`}
         >
           {/* Meaning row */}
@@ -106,8 +106,16 @@ export const WordEntriesCard: React.FC<WordEntriesCardProps> = ({
                       </span>
                     )}
                     <RichBoldText
-                      text={entry.exampleEn}
-                      boldClassName="font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2"
+                      text={
+                        isIdiom
+                          ? highlightIdiomInExample(entry.exampleEn, item.word)
+                          : entry.exampleEn
+                      }
+                      boldClassName={
+                        isIdiom
+                          ? 'font-extrabold text-violet-900 dark:text-amber-100 bg-amber-200/80 dark:bg-amber-400/25 px-1 rounded underline decoration-amber-500/85 dark:decoration-amber-400/75 decoration-2 underline-offset-2'
+                          : 'font-extrabold text-violet-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-500/20 px-1 rounded underline decoration-purple-400/70 decoration-2 underline-offset-2'
+                      }
                     />
                   </p>
                   <button
