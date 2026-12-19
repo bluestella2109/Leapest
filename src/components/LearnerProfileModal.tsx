@@ -20,6 +20,7 @@ import {
   Download,
   Upload,
   QrCode,
+  Lock,
 } from 'lucide-react';
 import { downloadBackupFile, restoreBackupFromJson } from '../utils/backup';
 import { WordItem, ExamGoal } from '../types';
@@ -41,8 +42,10 @@ import {
 } from '../utils/wordbook';
 import {
   getStoredUsername,
+  isUsernameLocked,
+  isAdventurerPlaceholderName,
   calculateMyWeeklyStats,
-  renameAndSyncLeaderboardUser,
+  registerLockedUsername,
 } from '../utils/rankingService';
 import { stripWordMarkup } from '../utils/wordFormat';
 import { RpgHeraldicCrest } from './RpgDecorations';
@@ -72,11 +75,22 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   onOpenTransfer,
   onStartWeakTimer,
 }) => {
-  const [username, setUsername] = useState(() => getStoredUsername() || '冒険者');
+  const [username, setUsername] = useState(() => getStoredUsername());
   const [isEditingName, setIsEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(username);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      const stored = getStoredUsername();
+      setUsername(stored);
+      setNameDraft(stored);
+      setIsEditingName(false);
+      setNameError(null);
+    }
+  }, [isOpen]);
 
   const profile = useMemo(() => getUserProfile(), [isOpen]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
@@ -109,15 +123,30 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   const examDays = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
 
   const handleSaveName = async () => {
-    const clean = nameDraft.trim() || '冒険者';
-    const prevStored = getStoredUsername() || username;
-    setUsername(clean);
-    setIsEditingName(false);
-    setSavedBanner(true);
-    setTimeout(() => setSavedBanner(false), 2000);
+    const clean = nameDraft.trim();
+    if (!clean || clean.length < 2) {
+      setNameError('2文字以上のユーザー名を入力してください');
+      return;
+    }
+    if (isAdventurerPlaceholderName(clean)) {
+      setNameError('「冒険者」などの仮名は使用できません');
+      return;
+    }
+    if (isUsernameLocked()) {
+      setNameError('登録済みのため変更できません');
+      setIsEditingName(false);
+      return;
+    }
+    setNameError(null);
     try {
-      await renameAndSyncLeaderboardUser(prevStored, clean);
-    } catch {}
+      await registerLockedUsername(clean);
+      setUsername(clean);
+      setIsEditingName(false);
+      setSavedBanner(true);
+      setTimeout(() => setSavedBanner(false), 2000);
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : '登録に失敗しました');
+    }
   };
 
   return (
@@ -158,44 +187,63 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               <RpgHeraldicCrest level={rankInfo.level} />
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {isEditingName ? (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={nameDraft}
-                        onChange={e => setNameDraft(e.target.value)}
-                        maxLength={20}
-                        className="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#140E22] border border-purple-400 text-sm font-bold text-[#241738] dark:text-white outline-none w-36"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        onClick={handleSaveName}
-                        className="p-1.5 rounded-lg bg-purple-600 text-white cursor-pointer"
-                        title="保存"
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </button>
+                  {!username && isEditingName ? (
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={nameDraft}
+                          onChange={e => {
+                            setNameDraft(e.target.value);
+                            if (nameError) setNameError(null);
+                          }}
+                          maxLength={20}
+                          placeholder="固有ユーザー名"
+                          className="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#140E22] border border-purple-400 text-sm font-bold text-[#241738] dark:text-white outline-none w-36"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSaveName}
+                          className="p-1.5 rounded-lg bg-purple-600 text-white cursor-pointer"
+                          title="登録"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      {nameError && (
+                        <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">{nameError}</p>
+                      )}
                     </div>
                   ) : (
                     <>
                       <span className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-white">
-                        {username}
+                        {username || '未登録'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNameDraft(username);
-                          setIsEditingName(true);
-                        }}
-                        className="p-1 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
-                        title="ユーザー名を変更"
-                      >
-                        <PenLine className="w-3.5 h-3.5" />
-                      </button>
+                      {username && isUsernameLocked() ? (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100/80 dark:bg-purple-900/50 text-[10px] font-bold text-purple-700 dark:text-purple-200"
+                          title="同一端末での重複ID防止のため固定されています"
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                          <span>重複防止ロック中</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNameDraft(username);
+                            setIsEditingName(true);
+                          }}
+                          className="p-1 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+                          title="ユーザー名を登録"
+                        >
+                          <PenLine className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                       {savedBanner && (
                         <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                          更新しました
+                          登録しました
                         </span>
                       )}
                     </>

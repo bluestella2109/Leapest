@@ -14,6 +14,7 @@ import {
   Sparkles,
   Calendar,
   Award,
+  Lock,
 } from 'lucide-react';
 import { WordItem, ThemeMode } from '../types';
 import {
@@ -21,9 +22,11 @@ import {
   DEFAULT_SHEET_PUB_URL,
   LeaderboardEntry,
   getStoredUsername,
+  isUsernameLocked,
+  isAdventurerPlaceholderName,
   fetchLeaderboardData,
   postMyLeaderboardScore,
-  renameAndSyncLeaderboardUser,
+  registerLockedUsername,
   getCurrentWeekRange,
   calculateMyWeeklyStats,
 } from '../utils/rankingService';
@@ -68,6 +71,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [username, setUsername] = useState<string>(() => getStoredUsername());
   const [usernameDraft, setUsernameDraft] = useState<string>(username);
   const [isEditingUsername, setIsEditingUsername] = useState<boolean>(!username);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
 
   const [rankings, setRankings] = useState<LeaderboardEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -103,25 +107,33 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const handleSaveUsername = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = usernameDraft.trim();
-    if (!trimmed) return;
-    const prevName = (username || getStoredUsername()).trim();
+    setUsernameError(null);
+    if (!trimmed || trimmed.length < 2) {
+      setUsernameError('ユーザー名は2文字以上で入力してください。');
+      return;
+    }
+    if (isAdventurerPlaceholderName(trimmed)) {
+      setUsernameError('「冒険者」などの仮名は登録できません。');
+      return;
+    }
+    if (isUsernameLocked()) {
+      setUsernameError('この端末ではすでにユーザー名がロック登録されています。');
+      return;
+    }
 
-    setUsername(trimmed);
-    setIsEditingUsername(false);
     setIsLoading(true);
-    setSyncStatus(prevName && prevName !== trimmed ? '名前を上書き同期中...' : '登録中...');
+    setSyncStatus('登録中...');
     try {
-      const myEntry = await renameAndSyncLeaderboardUser(prevName, trimmed);
+      const myEntry = await registerLockedUsername(trimmed);
+      setUsername(trimmed);
+      setIsEditingUsername(false);
       setRankings(prev => {
-        const filtered = prev.filter(
-          r =>
-            r.username.trim() !== trimmed &&
-            (!prevName || r.username.trim() !== prevName)
-        );
+        const filtered = prev.filter(r => r.username.trim() !== trimmed);
         return [myEntry, ...filtered];
       });
       await loadRankings();
-    } catch {
+    } catch (err) {
+      setUsernameError(err instanceof Error ? err.message : '登録エラーが発生しました');
       setSyncStatus('登録エラー');
     } finally {
       setIsLoading(false);
@@ -306,37 +318,33 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 </span>
               </div>
 
-              {!isEditingUsername ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUsernameDraft(username);
-                    setIsEditingUsername(true);
-                  }}
-                  className="text-xs font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
+              {username && isUsernameLocked() ? (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-100/80 dark:bg-purple-900/40 text-[11px] font-bold text-purple-700 dark:text-purple-200"
+                  title="同一端末・ブラウザでの複数ID重複登録を防ぐため固定されています"
                 >
-                  名前を変更
-                </button>
+                  <Lock className="w-3 h-3" />
+                  <span>1端末1ID（重複防止ロック中）</span>
+                </span>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingUsername(false)}
-                  className="text-xs text-[#5D4B7A] dark:text-purple-300/70 hover:underline cursor-pointer"
-                >
-                  キャンセル
-                </button>
+                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                  固有ユーザー名を登録してください
+                </span>
               )}
             </div>
 
-            {isEditingUsername && (
+            {!username && isEditingUsername && (
               <form onSubmit={handleSaveUsername} className="space-y-1.5">
                 <div className="flex gap-2">
                   <input
                     type="text"
                     maxLength={20}
                     value={usernameDraft}
-                    onChange={e => setUsernameDraft(e.target.value)}
-                    placeholder="ユーザー名を入力 (例: アテネの賢者)"
+                    onChange={e => {
+                      setUsernameDraft(e.target.value);
+                      if (usernameError) setUsernameError(null);
+                    }}
+                    placeholder="ユーザー名を入力 (2〜20文字)"
                     className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
                     autoFocus
                   />
@@ -345,12 +353,12 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     disabled={isLoading}
                     className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
                   >
-                    登録・上書き
+                    登録する
                   </button>
                 </div>
-                {username && (
-                  <p className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75">
-                    変更すると「{username}」の記録を上書きし、旧名はランキングに残りません。
+                {usernameError && (
+                  <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    {usernameError}
                   </p>
                 )}
               </form>

@@ -109,7 +109,12 @@ const WordbookPrintModal = lazy(() =>
 const TransferSyncModal = lazy(() =>
   import('./components/TransferSyncModal').then(m => ({ default: m.TransferSyncModal }))
 );
-import { autoSyncLeaderboardToSheet } from './utils/rankingService';
+const UsernameRegistrationModal = lazy(() =>
+  import('./components/UsernameRegistrationModal').then(m => ({
+    default: m.UsernameRegistrationModal,
+  }))
+);
+import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -252,6 +257,7 @@ export default function App() {
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
+  const [registeredUsername, setRegisteredUsername] = useState<string>(() => getStoredUsername());
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
     try {
       return !localStorage.getItem(ONBOARDING_SEEN_KEY);
@@ -644,6 +650,7 @@ export default function App() {
 
   useEffect(() => {
     const isAnyModalOpen =
+      !registeredUsername ||
       isSettingsOpen ||
       isHistoryOpen ||
       isDashboardOpen ||
@@ -696,6 +703,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     view,
+    registeredUsername,
     isSettingsOpen,
     isHistoryOpen,
     isDashboardOpen,
@@ -1087,7 +1095,11 @@ export default function App() {
         <Suspense fallback={null}>
           <LeaderboardModal
             isOpen={isLeaderboardOpen}
-            onClose={() => setIsLeaderboardOpen(false)}
+            onClose={() => {
+              setIsLeaderboardOpen(false);
+              const latest = getStoredUsername();
+              if (latest && latest !== registeredUsername) setRegisteredUsername(latest);
+            }}
             words={masterWords}
             theme={theme}
           />
@@ -1099,7 +1111,11 @@ export default function App() {
         <Suspense fallback={null}>
           <LearnerProfileModal
             isOpen={isProfileOpen}
-            onClose={() => setIsProfileOpen(false)}
+            onClose={() => {
+              setIsProfileOpen(false);
+              const latest = getStoredUsername();
+              if (latest && latest !== registeredUsername) setRegisteredUsername(latest);
+            }}
             words={masterWords}
             idioms={idiomWords}
             syntaxItems={syntaxWords}
@@ -1147,11 +1163,24 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* First-Time Onboarding Guide Modal */}
-      {isGuideOpen && (
+      {/* Mandatory First-Launch Username Registration Modal */}
+      {!registeredUsername && (
+        <Suspense fallback={null}>
+          <UsernameRegistrationModal
+            isOpen={!registeredUsername}
+            onRegistered={name => {
+              setRegisteredUsername(name);
+              bumpMasteryVersion();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* First-Time Onboarding Guide Modal (shown after username registration) */}
+      {isGuideOpen && Boolean(registeredUsername) && (
         <Suspense fallback={null}>
           <OnboardingGuideModal
-            isOpen={isGuideOpen}
+            isOpen={isGuideOpen && Boolean(registeredUsername)}
             onClose={() => setIsGuideOpen(false)}
             onStartTimer={() => setView('timer_setup')}
             onOpenQuiz={() => handleOpenQuiz()}

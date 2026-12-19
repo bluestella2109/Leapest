@@ -46,6 +46,8 @@ import {
   getStoredGasUrl,
   fetchLeaderboardData,
   deleteLeaderboardUser,
+  purgeAdventurerEntries,
+  isAdventurerPlaceholderName,
   resetAllLeaderboardData,
   postMyLeaderboardScore,
   getGasScriptTemplate,
@@ -279,6 +281,23 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     }
   };
 
+  const handlePurgeAdventurers = async () => {
+    setIsRankingLoading(true);
+    try {
+      const removed = await purgeAdventurerEntries(adminGasUrl);
+      await loadAdminRankings(adminGasUrl);
+      showFeedback(
+        removed > 0
+          ? `「冒険者○○」などの仮名データ ${removed}件 を削除しました`
+          : 'スプレッドシート上の仮名データ一括削除を実行しました'
+      );
+    } catch {
+      showFeedback('一括削除処理に失敗しました');
+    } finally {
+      setIsRankingLoading(false);
+    }
+  };
+
   const handleResetAllRankings = async () => {
     setConfirmResetAllRankings(false);
     setIsRankingLoading(true);
@@ -336,6 +355,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     e.preventDefault();
     const name = newPlayerName.trim();
     if (!name) return;
+    if (isAdventurerPlaceholderName(name)) {
+      showFeedback('「冒険者○○」などの仮名は登録できません');
+      return;
+    }
     setIsRankingLoading(true);
     try {
       await postMyLeaderboardScore(name, 0, 0, adminGasUrl);
@@ -665,7 +688,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handlePurgeAdventurers}
+                      disabled={isRankingLoading}
+                      className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/35 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>冒険者○○を一括削除</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setIsAddingNewPlayer(true)}

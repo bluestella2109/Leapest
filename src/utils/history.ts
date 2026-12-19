@@ -5,6 +5,59 @@ const SESSIONS_STORAGE_KEY = 'vocatimer_sessions_history_v1';
 const PROFILE_STORAGE_KEY = 'vocatimer_user_profile_v1';
 const DAILY_STUDY_SECONDS_KEY = 'vocatimer_daily_study_seconds_v1';
 const EXAM_GOAL_STORAGE_KEY = 'leapest_exam_goal_v1';
+export const DEVICE_ID_STORAGE_KEY = 'leapest_device_client_id_v1';
+const DEVICE_ID_COOKIE_NAME = 'leapest_device_id';
+
+function readCookie(name: string): string {
+  try {
+    if (typeof document === 'undefined') return '';
+    const prefix = `${name}=`;
+    const parts = document.cookie.split(';');
+    for (const part of parts) {
+      const trimmed = part.trim();
+      if (trimmed.startsWith(prefix)) {
+        return decodeURIComponent(trimmed.slice(prefix.length));
+      }
+    }
+  } catch {}
+  return '';
+}
+
+function writeCookie(name: string, value: string, maxAgeSec = 60 * 60 * 24 * 365 * 2): void {
+  try {
+    if (typeof document === 'undefined') return;
+    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeSec}; path=/; SameSite=Lax`;
+  } catch {}
+}
+
+export function getOrCreatePersistentDeviceId(): string {
+  let id = '';
+  try {
+    id = (localStorage.getItem(DEVICE_ID_STORAGE_KEY) || '').trim();
+  } catch {}
+  if (!id) {
+    id = readCookie(DEVICE_ID_COOKIE_NAME).trim();
+  }
+  if (!id) {
+    try {
+      const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.userId === 'string' && parsed.userId.trim()) {
+          id = parsed.userId.trim();
+        }
+      }
+    } catch {}
+  }
+  if (!id) {
+    id = 'dev_' + Math.random().toString(36).substring(2, 10) + Date.now().toString(36).slice(-4);
+  }
+  try {
+    localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+  } catch {}
+  writeCookie(DEVICE_ID_COOKIE_NAME, id);
+  return id;
+}
 
 export function formatLocalDateKey(d: Date): string {
   const year = d.getFullYear();
@@ -109,6 +162,7 @@ export function getLearnerRankInfo(xp = 0): LearnerRankInfo {
 /** ユーザープロファイルの取得 */
 export function getUserProfile(): UserLearningProfile {
   const todayKey = getTodayKey();
+  const deviceId = getOrCreatePersistentDeviceId();
   try {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
@@ -116,6 +170,7 @@ export function getUserProfile(): UserLearningProfile {
       if (p.lastStudyDate !== todayKey) {
         return {
           ...p,
+          userId: deviceId,
           xp: p.xp ?? 0,
           dailyGoalWords: p.dailyGoalWords ?? 50,
           todayStudySeconds: 0,
@@ -123,6 +178,7 @@ export function getUserProfile(): UserLearningProfile {
       }
       return {
         ...p,
+        userId: deviceId,
         xp: p.xp ?? 0,
         dailyGoalWords: p.dailyGoalWords ?? 50,
       };
@@ -131,9 +187,8 @@ export function getUserProfile(): UserLearningProfile {
     console.warn('Failed to load user profile:', e);
   }
 
-  const newId = 'user_' + Math.random().toString(36).substring(2, 9);
   const defaultProfile: UserLearningProfile = {
-    userId: newId,
+    userId: deviceId,
     totalStudySeconds: 0,
     todayStudySeconds: 0,
     totalWordsLearned: 0,
