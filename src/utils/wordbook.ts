@@ -1,14 +1,45 @@
-import { WordItem, WordStatus, WordPriority, CustomWordList } from '../types';
+import { WordItem, WordStatus, WordPriority, CustomWordList, StudyDataset } from '../types';
 
-const BOOKMARKS_STORAGE_KEY = 'vocatimer_word_bookmarks_v1';
-const MASTERED_STORAGE_KEY = 'vocatimer_word_mastered_v1';
-const VAGUE_STORAGE_KEY = 'leapest_word_vague_v1';
-const PRIORITY_STORAGE_KEY = 'leapest_word_priorities_v1';
-const MISS_COUNTS_STORAGE_KEY = 'leapest_word_miss_counts_v1';
-const CORRECT_COUNTS_STORAGE_KEY = 'leapest_word_correct_counts_v1';
-const CUSTOM_LISTS_STORAGE_KEY = 'leapest_custom_word_lists_v1';
-const MASTERY_SNAPSHOT_KEY = 'leapest_mastery_history_v1';
-const DAILY_NEW_MASTERED_KEY = 'leapest_daily_new_mastered_v1';
+interface DatasetStorageKeys {
+  bookmarks: string;
+  mastered: string;
+  vague: string;
+  priority: string;
+  missCounts: string;
+  correctCounts: string;
+  customLists: string;
+  masteryHistory: string;
+  dailyNewMastered: string;
+}
+
+const KEYS_BY_DATASET: Record<StudyDataset, DatasetStorageKeys> = {
+  words: {
+    bookmarks: 'vocatimer_word_bookmarks_v1',
+    mastered: 'vocatimer_word_mastered_v1',
+    vague: 'leapest_word_vague_v1',
+    priority: 'leapest_word_priorities_v1',
+    missCounts: 'leapest_word_miss_counts_v1',
+    correctCounts: 'leapest_word_correct_counts_v1',
+    customLists: 'leapest_custom_word_lists_v1',
+    masteryHistory: 'leapest_mastery_history_v1',
+    dailyNewMastered: 'leapest_daily_new_mastered_v1',
+  },
+  idioms: {
+    bookmarks: 'leapest_idiom_bookmarks_v1',
+    mastered: 'leapest_idiom_mastered_v1',
+    vague: 'leapest_idiom_vague_v1',
+    priority: 'leapest_idiom_priorities_v1',
+    missCounts: 'leapest_idiom_miss_counts_v1',
+    correctCounts: 'leapest_idiom_correct_counts_v1',
+    customLists: 'leapest_custom_idiom_lists_v1',
+    masteryHistory: 'leapest_idiom_mastery_history_v1',
+    dailyNewMastered: 'leapest_idiom_daily_new_mastered_v1',
+  },
+};
+
+function keysFor(dataset: StudyDataset = 'words'): DatasetStorageKeys {
+  return KEYS_BY_DATASET[dataset] || KEYS_BY_DATASET.words;
+}
 
 function getTodayDateKey(): string {
   const d = new Date();
@@ -18,53 +49,58 @@ function getTodayDateKey(): string {
   return `${y}-${m}-${day}`;
 }
 
-export function getMasteryHistoryMap(): Record<string, number> {
+export function getMasteryHistoryMap(dataset: StudyDataset = 'words'): Record<string, number> {
   try {
-    const raw = localStorage.getItem(MASTERY_SNAPSHOT_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).masteryHistory);
     if (raw) return JSON.parse(raw);
   } catch {}
   return {};
 }
 
-export function getDailyNewMasteredMap(): Record<string, number> {
+export function getDailyNewMasteredMap(dataset: StudyDataset = 'words'): Record<string, number> {
   try {
-    const raw = localStorage.getItem(DAILY_NEW_MASTERED_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).dailyNewMastered);
     if (raw) return JSON.parse(raw);
   } catch {}
   return {};
 }
 
-function recordMasteryProgressSnapshot(totalMastered: number, delta: number): void {
+function recordMasteryProgressSnapshot(
+  totalMastered: number,
+  delta: number,
+  dataset: StudyDataset = 'words'
+): void {
   const today = getTodayDateKey();
+  const k = keysFor(dataset);
   try {
-    const hist = getMasteryHistoryMap();
+    const hist = getMasteryHistoryMap(dataset);
     hist[today] = totalMastered;
-    localStorage.setItem(MASTERY_SNAPSHOT_KEY, JSON.stringify(hist));
+    localStorage.setItem(k.masteryHistory, JSON.stringify(hist));
 
     if (delta !== 0) {
-      const daily = getDailyNewMasteredMap();
+      const daily = getDailyNewMasteredMap(dataset);
       daily[today] = Math.max(0, (daily[today] || 0) + delta);
-      localStorage.setItem(DAILY_NEW_MASTERED_KEY, JSON.stringify(daily));
+      localStorage.setItem(k.dailyNewMastered, JSON.stringify(daily));
     }
   } catch {}
 }
 
-export function syncTodayMasterySnapshot(): Record<string, number> {
-  const currentCount = getMasteredWords().size;
+export function syncTodayMasterySnapshot(dataset: StudyDataset = 'words'): Record<string, number> {
+  const currentCount = getMasteredWords(dataset).size;
   const today = getTodayDateKey();
-  const hist = getMasteryHistoryMap();
+  const hist = getMasteryHistoryMap(dataset);
   if (hist[today] !== currentCount) {
     hist[today] = currentCount;
     try {
-      localStorage.setItem(MASTERY_SNAPSHOT_KEY, JSON.stringify(hist));
+      localStorage.setItem(keysFor(dataset).masteryHistory, JSON.stringify(hist));
     } catch {}
   }
   return hist;
 }
 
-export function getWordBookmarks(): Set<number> {
+export function getWordBookmarks(dataset: StudyDataset = 'words'): Set<number> {
   try {
-    const raw = localStorage.getItem(BOOKMARKS_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).bookmarks);
     if (raw) {
       return new Set(JSON.parse(raw));
     }
@@ -74,16 +110,16 @@ export function getWordBookmarks(): Set<number> {
   return new Set();
 }
 
-export function saveWordBookmarks(set: Set<number>): void {
+export function saveWordBookmarks(set: Set<number>, dataset: StudyDataset = 'words'): void {
   try {
-    localStorage.setItem(BOOKMARKS_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    localStorage.setItem(keysFor(dataset).bookmarks, JSON.stringify(Array.from(set)));
   } catch (e) {
     console.warn('Failed to save bookmarks', e);
   }
 }
 
-export function toggleWordBookmark(id: number): boolean {
-  const current = getWordBookmarks();
+export function toggleWordBookmark(id: number, dataset: StudyDataset = 'words'): boolean {
+  const current = getWordBookmarks(dataset);
   let newState = false;
   if (current.has(id)) {
     current.delete(id);
@@ -92,13 +128,13 @@ export function toggleWordBookmark(id: number): boolean {
     current.add(id);
     newState = true;
   }
-  saveWordBookmarks(current);
+  saveWordBookmarks(current, dataset);
   return newState;
 }
 
-export function getMasteredWords(): Set<number> {
+export function getMasteredWords(dataset: StudyDataset = 'words'): Set<number> {
   try {
-    const raw = localStorage.getItem(MASTERED_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).mastered);
     if (raw) {
       return new Set(JSON.parse(raw));
     }
@@ -108,17 +144,17 @@ export function getMasteredWords(): Set<number> {
   return new Set();
 }
 
-export function saveMasteredWords(set: Set<number>): void {
+export function saveMasteredWords(set: Set<number>, dataset: StudyDataset = 'words'): void {
   try {
-    localStorage.setItem(MASTERED_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    localStorage.setItem(keysFor(dataset).mastered, JSON.stringify(Array.from(set)));
   } catch (e) {
     console.warn('Failed to save mastered words', e);
   }
 }
 
-export function getVagueWords(): Set<number> {
+export function getVagueWords(dataset: StudyDataset = 'words'): Set<number> {
   try {
-    const raw = localStorage.getItem(VAGUE_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).vague);
     if (raw) {
       return new Set(JSON.parse(raw));
     }
@@ -128,17 +164,17 @@ export function getVagueWords(): Set<number> {
   return new Set();
 }
 
-export function saveVagueWords(set: Set<number>): void {
+export function saveVagueWords(set: Set<number>, dataset: StudyDataset = 'words'): void {
   try {
-    localStorage.setItem(VAGUE_STORAGE_KEY, JSON.stringify(Array.from(set)));
+    localStorage.setItem(keysFor(dataset).vague, JSON.stringify(Array.from(set)));
   } catch (e) {
     console.warn('Failed to save vague words', e);
   }
 }
 
-export function getWordMissCounts(): Record<number, number> {
+export function getWordMissCounts(dataset: StudyDataset = 'words'): Record<number, number> {
   try {
-    const raw = localStorage.getItem(MISS_COUNTS_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).missCounts);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') return parsed;
@@ -149,30 +185,33 @@ export function getWordMissCounts(): Record<number, number> {
   return {};
 }
 
-export function saveWordMissCounts(map: Record<number, number>): void {
+export function saveWordMissCounts(
+  map: Record<number, number>,
+  dataset: StudyDataset = 'words'
+): void {
   try {
-    localStorage.setItem(MISS_COUNTS_STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(keysFor(dataset).missCounts, JSON.stringify(map));
   } catch (e) {
     console.warn('Failed to save miss counts', e);
   }
 }
 
-export function getWordMissCount(id: number): number {
-  const counts = getWordMissCounts();
+export function getWordMissCount(id: number, dataset: StudyDataset = 'words'): number {
+  const counts = getWordMissCounts(dataset);
   return Number(counts[id] || 0);
 }
 
-export function incrementWordMissCount(id: number): number {
-  const counts = getWordMissCounts();
+export function incrementWordMissCount(id: number, dataset: StudyDataset = 'words'): number {
+  const counts = getWordMissCounts(dataset);
   const next = Number(counts[id] || 0) + 1;
   counts[id] = next;
-  saveWordMissCounts(counts);
+  saveWordMissCounts(counts, dataset);
   return next;
 }
 
-export function getWordCorrectCounts(): Record<number, number> {
+export function getWordCorrectCounts(dataset: StudyDataset = 'words'): Record<number, number> {
   try {
-    const raw = localStorage.getItem(CORRECT_COUNTS_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).correctCounts);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') return parsed;
@@ -183,60 +222,67 @@ export function getWordCorrectCounts(): Record<number, number> {
   return {};
 }
 
-export function saveWordCorrectCounts(map: Record<number, number>): void {
+export function saveWordCorrectCounts(
+  map: Record<number, number>,
+  dataset: StudyDataset = 'words'
+): void {
   try {
-    localStorage.setItem(CORRECT_COUNTS_STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(keysFor(dataset).correctCounts, JSON.stringify(map));
   } catch (e) {
     console.warn('Failed to save correct counts', e);
   }
 }
 
-export function getWordCorrectCount(id: number): number {
-  const counts = getWordCorrectCounts();
+export function getWordCorrectCount(id: number, dataset: StudyDataset = 'words'): number {
+  const counts = getWordCorrectCounts(dataset);
   return Number(counts[id] || 0);
 }
 
 export const AUTO_MASTER_THRESHOLD = 3;
 
-export function incrementWordCorrectWithAutoMaster(id: number): {
+export function incrementWordCorrectWithAutoMaster(
+  id: number,
+  dataset: StudyDataset = 'words'
+): {
   count: number;
   autoMastered: boolean;
 } {
-  const counts = getWordCorrectCounts();
+  const counts = getWordCorrectCounts(dataset);
   const next = Number(counts[id] || 0) + 1;
   counts[id] = next;
-  saveWordCorrectCounts(counts);
+  saveWordCorrectCounts(counts, dataset);
 
   let autoMastered = false;
-  if (next >= AUTO_MASTER_THRESHOLD && !getMasteredWords().has(id)) {
-    setWordStatus(id, 'mastered');
+  if (next >= AUTO_MASTER_THRESHOLD && !getMasteredWords(dataset).has(id)) {
+    setWordStatus(id, 'mastered', undefined, dataset);
     autoMastered = true;
   }
 
   return { count: next, autoMastered };
 }
 
-export function incrementWordCorrectCount(id: number): number {
-  return incrementWordCorrectWithAutoMaster(id).count;
+export function incrementWordCorrectCount(id: number, dataset: StudyDataset = 'words'): number {
+  return incrementWordCorrectWithAutoMaster(id, dataset).count;
 }
 
 export function isRepeatedlyMissed(
   id: number,
   missCounts?: Record<number, number>,
-  threshold = 2
+  threshold = 2,
+  dataset: StudyDataset = 'words'
 ): boolean {
-  const mc = missCounts ?? getWordMissCounts();
+  const mc = missCounts ?? getWordMissCounts(dataset);
   return Number(mc[id] || 0) >= threshold;
 }
 
-export function getTotalAnswerStats(): {
+export function getTotalAnswerStats(dataset: StudyDataset = 'words'): {
   totalCorrect: number;
   totalMiss: number;
   accuracyPct: number | null;
   repeatedlyMissedCount: number;
 } {
-  const correctMap = getWordCorrectCounts();
-  const missMap = getWordMissCounts();
+  const correctMap = getWordCorrectCounts(dataset);
+  const missMap = getWordMissCounts(dataset);
   let totalCorrect = 0;
   let totalMiss = 0;
   let repeatedlyMissedCount = 0;
@@ -258,10 +304,10 @@ export function getTotalAnswerStats(): {
   };
 }
 
-export function getWordStatus(id: number): WordStatus {
-  const mastered = getMasteredWords();
+export function getWordStatus(id: number, dataset: StudyDataset = 'words'): WordStatus {
+  const mastered = getMasteredWords(dataset);
   if (mastered.has(id)) return 'mastered';
-  const vague = getVagueWords();
+  const vague = getVagueWords(dataset);
   if (vague.has(id)) return 'vague';
   return 'unmemorized';
 }
@@ -269,10 +315,11 @@ export function getWordStatus(id: number): WordStatus {
 export function setWordStatus(
   id: number,
   status: WordStatus,
-  opts?: { incrementMissIfUnmemorized?: boolean }
+  opts?: { incrementMissIfUnmemorized?: boolean },
+  dataset: StudyDataset = 'words'
 ): { status: WordStatus; missCount: number } {
-  const mastered = getMasteredWords();
-  const vague = getVagueWords();
+  const mastered = getMasteredWords(dataset);
+  const vague = getVagueWords(dataset);
   const wasMastered = mastered.has(id);
 
   if (status === 'mastered') {
@@ -286,27 +333,31 @@ export function setWordStatus(
     vague.delete(id);
   }
 
-  saveMasteredWords(mastered);
-  saveVagueWords(vague);
+  saveMasteredWords(mastered, dataset);
+  saveVagueWords(vague, dataset);
 
   const isNowMastered = mastered.has(id);
   const delta = isNowMastered && !wasMastered ? 1 : !isNowMastered && wasMastered ? -1 : 0;
   if (delta !== 0) {
-    recordMasteryProgressSnapshot(mastered.size, delta);
+    recordMasteryProgressSnapshot(mastered.size, delta, dataset);
   }
 
-  let missCount = getWordMissCount(id);
+  let missCount = getWordMissCount(id, dataset);
   if (status === 'unmemorized' && opts?.incrementMissIfUnmemorized) {
-    missCount = incrementWordMissCount(id);
+    missCount = incrementWordMissCount(id, dataset);
   }
 
   return { status, missCount };
 }
 
-export function bulkSetWordsStatus(ids: number[], status: WordStatus): number {
+export function bulkSetWordsStatus(
+  ids: number[],
+  status: WordStatus,
+  dataset: StudyDataset = 'words'
+): number {
   if (ids.length === 0) return 0;
-  const mastered = getMasteredWords();
-  const vague = getVagueWords();
+  const mastered = getMasteredWords(dataset);
+  const vague = getVagueWords(dataset);
   let masteredDelta = 0;
   let changed = 0;
 
@@ -332,10 +383,10 @@ export function bulkSetWordsStatus(ids: number[], status: WordStatus): number {
   }
 
   if (changed > 0) {
-    saveMasteredWords(mastered);
-    saveVagueWords(vague);
+    saveMasteredWords(mastered, dataset);
+    saveVagueWords(vague, dataset);
     if (masteredDelta !== 0) {
-      recordMasteryProgressSnapshot(mastered.size, masteredDelta);
+      recordMasteryProgressSnapshot(mastered.size, masteredDelta, dataset);
     }
   }
   return changed;
@@ -345,23 +396,28 @@ export function isWeakWord(
   id: number,
   vagueSet?: Set<number>,
   missCounts?: Record<number, number>,
-  masteredSet?: Set<number>
+  masteredSet?: Set<number>,
+  dataset: StudyDataset = 'words'
 ): boolean {
-  const m = masteredSet ?? getMasteredWords();
-  const v = vagueSet ?? getVagueWords();
-  const mc = missCounts ?? getWordMissCounts();
+  const m = masteredSet ?? getMasteredWords(dataset);
+  const v = vagueSet ?? getVagueWords(dataset);
+  const mc = missCounts ?? getWordMissCounts(dataset);
   const misses = Number(mc[id] || 0);
   if (misses >= 1) return !m.has(id) || misses >= 2;
   return v.has(id);
 }
 
-export function getWeakWords(words: WordItem[], limit?: number): WordItem[] {
-  const mastered = getMasteredWords();
-  const vague = getVagueWords();
-  const missCounts = getWordMissCounts();
+export function getWeakWords(
+  words: WordItem[],
+  limit?: number,
+  dataset: StudyDataset = 'words'
+): WordItem[] {
+  const mastered = getMasteredWords(dataset);
+  const vague = getVagueWords(dataset);
+  const missCounts = getWordMissCounts(dataset);
 
   const weak = words
-    .filter(w => isWeakWord(w.id, vague, missCounts, mastered))
+    .filter(w => isWeakWord(w.id, vague, missCounts, mastered, dataset))
     .sort((a, b) => {
       const missDiff = Number(missCounts[b.id] || 0) - Number(missCounts[a.id] || 0);
       if (missDiff !== 0) return missDiff;
@@ -374,9 +430,9 @@ export function getWeakWords(words: WordItem[], limit?: number): WordItem[] {
   return limit !== undefined ? weak.slice(0, limit) : weak;
 }
 
-export function toggleWordMastered(id: number): boolean {
-  const current = getMasteredWords();
-  const vague = getVagueWords();
+export function toggleWordMastered(id: number, dataset: StudyDataset = 'words'): boolean {
+  const current = getMasteredWords(dataset);
+  const vague = getVagueWords(dataset);
   let newState = false;
   if (current.has(id)) {
     current.delete(id);
@@ -386,24 +442,32 @@ export function toggleWordMastered(id: number): boolean {
     vague.delete(id);
     newState = true;
   }
-  saveMasteredWords(current);
-  saveVagueWords(vague);
-  recordMasteryProgressSnapshot(current.size, newState ? 1 : -1);
+  saveMasteredWords(current, dataset);
+  saveVagueWords(vague, dataset);
+  recordMasteryProgressSnapshot(current.size, newState ? 1 : -1, dataset);
   return newState;
 }
 
-export function setWordMastered(id: number, mastered: boolean): boolean {
-  const result = setWordStatus(id, mastered ? 'mastered' : 'unmemorized');
+export function setWordMastered(
+  id: number,
+  mastered: boolean,
+  dataset: StudyDataset = 'words'
+): boolean {
+  const result = setWordStatus(id, mastered ? 'mastered' : 'unmemorized', undefined, dataset);
   return result.status === 'mastered';
 }
 
-export function bulkSetWordsMastered(ids: number[], mastered: boolean): number {
-  return bulkSetWordsStatus(ids, mastered ? 'mastered' : 'unmemorized');
+export function bulkSetWordsMastered(
+  ids: number[],
+  mastered: boolean,
+  dataset: StudyDataset = 'words'
+): number {
+  return bulkSetWordsStatus(ids, mastered ? 'mastered' : 'unmemorized', dataset);
 }
 
-export function bulkAddWordBookmarks(ids: number[]): number {
+export function bulkAddWordBookmarks(ids: number[], dataset: StudyDataset = 'words'): number {
   if (ids.length === 0) return 0;
-  const current = getWordBookmarks();
+  const current = getWordBookmarks(dataset);
   let added = 0;
   for (const id of ids) {
     if (!current.has(id)) {
@@ -412,14 +476,14 @@ export function bulkAddWordBookmarks(ids: number[]): number {
     }
   }
   if (added > 0) {
-    saveWordBookmarks(current);
+    saveWordBookmarks(current, dataset);
   }
   return added;
 }
 
-export function getCustomWordLists(): CustomWordList[] {
+export function getCustomWordLists(dataset: StudyDataset = 'words'): CustomWordList[] {
   try {
-    const raw = localStorage.getItem(CUSTOM_LISTS_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).customLists);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
@@ -438,16 +502,20 @@ export function getCustomWordLists(): CustomWordList[] {
   return [];
 }
 
-export function saveCustomWordLists(lists: CustomWordList[]): void {
+export function saveCustomWordLists(lists: CustomWordList[], dataset: StudyDataset = 'words'): void {
   try {
-    localStorage.setItem(CUSTOM_LISTS_STORAGE_KEY, JSON.stringify(lists));
+    localStorage.setItem(keysFor(dataset).customLists, JSON.stringify(lists));
   } catch (e) {
     console.warn('Failed to save custom word lists', e);
   }
 }
 
-export function createCustomWordList(name: string, initialWordIds: number[] = []): CustomWordList {
-  const lists = getCustomWordLists();
+export function createCustomWordList(
+  name: string,
+  initialWordIds: number[] = [],
+  dataset: StudyDataset = 'words'
+): CustomWordList {
+  const lists = getCustomWordLists(dataset);
   const now = Date.now();
   const cleanName = name.trim() || `マイリスト ${lists.length + 1}`;
   const newList: CustomWordList = {
@@ -457,32 +525,40 @@ export function createCustomWordList(name: string, initialWordIds: number[] = []
     createdAt: now,
     updatedAt: now,
   };
-  saveCustomWordLists([newList, ...lists]);
+  saveCustomWordLists([newList, ...lists], dataset);
   return newList;
 }
 
-export function renameCustomWordList(listId: string, newName: string): CustomWordList[] {
+export function renameCustomWordList(
+  listId: string,
+  newName: string,
+  dataset: StudyDataset = 'words'
+): CustomWordList[] {
   const cleanName = newName.trim();
-  if (!cleanName) return getCustomWordLists();
-  const updated = getCustomWordLists().map(l =>
+  if (!cleanName) return getCustomWordLists(dataset);
+  const updated = getCustomWordLists(dataset).map(l =>
     l.id === listId ? { ...l, name: cleanName, updatedAt: Date.now() } : l
   );
-  saveCustomWordLists(updated);
+  saveCustomWordLists(updated, dataset);
   return updated;
 }
 
-export function deleteCustomWordList(listId: string): CustomWordList[] {
-  const updated = getCustomWordLists().filter(l => l.id !== listId);
-  saveCustomWordLists(updated);
+export function deleteCustomWordList(
+  listId: string,
+  dataset: StudyDataset = 'words'
+): CustomWordList[] {
+  const updated = getCustomWordLists(dataset).filter(l => l.id !== listId);
+  saveCustomWordLists(updated, dataset);
   return updated;
 }
 
 export function toggleWordInCustomList(
   listId: string,
-  wordId: number
+  wordId: number,
+  dataset: StudyDataset = 'words'
 ): { lists: CustomWordList[]; added: boolean } {
   let added = false;
-  const updated = getCustomWordLists().map(l => {
+  const updated = getCustomWordLists(dataset).map(l => {
     if (l.id !== listId) return l;
     const exists = l.wordIds.includes(wordId);
     added = !exists;
@@ -492,16 +568,17 @@ export function toggleWordInCustomList(
       updatedAt: Date.now(),
     };
   });
-  saveCustomWordLists(updated);
+  saveCustomWordLists(updated, dataset);
   return { lists: updated, added };
 }
 
 export function addWordsToCustomList(
   listId: string,
-  wordIds: number[]
+  wordIds: number[],
+  dataset: StudyDataset = 'words'
 ): { lists: CustomWordList[]; addedCount: number } {
   let addedCount = 0;
-  const updated = getCustomWordLists().map(l => {
+  const updated = getCustomWordLists(dataset).map(l => {
     if (l.id !== listId) return l;
     const existing = new Set(l.wordIds);
     for (const id of wordIds) {
@@ -516,23 +593,27 @@ export function addWordsToCustomList(
       updatedAt: Date.now(),
     };
   });
-  saveCustomWordLists(updated);
+  saveCustomWordLists(updated, dataset);
   return { lists: updated, addedCount };
 }
 
-export function removeWordFromCustomList(listId: string, wordId: number): CustomWordList[] {
-  const updated = getCustomWordLists().map(l =>
+export function removeWordFromCustomList(
+  listId: string,
+  wordId: number,
+  dataset: StudyDataset = 'words'
+): CustomWordList[] {
+  const updated = getCustomWordLists(dataset).map(l =>
     l.id === listId
       ? { ...l, wordIds: l.wordIds.filter(id => id !== wordId), updatedAt: Date.now() }
       : l
   );
-  saveCustomWordLists(updated);
+  saveCustomWordLists(updated, dataset);
   return updated;
 }
 
-export function getWordPriorities(): Record<number, WordPriority> {
+export function getWordPriorities(dataset: StudyDataset = 'words'): Record<number, WordPriority> {
   try {
-    const raw = localStorage.getItem(PRIORITY_STORAGE_KEY);
+    const raw = localStorage.getItem(keysFor(dataset).priority);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
@@ -551,33 +632,44 @@ export function getWordPriorities(): Record<number, WordPriority> {
   return {};
 }
 
-export function saveWordPriorities(map: Record<number, WordPriority>): void {
+export function saveWordPriorities(
+  map: Record<number, WordPriority>,
+  dataset: StudyDataset = 'words'
+): void {
   try {
-    localStorage.setItem(PRIORITY_STORAGE_KEY, JSON.stringify(map));
+    localStorage.setItem(keysFor(dataset).priority, JSON.stringify(map));
   } catch (e) {
     console.warn('Failed to save word priorities', e);
   }
 }
 
-export function getWordPriority(id: number): WordPriority {
-  const map = getWordPriorities();
+export function getWordPriority(id: number, dataset: StudyDataset = 'words'): WordPriority {
+  const map = getWordPriorities(dataset);
   return map[id] || 'none';
 }
 
-export function setWordPriority(id: number, priority: WordPriority): Record<number, WordPriority> {
-  const map = getWordPriorities();
+export function setWordPriority(
+  id: number,
+  priority: WordPriority,
+  dataset: StudyDataset = 'words'
+): Record<number, WordPriority> {
+  const map = getWordPriorities(dataset);
   if (priority === 'none') {
     delete map[id];
   } else {
     map[id] = priority;
   }
-  saveWordPriorities(map);
+  saveWordPriorities(map, dataset);
   return map;
 }
 
-export function bulkSetWordPriority(ids: number[], priority: WordPriority): number {
+export function bulkSetWordPriority(
+  ids: number[],
+  priority: WordPriority,
+  dataset: StudyDataset = 'words'
+): number {
   if (ids.length === 0) return 0;
-  const map = getWordPriorities();
+  const map = getWordPriorities(dataset);
   let changed = 0;
   for (const id of ids) {
     const prev = map[id] || 'none';
@@ -591,19 +683,24 @@ export function bulkSetWordPriority(ids: number[], priority: WordPriority): numb
     }
   }
   if (changed > 0) {
-    saveWordPriorities(map);
+    saveWordPriorities(map, dataset);
   }
   return changed;
 }
 
-export function clearWordbookData(): void {
-  localStorage.removeItem(BOOKMARKS_STORAGE_KEY);
-  localStorage.removeItem(MASTERED_STORAGE_KEY);
-  localStorage.removeItem(VAGUE_STORAGE_KEY);
-  localStorage.removeItem(PRIORITY_STORAGE_KEY);
-  localStorage.removeItem(MISS_COUNTS_STORAGE_KEY);
-  localStorage.removeItem(CORRECT_COUNTS_STORAGE_KEY);
-  localStorage.removeItem(CUSTOM_LISTS_STORAGE_KEY);
-  localStorage.removeItem(MASTERY_SNAPSHOT_KEY);
-  localStorage.removeItem(DAILY_NEW_MASTERED_KEY);
+export function clearWordbookData(dataset?: StudyDataset): void {
+  const targets: StudyDataset[] = dataset ? [dataset] : ['words', 'idioms'];
+  for (const ds of targets) {
+    const k = keysFor(ds);
+    localStorage.removeItem(k.bookmarks);
+    localStorage.removeItem(k.mastered);
+    localStorage.removeItem(k.vague);
+    localStorage.removeItem(k.priority);
+    localStorage.removeItem(k.missCounts);
+    localStorage.removeItem(k.correctCounts);
+    localStorage.removeItem(k.customLists);
+    localStorage.removeItem(k.masteryHistory);
+    localStorage.removeItem(k.dailyNewMastered);
+  }
 }
+

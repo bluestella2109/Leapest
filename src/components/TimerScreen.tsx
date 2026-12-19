@@ -58,6 +58,7 @@ import {
 } from '../utils/wordbook';
 import { RichBoldText } from '../utils/wordFormat';
 import { getWordInsights } from '../utils/wordInsights';
+import { getIdiomInsights } from '../utils/idiomInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
@@ -154,12 +155,14 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   );
   const [manualReveal, setManualReveal] = useState(false);
 
-  const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
-  const [vagueIds, setVagueIds] = useState<Set<number>>(() => getVagueWords());
-  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
-  const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() => getWordCorrectCounts());
-  const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
-  const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() => getWordPriorities());
+  const dataset = settings.dataset || 'words';
+  const isIdiom = dataset === 'idioms';
+  const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords(dataset));
+  const [vagueIds, setVagueIds] = useState<Set<number>>(() => getVagueWords(dataset));
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts(dataset));
+  const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() => getWordCorrectCounts(dataset));
+  const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks(dataset));
+  const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() => getWordPriorities(dataset));
   const [masteryFlashId, setMasteryFlashId] = useState<number | null>(null);
   const [xpPopupWordId, setXpPopupWordId] = useState<number | null>(null);
 
@@ -510,11 +513,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const handleSelectWordStatus = useCallback(
     (wordId: number, status: WordStatus) => {
       const wasMastered = masteredIds.has(wordId);
-      setWordStatus(wordId, status, { incrementMissIfUnmemorized: true });
-      setMasteredIds(new Set(getMasteredWords()));
-      setVagueIds(new Set(getVagueWords()));
-      setMissCounts({ ...getWordMissCounts() });
-      setCorrectCounts({ ...getWordCorrectCounts() });
+      setWordStatus(wordId, status, { incrementMissIfUnmemorized: true }, dataset);
+      setMasteredIds(new Set(getMasteredWords(dataset)));
+      setVagueIds(new Set(getVagueWords(dataset)));
+      setMissCounts({ ...getWordMissCounts(dataset) });
+      setCorrectCounts({ ...getWordCorrectCounts(dataset) });
 
       if (status === 'mastered' && !wasMastered) {
         awardLearningXp(5);
@@ -525,18 +528,18 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       }
       onMasteryChanged?.();
     },
-    [masteredIds, onMasteryChanged]
+    [masteredIds, onMasteryChanged, dataset]
   );
 
   const handleToggleBookmarkCurrent = useCallback(() => {
-    toggleWordBookmark(currentWord.id);
-    setBookmarkIds(new Set(getWordBookmarks()));
-  }, [currentWord.id]);
+    toggleWordBookmark(currentWord.id, dataset);
+    setBookmarkIds(new Set(getWordBookmarks(dataset)));
+  }, [currentWord.id, dataset]);
 
   const handleChangePriority = useCallback((wordId: number, priority: WordPriority) => {
-    const next = setWordPriority(wordId, priority);
+    const next = setWordPriority(wordId, priority, dataset);
     setPriorities({ ...next });
-  }, []);
+  }, [dataset]);
 
   const handlePrevWord = useCallback(() => {
     if (currentIndex <= 0) return;
@@ -664,8 +667,17 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const sessionProgressPct = Math.round(((currentIndex + (phase === 'finished' ? 1 : 0)) / totalWords) * 100);
 
   const currentInsights = useMemo(
-    () => (currentWord ? getWordInsights(currentWord) : null),
-    [currentWord]
+    () => {
+      if (!currentWord) return null;
+      if (isIdiom) {
+        const ins = getIdiomInsights(currentWord);
+        const synNote = ins.synonyms.length > 0 ? ` ／ 類義: ${ins.synonyms[0].phrase}` : '';
+        const antNote = ins.antonyms.length > 0 ? ` ／ 対義: ${ins.antonyms[0].phrase}` : '';
+        return { topic: ins.patternLabel, memoryTip: `${ins.memoryTip}${synNote}${antNote}` };
+      }
+      return getWordInsights(currentWord);
+    },
+    [currentWord, isIdiom]
   );
 
   return (
@@ -1135,7 +1147,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                           boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                         />
                       </h2>
-                      {displayPrefs.showPhonetic && (
+                      {displayPrefs.showPhonetic && !isIdiom && (
                         <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
                           {getWordPhonetic(currentWord)}
                         </div>
@@ -1146,6 +1158,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
                         <WordEntriesCard
                           item={currentWord}
+                          dataset={dataset}
                           showMeaning={true}
                           showExamples={settings.showExamples !== false}
                           showInsights={false}
@@ -1208,7 +1221,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                               boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
                             />
                           </h2>
-                          {displayPrefs.showPhonetic && (
+                          {displayPrefs.showPhonetic && !isIdiom && (
                             <div className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90 mt-0.5">
                               {getWordPhonetic(currentWord)}
                             </div>
@@ -1220,6 +1233,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                     <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 space-y-2">
                       <WordEntriesCard
                         item={currentWord}
+                        dataset={dataset}
                         showMeaning={true}
                         showExamples={isTargetRevealed && settings.showExamples !== false}
                         showInsights={false}

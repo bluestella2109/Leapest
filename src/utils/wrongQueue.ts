@@ -113,3 +113,49 @@ export function clearLastWrongGrammar(): void {
     // ignore
   }
 }
+
+const WRONG_IDIOMS_KEY = 'leapest_last_wrong_idioms_v1';
+
+export function getLastWrongIdiomsInfo(): WrongWordsQueueInfo | null {
+  try {
+    const raw = localStorage.getItem(WRONG_IDIOMS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WrongWordsQueueInfo>;
+    const ids = Array.isArray(parsed.wordIds) ? normalizeUniqueIds(parsed.wordIds) : [];
+    if (ids.length === 0) return null;
+    return {
+      wordIds: ids,
+      updatedAt: Number(parsed.updatedAt) || Date.now(),
+      sourceLabel: typeof parsed.sourceLabel === 'string' && parsed.sourceLabel ? parsed.sourceLabel : '前回の熟語演習',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveLastWrongIdioms(
+  wordIds: number[],
+  sourceLabel = '前回の熟語演習'
+): WrongWordsQueueInfo | null {
+  const uniqueIds = normalizeUniqueIds(wordIds);
+  if (uniqueIds.length === 0) return getLastWrongIdiomsInfo();
+  const payload: WrongWordsQueueInfo = {
+    wordIds: uniqueIds,
+    updatedAt: Date.now(),
+    sourceLabel,
+  };
+  try {
+    localStorage.setItem(WRONG_IDIOMS_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore quota errors
+  }
+  return payload;
+}
+
+export function clearLastWrongIdioms(): void {
+  try {
+    localStorage.removeItem(WRONG_IDIOMS_KEY);
+  } catch {
+    // ignore
+  }
+}

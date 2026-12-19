@@ -62,6 +62,8 @@ interface HomeScreenProps {
   onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenWordbook: () => void;
+  onOpenIdioms?: () => void;
+  idiomsCount?: number;
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
@@ -100,6 +102,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenSettings,
   onOpenHistory,
   onOpenWordbook,
+  onOpenIdioms,
+  idiomsCount = 404,
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
@@ -120,10 +124,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
+  const [idiomMasteredCount, setIdiomMasteredCount] = useState<number>(
+    () => getMasteredWords('idioms').size
+  );
   const [bookmarkIds, setBookmarkIds] = useState<Set<number>>(() => getWordBookmarks());
 
   useEffect(() => {
     setMasteredIds(getMasteredWords());
+    setIdiomMasteredCount(getMasteredWords('idioms').size);
     setBookmarkIds(getWordBookmarks());
   }, [words, masteryVersion]);
 
@@ -221,6 +229,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <BookOpen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                 <span>単語図鑑</span>
               </button>
+              {onOpenIdioms && (
+                <button
+                  type="button"
+                  onClick={onOpenIdioms}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>英熟語</span>
+                </button>
+              )}
               {onOpenGrammar && (
                 <button
                   type="button"
@@ -687,29 +705,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             )}
           </div>
 
-          {onOpenGrammar && (
-            <button
-              type="button"
-              onClick={onOpenGrammar}
-              className="relative z-10 w-full group p-3.5 sm:p-4 rounded-2xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/45 bg-[#FAF4E8] dark:bg-[#261A3F] hover:border-purple-500 flex items-center gap-3.5 text-left transition cursor-pointer"
-            >
-              <div className="w-11 h-11 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                <BookOpenCheck className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white flex items-center gap-2">
-                  <span>論表例文リスト &amp; 文法問題演習</span>
-                  <span className="text-[10px] font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
-                    · {grammarCount}例文 / 6種演習
-                  </span>
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {onOpenIdioms && (
+              <button
+                type="button"
+                onClick={onOpenIdioms}
+                className="w-full group p-3.5 sm:p-4 rounded-2xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/45 bg-[#F5F0FF] dark:bg-[#23193B] hover:border-purple-500 flex items-center gap-3.5 text-left transition cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 text-[#E4C988] dark:text-[#160F24] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Sparkles className="w-5 h-5" />
                 </div>
-                <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
-                  太字マーカー＆赤シート対応の例文帳と、並び替え・空欄補充・英作文問題に挑戦
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white flex items-center gap-2 flex-wrap">
+                    <span>英熟語帳 &amp; 類義・対義熟語</span>
+                    <span className="text-[10px] font-mono font-bold text-purple-700 dark:text-purple-300">
+                      · {idiomMasteredCount}/{idiomsCount} 熟語習得
+                    </span>
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                    言い換え・対義熟語・前置詞イメージ付き詳細画面＆クイズ・模試・PDF完全対応
+                  </div>
                 </div>
-              </div>
-              <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
-            </button>
-          )}
+                <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+              </button>
+            )}
+
+            {onOpenGrammar && (
+              <button
+                type="button"
+                onClick={onOpenGrammar}
+                className="w-full group p-3.5 sm:p-4 rounded-2xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/45 bg-[#FAF4E8] dark:bg-[#261A3F] hover:border-purple-500 flex items-center gap-3.5 text-left transition cursor-pointer"
+              >
+                <div className="w-11 h-11 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <BookOpenCheck className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white flex items-center gap-2 flex-wrap">
+                    <span>論表例文リスト &amp; 文法問題演習</span>
+                    <span className="text-[10px] font-mono font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                      · {grammarCount}例文 / 6種演習
+                    </span>
+                  </div>
+                  <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                    太字マーカー＆赤シート対応の例文帳と、並び替え・空欄補充・英作文問題に挑戦
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+              </button>
+            )}
+          </div>
         </section>
       </main>
 
@@ -734,6 +778,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onToggleTheme={onToggleTheme}
         onStartTimer={onStart}
         onOpenWordbook={onOpenWordbook}
+        onOpenIdioms={onOpenIdioms}
         onOpenEtymology={onOpenEtymology}
         onOpenConfusable={onOpenConfusable}
         onOpenIrregularVerbs={onOpenIrregularVerbs}

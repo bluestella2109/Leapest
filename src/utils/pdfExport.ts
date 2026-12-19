@@ -1,8 +1,15 @@
 import { jsPDF } from 'jspdf';
-import { WordItem, GrammarSentenceItem } from '../types';
-import { parseRichMarkupTokens, parseWordEntries, splitByBackslash, stripWordMarkup } from './wordFormat';
+import { WordItem, GrammarSentenceItem, StudyDataset } from '../types';
+import {
+  buildBlankedExample,
+  parseRichMarkupTokens,
+  parseWordEntries,
+  splitByBackslash,
+  stripWordMarkup,
+} from './wordFormat';
 import { getWordPhonetic } from './phonetics';
 import { getWordInsights, getVerbConjugation } from './wordInsights';
+import { getIdiomInsights } from './idiomInsights';
 import { classifyGrammarTopic } from './grammarInsights';
 import { generateGrammarQuizQuestions, pickGrammarWordBankExtras, pickPrimaryPair } from './grammarQuiz';
 import {
@@ -17,6 +24,7 @@ export type WordbookRedSheetMode = 'off' | 'bold_markers' | 'all_meaning';
 
 export interface WordbookPdfOptions {
   title: string;
+  dataset?: StudyDataset;
   layout: 'detailed_1col' | 'compact_2col';
   density: PdfDensity;
   redSheetMode: WordbookRedSheetMode;
@@ -33,6 +41,7 @@ export interface WordbookPdfOptions {
   showVerbConjugation: boolean;
   showDerivatives: boolean;
   showIdioms: boolean;
+  showSynAnt?: boolean;
 }
 
 export type QuizPdfFormat =
@@ -49,6 +58,7 @@ export type ComprehensiveSectionType = Exclude<QuizPdfFormat, 'comprehensive'>;
 
 export interface QuizPdfOptions {
   title: string;
+  dataset?: StudyDataset;
   format: QuizPdfFormat;
   questionCount: number;
   shuffleQuestions: boolean;
@@ -947,9 +957,11 @@ function buildMeasuredWordCard(
   const padY = metrics.cardPadY;
   const innerW = colWidth - padX * 2;
   const entries = parseWordEntries(word);
-  const phonetic = options.showPhonetics ? getWordPhonetic(word) : '';
-  const insights = getWordInsights(word);
-  const verbConj = options.showVerbConjugation ? getVerbConjugation(word) : null;
+  const isIdiom = options.dataset === 'idioms';
+  const phonetic = !isIdiom && options.showPhonetics ? getWordPhonetic(word) : '';
+  const insights = isIdiom ? null : getWordInsights(word);
+  const idiomInsights = isIdiom ? getIdiomInsights(word) : null;
+  const verbConj = !isIdiom && options.showVerbConjugation ? getVerbConjugation(word) : null;
 
   const numFont = 8.0 * s;
   const wordFont = (options.layout === 'compact_2col' ? 11.2 : 12.6) * s;
@@ -1077,77 +1089,153 @@ function buildMeasuredWordCard(
     extraBlocks.push(layoutRuns(measurer, runs, innerW, metaFont, metrics.lineHeightRatio, C_BODY));
   }
 
-  if (options.showMemoryTip && insights.memoryTip) {
-    const tipCol = options.redSheetMode === 'all_meaning' ? C_RED : C_MUTED;
-    extraBlocks.push(
-      layoutRuns(
-        measurer,
-        [
-          { text: '覚え方: ', bold: true, color: C_ACCENT },
-          { text: insights.memoryTip, bold: false, color: tipCol },
-        ],
-        innerW,
-        metaFont,
-        metrics.lineHeightRatio,
-        tipCol
-      )
-    );
-  }
+  if (isIdiom && idiomInsights) {
+    if (options.showSynAnt !== false && idiomInsights.synonyms.length > 0) {
+      const synStr = idiomInsights.synonyms
+        .slice(0, 4)
+        .map(s => (s.meaning ? `${s.phrase} (${s.meaning})` : s.phrase))
+        .join(' / ');
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '言い換え・類義: ', bold: true, color: C_ACCENT },
+            { text: synStr, bold: false, color: C_MUTED },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
+    if (options.showSynAnt !== false && idiomInsights.antonyms.length > 0) {
+      const antStr = idiomInsights.antonyms
+        .slice(0, 4)
+        .map(a => (a.meaning ? `${a.phrase} (${a.meaning})` : a.phrase))
+        .join(' / ');
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '対義・対比: ', bold: true, color: C_CRIMSON },
+            { text: antStr, bold: false, color: C_MUTED },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
+    if (options.showMemoryTip && idiomInsights.memoryTip) {
+      const tipCol = options.redSheetMode === 'all_meaning' ? C_RED : C_MUTED;
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: 'イメージ・覚え方: ', bold: true, color: C_ACCENT },
+            { text: idiomInsights.memoryTip, bold: false, color: tipCol },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          tipCol
+        )
+      );
+    }
+    if (options.showGrammarNote && idiomInsights.patternLabel) {
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '語法・形: ', bold: true, color: C_ACCENT },
+            {
+              text: `${idiomInsights.patternLabel}${idiomInsights.examTip ? ` — ${idiomInsights.examTip}` : ''}`,
+              bold: false,
+              color: C_MUTED,
+            },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
+  } else if (insights) {
+    if (options.showMemoryTip && insights.memoryTip) {
+      const tipCol = options.redSheetMode === 'all_meaning' ? C_RED : C_MUTED;
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '覚え方: ', bold: true, color: C_ACCENT },
+            { text: insights.memoryTip, bold: false, color: tipCol },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          tipCol
+        )
+      );
+    }
 
-  if (options.showGrammarNote && insights.grammarNote) {
-    extraBlocks.push(
-      layoutRuns(
-        measurer,
-        [
-          { text: '語法: ', bold: true, color: C_ACCENT },
-          { text: insights.grammarNote, bold: false, color: C_MUTED },
-        ],
-        innerW,
-        metaFont,
-        metrics.lineHeightRatio,
-        C_MUTED
-      )
-    );
-  }
+    if (options.showGrammarNote && insights.grammarNote) {
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '語法: ', bold: true, color: C_ACCENT },
+            { text: insights.grammarNote, bold: false, color: C_MUTED },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
 
-  if (options.showDerivatives && insights.derivatives.length > 0) {
-    const derivStr = insights.derivatives
-      .slice(0, 3)
-      .map(d => `${d.pos} ${d.word} (${d.meaning})`)
-      .join(' / ');
-    extraBlocks.push(
-      layoutRuns(
-        measurer,
-        [
-          { text: '派生語: ', bold: true, color: C_ACCENT },
-          { text: derivStr, bold: false, color: C_MUTED },
-        ],
-        innerW,
-        metaFont,
-        metrics.lineHeightRatio,
-        C_MUTED
-      )
-    );
-  }
+    if (options.showDerivatives && insights.derivatives.length > 0) {
+      const derivStr = insights.derivatives
+        .slice(0, 3)
+        .map(d => `${d.pos} ${d.word} (${d.meaning})`)
+        .join(' / ');
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '派生語: ', bold: true, color: C_ACCENT },
+            { text: derivStr, bold: false, color: C_MUTED },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
 
-  if (options.showIdioms && insights.idioms.length > 0) {
-    const idiomStr = insights.idioms
-      .slice(0, 2)
-      .map(id => `${id.phrase}: ${id.meaning}`)
-      .join(' / ');
-    extraBlocks.push(
-      layoutRuns(
-        measurer,
-        [
-          { text: '熟語: ', bold: true, color: C_ACCENT },
-          { text: idiomStr, bold: false, color: C_MUTED },
-        ],
-        innerW,
-        metaFont,
-        metrics.lineHeightRatio,
-        C_MUTED
-      )
-    );
+    if (options.showIdioms && insights.idioms.length > 0) {
+      const idiomStr = insights.idioms
+        .slice(0, 2)
+        .map(id => `${id.phrase}: ${id.meaning}`)
+        .join(' / ');
+      extraBlocks.push(
+        layoutRuns(
+          measurer,
+          [
+            { text: '熟語: ', bold: true, color: C_ACCENT },
+            { text: idiomStr, bold: false, color: C_MUTED },
+          ],
+          innerW,
+          metaFont,
+          metrics.lineHeightRatio,
+          C_MUTED
+        )
+      );
+    }
   }
 
   let totalH = padY * 2 + sumLinesHeight(headerLines);
@@ -1313,13 +1401,14 @@ export async function buildWordbookPreviewPages(
   for (let pIdx = 0; pIdx < totalPages; pIdx++) {
     if (callbacks.isCancelled?.()) return { pages: [], totalWords: words.length };
     const rec = new OpRecorder(measurer);
+    const isIdiomDoc = options.dataset === 'idioms';
     let y = drawPageChrome(rec, {
       pageIndex: pIdx,
       totalPages,
-      eyebrow: 'LEAPEST VOCABULARY WORKSHEET',
+      eyebrow: isIdiomDoc ? 'LEAPEST IDIOM WORKSHEET' : 'LEAPEST VOCABULARY WORKSHEET',
       title: options.title,
-      rightMeta: `全 ${words.length} 語 / ${dateStr}`,
-      footerLeft: `Leapest 単語帳 · ${options.title}`,
+      rightMeta: `全 ${words.length} ${isIdiomDoc ? '熟語' : '語'} / ${dateStr}`,
+      footerLeft: `Leapest ${isIdiomDoc ? '英熟語帳' : '単語帳'} · ${options.title}`,
       isFirstSectionPage: pIdx === 0,
     });
 
@@ -1416,6 +1505,22 @@ function extractExampleCloze(
         exampleJp: jpClean,
         answerToken,
       };
+    }
+
+    if (baseWordClean.includes(' ')) {
+      const blanked = buildBlankedExample(fullClean, baseWordClean);
+      if (blanked.includes('______')) {
+        const blank = showInitialHint
+          ? buildInitialClozeBlank(baseWordClean, true)
+          : '(                        )';
+        return {
+          hasRealExample: true,
+          blankedSentence: blanked.replace('______', blank),
+          fullExampleEn: fullClean,
+          exampleJp: jpClean,
+          answerToken: baseWordClean,
+        };
+      }
     }
 
     const firstWord = baseWordClean.split(/\s+/)[0].toLowerCase();
@@ -2206,13 +2311,14 @@ export async function buildQuizPreviewPages(
       return { pages: [], questionCount: questions.length, answerStartPageIndex: null };
     }
     const rec = new OpRecorder(measurer);
+    const isIdiomQuiz = options.dataset === 'idioms';
     let y = drawPageChrome(rec, {
       pageIndex: pIdx,
       totalPages,
-      eyebrow: 'LEAPEST MINI-TEST · 問題用紙',
+      eyebrow: isIdiomQuiz ? 'LEAPEST IDIOM MINI-TEST · 問題用紙' : 'LEAPEST MINI-TEST · 問題用紙',
       title: options.title,
       rightMeta: `全 ${questions.length} 問 / ${dateStr}`,
-      footerLeft: `Leapest 小テスト問題 · ${options.title}`,
+      footerLeft: `Leapest ${isIdiomQuiz ? '英熟語小テスト問題' : '小テスト問題'} · ${options.title}`,
       isFirstSectionPage: pIdx === 0,
       nameHeaderBox: pIdx === 0 && options.showNameHeader,
     });
@@ -2230,15 +2336,16 @@ export async function buildQuizPreviewPages(
     }
     const globalIdx = questionPages.length + aIdx;
     const rec = new OpRecorder(measurer);
+    const isIdiomQuiz = options.dataset === 'idioms';
     let y = drawPageChrome(rec, {
       pageIndex: globalIdx,
       totalPages,
       eyebrow: options.answerRedSheet
-        ? 'LEAPEST ANSWER KEY · 解答用紙（赤シート対応）'
-        : 'LEAPEST ANSWER KEY · 解答・解説用紙',
+        ? `LEAPEST ${isIdiomQuiz ? 'IDIOM ' : ''}ANSWER KEY · 解答用紙（赤シート対応）`
+        : `LEAPEST ${isIdiomQuiz ? 'IDIOM ' : ''}ANSWER KEY · 解答・解説用紙`,
       title: `${options.title} — 解答`,
       rightMeta: `全 ${questions.length} 問 / ${dateStr}`,
-      footerLeft: `Leapest 小テスト解答 · ${options.title}`,
+      footerLeft: `Leapest ${isIdiomQuiz ? '英熟語小テスト解答' : '小テスト解答'} · ${options.title}`,
       isFirstSectionPage: aIdx === 0,
       nameHeaderBox: false,
     });
@@ -2362,7 +2469,8 @@ export async function generateWordbookPdf(
   const { pages } = await buildWordbookPreviewPages(words, options, callbacks);
   if (pages.length === 0 || callbacks.isCancelled?.()) return false;
   const stamp = new Date().toISOString().slice(0, 10);
-  return exportBuiltPagesToPdf(pages, `leapest_wordbook_${stamp}.pdf`, callbacks);
+  const prefix = options.dataset === 'idioms' ? 'leapest_idioms' : 'leapest_wordbook';
+  return exportBuiltPagesToPdf(pages, `${prefix}_${stamp}.pdf`, callbacks);
 }
 
 export async function generateQuizPdf(
@@ -2375,7 +2483,8 @@ export async function generateQuizPdf(
   const { pages } = await buildQuizPreviewPages(scopeWords, allWords, options, callbacks);
   if (pages.length === 0 || callbacks.isCancelled?.()) return false;
   const stamp = new Date().toISOString().slice(0, 10);
-  return exportBuiltPagesToPdf(pages, `leapest_quiz_${stamp}.pdf`, callbacks);
+  const prefix = options.dataset === 'idioms' ? 'leapest_idioms_quiz' : 'leapest_quiz';
+  return exportBuiltPagesToPdf(pages, `${prefix}_${stamp}.pdf`, callbacks);
 }
 
 // ============================================================================

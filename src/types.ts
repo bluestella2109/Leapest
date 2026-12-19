@@ -1,3 +1,5 @@
+export type StudyDataset = 'words' | 'idioms';
+
 export interface WordItem {
   id: number;
   word: string;
@@ -99,6 +101,8 @@ export interface ExamGoal {
 }
 
 export interface TimerSettings {
+  /** 学習対象データセット: 英単語 ('words') or 英熟語 ('idioms') */
+  dataset?: StudyDataset;
   /** 1単語あたりの秒数 (5 - 20秒、管理者解除時は0.5 - 60秒) */
   intervalSeconds: number;
   /** 単語切り替えクールタイム (1.0秒) */
@@ -208,6 +212,53 @@ export function getLeapPart(id: number): LeapPartDefinition | undefined {
   return LEAP_PARTS.find(p => id >= p.start && id <= p.end);
 }
 
+/** 英熟語セクション定義（1〜100, 101〜200, 201〜300, 301〜404+） */
+export interface IdiomPartDefinition {
+  id: 'sec1' | 'sec2' | 'sec3' | 'sec4' | 'sec5';
+  name: string;
+  shortName: string;
+  start: number;
+  end: number;
+  description?: string;
+}
+
+export const IDIOM_PARTS: IdiomPartDefinition[] = [
+  { id: 'sec1', name: 'Section 1 (1〜100)', shortName: 'Sec 1', start: 1, end: 100, description: 'Core Idioms' },
+  { id: 'sec2', name: 'Section 2 (101〜200)', shortName: 'Sec 2', start: 101, end: 200, description: 'Standard Phrases' },
+  { id: 'sec3', name: 'Section 3 (201〜300)', shortName: 'Sec 3', start: 201, end: 300, description: 'Exam Essentials' },
+  { id: 'sec4', name: 'Section 4 (301〜404)', shortName: 'Sec 4', start: 301, end: 404, description: 'Mastery Phrases' },
+];
+
+export function getIdiomPart(id: number): IdiomPartDefinition | undefined {
+  if (id > 404) {
+    return {
+      id: 'sec5',
+      name: 'Section +α (405〜)',
+      shortName: '+α',
+      start: 405,
+      end: Math.max(500, id),
+      description: 'Added Idioms',
+    };
+  }
+  return IDIOM_PARTS.find(p => id >= p.start && id <= p.end);
+}
+
+export function getPartsForDataset(
+  dataset: StudyDataset,
+  maxId?: number
+): Array<{ id: string; name: string; shortName: string; start: number; end: number; description?: string }> {
+  if (dataset === 'idioms') {
+    if (maxId && maxId > 404) {
+      return [
+        ...IDIOM_PARTS,
+        { id: 'sec5', name: `Section +α (405〜${maxId})`, shortName: '+α', start: 405, end: maxId, description: 'Added Idioms' },
+      ];
+    }
+    return IDIOM_PARTS;
+  }
+  return LEAP_PARTS;
+}
+
 export interface TimerCustomPreset {
   id: string;
   name: string;
@@ -217,6 +268,7 @@ export interface TimerCustomPreset {
 }
 
 export interface SavedTimerSnapshot {
+  dataset?: StudyDataset;
   wordIds: number[];
   currentIndex: number;
   phase: 'word' | 'cooldown';

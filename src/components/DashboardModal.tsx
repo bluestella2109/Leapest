@@ -18,7 +18,7 @@ import {
   Target,
   Triangle,
 } from 'lucide-react';
-import { WordItem } from '../types';
+import { WordItem, IDIOM_PARTS } from '../types';
 import {
   getStoredSessions,
   getUserProfile,
@@ -43,7 +43,9 @@ interface DashboardModalProps {
   isOpen: boolean;
   onClose: () => void;
   words: WordItem[];
+  idioms?: WordItem[];
   onOpenWordbook?: () => void;
+  onOpenIdioms?: () => void;
   onOpenQuiz?: () => void;
 }
 
@@ -51,7 +53,9 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   isOpen,
   onClose,
   words,
+  idioms = [],
   onOpenWordbook,
+  onOpenIdioms,
   onOpenQuiz,
 }) => {
   const [rangeDays, setRangeDays] = useState<14 | 30>(14);
@@ -71,6 +75,12 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   const vagueIds = useMemo(() => getVagueWords(), [refreshTick]);
   const missCounts = useMemo(() => getWordMissCounts(), [refreshTick]);
   const weakWords = useMemo(() => getWeakWords(words), [words, refreshTick]);
+  const idiomMasteredIds = useMemo(() => getMasteredWords('idioms'), [refreshTick]);
+  const idiomVagueIds = useMemo(() => getVagueWords('idioms'), [refreshTick]);
+  const idiomWeakCount = useMemo(
+    () => (idioms.length > 0 ? getWeakWords(idioms, undefined, 'idioms').length : 0),
+    [idioms, refreshTick]
+  );
   const dailyNewMap = useMemo(() => getDailyNewMasteredMap(), [refreshTick]);
 
   const rankInfo = useMemo(() => getLearnerRankInfo(profile.xp || 0), [profile.xp]);
@@ -793,6 +803,65 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
               </div>
             )}
           </section>
+
+          {idioms.length > 0 && (
+            <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                    英熟語 攻略進捗（全 {idioms.length} 熟語）
+                  </h3>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-mono">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                    習得 {idiomMasteredIds.size}/{idioms.length} (
+                    {Math.round((idiomMasteredIds.size / idioms.length) * 100)}%)
+                  </span>
+                  <span className="text-amber-600 dark:text-amber-400">微妙 {idiomVagueIds.size}</span>
+                  <span className="text-rose-600 dark:text-rose-400">苦手 {idiomWeakCount}</span>
+                  {onOpenIdioms && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenIdioms();
+                      }}
+                      className="text-purple-700 dark:text-purple-300 font-sans font-bold hover:underline cursor-pointer"
+                    >
+                      熟語帳へ
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {IDIOM_PARTS.map(p => {
+                  const seg = idioms.filter(w => w.id >= p.start && w.id <= p.end);
+                  const done = seg.filter(w => idiomMasteredIds.has(w.id)).length;
+                  const pct = seg.length > 0 ? Math.round((done / seg.length) * 100) : 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-xs font-bold">
+                        <span>{p.shortName}</span>
+                        <span className="font-mono text-purple-700 dark:text-purple-300">
+                          {done}/{seg.length}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-purple-200/70 dark:bg-purple-950 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-purple-500 to-emerald-500 transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
 
         {/* Footer */}

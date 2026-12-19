@@ -26,8 +26,10 @@ import confetti from 'canvas-confetti';
 import {
   WordItem,
   ThemeMode,
-  LEAP_PARTS,
+  StudyDataset,
   getLeapPart,
+  getIdiomPart,
+  getPartsForDataset,
   WordStatus,
   CustomWordList,
 } from '../types';
@@ -64,22 +66,15 @@ import {
   getLastWrongWordsInfo,
   saveLastWrongWords,
   clearLastWrongWords,
+  getLastWrongIdiomsInfo,
+  saveLastWrongIdioms,
+  clearLastWrongIdioms,
   WrongWordsQueueInfo,
 } from '../utils/wrongQueue';
 
 type ExamFormatType = 'mixed' | 'en_to_jp' | 'jp_to_en' | 'example_fill';
 type SingleQuestionFormat = 'en_to_jp' | 'jp_to_en' | 'example_fill';
-type ExamScopePreset =
-  | 'part1'
-  | 'part2'
-  | 'part3'
-  | 'part4'
-  | 'plusAlpha'
-  | 'all'
-  | 'custom'
-  | 'weak'
-  | 'last_wrong'
-  | 'custom_list';
+type ExamScopePreset = string;
 
 interface ExamQuestion {
   index: number;
@@ -97,10 +92,13 @@ export interface ExamScopeInitial {
   end: number;
   customListId?: string;
   onlyWeak?: boolean;
+  dataset?: StudyDataset;
 }
 
 interface ExamModeScreenProps {
   words: WordItem[];
+  idioms?: WordItem[];
+  initialDataset?: StudyDataset;
   theme: ThemeMode;
   soundVolume: number;
   onToggleTheme: () => void;
@@ -208,6 +206,8 @@ function buildExamQuestions(
 
 export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   words,
+  idioms = [],
+  initialDataset = 'words',
   theme,
   soundVolume,
   onToggleTheme,
@@ -218,14 +218,34 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   initialScope,
   onOpenMenu,
 }) => {
-  const [customLists] = useState<CustomWordList[]>(() => getCustomWordLists());
+  const [dataset, setDataset] = useState<StudyDataset>(
+    () => (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words'
+  );
+  const isIdiom = dataset === 'idioms';
+  const itemUnit = isIdiom ? '熟語' : '語';
+  const itemLabel = isIdiom ? '英熟語' : '英単語';
+
+  const activeDeck = useMemo(
+    () => (isIdiom && idioms.length > 0 ? idioms : words),
+    [isIdiom, idioms, words]
+  );
+  const activeParts = useMemo(
+    () => getPartsForDataset(dataset, activeDeck.length),
+    [dataset, activeDeck.length]
+  );
+
+  const [customLists, setCustomLists] = useState<CustomWordList[]>(() =>
+    getCustomWordLists(dataset)
+  );
 
   const [stage, setStage] = useState<'setup' | 'testing' | 'result'>('setup');
   const [scopePreset, setScopePreset] = useState<ExamScopePreset>(() => {
     if (initialScope?.customListId) return 'custom_list';
     if (initialScope?.onlyWeak) return 'weak';
     if (initialScope) return 'custom';
-    return 'part1';
+    const initDs =
+      (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words';
+    return initDs === 'idioms' ? 'sec1' : 'part1';
   });
   const [selectedListId, setSelectedListId] = useState<string>(
     initialScope?.customListId || customLists[0]?.id || ''
@@ -233,9 +253,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const [rangeStartInput, setRangeStartInput] = useState<string>(
     String(initialScope?.start ?? 1)
   );
-  const [rangeEndInput, setRangeEndInput] = useState<string>(
-    String(initialScope?.end ?? Math.min(400, words.length))
-  );
+  const [rangeEndInput, setRangeEndInput] = useState<string>(() => {
+    if (initialScope?.end) return String(initialScope.end);
+    const initDs =
+      (initialScope?.dataset ?? initialDataset) === 'idioms' && idioms.length > 0 ? 'idioms' : 'words';
+    return initDs === 'idioms'
+      ? String(Math.min(100, idioms.length || 100))
+      : String(Math.min(400, words.length));
+  });
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(false);
   const [questionCount, setQuestionCount] = useState<number>(30);
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number>(10); // 0 = unlimited
@@ -254,15 +279,17 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   const [autoMasteredCount, setAutoMasteredCount] = useState<number>(0);
 
   const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
-    getLastWrongWordsInfo()
+    dataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
   );
 
-  // Word mastery tracking
-  const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
-  const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
-  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
+  // Word / idiom mastery tracking
+  const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords(dataset));
+  const [vague, setVague] = useState<Set<number>>(() => getVagueWords(dataset));
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() =>
+    getWordMissCounts(dataset)
+  );
   const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() =>
-    getWordCorrectCounts()
+    getWordCorrectCounts(dataset)
   );
 
   const examStartRef = useRef<number>(Date.now());
@@ -275,13 +302,39 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     };
   }, [stage, onUpdateExamActive]);
 
-  const refreshWordStates = useCallback(() => {
-    setMastered(new Set(getMasteredWords()));
-    setVague(new Set(getVagueWords()));
-    setMissCounts({ ...getWordMissCounts() });
-    setCorrectCounts({ ...getWordCorrectCounts() });
-    onMasteryChanged();
-  }, [onMasteryChanged]);
+  const refreshWordStates = useCallback(
+    (targetDataset: StudyDataset = dataset) => {
+      setMastered(new Set(getMasteredWords(targetDataset)));
+      setVague(new Set(getVagueWords(targetDataset)));
+      setMissCounts({ ...getWordMissCounts(targetDataset) });
+      setCorrectCounts({ ...getWordCorrectCounts(targetDataset) });
+      setCustomLists(getCustomWordLists(targetDataset));
+      onMasteryChanged();
+    },
+    [dataset, onMasteryChanged]
+  );
+
+  const handleSwitchDataset = (nextDataset: StudyDataset) => {
+    if (nextDataset === dataset) return;
+    if (nextDataset === 'idioms' && idioms.length === 0) return;
+    setDataset(nextDataset);
+    const nextDeck = nextDataset === 'idioms' ? idioms : words;
+    const nextParts = getPartsForDataset(nextDataset, nextDeck.length);
+    const firstPart = nextParts[0];
+    setScopePreset(firstPart ? firstPart.id : 'all');
+    setRangeStartInput('1');
+    setRangeEndInput(String(firstPart ? Math.min(firstPart.end, nextDeck.length) : nextDeck.length));
+    const nextLists = getCustomWordLists(nextDataset);
+    setCustomLists(nextLists);
+    setSelectedListId(nextLists[0]?.id || '');
+    setLastWrongInfo(
+      nextDataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
+    );
+    setMastered(new Set(getMasteredWords(nextDataset)));
+    setVague(new Set(getVagueWords(nextDataset)));
+    setMissCounts({ ...getWordMissCounts(nextDataset) });
+    setCorrectCounts({ ...getWordCorrectCounts(nextDataset) });
+  };
 
   const getWordStatusLocal = (id: number): WordStatus => {
     if (mastered.has(id)) return 'mastered';
@@ -290,26 +343,26 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   };
 
   const parsedCustomRange = useMemo(() => {
-    const maxId = Math.max(words.length, 1);
+    const maxId = Math.max(activeDeck.length, 1);
     const s = Math.max(1, Math.min(Number(rangeStartInput) || 1, maxId));
     const e = Math.max(s, Math.min(Number(rangeEndInput) || maxId, maxId));
     return { start: s, end: e };
-  }, [rangeStartInput, rangeEndInput, words.length]);
+  }, [rangeStartInput, rangeEndInput, activeDeck.length]);
 
   const lastWrongWords = useMemo(() => {
     if (!lastWrongInfo || lastWrongInfo.wordIds.length === 0) return [];
-    const wordMap = new Map(words.map(w => [w.id, w]));
+    const wordMap = new Map(activeDeck.map(w => [w.id, w]));
     return lastWrongInfo.wordIds
       .map(id => wordMap.get(id))
       .filter((w): w is WordItem => Boolean(w));
-  }, [lastWrongInfo, words]);
+  }, [lastWrongInfo, activeDeck]);
 
   const scopePool = useMemo(() => {
     let base: WordItem[];
     if (scopePreset === 'all') {
-      base = words;
+      base = activeDeck;
     } else if (scopePreset === 'weak') {
-      base = getWeakWords(words);
+      base = getWeakWords(activeDeck, undefined, dataset);
     } else if (scopePreset === 'last_wrong') {
       base = lastWrongWords;
     } else if (scopePreset === 'custom_list') {
@@ -317,17 +370,17 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       if (!list) base = [];
       else {
         const set = new Set(list.wordIds);
-        base = words.filter(w => set.has(w.id));
+        base = activeDeck.filter(w => set.has(w.id));
       }
     } else if (scopePreset === 'custom') {
-      base = words.filter(
+      base = activeDeck.filter(
         w => w.id >= parsedCustomRange.start && w.id <= parsedCustomRange.end
       );
     } else {
-      const part = LEAP_PARTS.find(p => p.id === scopePreset);
+      const part = activeParts.find(p => p.id === scopePreset);
       base = part
-        ? words.filter(w => w.id >= part.start && w.id <= part.end)
-        : words;
+        ? activeDeck.filter(w => w.id >= part.start && w.id <= part.end)
+        : activeDeck;
     }
 
     if (onlyUnmemorized && scopePreset !== 'weak' && scopePreset !== 'last_wrong') {
@@ -335,7 +388,9 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
     }
     return base;
   }, [
-    words,
+    activeDeck,
+    activeParts,
+    dataset,
     scopePreset,
     lastWrongWords,
     customLists,
@@ -360,20 +415,23 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       const chosenId = answers[q.index];
       if (chosenId === q.target.id) {
         rightCnt++;
-        const { autoMastered } = incrementWordCorrectWithAutoMaster(q.target.id);
+        const { autoMastered } = incrementWordCorrectWithAutoMaster(q.target.id, dataset);
         if (autoMastered) newlyMasteredCnt++;
       } else {
-        incrementWordMissCount(q.target.id);
+        incrementWordMissCount(q.target.id, dataset);
         wrongWordIds.push(q.target.id);
       }
     }
     setAutoMasteredCount(newlyMasteredCnt);
 
     if (wrongWordIds.length > 0) {
-      const saved = saveLastWrongWords(wrongWordIds, '本番模試');
+      const saved = isIdiom
+        ? saveLastWrongIdioms(wrongWordIds, '本番模試（英熟語）')
+        : saveLastWrongWords(wrongWordIds, '本番模試');
       setLastWrongInfo(saved);
     } else if (scopePreset === 'last_wrong') {
-      clearLastWrongWords();
+      if (isIdiom) clearLastWrongIdioms();
+      else clearLastWrongWords();
       setLastWrongInfo(null);
     }
 
@@ -383,9 +441,11 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       wordsPracticed: questions.length,
       durationSeconds: elapsed,
     });
-    refreshWordStates();
+    refreshWordStates(dataset);
     onExamComplete();
-    autoSyncLeaderboardToSheet();
+    if (!isIdiom) {
+      autoSyncLeaderboardToSheet();
+    }
 
     const pct = Math.round((rightCnt / questions.length) * 100);
     setReviewFilter(rightCnt < questions.length ? 'wrong_only' : 'all');
@@ -397,7 +457,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
         confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       } catch {}
     }
-  }, [questions, answers, scopePreset, refreshWordStates, onExamComplete, soundVolume]);
+  }, [questions, answers, dataset, isIdiom, scopePreset, refreshWordStates, onExamComplete, soundVolume]);
 
   // Countdown tick during testing
   useEffect(() => {
@@ -425,7 +485,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       setFormatType(effectiveFormat);
     }
 
-    const built = buildExamQuestions(pool, words, questionCount, effectiveFormat);
+    const built = buildExamQuestions(pool, activeDeck, questionCount, effectiveFormat);
     if (built.length === 0) return;
 
     submittedRef.current = false;
@@ -444,13 +504,13 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
   const applyPreset = (id: ExamScopePreset) => {
     setScopePreset(id);
-    const part = LEAP_PARTS.find(p => p.id === id);
+    const part = activeParts.find(p => p.id === id);
     if (part) {
       setRangeStartInput(String(part.start));
-      setRangeEndInput(String(Math.min(part.end, words.length)));
+      setRangeEndInput(String(Math.min(part.end, activeDeck.length)));
     } else if (id === 'all') {
       setRangeStartInput('1');
-      setRangeEndInput(String(words.length));
+      setRangeEndInput(String(activeDeck.length));
     }
   };
 
@@ -502,7 +562,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       if (isRight) rightCount++;
       else wrongOrSkipped.push(q);
 
-      const part = getLeapPart(q.target.id);
+      const part = isIdiom ? getIdiomPart(q.target.id) : getLeapPart(q.target.id);
       const key = part ? part.id : 'other';
       const label = part ? part.shortName : 'その他';
       const cur = partStats.get(key) || { label, total: 0, correct: 0 };
@@ -523,7 +583,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       wrongOrSkipped,
       partBreakdown: Array.from(partStats.values()),
     };
-  }, [questions, answers]);
+  }, [questions, answers, isIdiom]);
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
@@ -618,7 +678,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 text-xs font-extrabold text-rose-700 dark:text-rose-300">
                   <RotateCcw className="w-4 h-4 shrink-0" />
-                  <span>前回の誤答 {lastWrongWords.length} 語が記録されています</span>
+                  <span>前回の誤答 {lastWrongWords.length} {itemUnit}が記録されています</span>
                 </div>
                 <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
                   出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · 間違えた問題だけで即再テストできます
@@ -631,14 +691,15 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>この {lastWrongWords.length} 語で即再テスト</span>
+                  <span>この {lastWrongWords.length} {itemUnit}で即再テスト</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => {
-                    clearLastWrongWords();
+                    if (isIdiom) clearLastWrongIdioms();
+                    else clearLastWrongWords();
                     setLastWrongInfo(null);
-                    if (scopePreset === 'last_wrong') setScopePreset('part1');
+                    if (scopePreset === 'last_wrong') setScopePreset(activeParts[0]?.id || 'all');
                   }}
                   className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
                 >
@@ -649,6 +710,38 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
           )}
 
           <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
+            {idioms.length > 0 && (
+              <div className="space-y-2 pb-4 border-b border-purple-100 dark:border-purple-900/50">
+                <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+                  出題する教材
+                </div>
+                <div className="inline-flex p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchDataset('words')}
+                    className={`flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                      dataset === 'words'
+                        ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                        : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                    }`}
+                  >
+                    英単語 ({words.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSwitchDataset('idioms')}
+                    className={`flex-1 sm:flex-initial px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                      dataset === 'idioms'
+                        ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                        : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                    }`}
+                  >
+                    英熟語 ({idioms.length})
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Scope */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -656,14 +749,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   1. 出題範囲（まとまった範囲を指定）
                 </h3>
                 <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
-                  対象プール: {scopePool.length} 語
+                  対象プール: {scopePool.length} {itemUnit}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  ...LEAP_PARTS.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
-                  { id: 'all', label: `全範囲 (1-${words.length})` },
+                  ...activeParts.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
+                  { id: 'all', label: `全範囲 (1-${activeDeck.length})` },
                   { id: 'custom', label: '自由番号範囲' },
                   { id: 'weak', label: '苦手・要注意中心' },
                   ...(lastWrongWords.length > 0
@@ -730,7 +823,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <input
                   type="number"
                   min={1}
-                  max={words.length}
+                  max={activeDeck.length}
                   value={rangeStartInput}
                   onChange={e => {
                     setScopePreset('custom');
@@ -742,7 +835,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <input
                   type="number"
                   min={1}
-                  max={words.length}
+                  max={activeDeck.length}
                   value={rangeEndInput}
                   onChange={e => {
                     setScopePreset('custom');
@@ -859,7 +952,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
             {scopePool.length === 0 && (
               <div className="text-center text-xs font-bold text-rose-600 dark:text-rose-400">
-                選択範囲に出題できる単語がありません。範囲やフィルターを見直してください。
+                選択範囲に出題できる{itemLabel}がありません。範囲やフィルターを見直してください。
               </div>
             )}
 
@@ -1009,7 +1102,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   <span className="inline-flex items-center gap-1">
                     {currentQuestion.format === 'en_to_jp' ? (
                       <>
-                        <span>英単語</span>
+                        <span>{itemLabel}</span>
                         <ArrowRight className="w-3 h-3" />
                         <span>意味</span>
                       </>
@@ -1017,7 +1110,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       <>
                         <span>意味</span>
                         <ArrowRight className="w-3 h-3" />
-                        <span>英単語</span>
+                        <span>{itemLabel}</span>
                       </>
                     ) : (
                       '例文空所補充'
@@ -1044,9 +1137,9 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 {currentQuestion.format === 'en_to_jp' && (
                   <>
                     <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
-                      次の英単語の意味として最も適切なものを選んでください
+                      次の{itemLabel}の意味として最も適切なものを選んでください
                     </div>
-                    <h3 className="font-editorial text-3xl sm:text-5xl font-bold text-[#241738] dark:text-white break-words">
+                    <h3 className={`font-editorial font-bold text-[#241738] dark:text-white break-words ${isIdiom ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>
                       <RichBoldText text={currentQuestion.target.word} />
                     </h3>
                   </>
@@ -1055,7 +1148,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 {currentQuestion.format === 'jp_to_en' && (
                   <>
                     <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
-                      次の意味を表す英単語を選んでください
+                      次の意味を表す{itemLabel}を選んでください
                     </div>
                     <h3 className="text-xl sm:text-3xl font-bold text-[#241738] dark:text-white leading-snug">
                       {currentQuestion.primaryMeaning}
@@ -1066,7 +1159,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 {currentQuestion.format === 'example_fill' && (
                   <>
                     <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
-                      空欄に入る最も適切な英単語を選んでください
+                      空欄に入る最も適切な{itemLabel}を選んでください
                     </div>
                     <p className="text-lg sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed">
                       {currentQuestion.blankedSentence}
@@ -1170,12 +1263,12 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   模擬テスト 成績表
                 </h2>
                 <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
-                  各単語の正解数と誤答数が学習記録に反映されました。
+                  各{itemLabel}の正解数と誤答数が学習記録に反映されました。
                 </p>
                 {autoMasteredCount > 0 && (
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>うち {autoMasteredCount} 語が累計3回正解で自動習得済みになりました！</span>
+                    <span>うち {autoMasteredCount} {itemUnit}が累計3回正解で自動習得済みになりました！</span>
                   </div>
                 )}
               </div>
@@ -1239,7 +1332,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   className="px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>間違えた {examReport.wrongOrSkipped.length} 語だけで再テスト</span>
+                  <span>間違えた {examReport.wrongOrSkipped.length} {itemUnit}だけで再テスト</span>
                 </button>
               )}
               <button
@@ -1262,7 +1355,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             {examReport.wrongOrSkipped.length > 0 && (
               <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
                 <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
-                  形式を切り替えて誤答 {examReport.wrongOrSkipped.length} 語を再テスト
+                  形式を切り替えて誤答 {examReport.wrongOrSkipped.length} {itemUnit}を再テスト
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {(
@@ -1372,10 +1465,13 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                           missCount={wMiss}
                           correctCount={wCorrect}
                           onSelectStatus={(id, status) => {
-                            setWordStatus(id, status, {
-                              incrementMissIfUnmemorized: status === 'unmemorized',
-                            });
-                            refreshWordStates();
+                            setWordStatus(
+                              id,
+                              status,
+                              { incrementMissIfUnmemorized: status === 'unmemorized' },
+                              dataset
+                            );
+                            refreshWordStates(dataset);
                           }}
                           size="xs"
                         />
@@ -1394,9 +1490,11 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
                         <RichBoldText text={q.target.word} />
                       </span>
-                      <span className="font-ipa text-xs text-purple-700 dark:text-purple-300">
-                        {getWordPhonetic(q.target)}
-                      </span>
+                      {!isIdiom && (
+                        <span className="font-ipa text-xs text-purple-700 dark:text-purple-300">
+                          {getWordPhonetic(q.target)}
+                        </span>
+                      )}
                       {!isRight && chosenOpt && (
                         <span className="text-xs text-rose-600 dark:text-rose-400 font-semibold">
                           あなたの解答:{' '}
@@ -1407,7 +1505,13 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       )}
                     </div>
 
-                    <WordEntriesCard item={q.target} showExamples={true} showInsights={false} compact={true} />
+                    <WordEntriesCard
+                      item={q.target}
+                      dataset={dataset}
+                      showExamples={true}
+                      showInsights={isIdiom}
+                      compact={true}
+                    />
                   </div>
                 );
               })}

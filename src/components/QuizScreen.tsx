@@ -41,7 +41,8 @@ import confetti from 'canvas-confetti';
 import {
   WordItem,
   TimerSettings,
-  LEAP_PARTS,
+  StudyDataset,
+  getPartsForDataset,
   ThemeMode,
   WordStatus,
   WordPriority,
@@ -94,6 +95,9 @@ import {
   getLastWrongWordsInfo,
   saveLastWrongWords,
   clearLastWrongWords,
+  getLastWrongIdiomsInfo,
+  saveLastWrongIdioms,
+  clearLastWrongIdioms,
   WrongWordsQueueInfo,
 } from '../utils/wrongQueue';
 
@@ -138,6 +142,8 @@ interface MatchPairRound {
 
 interface QuizScreenProps {
   words: WordItem[];
+  idioms?: WordItem[];
+  initialDataset?: StudyDataset;
   settings: TimerSettings;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -274,6 +280,7 @@ interface SavedQuizQuestionData {
 
 interface SavedQuizSnapshot {
   version: 1;
+  dataset?: StudyDataset;
   mode: QuizMode;
   difficulty: QuizDifficulty;
   rangePreset: RangePresetType;
@@ -518,7 +525,9 @@ interface SentenceWordTile {
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
-  words,
+  words: leapWords,
+  idioms = [],
+  initialDataset = 'words',
   settings,
   theme,
   onToggleTheme,
@@ -532,7 +541,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   initialCustomListId,
   onOpenMenu,
 }) => {
-  const [customLists] = useState<CustomWordList[]>(() => getCustomWordLists());
+  const [dataset, setDataset] = useState<StudyDataset>(initialDataset);
+  const isIdiom = dataset === 'idioms';
+  const words = isIdiom ? idioms : leapWords;
+  const activeParts = useMemo(
+    () => getPartsForDataset(dataset, words.length > 0 ? Math.max(...words.map(w => w.id)) : undefined),
+    [dataset, words]
+  );
+  const unitLabel = isIdiom ? '熟語' : '語';
+
+  const [customLists, setCustomLists] = useState<CustomWordList[]>(() => getCustomWordLists(initialDataset));
   const [selectedCustomListId, setSelectedCustomListId] = useState<string>(
     initialCustomListId || customLists[0]?.id || ''
   );
@@ -543,25 +561,25 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     initialCustomListId ? 'custom_list' : 'current'
   );
   const [customStartInput, setCustomStartInput] = useState<string>(
-    String(initialRangeStart ?? settings.rangeStart)
+    String(initialRangeStart ?? (initialDataset === 'idioms' ? 1 : settings.rangeStart))
   );
   const [customEndInput, setCustomEndInput] = useState<string>(
-    String(initialRangeEnd ?? settings.rangeEnd)
+    String(initialRangeEnd ?? (initialDataset === 'idioms' ? Math.min(100, Math.max(1, idioms.length)) : settings.rangeEnd))
   );
   const [onlyUnmemorized, setOnlyUnmemorized] = useState<boolean>(
     initialOnlyUnmemorized ?? settings.onlyUnmemorized ?? false
   );
   const [questionCount, setQuestionCount] = useState<number>(10);
 
-  const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
-  const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
-  const [vague, setVague] = useState<Set<number>>(() => getVagueWords());
-  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts());
+  const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks(initialDataset));
+  const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords(initialDataset));
+  const [vague, setVague] = useState<Set<number>>(() => getVagueWords(initialDataset));
+  const [missCounts, setMissCounts] = useState<Record<number, number>>(() => getWordMissCounts(initialDataset));
   const [wordCorrectCounts, setWordCorrectCounts] = useState<Record<number, number>>(() =>
-    getWordCorrectCounts()
+    getWordCorrectCounts(initialDataset)
   );
   const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() =>
-    getWordPriorities()
+    getWordPriorities(initialDataset)
   );
   const [isSetupRangeExpanded, setIsSetupRangeExpanded] = useState<boolean>(false);
   const [isSetupOptionsExpanded, setIsSetupOptionsExpanded] = useState<boolean>(false);
@@ -571,8 +589,27 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     loadSavedQuizSnapshot()
   );
   const [lastWrongInfo, setLastWrongInfo] = useState<WrongWordsQueueInfo | null>(() =>
-    getLastWrongWordsInfo()
+    initialDataset === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo()
   );
+
+  const handleSwitchDataset = useCallback((next: StudyDataset) => {
+    if (next === dataset) return;
+    setDataset(next);
+    const nextLists = getCustomWordLists(next);
+    setCustomLists(nextLists);
+    setSelectedCustomListId(nextLists[0]?.id || '');
+    setBookmarks(new Set(getWordBookmarks(next)));
+    setMastered(new Set(getMasteredWords(next)));
+    setVague(new Set(getVagueWords(next)));
+    setMissCounts({ ...getWordMissCounts(next) });
+    setWordCorrectCounts({ ...getWordCorrectCounts(next) });
+    setPriorities({ ...getWordPriorities(next) });
+    setLastWrongInfo(next === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo());
+    setRangePreset('all');
+    const poolLen = Math.max(1, (next === 'idioms' ? idioms : leapWords).length);
+    setCustomStartInput('1');
+    setCustomEndInput(String(Math.min(100, poolLen)));
+  }, [dataset, idioms, leapWords]);
 
   // Retro arcade confetti & combo animations
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
@@ -651,18 +688,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const effectiveEnd = initialRangeEnd ?? settings.rangeEnd;
 
   const refreshWordStates = useCallback(() => {
-    setMastered(new Set(getMasteredWords()));
-    setVague(new Set(getVagueWords()));
-    setMissCounts({ ...getWordMissCounts() });
-    setWordCorrectCounts({ ...getWordCorrectCounts() });
-    setPriorities({ ...getWordPriorities() });
+    setMastered(new Set(getMasteredWords(dataset)));
+    setVague(new Set(getVagueWords(dataset)));
+    setMissCounts({ ...getWordMissCounts(dataset) });
+    setWordCorrectCounts({ ...getWordCorrectCounts(dataset) });
+    setPriorities({ ...getWordPriorities(dataset) });
     onMasteryChanged();
-  }, [onMasteryChanged]);
+  }, [onMasteryChanged, dataset]);
 
   const handleChangeWordPriority = useCallback((id: number, priority: WordPriority) => {
-    setWordPriority(id, priority);
-    setPriorities(getWordPriorities());
-  }, []);
+    setWordPriority(id, priority, dataset);
+    setPriorities(getWordPriorities(dataset));
+  }, [dataset]);
 
   const getStatusForWord = useCallback(
     (id: number): WordStatus => {
@@ -674,9 +711,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   );
 
   const weakWords = useMemo(() => {
-    return getWeakWords(words);
+    return getWeakWords(words, undefined, dataset);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words, mastered, vague, missCounts]);
+  }, [words, mastered, vague, missCounts, dataset]);
 
   const triggerArcadeCelebration = useCallback(
     (nextCombo: number, originX?: number, originY?: number) => {
@@ -756,7 +793,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCustomStartInput('1');
       setCustomEndInput(String(words.length));
     } else {
-      const part = LEAP_PARTS.find(p => p.id === presetId);
+      const part = activeParts.find(p => p.id === presetId);
       if (part) {
         setCustomStartInput(String(part.start));
         setCustomEndInput(String(Math.min(part.end, words.length)));
@@ -890,6 +927,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const elapsedSeconds = Math.max(0, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
     return {
       version: 1,
+      dataset,
       mode,
       difficulty,
       rangePreset,
@@ -972,7 +1010,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const handleResumeSavedQuiz = () => {
     if (!savedResume) return;
-    const wordMap = new Map(words.map(w => [w.id, w]));
+    const snapDs: StudyDataset = savedResume.dataset || 'words';
+    const snapPool = snapDs === 'idioms' ? idioms : leapWords;
+    if (snapDs !== dataset) {
+      setDataset(snapDs);
+      setCustomLists(getCustomWordLists(snapDs));
+      setBookmarks(new Set(getWordBookmarks(snapDs)));
+      setMastered(new Set(getMasteredWords(snapDs)));
+      setVague(new Set(getVagueWords(snapDs)));
+      setMissCounts({ ...getWordMissCounts(snapDs) });
+      setWordCorrectCounts({ ...getWordCorrectCounts(snapDs) });
+      setPriorities({ ...getWordPriorities(snapDs) });
+      setLastWrongInfo(snapDs === 'idioms' ? getLastWrongIdiomsInfo() : getLastWrongWordsInfo());
+    }
+    const wordMap = new Map(snapPool.map(w => [w.id, w]));
 
     setMode(savedResume.mode);
     setDifficulty(savedResume.difficulty);
@@ -1154,10 +1205,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       const wrongIds = Array.from(missedIdsRef.current);
       if (wrongIds.length > 0) {
-        const saved = saveLastWrongWords(wrongIds, '単語クエスト');
+        const saved = isIdiom
+          ? saveLastWrongIdioms(wrongIds, '英熟語クエスト')
+          : saveLastWrongWords(wrongIds, '単語クエスト');
         setLastWrongInfo(saved);
       } else if (rangePreset === 'last_wrong') {
-        clearLastWrongWords();
+        if (isIdiom) clearLastWrongIdioms();
+        else clearLastWrongWords();
         setLastWrongInfo(null);
       }
 
@@ -1169,7 +1223,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       });
       setBestScore(updated.quizBestScore || 0);
       onQuizComplete();
-      autoSyncLeaderboardToSheet();
+      if (!isIdiom) autoSyncLeaderboardToSheet();
       setStage('result');
 
       playQuizSound('fanfare', settings.soundVolume);
@@ -1181,17 +1235,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         });
       } catch {}
     },
-    [onQuizComplete, rangePreset, settings.soundVolume]
+    [onQuizComplete, rangePreset, settings.soundVolume, isIdiom]
   );
 
   const recordWordMiss = useCallback(
     (word: WordItem) => {
       missedIdsRef.current.add(word.id);
-      incrementWordMissCount(word.id);
+      incrementWordMissCount(word.id, dataset);
       refreshWordStates();
       setMissedWords(prev => (prev.some(w => w.id === word.id) ? prev : [...prev, word]));
     },
-    [refreshWordStates]
+    [refreshWordStates, dataset]
   );
 
   // Handlers for 5-choice modes ('NONE' or option.id)
@@ -1208,7 +1262,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
@@ -1243,7 +1297,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
@@ -1294,7 +1348,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
-      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
@@ -1348,7 +1402,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const fullSentence = `${expected}${currentQuestion.sentencePunctuation || ''}`;
 
     if (isRight) {
-      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id);
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
@@ -1375,11 +1429,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     (verdict: WordStatus, e?: React.MouseEvent<HTMLButtonElement>) => {
       if (!currentQuestion) return;
       if (verdict === 'mastered') {
-        incrementWordCorrectCount(currentQuestion.target.id);
+        incrementWordCorrectCount(currentQuestion.target.id, dataset);
       }
       setWordStatus(currentQuestion.target.id, verdict, {
         incrementMissIfUnmemorized: verdict === 'unmemorized',
-      });
+      }, dataset);
       refreshWordStates();
 
       if (verdict === 'mastered') {
@@ -1441,7 +1495,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const tryMatchPair = (leftId: number, rightId: number, clientX?: number, clientY?: number) => {
     if (!currentMatchRound) return;
     if (leftId === rightId) {
-      incrementWordCorrectCount(leftId);
+      incrementWordCorrectCount(leftId, dataset);
       refreshWordStates();
       const nextMatched = new Set(matchedIds);
       nextMatched.add(leftId);
@@ -1576,12 +1630,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   }, [stage, mode, handleFlashcardVerdict]);
 
   const handleToggleBookmark = (id: number) => {
-    toggleWordBookmark(id);
-    setBookmarks(new Set(getWordBookmarks()));
+    toggleWordBookmark(id, dataset);
+    setBookmarks(new Set(getWordBookmarks(dataset)));
   };
 
   const handleSelectWordStatus = (id: number, status: WordStatus) => {
-    setWordStatus(id, status, { incrementMissIfUnmemorized: status === 'unmemorized' });
+    setWordStatus(id, status, { incrementMissIfUnmemorized: status === 'unmemorized' }, dataset);
     refreshWordStates();
   };
 
@@ -1804,7 +1858,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    clearLastWrongWords();
+                    if (isIdiom) clearLastWrongIdioms();
+                    else clearLastWrongWords();
                     setLastWrongInfo(null);
                     if (rangePreset === 'last_wrong') setRangePreset('current');
                   }}
@@ -1886,6 +1941,40 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </section>
 
+          {/* Dataset Selector: 英単語 / 英熟語 */}
+          {idioms.length > 0 && (
+            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <span>出題する教材</span>
+              </div>
+              <div className="inline-flex p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchDataset('words')}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    !isIdiom
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                  }`}
+                >
+                  英単語 ({leapWords.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchDataset('idioms')}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                    isIdiom
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                  }`}
+                >
+                  英熟語 ({idioms.length})
+                </button>
+              </div>
+            </section>
+          )}
+
           {/* Range & Question Count */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
             <section className="lg:col-span-2 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-sm">
@@ -1894,15 +1983,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   2. 出題範囲（ステージ）を選択
                 </h3>
                 <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
-                  対象: {activePool.length}語 (未暗記 {unmemorizedCountInPool}語)
+                  対象: {activePool.length}{unitLabel} (未暗記 {unmemorizedCountInPool}{unitLabel})
                 </span>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
                   { id: 'current', label: `現在 (${effectiveStart}-${effectiveEnd})` },
-                  ...LEAP_PARTS.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
-                  { id: 'all', label: `全単語 (${words.length})` },
+                  ...activeParts.map(p => ({ id: p.id, label: `${p.shortName} (${p.start}-${p.end})` })),
+                  { id: 'all', label: `${isIdiom ? '全熟語' : '全単語'} (${words.length})` },
                   { id: 'bookmarked', label: `要復習 (${bookmarks.size})` },
                   { id: 'weak', label: `苦手自動 (${weakWords.length})` },
                   ...(lastWrongWords.length > 0
@@ -2375,7 +2464,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </div>
 
                     <div className="relative z-10 my-auto py-1 max-h-[55vh] overflow-y-auto">
-                      <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
+                      <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
                     </div>
 
                     <div className="relative z-10 text-center text-[11px] text-[#6D5B8A] dark:text-purple-300/70 shrink-0">
@@ -3176,7 +3265,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 {isExplanationOpen && (
                   <div className="animate-card-enter">
-                    <WordEntriesCard item={currentQuestion.target} showExamples={true} showInsights={true} compact={true} />
+                    <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
                   </div>
                 )}
               </div>
@@ -3361,7 +3450,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         </button>
                       </div>
                     </div>
-                    <WordEntriesCard item={mw} showExamples={true} showInsights={true} compact={true} />
+                    <WordEntriesCard item={mw} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
                   </div>
                   );
                 })}

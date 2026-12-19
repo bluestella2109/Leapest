@@ -25,10 +25,14 @@ const EXCLUDED_CACHE_KEYS = new Set([
   'leapest_grammar_sheet_cache_v1',
   'leapest_grammar_sheet_raw_csv_v1',
   'leapest_grammar_sheet_last_sync_v1',
+  'leapest_idiom_sheet_cache_v1',
+  'leapest_idiom_sheet_raw_csv_v1',
+  'leapest_idiom_sheet_last_sync_v1',
   'leapest_timer_resume_v1',
   'leapest_quiz_resume_v1',
   'leapest_last_wrong_words_v1',
   'leapest_last_wrong_grammar_v1',
+  'leapest_last_wrong_idioms_v1',
   'vocatimer_leap_settings_v3',
 ]);
 
@@ -39,6 +43,9 @@ const BITSET_ARRAY_KEYS = new Set([
   'leapest_grammar_bookmarks_v1',
   'leapest_grammar_mastered_v1',
   'leapest_grammar_vague_v1',
+  'leapest_idiom_mastered_v1',
+  'leapest_idiom_bookmarks_v1',
+  'leapest_idiom_vague_v1',
 ]);
 
 const TRANSFER_PREFIX_BASE45_DEFLATE = 'LEAPEST2:';

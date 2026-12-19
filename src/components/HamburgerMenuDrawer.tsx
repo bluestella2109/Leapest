@@ -38,6 +38,7 @@ interface HamburgerMenuDrawerProps {
   onToggleTheme: () => void;
   onStartTimer: () => void;
   onOpenWordbook: () => void;
+  onOpenIdioms?: () => void;
   onOpenQuickSearch?: () => void;
   onOpenSpeedReview?: () => void;
   onOpenPdfQuiz?: () => void;
@@ -73,6 +74,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onToggleTheme,
   onStartTimer,
   onOpenWordbook,
+  onOpenIdioms,
   onOpenQuickSearch,
   onOpenSpeedReview,
   onOpenPdfQuiz,
@@ -147,6 +149,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       icon: BookOpen,
       onClick: () => navigate(onOpenWordbook),
     },
+    ...(onOpenIdioms
+      ? [
+          {
+            label: '英熟語帳',
+            icon: Zap,
+            onClick: () => navigate(onOpenIdioms),
+          },
+        ]
+      : []),
     ...(onOpenGrammar
       ? [
           {

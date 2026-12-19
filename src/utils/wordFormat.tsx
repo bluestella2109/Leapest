@@ -259,8 +259,104 @@ export const RichBoldText: React.FC<{
   );
 };
 
+const IRREGULAR_HEAD_VERBS: Record<string, string[]> = {
+  be: ['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being', "'m", "'s", "'re"],
+  have: ['have', 'has', 'had', 'having'],
+  get: ['get', 'gets', 'got', 'gotten', 'getting'],
+  go: ['go', 'goes', 'went', 'gone', 'going'],
+  come: ['come', 'comes', 'came', 'coming'],
+  make: ['make', 'makes', 'made', 'making'],
+  take: ['take', 'takes', 'took', 'taken', 'taking'],
+  give: ['give', 'gives', 'gave', 'given', 'giving'],
+  put: ['put', 'puts', 'putting'],
+  keep: ['keep', 'keeps', 'kept', 'keeping'],
+  hold: ['hold', 'holds', 'held', 'holding'],
+  lose: ['lose', 'loses', 'lost', 'losing'],
+  find: ['find', 'finds', 'found', 'finding'],
+  feel: ['feel', 'feels', 'felt', 'feeling'],
+  fall: ['fall', 'falls', 'fell', 'fallen', 'falling'],
+  run: ['run', 'runs', 'ran', 'running'],
+  lead: ['lead', 'leads', 'led', 'leading'],
+  leave: ['leave', 'leaves', 'left', 'leaving'],
+  pay: ['pay', 'pays', 'paid', 'paying'],
+  spend: ['spend', 'spends', 'spent', 'spending'],
+  see: ['see', 'sees', 'saw', 'seen', 'seeing'],
+  hear: ['hear', 'hears', 'heard', 'hearing'],
+  tell: ['tell', 'tells', 'told', 'telling'],
+  say: ['say', 'says', 'said', 'saying'],
+  speak: ['speak', 'speaks', 'spoke', 'spoken', 'speaking'],
+  write: ['write', 'writes', 'wrote', 'written', 'writing'],
+  read: ['read', 'reads', 'reading'],
+  think: ['think', 'thinks', 'thought', 'thinking'],
+  bring: ['bring', 'brings', 'brought', 'bringing'],
+  catch: ['catch', 'catches', 'caught', 'catching'],
+  break: ['break', 'breaks', 'broke', 'broken', 'breaking'],
+  blow: ['blow', 'blows', 'blew', 'blown', 'blowing'],
+  set: ['set', 'sets', 'setting'],
+  lay: ['lay', 'lays', 'laid', 'laying'],
+  lie: ['lie', 'lies', 'lay', 'lain', 'lying'],
+  sit: ['sit', 'sits', 'sat', 'sitting'],
+  stand: ['stand', 'stands', 'stood', 'standing'],
+  send: ['send', 'sends', 'sent', 'sending'],
+  wear: ['wear', 'wears', 'wore', 'worn', 'wearing'],
+  strike: ['strike', 'strikes', 'struck', 'striking'],
+  show: ['show', 'shows', 'showed', 'shown', 'showing'],
+  grow: ['grow', 'grows', 'grew', 'grown', 'growing'],
+  become: ['become', 'becomes', 'became', 'becoming'],
+  burn: ['burn', 'burns', 'burned', 'burnt', 'burning'],
+  cling: ['cling', 'clings', 'clung', 'clinging'],
+  hang: ['hang', 'hangs', 'hung', 'hanging'],
+  stick: ['stick', 'sticks', 'stuck', 'sticking'],
+  single: ['single', 'singles', 'singled', 'singling'],
+  pick: ['pick', 'picks', 'picked', 'picking'],
+  turn: ['turn', 'turns', 'turned', 'turning'],
+  call: ['call', 'calls', 'called', 'calling'],
+  look: ['look', 'looks', 'looked', 'looking'],
+  owe: ['owe', 'owes', 'owed', 'owing'],
+  mistake: ['mistake', 'mistakes', 'mistook', 'mistaken', 'mistaking'],
+  let: ['let', 'lets', 'letting'],
+  wake: ['wake', 'wakes', 'woke', 'woken', 'waking'],
+  deal: ['deal', 'deals', 'dealt', 'dealing'],
+  draw: ['draw', 'draws', 'drew', 'drawn', 'drawing'],
+  drive: ['drive', 'drives', 'drove', 'driven', 'driving'],
+  hand: ['hand', 'hands', 'handed', 'handing'],
+  pull: ['pull', 'pulls', 'pulled', 'pulling'],
+  pass: ['pass', 'passes', 'passed', 'passing'],
+  bear: ['bear', 'bears', 'bore', 'borne', 'bearing'],
+  cast: ['cast', 'casts', 'casting'],
+  win: ['win', 'wins', 'won', 'winning'],
+  begin: ['begin', 'begins', 'began', 'begun', 'beginning'],
+  mean: ['mean', 'means', 'meant', 'meaning'],
+  sell: ['sell', 'sells', 'sold', 'selling'],
+  buy: ['buy', 'buys', 'bought', 'buying'],
+  sleep: ['sleep', 'sleeps', 'slept', 'sleeping'],
+};
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function tokenToRegexPart(tok: string): string {
+  const low = tok.toLowerCase();
+  if (low === "one's" || low === 'ones') {
+    return "(?:my|your|his|her|its|our|their|[a-z]+'s)";
+  }
+  if (low === 'oneself') {
+    return '(?:myself|yourself|himself|herself|itself|ourselves|yourselves|themselves)';
+  }
+  if (IRREGULAR_HEAD_VERBS[low]) {
+    return `(?:${IRREGULAR_HEAD_VERBS[low].map(escapeRegExp).join('|')})`;
+  }
+  const stem = low.length > 4 && low.endsWith('e') ? low.slice(0, -1) : low;
+  if (/^[a-z]+$/.test(stem) && stem.length >= 2) {
+    return `${escapeRegExp(stem)}(?:s|es|ed|d|ing|ies|ied)?`;
+  }
+  return escapeRegExp(low);
+}
+
 /**
  * Builds a clean blanked-out English example sentence for Context Quiz mode.
+ * Handles single LEAP words as well as multi-word English idioms (with ~, A/B, one's, oneself, inflected verbs).
  */
 export function buildBlankedExample(exampleEn: string, targetWord: string): string {
   const cleanExample = stripWordMarkup(exampleEn);
@@ -272,9 +368,115 @@ export function buildBlankedExample(exampleEn: string, targetWord: string): stri
     return stripWordMarkup(exampleEn.replace(/\*\*[^*]+\*\*/g, '______'));
   }
 
-  // Fallback: replace stem/word match case-insensitively
+  // Multi-word idiom blanking (contains spaces or placeholders like ~ / …)
+  if (cleanWord.includes(' ') || /[~～…・]/.test(cleanWord)) {
+    const simplified = cleanWord
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/（[^）]*）/g, ' ')
+      .replace(/《[^》]*》/g, ' ')
+      .replace(/\.\.\./g, ' ~ ')
+      .replace(/…ing|\.{3}ing/g, ' ~ ')
+      .replace(/〜|～/g, ' ~ ')
+      .replace(/[+＋]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const rawTokens = simplified.split(/\s+/).filter(Boolean);
+    const isSlot = (t: string) =>
+      t === '~' ||
+      t === 'a' ||
+      t === 'b' ||
+      t === 'c' ||
+      t === 'do' ||
+      t === 'doing' ||
+      /^(?:s|v|o|sth|sb|n|adj)$/.test(t);
+
+    // Strip leading/trailing placeholder tokens
+    const meaningful = rawTokens.filter(t => !/^([~～…,，.。;；!?！？]+|a|b|do|doing|不可算名詞|複数形|比較級)$/i.test(t) || t === 'a' && rawTokens.indexOf(t) > 0 && rawTokens.length > 2 && rawTokens[rawTokens.indexOf(t) - 1] !== 'see' && rawTokens[rawTokens.indexOf(t) - 1] !== 'view' && rawTokens[rawTokens.indexOf(t) - 1] !== 'take' && rawTokens[rawTokens.indexOf(t) - 1] !== 'mistake' && rawTokens[rawTokens.indexOf(t) - 1] !== 'tell' && rawTokens[rawTokens.indexOf(t) - 1] !== 'distinguish' && rawTokens[rawTokens.indexOf(t) - 1] !== 'prefer' && rawTokens[rawTokens.indexOf(t) - 1] !== 'add' && rawTokens[rawTokens.indexOf(t) - 1] !== 'limit' && rawTokens[rawTokens.indexOf(t) - 1] !== 'adapt' && rawTokens[rawTokens.indexOf(t) - 1] !== 'cure' && rawTokens[rawTokens.indexOf(t) - 1] !== 'owe' && rawTokens[rawTokens.indexOf(t) - 1] !== 'pay' && rawTokens[rawTokens.indexOf(t) - 1] !== 'spend' && rawTokens[rawTokens.indexOf(t) - 1] !== 'turn' && rawTokens[rawTokens.indexOf(t) - 1] !== 'attribute' && rawTokens[rawTokens.indexOf(t) - 1] !== 'remind' && rawTokens[rawTokens.indexOf(t) - 1] !== 'relieve' && rawTokens[rawTokens.indexOf(t) - 1] !== 'inform' && rawTokens[rawTokens.indexOf(t) - 1] !== 'accuse' && rawTokens[rawTokens.indexOf(t) - 1] !== 'confine' && rawTokens[rawTokens.indexOf(t) - 1] !== 'bar' && rawTokens[rawTokens.indexOf(t) - 1] !== 'impose' && rawTokens[rawTokens.indexOf(t) - 1] !== 'present' && rawTokens[rawTokens.indexOf(t) - 1] !== 'show' && rawTokens[rawTokens.indexOf(t) - 1] !== 'strike' && rawTokens[rawTokens.indexOf(t) - 1] !== 'give' && rawTokens[rawTokens.indexOf(t) - 1] !== 'transform' && rawTokens[rawTokens.indexOf(t) - 1] !== 'exposed');
+
+    // Pattern 1: split on A / B / ~ placeholder slots to allow up to a few words in between
+    const partsWithGaps: string[] = [];
+    for (let i = 0; i < rawTokens.length; i++) {
+      const t = rawTokens[i];
+      if (t === '~' || t === '…' || t === '...') {
+        if (partsWithGaps.length > 0 && i < rawTokens.length - 1) {
+          partsWithGaps.push('(?:\\s+\\S+){0,4}');
+        }
+        continue;
+      }
+      if ((t === 'a' || t === 'b') && i > 0 && rawTokens.length >= 3) {
+        const prev = rawTokens[i - 1];
+        if (
+          prev !== 'in' &&
+          prev !== 'for' &&
+          prev !== 'at' &&
+          prev !== 'on' &&
+          prev !== 'make' &&
+          prev !== 'take' &&
+          prev !== 'have' &&
+          prev !== 'give' &&
+          prev !== 'quite' &&
+          prev !== 'many' &&
+          prev !== 'once' &&
+          prev !== 'such' &&
+          prev !== 'as' &&
+          prev !== 'of' &&
+          prev !== 'what' &&
+          prev !== 'go' &&
+          prev !== 'something'
+        ) {
+          if (partsWithGaps.length > 0 && i < rawTokens.length - 1) {
+            partsWithGaps.push('(?:\\s+\\S+){1,4}');
+          }
+          continue;
+        }
+      }
+      if (isSlot(t)) continue;
+      if (partsWithGaps.length > 0 && !partsWithGaps[partsWithGaps.length - 1].startsWith('(?:\\s+')) {
+        partsWithGaps.push('\\s+');
+      } else if (partsWithGaps.length > 0) {
+        partsWithGaps.push('\\s+');
+      }
+      partsWithGaps.push(tokenToRegexPart(t));
+    }
+
+    if (partsWithGaps.length >= 1) {
+      const pattern = partsWithGaps.join('');
+      try {
+        const rx = new RegExp(`(?<![a-zA-Z])${pattern}(?![a-zA-Z])`, 'i');
+        if (rx.test(cleanExample)) {
+          return cleanExample.replace(rx, '______');
+        }
+      } catch {}
+    }
+
+    // Pattern 2: Try contiguous meaningful tokens (handles omitted optional slots)
+    const coreTokens = meaningful.filter(t => /^[a-z']+$/i.test(t) && !/^(a|b|do|doing)$/i.test(t));
+    if (coreTokens.length >= 2) {
+      try {
+        const flexible = coreTokens.map(tokenToRegexPart).join('(?:\\s+\\S+){0,3}\\s+');
+        const rx = new RegExp(`\\b${flexible}\\b`, 'i');
+        if (rx.test(cleanExample)) {
+          return cleanExample.replace(rx, '______');
+        }
+      } catch {}
+    }
+
+    // Pattern 3: Match leading head phrase (first 2 words or first content verb)
+    if (coreTokens.length >= 1) {
+      const firstHead = coreTokens[0];
+      const rx = new RegExp(`\\b${tokenToRegexPart(firstHead)}\\b`, 'i');
+      if (rx.test(cleanExample)) {
+        return cleanExample.replace(rx, '______');
+      }
+    }
+
+    return cleanExample;
+  }
+
+  // Single-word fallback: replace stem/word match case-insensitively
   const stem = cleanWord.length > 4 ? cleanWord.slice(0, cleanWord.length - 1) : cleanWord;
-  const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const escaped = escapeRegExp(stem);
   const regex = new RegExp(`\\b${escaped}[a-z]*\\b`, 'gi');
   const replaced = cleanExample.replace(regex, '______');
   return replaced !== cleanExample ? replaced : cleanExample;

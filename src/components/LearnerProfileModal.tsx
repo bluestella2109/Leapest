@@ -51,6 +51,7 @@ interface LearnerProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   words: WordItem[];
+  idioms?: WordItem[];
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
   onOpenDashboard: () => void;
@@ -62,6 +63,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   isOpen,
   onClose,
   words,
+  idioms = [],
   examGoal,
   onOpenExamCountdown,
   onOpenDashboard,
@@ -83,6 +85,9 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   const missCounts = useMemo(() => getWordMissCounts(), [isOpen]);
   const correctCounts = useMemo(() => getWordCorrectCounts(), [isOpen]);
   const answerStats = useMemo(() => getTotalAnswerStats(), [isOpen]);
+  const idiomMastered = useMemo(() => getMasteredWords('idioms'), [isOpen]);
+  const idiomVague = useMemo(() => getVagueWords('idioms'), [isOpen]);
+  const idiomBookmarks = useMemo(() => getWordBookmarks('idioms'), [isOpen]);
 
   const topWeakWords = useMemo(() => {
     return getWeakWords(words)
@@ -354,6 +359,34 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                 <span className="font-mono">{bookmarks.size}</span>
               </div>
             </div>
+
+            {idioms.length > 0 && (
+              <div className="pt-3 mt-1 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+                <div className="flex items-center justify-between text-xs font-extrabold">
+                  <span className="text-[#241738] dark:text-white">
+                    英熟語ステータス ({idioms.length}熟語中)
+                  </span>
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    習得率 {Math.round((idiomMastered.size / idioms.length) * 100)}%
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden flex">
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-500"
+                    style={{ width: `${(idiomMastered.size / idioms.length) * 100}%` }}
+                  />
+                  <div
+                    className="h-full bg-amber-400 transition-all duration-500"
+                    style={{ width: `${(idiomVague.size / idioms.length) * 100}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 tabular-nums">
+                  <span>習得 {idiomMastered.size}</span>
+                  <span>微妙 {idiomVague.size}</span>
+                  <span>スター {idiomBookmarks.size}</span>
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Repeatedly Missed Words Spotlight */}
