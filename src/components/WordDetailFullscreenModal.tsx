@@ -297,8 +297,8 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               <RpgArcaneRing />
             </div>
 
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
-              <div className="space-y-2 sm:space-y-2.5 min-w-0">
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 sm:gap-6">
+              <div className="space-y-2 sm:space-y-2.5 flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300">
                     No. {word.id}
@@ -337,7 +337,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   )}
                 </div>
 
-                <h1 className={`${isIdiom ? 'text-2xl sm:text-4xl lg:text-5xl' : 'text-3xl sm:text-5xl lg:text-6xl'} font-extrabold tracking-tight text-[#241738] dark:text-white break-words`}>
+                <h1 className={`${isIdiom ? 'text-2xl sm:text-4xl lg:text-5xl' : 'text-3xl sm:text-5xl lg:text-6xl'} font-extrabold leading-tight tracking-tight text-[#241738] dark:text-white break-words`}>
                   <RichBoldText
                     text={word.word}
                     boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-4"
@@ -362,26 +362,24 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                 )}
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2.5 shrink-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => speakWord(speakableHead || word.word)}
-                    className="px-4 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                    <span>発音を聞く (R)</span>
-                  </button>
-                  <WordStatusButtons
-                    wordId={word.id}
-                    status={wordStatus}
-                    missCount={missCount}
-                    correctCount={correctCount}
-                    onSelectStatus={onSelectStatus}
-                    size="md"
-                    showLabels={true}
-                  />
-                </div>
+              <div className="flex flex-wrap items-center gap-2.5 lg:justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => speakWord(speakableHead || word.word)}
+                  className="px-4 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition cursor-pointer shrink-0"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>発音を聞く (R)</span>
+                </button>
+                <WordStatusButtons
+                  wordId={word.id}
+                  status={wordStatus}
+                  missCount={missCount}
+                  correctCount={correctCount}
+                  onSelectStatus={onSelectStatus}
+                  size="md"
+                  showLabels={true}
+                />
                 {onChangePriority && (
                   <WordPriorityControl
                     wordId={word.id}
@@ -687,7 +685,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           {isIdiom && idiomInsights ? (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Synonyms / Paraphrases */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-emerald-200/90 dark:border-emerald-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="min-w-0 bg-white/95 dark:bg-[#1B142B]/95 border border-emerald-200/90 dark:border-emerald-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
                 <div className="flex items-center justify-between gap-2 border-b border-emerald-100 dark:border-emerald-900/50 pb-3">
                   <div className="flex items-center gap-2">
                     <MessageSquareQuote className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -759,7 +757,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               </div>
 
               {/* Antonyms / Contrastive Idioms */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-rose-200/90 dark:border-rose-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="min-w-0 bg-white/95 dark:bg-[#1B142B]/95 border border-rose-200/90 dark:border-rose-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
                 <div className="flex items-center justify-between gap-2 border-b border-rose-100 dark:border-rose-900/50 pb-3">
                   <div className="flex items-center gap-2">
                     <ArrowLeftRight className="w-5 h-5 text-rose-600 dark:text-rose-400" />
@@ -838,7 +836,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
           ) : (
             <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Derivatives + Affix Breakdown */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="min-w-0 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
                 <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
                   <GitBranch className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                   <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
@@ -917,7 +915,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               </div>
 
               {/* Idioms & Contrasts */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+              <div className="min-w-0 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
                 <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
                   <MessageSquareQuote className="w-5 h-5 text-violet-600 dark:text-purple-400" />
                   <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
@@ -1035,17 +1033,17 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
       {/* Bottom Sticky Navigation Bar */}
       <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom,0px)]">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
-          <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
+          <div className="hidden lg:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
             {isIdiom
               ? '左右矢印キー: 前後の熟語 · R: 発音 · K: 習得 · C: 微妙 · X: 未暗記(+1) · Esc: 熟語帳に戻る'
               : '左右矢印キー: 前後の単語 · R: 発音 · K: 習得 · C: 微妙 · X: 未暗記(+1) · Esc: 単語帳に戻る'}
           </div>
-          <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
+          <div className="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
             <button
               type="button"
               disabled={!prevWord}
               onClick={() => prevWord && onSelectWordId(prevWord.id)}
-              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 lg:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span className="truncate">{prevWord ? `前: ${stripWordMarkup(prevWord.word)}` : '先頭です'}</span>
@@ -1054,7 +1052,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
               type="button"
               disabled={!nextWord}
               onClick={() => nextWord && onSelectWordId(nextWord.id)}
-              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
+              className="flex-1 lg:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-35 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition"
             >
               <span className="truncate">{nextWord ? `次: ${stripWordMarkup(nextWord.word)}` : '最後です'}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />

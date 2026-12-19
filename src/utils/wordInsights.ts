@@ -15,6 +15,9 @@ export interface VerbConjugationInfo {
 }
 
 export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
+  const isVerb = /\[(?:他|自|動)\]/.test(word.meaning) || /〈動〉/.test(word.meaning);
+  if (!isVerb) return null;
+
   const cleanWord = stripWordMarkup(word.word).toLowerCase().replace(/[^a-z ]/g, '').trim();
   const found = IRREGULAR_VERBS_LIST.find(v => v.base.toLowerCase() === cleanWord);
   if (found) {
@@ -29,8 +32,7 @@ export function getVerbConjugation(word: WordItem): VerbConjugationInfo | null {
     };
   }
 
-  const isVerb = word.meaning.includes('[他]') || word.meaning.includes('[自]') || word.meaning.includes('[動]');
-  if (!isVerb && cleanWord.split(' ').length > 1) return null;
+  if (cleanWord.split(' ').length > 1) return null;
 
   const base = stripWordMarkup(word.word).trim();
   const lower = cleanWord;
