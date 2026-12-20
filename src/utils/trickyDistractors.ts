@@ -2,12 +2,13 @@ import { QuizDifficulty, WordItem } from '../types';
 import { parseWordEntries, stripWordMarkup } from './wordFormat';
 import { CONFUSABLE_GROUPS } from '../data/referenceData';
 import { LEAP_LEXICON_BY_ID } from '../data/leapLexicon';
-import { EXTRA_SYNONYM_CLUSTERS, EXTRA_ANTONYM_PAIRS } from '../data/idiomRelations';
-import { SYNTAX_SYNONYM_CLUSTERS, SYNTAX_ANTONYM_PAIRS } from '../data/syntaxRelations';
 import {
-  SYNONYM_CLUSTERS as CORE_IDIOM_SYNONYM_CLUSTERS,
-  ANTONYM_PAIRS as CORE_IDIOM_ANTONYM_PAIRS,
-} from './idiomInsights';
+  CORE_IDIOM_SYNONYM_CLUSTERS,
+  CORE_IDIOM_ANTONYM_PAIRS,
+  EXTRA_SYNONYM_CLUSTERS,
+  EXTRA_ANTONYM_PAIRS,
+} from '../data/idiomRelations';
+import { SYNTAX_SYNONYM_CLUSTERS, SYNTAX_ANTONYM_PAIRS } from '../data/syntaxRelations';
 
 export type WordDistractorMode =
   | 'en_to_jp'
@@ -1957,13 +1958,15 @@ function scoreCandidate(
     if (target.firstWord === cand.firstWord) {
       score += isMeaningChoice ? 18 : 28;
     }
-    const phraseEd = boundedEditDistance(
-      target.lowerWord.slice(0, 26),
-      cand.lowerWord.slice(0, 26),
-      4
-    );
-    if (phraseEd <= 2) score += 52;
-    else if (phraseEd <= 4) score += 28;
+    if (Math.abs(target.length - cand.length) <= 4) {
+      const phraseEd = boundedEditDistance(
+        target.lowerWord.slice(0, 26),
+        cand.lowerWord.slice(0, 26),
+        4
+      );
+      if (phraseEd <= 2) score += 52;
+      else if (phraseEd <= 4) score += 28;
+    }
 
     // G. Japanese antonym & semantic keyword overlap
     if (hasJpAntonymMatch(target.meaningCore, cand.meaningCore)) {
@@ -2621,7 +2624,8 @@ const JP_WORD_NEAR_NUANCE_RULES: Array<(body: string) => string | null> = [
   b => (/^([\u4E00-\u9FFF]{2,3})性$/.test(b) && !/^(?:不|無|非)/.test(b) ? `非${b}` : null),
   b => (/できる/.test(b) ? b.replace(/できる/, 'できない') : null),
   b => (/できない/.test(b) ? b.replace(/できない/, 'できる') : null),
-  b => (/ない$/.test(b) && b.length >= 4 && !/とは限らない$/.test(b) ? b.replace(/ない$/, 'やすい') : null),
+  b => (/ない$/.test(b) && b.length >= 4 && !/(?:～|とは限ら|てはいられ|ずに|わけでは|もはや)/.test(b) && !/～[^，、。]{0,3}ない$/.test(b) ? b.replace(/ない$/, 'やすい') : null),
+  b => (/～ない$/.test(b) ? b.replace(/～ない$/, '～しないとは限らない') : null),
   // Grammatical Japanese clause-ending shifts (guaranteed grammatical for idioms & syntax)
   b => (/している$/.test(b) ? b.replace(/している$/, 'していない') : null),
   b => (/されている$/.test(b) ? b.replace(/されている$/, 'されていない') : null),
