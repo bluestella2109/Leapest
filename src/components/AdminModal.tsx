@@ -24,6 +24,7 @@ import {
   Download,
   Edit2,
   Copy,
+  PenTool,
 } from 'lucide-react';
 import { WordItem, TimerSettings } from '../types';
 import {
@@ -40,6 +41,7 @@ import { clearAllStoredSessions, getStoredSessions, formatDurationHuman } from '
 import { clearWordbookData, getMasteredWords } from '../utils/wordbook';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { AdminDebugPanel } from './AdminDebugPanel';
+import { AdminHandwritingTrainer } from './AdminHandwritingTrainer';
 import {
   DEFAULT_SHEET_PUB_URL,
   LeaderboardEntry,
@@ -96,7 +98,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'debug' | 'ranking' | 'words' | 'analytics' | 'system'>('debug');
+  const [activeTab, setActiveTab] = useState<'debug' | 'ranking' | 'words' | 'handwriting' | 'analytics' | 'system'>('debug');
 
   // Ranking Dashboard states
   const [adminGasUrl, setAdminGasUrl] = useState<string>(() => getStoredGasUrl());
@@ -526,6 +528,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 { id: 'debug', label: 'データデバッグ', icon: Cpu },
                 { id: 'ranking', label: `ランキング管理 (${rankingEntries.length})`, icon: Trophy },
                 { id: 'words', label: `単語 (${masterWords.length})`, icon: Database },
+                { id: 'handwriting', label: '手書き学習', icon: PenTool },
                 { id: 'analytics', label: 'データ操作', icon: BarChart3 },
                 { id: 'system', label: 'システム設定', icon: Sliders },
               ].map(tab => {
@@ -1293,6 +1296,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Tab: Handwriting Alphabet Trainer */}
+            {activeTab === 'handwriting' && <AdminHandwritingTrainer />}
             </div>
           </div>
         )}

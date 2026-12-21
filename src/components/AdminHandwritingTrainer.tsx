@@ -1,0 +1,852 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import {
+  PenTool,
+  Upload,
+  Download,
+  Play,
+  RotateCcw,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Sparkles,
+  BarChart3,
+  Power,
+  Layers,
+  AlertCircle,
+  Loader2,
+  Save,
+} from 'lucide-react';
+import { HandwritingPad } from './HandwritingPad';
+import {
+  HandwritingStroke,
+  PenSettings,
+  loadPenSettings,
+  savePenSettings,
+} from '../utils/handwritingStorage';
+import {
+  ALPHABET_ALL,
+  ALPHABET_LOWER,
+  ALPHABET_UPPER,
+  AccuracyReport,
+  TrainingProgress,
+  TrainingSample,
+  TrainerDatasetSummary,
+  addManualHandwritingSample,
+  clearAllTrainingData,
+  compileAndActivateModel,
+  deleteTrainingSample,
+  evaluateRecognizerAccuracy,
+  exportTrainingDataJson,
+  importDatasetFile,
+  loadAllTrainingSamples,
+  loadCompiledModel,
+  runSyntheticBulkTraining,
+  summarizeTrainerData,
+  toggleCustomModelEnabled,
+} from '../utils/handwritingTrainer';
+import { CompiledHandwritingModel } from '../utils/handwritingRecognizer';
+
+type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
+
+export const AdminHandwritingTrainer: React.FC = () => {
+  // Detect dark mode dynamically from document root
+  const [isDark, setIsDark] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const sync = () => setIsDark(document.documentElement.classList.contains('dark'));
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+
+  const [samples, setSamples] = useState<TrainingSample[]>([]);
+  const [model, setModel] = useState<CompiledHandwritingModel | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [busyTask, setBusyTask] = useState<string | null>(null);
+  const [progress, setProgress] = useState<TrainingProgress | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Manual collection state
+  const [collectMode, setCollectMode] = useState<CollectMode>('lower');
+  const [targetChar, setTargetChar] = useState<string>('a');
+  const [strokes, setStrokes] = useState<HandwritingStroke[]>([]);
+  const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
+  const [pendingManualDirty, setPendingManualDirty] = useState(false);
+
+  // Bulk synthetic training state
+  const [syntheticVariants, setSyntheticVariants] = useState<number>(20); // 20*52=1040
+
+  // CSV/JSON import options
+  const [transposeEmnist, setTransposeEmnist] = useState(true);
+  const [csvCaseMode, setCsvCaseMode] = useState<'upper' | 'lower'>('upper');
+  const [csvMaxRows, setCsvMaxRows] = useState<number>(5200);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Accuracy benchmark state
+  const [report, setReport] = useState<AccuracyReport | null>(null);
+
+  const flash = useCallback((type: 'ok' | 'err', text: string) => {
+    setStatusMsg({ type, text });
+  }, []);
+
+  const refreshData = useCallback(async () => {
+    try {
+      const [loadedSamples, loadedModel] = await Promise.all([
+        loadAllTrainingSamples(),
+        loadCompiledModel(),
+      ]);
+      setSamples(loadedSamples);
+      setModel(loadedModel);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '学習データの読み込みに失敗しました');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [flash]);
+
+  useEffect(() => {
+    refreshData();
+  }, [refreshData]);
+
+  const summary: TrainerDatasetSummary = useMemo(
+    () => summarizeTrainerData(samples, model),
+    [samples, model]
+  );
+
+  const targetList = useMemo(() => {
+    if (collectMode === 'lower') return ALPHABET_LOWER;
+    if (collectMode === 'upper') return ALPHABET_UPPER;
+    if (collectMode === 'all') return ALPHABET_ALL;
+    if (collectMode === 'weak') {
+      return report && report.weakChars.length > 0 ? report.weakChars : ALPHABET_LOWER;
+    }
+    return [targetChar];
+  }, [collectMode, report, targetChar]);
+
+  const handlePenSettingsChange = useCallback((next: PenSettings) => {
+    setPenSettings(next);
+    savePenSettings(next);
+  }, []);
+
+  const stepTarget = useCallback(
+    (delta: number) => {
+      if (targetList.length === 0) return;
+      const idx = targetList.indexOf(targetChar);
+      const nextIdx =
+        idx < 0 ? 0 : (idx + delta + targetList.length) % targetList.length;
+      setTargetChar(targetList[nextIdx]);
+      setStrokes([]);
+    },
+    [targetChar, targetList]
+  );
+
+  const manualSamplesForTarget = useMemo(
+    () =>
+      samples
+        .filter(s => s.label === targetChar && s.source === 'manual')
+        .sort((a, b) => b.createdAt - a.createdAt),
+    [samples, targetChar]
+  );
+
+  const handleSaveManualSample = useCallback(async () => {
+    const ink = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
+    if (ink.length === 0) {
+      flash('err', '文字を書いてから保存してください');
+      return;
+    }
+    try {
+      const saved = await addManualHandwritingSample(targetChar, strokes);
+      if (!saved) {
+        flash('err', 'ストロークを解析できませんでした');
+        return;
+      }
+      setSamples(prev => [...prev, saved]);
+      setPendingManualDirty(true);
+      setStrokes([]);
+      if (collectMode !== 'single') {
+        const idx = targetList.indexOf(targetChar);
+        const nextIdx = idx < 0 ? 0 : (idx + 1) % targetList.length;
+        setTargetChar(targetList[nextIdx]);
+      }
+      flash('ok', `「${targetChar}」の手書きデータを保存しました（${ink.length}画）`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '保存に失敗しました');
+    }
+  }, [strokes, targetChar, collectMode, targetList, flash]);
+
+  const handleDeleteSample = useCallback(
+    async (id: string) => {
+      try {
+        await deleteTrainingSample(id);
+        setSamples(prev => prev.filter(s => s.id !== id));
+        setPendingManualDirty(true);
+      } catch (err) {
+        flash('err', err instanceof Error ? err.message : '削除に失敗しました');
+      }
+    },
+    [flash]
+  );
+
+  const handleCompileModel = useCallback(async () => {
+    if (samples.length === 0) {
+      flash('err', '先に手書きデータを追加または生成してください');
+      return;
+    }
+    setBusyTask('compile');
+    setProgress({ phase: 'プロトタイプ作成中...', current: 0, total: 100, percent: 0 });
+    try {
+      const compiled = await compileAndActivateModel(samples, setProgress, true);
+      setModel(compiled);
+      setPendingManualDirty(false);
+      flash('ok', `全${samples.length.toLocaleString()}件の学習データを認識モデルへ反映しました`);
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'モデルのコンパイルに失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [samples, flash]);
+
+  const handleToggleModel = useCallback(async () => {
+    if (!model) return;
+    try {
+      const updated = await toggleCustomModelEnabled(!model.enabled);
+      setModel(updated);
+      flash(
+        'ok',
+        updated?.enabled
+          ? '学習済みカスタムモデルを有効にしました'
+          : '学習済みモデルを一時停止し、標準テンプレートのみ使用中です'
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '切り替えに失敗しました');
+    }
+  }, [model, flash]);
+
+  const handleRunSyntheticBulk = useCallback(async () => {
+    setBusyTask('synthetic');
+    setProgress({ phase: '大量データ生成を準備中...', current: 0, total: 1, percent: 0 });
+    try {
+      const res = await runSyntheticBulkTraining(syntheticVariants, setProgress);
+      await refreshData();
+      setModel(res.model);
+      setPendingManualDirty(false);
+      flash(
+        'ok',
+        `合成データ ${res.generatedCount.toLocaleString()}件 を生成・学習し、モデルに反映しました`
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '大量学習に失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [syntheticVariants, refreshData, flash]);
+
+  const handleFileImport = useCallback(
+    async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      setBusyTask('import');
+      setProgress({ phase: 'ファイルを解析中...', current: 0, total: 1, percent: 0 });
+      try {
+        const res = await importDatasetFile(
+          file,
+          { transposeEmnist, maxRows: csvMaxRows, caseMode: csvCaseMode },
+          setProgress
+        );
+        await refreshData();
+        setModel(res.model);
+        setPendingManualDirty(false);
+        flash(
+          'ok',
+          `${res.format.toUpperCase()}から ${res.importedCount.toLocaleString()}件 を取り込み、モデルを更新しました`
+        );
+      } catch (err) {
+        flash('err', err instanceof Error ? err.message : 'ファイル読み込みに失敗しました');
+      } finally {
+        setBusyTask(null);
+        setProgress(null);
+      }
+    },
+    [transposeEmnist, csvMaxRows, csvCaseMode, refreshData, flash]
+  );
+
+  const handleExportJson = useCallback(async () => {
+    try {
+      await exportTrainingDataJson();
+      flash('ok', '学習データとモデルをJSONで書き出しました');
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '書き出しに失敗しました');
+    }
+  }, [flash]);
+
+  const handleRunBenchmark = useCallback(async () => {
+    setBusyTask('benchmark');
+    setProgress({ phase: '認識率を計測中...', current: 0, total: 52, percent: 0 });
+    try {
+      const res = await evaluateRecognizerAccuracy(setProgress);
+      setReport(res);
+      flash(
+        'ok',
+        `認識率テスト完了: ${(res.overallAccuracy * 100).toFixed(1)}%（標準比 ${
+          res.overallAccuracy - res.baselineAccuracy >= 0 ? '+' : ''
+        }${((res.overallAccuracy - res.baselineAccuracy) * 100).toFixed(1)}pt）`
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '認識率テストに失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [flash]);
+
+  const handleResetAll = useCallback(async () => {
+    setBusyTask('reset');
+    try {
+      await clearAllTrainingData();
+      setSamples([]);
+      setModel(null);
+      setReport(null);
+      setPendingManualDirty(false);
+      setConfirmReset(false);
+      flash('ok', '学習データとカスタムモデルを初期化しました');
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '初期化に失敗しました');
+    } finally {
+      setBusyTask(null);
+    }
+  }, [flash]);
+
+  const accuracyColorClass = (acc: number) => {
+    if (acc >= 0.85)
+      return 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-700/60';
+    if (acc >= 0.65)
+      return 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700/60';
+    return 'bg-rose-100 dark:bg-rose-900/40 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700/60';
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-10 text-purple-600 dark:text-purple-300">
+        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+        <span className="text-sm font-bold">手書き学習データを読み込み中...</span>
+      </div>
+    );
+  }
+
+  const isBusy = busyTask !== null;
+  const accuracyDelta = report ? (report.overallAccuracy - report.baselineAccuracy) * 100 : null;
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
+      {/* Header & Summary */}
+      <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#221738] p-4 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+              <PenTool className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+              <span>手書きアルファベット学習トレーナー（ローカル処理）</span>
+            </h3>
+            <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75 mt-1">
+              大量の手書き文字をIndexedDBに保存し、形・画数・書き順・方向の特徴モデルを圧縮して認識率を高めます。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {model && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleToggleModel}
+                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+                  model.enabled
+                    ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-500'
+                    : 'bg-white dark:bg-[#1B142B] border-purple-300 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200'
+                }`}
+              >
+                <Power className="w-3.5 h-3.5" />
+                <span>{model.enabled ? '学習モデル ON' : '学習モデル OFF'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isBusy || samples.length === 0}
+              onClick={handleExportJson}
+              className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>JSON書出</span>
+            </button>
+            {!confirmReset ? (
+              <button
+                type="button"
+                disabled={isBusy || (samples.length === 0 && !model)}
+                onClick={() => setConfirmReset(true)}
+                className="px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800/70 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-900/30 text-xs font-bold text-rose-600 dark:text-rose-300 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>初期化</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={handleResetAll}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  本当に削除
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="px-2.5 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                >
+                  取消
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Metrics Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
+            <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">累計学習データ</div>
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+              {summary.totalSamples.toLocaleString()} <span className="text-xs font-bold">件</span>
+            </div>
+            <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
+              手書 {summary.manualSamples} / 合成 {summary.syntheticSamples} / 取込 {summary.importedSamples}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
+            <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">形状プロトタイプ</div>
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+              {summary.prototypeCount.toLocaleString()} <span className="text-xs font-bold">個</span>
+            </div>
+            <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
+              全52文字へ圧縮統合済み
+            </div>
+          </div>
+          <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
+            <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">書き順・方向モデル</div>
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+              {summary.strokeExemplarCount.toLocaleString()} <span className="text-xs font-bold">件</span>
+            </div>
+            <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
+              手書き実データから抽出
+            </div>
+          </div>
+          <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
+            <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">最新テスト認識率</div>
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+              {report ? `${(report.overallAccuracy * 100).toFixed(1)}%` : '未計測'}
+            </div>
+            <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
+              {report && accuracyDelta !== null
+                ? `標準比 ${accuracyDelta >= 0 ? '+' : ''}${accuracyDelta.toFixed(1)}pt`
+                : '下部のテストで計測'}
+            </div>
+          </div>
+        </div>
+
+        {/* Status / Progress */}
+        {progress && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-bold text-purple-700 dark:text-purple-200">
+              <span className="flex items-center gap-1.5">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                {progress.phase}
+              </span>
+              <span>{progress.percent}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-purple-200/80 dark:bg-purple-950 overflow-hidden">
+              <div
+                className="h-full bg-purple-600 dark:bg-purple-400 transition-all duration-150"
+                style={{ width: `${Math.min(100, Math.max(0, progress.percent))}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {statusMsg && !progress && (
+          <div
+            className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2 border ${
+              statusMsg.type === 'ok'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-200'
+                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-200'
+            }`}
+          >
+            {statusMsg.type === 'ok' ? (
+              <Check className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{statusMsg.text}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Section 1: Rapid Manual 4-line Collection */}
+      <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
+              ① 連続手書き学習（形・画数・書き順・方向をそのまま記憶）
+            </h4>
+            <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+              自分の癖やApple Pencilでの筆跡を登録すると、クエスト・ノートの判定精度が上がります。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy || samples.length === 0}
+            onClick={handleCompileModel}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 ${
+              pendingManualDirty
+                ? 'bg-amber-500 hover:bg-amber-400 text-white shadow'
+                : 'bg-purple-600 hover:bg-purple-500 text-white'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>{pendingManualDirty ? '未反映あり・モデルに反映' : 'モデルを再統合'}</span>
+          </button>
+        </div>
+
+        {/* Mode selector */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'lower', label: '小文字 a–z' },
+            { id: 'upper', label: '大文字 A–Z' },
+            { id: 'all', label: '全52文字' },
+            { id: 'weak', label: `苦手集中 (${report?.weakChars.length ?? 0})` },
+            { id: 'single', label: '単一文字' },
+          ].map(m => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                const next = m.id as CollectMode;
+                setCollectMode(next);
+                if (next === 'lower' && !ALPHABET_LOWER.includes(targetChar)) setTargetChar('a');
+                if (next === 'upper' && !ALPHABET_UPPER.includes(targetChar)) setTargetChar('A');
+                if (next === 'weak' && report?.weakChars.length) setTargetChar(report.weakChars[0]);
+              }}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                collectMode === m.id
+                  ? 'bg-purple-600 border-purple-600 text-white'
+                  : 'bg-purple-50/70 dark:bg-[#271B42] border-purple-200 dark:border-purple-800/60 text-[#4B3A69] dark:text-purple-200'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Target Header + Nav */}
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-purple-50/80 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-300 dark:border-purple-700 flex items-center justify-center text-3xl font-bold text-[#241738] dark:text-purple-50 font-sans">
+              {targetChar}
+            </div>
+            <div>
+              <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+                現在の学習文字: 「{targetChar}」
+              </div>
+              <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80">
+                この文字の登録数: 手書き {manualSamplesForTarget.length}件 / 合計{' '}
+                {summary.countsByChar[targetChar] ?? 0}件
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => stepTarget(-1)}
+              className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-100/60 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
+              aria-label="前の文字"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => stepTarget(1)}
+              className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-100/60 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
+              aria-label="次の文字"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* 4-Line Handwriting Pad */}
+        <HandwritingPad
+          strokes={strokes}
+          onStrokesChange={setStrokes}
+          penSettings={penSettings}
+          onPenSettingsChange={handlePenSettingsChange}
+          isDark={isDark}
+          rowCount={1}
+          ghostText={targetChar}
+          showToolbar
+          compactToolbar
+          showGhostToggle
+          placeholder={`4本線の上に「${targetChar}」を1文字だけ書いてください`}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75">
+            現在の入力: {strokes.filter(s => s.tool !== 'marker').length} 画
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStrokes([])}
+              className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold text-[#4B3A69] dark:text-purple-200 cursor-pointer"
+            >
+              書き直す
+            </button>
+            <button
+              type="button"
+              disabled={isBusy || strokes.filter(s => s.tool !== 'marker').length === 0}
+              onClick={handleSaveManualSample}
+              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{collectMode === 'single' ? 'この文字を保存' : '保存して次の文字へ'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Recent manual samples for current letter */}
+        {manualSamplesForTarget.length > 0 && (
+          <div className="pt-2 border-t border-purple-100 dark:border-purple-800/50 space-y-2">
+            <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
+              「{targetChar}」の手書き登録履歴（最新 {Math.min(12, manualSamplesForTarget.length)}件）
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {manualSamplesForTarget.slice(0, 12).map(s => (
+                <div
+                  key={s.id}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#271B42] border border-purple-200/80 dark:border-purple-800/60 text-[11px] text-[#3D2B5A] dark:text-purple-200"
+                >
+                  <span className="font-bold">{s.label}</span>
+                  <span className="opacity-70">{s.strokeCount ?? 1}画</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSample(s.id)}
+                    className="text-rose-500 hover:text-rose-600 cursor-pointer"
+                    aria-label="削除"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Section 2: Bulk Data Training */}
+      <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
+        <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+          <span>② 大量データ一括学習（自動生成＆外部CSV/JSON取込）</span>
+        </h4>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Synthetic bulk generator */}
+          <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 space-y-3">
+            <div>
+              <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+                内蔵アルファベット大量生成＆学習
+              </div>
+              <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-1">
+                複数フォント・傾き・太さ・筆跡ゆらぎを加えた全52文字データを自動生成し、そのままプロトタイプモデルへ統合します。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { v: 20, label: '標準 (1,040件)' },
+                { v: 40, label: '大量 (2,080件)' },
+                { v: 60, label: '超大量 (3,120件)' },
+              ].map(opt => (
+                <button
+                  key={opt.v}
+                  type="button"
+                  onClick={() => setSyntheticVariants(opt.v)}
+                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                    syntheticVariants === opt.v
+                      ? 'bg-purple-600 border-purple-600 text-white'
+                      : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-700 text-[#4B3A69] dark:text-purple-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleRunSyntheticBulk}
+              className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>生成して一気に学習する</span>
+            </button>
+          </div>
+
+          {/* CSV / JSON Import */}
+          <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 space-y-3">
+            <div>
+              <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+                外部データセット取込（CSV / JSON）
+              </div>
+              <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-1">
+                EMNIST-Letters / Kaggle A-Z Handwritten（28×28 CSV）や本アプリのJSONバックアップを取り込めます。
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4B3A69] dark:text-purple-200">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={transposeEmnist}
+                  onChange={e => setTransposeEmnist(e.target.checked)}
+                  className="accent-purple-600"
+                />
+                <span>EMNIST転置補正</span>
+              </label>
+              <select
+                value={csvCaseMode}
+                onChange={e => setCsvCaseMode(e.target.value as 'upper' | 'lower')}
+                className="px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-[11px]"
+              >
+                <option value="upper">大文字 A–Z</option>
+                <option value="lower">小文字 a–z</option>
+              </select>
+              <select
+                value={csvMaxRows}
+                onChange={e => setCsvMaxRows(Number(e.target.value))}
+                className="px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-[11px]"
+              >
+                <option value={2600}>最大2,600行</option>
+                <option value={5200}>最大5,200行</option>
+                <option value={10400}>最大10,400行</option>
+              </select>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.json,text/csv,application/json"
+              onChange={handleFileImport}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full py-2.5 rounded-xl border-2 border-dashed border-purple-400 dark:border-purple-600 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>CSV / JSONファイルを選択して学習</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Accuracy Benchmark & 52-Letter Heatmap */}
+      <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+              <span>③ 認識率テスト＆文字別ヒートマップ</span>
+            </h4>
+            <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+              学習未使用の検証データ＋手書き実データで全52文字を計測します。文字を押すとその文字の学習へ移動できます。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleRunBenchmark}
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>認識率を測定</span>
+          </button>
+        </div>
+
+        {report && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5 text-xs font-bold text-[#3D2B5A] dark:text-purple-100">
+            <span>全体: {(report.overallAccuracy * 100).toFixed(1)}%</span>
+            <span className="opacity-60">|</span>
+            <span>標準モデル: {(report.baselineAccuracy * 100).toFixed(1)}%</span>
+            <span className="opacity-60">|</span>
+            <span>
+              検証 {report.usedValidationSamples}件 + 実データ {report.usedRealSamples}件
+            </span>
+            <span className="opacity-60">|</span>
+            <span className="text-rose-600 dark:text-rose-300">
+              苦手文字: {report.weakChars.length}文字
+            </span>
+          </div>
+        )}
+
+        {/* 52-letter heatmap */}
+        <div className="space-y-3">
+          {[
+            { title: '小文字 (a–z)', chars: ALPHABET_LOWER },
+            { title: '大文字 (A–Z)', chars: ALPHABET_UPPER },
+          ].map(group => (
+            <div key={group.title} className="space-y-1.5">
+              <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
+                {group.title}
+              </div>
+              <div className="grid grid-cols-7 sm:grid-cols-13 gap-1.5">
+                {group.chars.map(ch => {
+                  const st = report?.byChar[ch];
+                  const cnt = summary.countsByChar[ch] ?? 0;
+                  const isActive = targetChar === ch;
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      onClick={() => {
+                        setTargetChar(ch);
+                        setCollectMode('single');
+                        setStrokes([]);
+                      }}
+                      className={`rounded-lg border py-1.5 px-1 flex flex-col items-center justify-center transition cursor-pointer ${
+                        st
+                          ? accuracyColorClass(st.accuracy)
+                          : 'bg-purple-50/60 dark:bg-[#271B42] border-purple-200/70 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                      } ${isActive ? 'ring-2 ring-purple-500 ring-offset-1 dark:ring-offset-[#1E1533]' : ''}`}
+                      title={
+                        st
+                          ? `${ch}: ${(st.accuracy * 100).toFixed(0)}% (データ${cnt}件)`
+                          : `${ch}: データ${cnt}件`
+                      }
+                    >
+                      <span className="text-sm font-extrabold leading-none">{ch}</span>
+                      <span className="text-[9px] font-bold opacity-80 mt-0.5 leading-none">
+                        {st ? `${Math.round(st.accuracy * 100)}%` : `${cnt}件`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};

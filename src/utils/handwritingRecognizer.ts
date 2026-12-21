@@ -86,22 +86,22 @@ export interface TargetMatchEvaluation {
   charMatches: Array<{ status: 'match' | 'close' | 'miss' }>;
 }
 
-const GRID = 20;
-const GRID_LEN = GRID * GRID;
+export const GRID = 20;
+export const GRID_LEN = GRID * GRID;
 const HOG_CELLS = 4;
-const HOG_LEN = HOG_CELLS * HOG_CELLS * 4;
+export const HOG_LEN = HOG_CELLS * HOG_CELLS * 4;
 const RESAMPLE_N = 12;
 
-const ASCENDER_CHARS = new Set('bdfhkltABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
-const DESCENDER_CHARS = new Set('gjpqy'.split(''));
-const DOT_CHARS = new Set(['i', 'j']);
-const CROSS_CHARS = new Set(['t', 'f', 'A', 'E', 'F', 'H', 'I', 'T', 'x', 'X', 'z', 'Z']);
-const WIDE_CHARS = new Set(['m', 'w', 'M', 'W']);
-const NARROW_CHARS = new Set(['i', 'l', 'j', 'r', 't', 'f', 'I', "'"]);
-const LOOP_CHARS = new Set('abdegopqABDOPQR'.split(''));
+export const ASCENDER_CHARS = new Set('bdfhkltABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
+export const DESCENDER_CHARS = new Set('gjpqy'.split(''));
+export const DOT_CHARS = new Set(['i', 'j']);
+export const CROSS_CHARS = new Set(['t', 'f', 'A', 'E', 'F', 'H', 'I', 'T', 'x', 'X', 'z', 'Z']);
+export const WIDE_CHARS = new Set(['m', 'w', 'M', 'W']);
+export const NARROW_CHARS = new Set(['i', 'l', 'j', 'r', 't', 'f', 'I', "'"]);
+export const LOOP_CHARS = new Set('abdegopqABDOPQR'.split(''));
 
 /** Standard English print stroke counts (primary textbook count + common natural continuous variant) */
-const STANDARD_STROKE_COUNTS: Record<string, number[]> = {
+export const STANDARD_STROKE_COUNTS: Record<string, number[]> = {
   a: [2, 1],
   b: [2, 1],
   c: [1],
@@ -158,14 +158,54 @@ const STANDARD_STROKE_COUNTS: Record<string, number[]> = {
   "'": [1],
 };
 
-type NormPt = [number, number];
+export type NormPt = [number, number];
 type OrderedStrokeModel = NormPt[][];
+
+export interface OrderedNormStroke {
+  pts: NormPt[];
+  isDot: boolean;
+}
+
+export interface CompiledShapePrototype {
+  aspectVec: number[];
+  stretchVec: number[];
+  hogVec: number[];
+  aspectRatio: number;
+  holes: number;
+  hasAscender: boolean;
+  hasDescender: boolean;
+  isLower: boolean;
+  weight?: number;
+}
+
+export interface CompiledHandwritingModel {
+  version: number;
+  enabled: boolean;
+  lastTrainedAt: number;
+  totalSamplesTrained: number;
+  sampleCountsByChar: Record<string, number>;
+  prototypesByChar: Record<string, CompiledShapePrototype[]>;
+  strokeModelsByChar: Record<string, OrderedNormStroke[][]>;
+  strokeCountStatsByChar: Record<string, Record<number, number>>;
+}
+
+export interface ExtractedCharFeatures {
+  aspectVec: Float32Array;
+  stretchVec: Float32Array;
+  hogVec: Float32Array;
+  aspectRatio: number;
+  holes: number;
+  orderedStrokes: OrderedNormStroke[];
+  strokeCount: number;
+  hasUpperDot: boolean;
+  hasCrossbar: boolean;
+}
 
 /**
  * Canonical ordered stroke-by-stroke handwriting models in [0..1, 0..1] box coordinates.
  * Every polyline is ordered BOTH by stroke order (1st, 2nd, 3rd stroke) AND exact stroke direction (start -> end).
  */
-const CANONICAL_STROKE_MODELS: Record<string, OrderedStrokeModel[]> = {
+export const CANONICAL_STROKE_MODELS: Record<string, OrderedStrokeModel[]> = {
   a: [
     [
       // 1. CCW oval bowl, 2. right stem top-to-bottom
@@ -506,10 +546,156 @@ const TEMPLATE_FONTS = [
   '400 54px Georgia, serif',
 ];
 
+interface RuntimeCustomPrototype {
+  char: string;
+  aspectVec: Float32Array;
+  aspectNorm: number;
+  stretchVec: Float32Array;
+  stretchNorm: number;
+  hogVec: Float32Array;
+  hogNorm: number;
+  aspectRatio: number;
+  holes: number;
+  hasAscender: boolean;
+  hasDescender: boolean;
+  isLower: boolean;
+  weight: number;
+}
+
 let cachedTemplates: CharTemplate[] | null = null;
 let cachedStrokeModels: Map<string, StrokeSignature[][]> | null = null;
 
-function resamplePolyline(raw: NormPt[], n = RESAMPLE_N): NormPt[] {
+// Hot-reloadable custom trained multi-prototype model (loaded lazily from IndexedDB)
+let customModelRaw: CompiledHandwritingModel | null = null;
+let customPrototypes: RuntimeCustomPrototype[] = [];
+let customStrokeModels: Map<string, StrokeSignature[][]> = new Map();
+let customLoadAttempted = false;
+
+export const HW_TRAINER_DB_NAME = 'leapest_hw_trainer_db';
+export const HW_TRAINER_DB_VERSION = 1;
+export const HW_TRAINER_MODEL_STORE = 'model';
+export const HW_TRAINER_SAMPLES_STORE = 'samples';
+export const HW_TRAINER_MODEL_KEY = 'active_compiled_model';
+
+function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void {
+  customModelRaw = model;
+  customPrototypes = [];
+  customStrokeModels = new Map();
+
+  if (!model || !model.enabled) return;
+
+  for (const [char, protos] of Object.entries(model.prototypesByChar || {})) {
+    for (const p of protos) {
+      const aspectVec = Float32Array.from(p.aspectVec);
+      const stretchVec = Float32Array.from(p.stretchVec);
+      const hogVec = Float32Array.from(p.hogVec);
+      customPrototypes.push({
+        char,
+        aspectVec,
+        aspectNorm: vectorNorm(aspectVec),
+        stretchVec,
+        stretchNorm: vectorNorm(stretchVec),
+        hogVec,
+        hogNorm: vectorNorm(hogVec),
+        aspectRatio: p.aspectRatio,
+        holes: p.holes,
+        hasAscender: p.hasAscender,
+        hasDescender: p.hasDescender,
+        isLower: p.isLower,
+        weight: p.weight ?? 1,
+      });
+    }
+  }
+
+  for (const [char, exemplars] of Object.entries(model.strokeModelsByChar || {})) {
+    const sigLists: StrokeSignature[][] = exemplars
+      .filter(strokes => strokes && strokes.length > 0)
+      .map(strokes => strokes.map(s => buildStrokeSignature(s.pts, s.isDot)));
+    if (sigLists.length > 0) {
+      customStrokeModels.set(char, sigLists);
+    }
+  }
+}
+
+export function setCustomHandwritingModel(model: CompiledHandwritingModel | null): void {
+  customLoadAttempted = true;
+  compileRuntimeCustomModel(model);
+}
+
+export function getCustomHandwritingModel(): CompiledHandwritingModel | null {
+  return customModelRaw;
+}
+
+export function getCustomModelSummary(): {
+  enabled: boolean;
+  hasModel: boolean;
+  prototypeCount: number;
+  strokeExemplarCount: number;
+  totalSamplesTrained: number;
+  lastTrainedAt: number;
+} {
+  let prototypeCount = 0;
+  let strokeExemplarCount = 0;
+  if (customModelRaw) {
+    for (const arr of Object.values(customModelRaw.prototypesByChar || {})) {
+      prototypeCount += arr.length;
+    }
+    for (const arr of Object.values(customModelRaw.strokeModelsByChar || {})) {
+      strokeExemplarCount += arr.length;
+    }
+  }
+  return {
+    enabled: Boolean(customModelRaw?.enabled),
+    hasModel: Boolean(customModelRaw && prototypeCount > 0),
+    prototypeCount,
+    strokeExemplarCount,
+    totalSamplesTrained: customModelRaw?.totalSamplesTrained ?? 0,
+    lastTrainedAt: customModelRaw?.lastTrainedAt ?? 0,
+  };
+}
+
+export function ensureCustomModelLoaded(): void {
+  if (customLoadAttempted || typeof indexedDB === 'undefined') return;
+  customLoadAttempted = true;
+  try {
+    const req = indexedDB.open(HW_TRAINER_DB_NAME, HW_TRAINER_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(HW_TRAINER_SAMPLES_STORE)) {
+        const store = db.createObjectStore(HW_TRAINER_SAMPLES_STORE, { keyPath: 'id' });
+        store.createIndex('by_label', 'label', { unique: false });
+        store.createIndex('by_createdAt', 'createdAt', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(HW_TRAINER_MODEL_STORE)) {
+        db.createObjectStore(HW_TRAINER_MODEL_STORE);
+      }
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      try {
+        const tx = db.transaction(HW_TRAINER_MODEL_STORE, 'readonly');
+        const store = tx.objectStore(HW_TRAINER_MODEL_STORE);
+        const getReq = store.get(HW_TRAINER_MODEL_KEY);
+        getReq.onsuccess = () => {
+          if (getReq.result) {
+            compileRuntimeCustomModel(getReq.result as CompiledHandwritingModel);
+          }
+          db.close();
+        };
+        getReq.onerror = () => db.close();
+      } catch {
+        db.close();
+      }
+    };
+    req.onerror = () => {
+      // Ignore silently — built-in templates remain active
+    };
+  } catch {
+    // IndexedDB unavailable
+  }
+}
+
+export function resamplePolyline(raw: NormPt[], n = RESAMPLE_N): NormPt[] {
   if (raw.length === 0) return [];
   if (raw.length === 1) return Array.from({ length: n }, () => [raw[0][0], raw[0][1]] as NormPt);
 
@@ -664,8 +850,20 @@ function scoreOrderDirectionAndCount(
   userSigs: StrokeSignature[],
   userCount: number
 ): { directionScore: number; orderScore: number; countScore: number } {
-  // 1. Stroke Count Score (画数)
-  const expectedCounts = STANDARD_STROKE_COUNTS[char] ?? [1, 2];
+  // 1. Stroke Count Score (画数) — includes learned user stroke counts if backed by real samples
+  const expectedCounts = new Set(STANDARD_STROKE_COUNTS[char] ?? [1, 2]);
+  if (customModelRaw?.enabled) {
+    const stats = customModelRaw.strokeCountStatsByChar?.[char];
+    if (stats) {
+      let total = 0;
+      for (const c of Object.values(stats)) total += c;
+      if (total >= 3) {
+        for (const [k, v] of Object.entries(stats)) {
+          if (v / total >= 0.2) expectedCounts.add(Number(k));
+        }
+      }
+    }
+  }
   let minDiff = Infinity;
   for (const ec of expectedCounts) {
     const diff = Math.abs(userCount - ec);
@@ -675,8 +873,10 @@ function scoreOrderDirectionAndCount(
     minDiff === 0 ? 1.0 : minDiff === 1 ? 0.56 : minDiff === 2 ? 0.22 : 0.05;
 
   // 2. Stroke Order & Direction Score (書き順 & 書く方向)
-  const models = getStrokeModels().get(char);
-  if (!models || models.length === 0) {
+  const builtInModels = getStrokeModels().get(char) ?? [];
+  const learnedModels = customModelRaw?.enabled ? customStrokeModels.get(char) ?? [] : [];
+  const models = learnedModels.length > 0 ? [...builtInModels, ...learnedModels] : builtInModels;
+  if (models.length === 0) {
     return { directionScore: 0.52, orderScore: 0.52, countScore };
   }
 
@@ -730,7 +930,7 @@ function scoreOrderDirectionAndCount(
   return { directionScore: bestDir, orderScore: bestOrder, countScore };
 }
 
-function blurGrid(src: Float32Array): Float32Array {
+export function blurGrid(src: Float32Array): Float32Array {
   const dst = new Float32Array(GRID_LEN);
   for (let y = 0; y < GRID; y++) {
     for (let x = 0; x < GRID; x++) {
@@ -753,7 +953,7 @@ function blurGrid(src: Float32Array): Float32Array {
   return dst;
 }
 
-function computeHOG(grid: Float32Array): Float32Array {
+export function computeHOG(grid: Float32Array): Float32Array {
   const hog = new Float32Array(HOG_LEN);
   const cellSize = GRID / HOG_CELLS;
 
@@ -775,7 +975,7 @@ function computeHOG(grid: Float32Array): Float32Array {
   return hog;
 }
 
-function vectorNorm(vec: Float32Array): number {
+export function vectorNorm(vec: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < vec.length; i++) sum += vec[i] * vec[i];
   return Math.sqrt(sum) || 1;
@@ -787,7 +987,7 @@ function cosineSim(a: Float32Array, aNorm: number, b: Float32Array, bNorm: numbe
   return dot / (aNorm * bNorm);
 }
 
-function countEnclosedHoles(raw: Float32Array): number {
+export function countEnclosedHoles(raw: Float32Array): number {
   const threshold = 0.22;
   const visited = new Uint8Array(GRID_LEN);
   const queue = new Int32Array(GRID_LEN);
@@ -1460,6 +1660,51 @@ function classifyCluster(
     }
   }
 
+  // 1b. Blend custom trained multi-prototype models (if enabled in Admin Trainer)
+  if (customModelRaw?.enabled && customPrototypes.length > 0) {
+    for (const proto of customPrototypes) {
+      const simAspect = cosineSim(features.aspectVec, features.aspectNorm, proto.aspectVec, proto.aspectNorm);
+      const simStretch = cosineSim(features.stretchVec, features.stretchNorm, proto.stretchVec, proto.stretchNorm);
+      const simHog = cosineSim(features.hogVec, features.hogNorm, proto.hogVec, proto.hogNorm);
+
+      let shape = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
+
+      const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (proto.aspectRatio + 0.1)));
+      shape -= Math.min(0.22, arDiff * 0.12);
+
+      if (hasAscender === proto.hasAscender) shape += 0.06;
+      else shape -= hasAscender ? 0.075 : 0.085;
+
+      if (hasDescender === proto.hasDescender) shape += 0.07;
+      else shape -= hasDescender ? 0.09 : 0.1;
+
+      if (features.holes >= 1 && LOOP_CHARS.has(proto.char)) shape += 0.05;
+      else if (features.holes >= 1 && !LOOP_CHARS.has(proto.char)) shape -= 0.055;
+
+      if (cluster.hasUpperDot) {
+        if (DOT_CHARS.has(proto.char)) shape += 0.16;
+        else if (proto.char === 'l' || proto.char === 'I' || proto.char === 't') shape -= 0.07;
+      } else if (DOT_CHARS.has(proto.char)) {
+        shape -= 0.07;
+      }
+
+      if (cluster.hasCrossbar && CROSS_CHARS.has(proto.char)) shape += 0.07;
+
+      if (WIDE_CHARS.has(proto.char) && features.aspectRatio < 0.65) shape -= 0.12;
+      if (NARROW_CHARS.has(proto.char) && features.aspectRatio > 1.05) shape -= 0.14;
+
+      if (proto.isLower) shape += 0.02;
+
+      // Mild bonus so verified user/bulk-trained prototypes meaningfully sharpen recognition
+      shape = Math.max(0, Math.min(1, shape * (1 + Math.min(0.05, proto.weight * 0.03))));
+
+      const prev = bestShapeByChar.get(proto.char);
+      if (prev === undefined || shape > prev) {
+        bestShapeByChar.set(proto.char, shape);
+      }
+    }
+  }
+
   // 2. Combine holistically:
   //    Shape (42%) + Stroke Direction (26%) + Stroke Order (18%) + Stroke Count (14%)
   const candidates: CharacterCandidate[] = [];
@@ -1489,6 +1734,337 @@ function classifyCluster(
 }
 
 /**
+ * Shared feature extraction from raw user strokes (used by Admin Handwriting Trainer).
+ * Produces vectors 100% identical to recognizeHandwriting().
+ */
+export function extractFeaturesFromStrokes(strokes: HandwritingStroke[]): ExtractedCharFeatures | null {
+  const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
+  if (inkStrokes.length === 0) return null;
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const s of inkStrokes) {
+    for (const p of s.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+  }
+  const bw = Math.max(1, maxX - minX);
+  const bh = Math.max(1, maxY - minY);
+
+  const dummyRow: RulingRowGeometry = {
+    index: 0,
+    top: minY,
+    mid: minY + bh * 0.35,
+    base: maxY,
+    bottom: maxY + bh * 0.2,
+    height: bh * 1.2,
+  };
+  const boxes = inkStrokes.map((s, idx) => computeStrokeBox(s, idx, [dummyRow]));
+  const cluster = makeCluster(boxes, 0);
+  const ras = rasterizeCluster(cluster);
+
+  const orderedStrokes: OrderedNormStroke[] = cluster.boxes
+    .filter(b => b.stroke.points.length > 0)
+    .map(b => {
+      const rawNorm: NormPt[] = b.stroke.points.map(p => [
+        Number(((p.x - cluster.minX) / bw).toFixed(3)),
+        Number(((p.y - cluster.minY) / bh).toFixed(3)),
+      ]);
+      const resampled = resamplePolyline(rawNorm, RESAMPLE_N).map(
+        pt => [Number(pt[0].toFixed(3)), Number(pt[1].toFixed(3))] as NormPt
+      );
+      return { pts: resampled, isDot: b.isDot };
+    });
+
+  return {
+    aspectVec: ras.aspectVec,
+    stretchVec: ras.stretchVec,
+    hogVec: ras.hogVec,
+    aspectRatio: ras.aspectRatio,
+    holes: ras.holes,
+    orderedStrokes,
+    strokeCount: cluster.boxes.length,
+    hasUpperDot: cluster.hasUpperDot,
+    hasCrossbar: cluster.hasCrossbar,
+  };
+}
+
+/**
+ * Shared feature extraction from a rendered canvas (used by synthetic bulk trainer & benchmark).
+ */
+export function extractFeaturesFromCanvas(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): ExtractedCharFeatures | null {
+  const ras = rasterizeCanvasBounds(ctx, width, height);
+  if (!ras) return null;
+  const aspectVec = blurGrid(ras.rawAspect);
+  const stretchVec = blurGrid(ras.rawStretch);
+  const hogVec = computeHOG(aspectVec);
+  return {
+    aspectVec,
+    stretchVec,
+    hogVec,
+    aspectRatio: ras.aspectRatio,
+    holes: countEnclosedHoles(ras.rawStretch),
+    orderedStrokes: [],
+    strokeCount: 1,
+    hasUpperDot: false,
+    hasCrossbar: false,
+  };
+}
+
+/**
+ * Shared feature extraction from 28x28 grayscale pixel data (0..255),
+ * compatible with both Kaggle A-Z Handwritten CSV and EMNIST-Letters CSV.
+ */
+export function extractFeaturesFromGrayscale28(
+  pixels: ArrayLike<number>,
+  transpose = false
+): ExtractedCharFeatures | null {
+  const SIZE = 28;
+  if (pixels.length < SIZE * SIZE) return null;
+
+  let minX = SIZE;
+  let maxX = -1;
+  let minY = SIZE;
+  let maxY = -1;
+  const getPix = (x: number, y: number) => {
+    const idx = transpose ? x * SIZE + y : y * SIZE + x;
+    return (pixels[idx] || 0) / 255;
+  };
+
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      if (getPix(x, y) > 0.14) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) return null;
+
+  const bw = Math.max(1, maxX - minX + 1);
+  const bh = Math.max(1, maxY - minY + 1);
+  const maxDim = Math.max(bw, bh);
+  const pad = 2;
+  const drawSize = GRID - pad * 2;
+  const rawAspect = new Float32Array(GRID_LEN);
+  const rawStretch = new Float32Array(GRID_LEN);
+
+  const aspectDrawW = (bw / maxDim) * drawSize;
+  const aspectDrawH = (bh / maxDim) * drawSize;
+  const offX = pad + (drawSize - aspectDrawW) / 2;
+  const offY = pad + (drawSize - aspectDrawH) / 2;
+
+  // Bilinear sample into aspect-preserving and stretched 20x20 grids
+  for (let gy = 0; gy < GRID; gy++) {
+    for (let gx = 0; gx < GRID; gx++) {
+      // Aspect-preserving
+      const ax = (gx - offX) / aspectDrawW;
+      const ay = (gy - offY) / aspectDrawH;
+      if (ax >= 0 && ax <= 1 && ay >= 0 && ay <= 1) {
+        const sx = minX + ax * (bw - 1);
+        const sy = minY + ay * (bh - 1);
+        const x0 = Math.floor(sx);
+        const y0 = Math.floor(sy);
+        const x1 = Math.min(SIZE - 1, x0 + 1);
+        const y1 = Math.min(SIZE - 1, y0 + 1);
+        const fx = sx - x0;
+        const fy = sy - y0;
+        const v0 = getPix(x0, y0) * (1 - fx) + getPix(x1, y0) * fx;
+        const v1 = getPix(x0, y1) * (1 - fx) + getPix(x1, y1) * fx;
+        rawAspect[gy * GRID + gx] = v0 * (1 - fy) + v1 * fy;
+      }
+
+      // Stretched
+      const tx = (gx - pad) / drawSize;
+      const ty = (gy - pad) / drawSize;
+      if (tx >= 0 && tx <= 1 && ty >= 0 && ty <= 1) {
+        const sx = minX + tx * (bw - 1);
+        const sy = minY + ty * (bh - 1);
+        const x0 = Math.floor(sx);
+        const y0 = Math.floor(sy);
+        const x1 = Math.min(SIZE - 1, x0 + 1);
+        const y1 = Math.min(SIZE - 1, y0 + 1);
+        const fx = sx - x0;
+        const fy = sy - y0;
+        const v0 = getPix(x0, y0) * (1 - fx) + getPix(x1, y0) * fx;
+        const v1 = getPix(x0, y1) * (1 - fx) + getPix(x1, y1) * fx;
+        rawStretch[gy * GRID + gx] = v0 * (1 - fy) + v1 * fy;
+      }
+    }
+  }
+
+  const aspectVec = blurGrid(rawAspect);
+  const stretchVec = blurGrid(rawStretch);
+  const hogVec = computeHOG(aspectVec);
+
+  return {
+    aspectVec,
+    stretchVec,
+    hogVec,
+    aspectRatio: bw / bh,
+    holes: countEnclosedHoles(rawStretch),
+    orderedStrokes: [],
+    strokeCount: 1,
+    hasUpperDot: false,
+    hasCrossbar: false,
+  };
+}
+
+/**
+ * Classifies a pre-extracted single-character feature set against built-in + custom models.
+ * Used by the Admin Handwriting Trainer accuracy benchmark.
+ */
+export function classifyExtractedFeatures(
+  features: ExtractedCharFeatures,
+  charHint: { hasAscender: boolean; hasDescender: boolean },
+  options?: { shapeOnly?: boolean; useCustomModel?: boolean }
+): CharacterCandidate[] {
+  const templates = getTemplates();
+  const shapeOnly = options?.shapeOnly ?? features.orderedStrokes.length === 0;
+  const useCustom = (options?.useCustomModel ?? true) && customModelRaw?.enabled && customPrototypes.length > 0;
+  const aNorm = vectorNorm(features.aspectVec);
+  const sNorm = vectorNorm(features.stretchVec);
+  const hNorm = vectorNorm(features.hogVec);
+
+  const bestShapeByChar = new Map<string, number>();
+
+  const evalProto = (
+    char: string,
+    aspectVec: Float32Array,
+    aspectNorm: number,
+    stretchVec: Float32Array,
+    stretchNorm: number,
+    hogVec: Float32Array,
+    hogNorm: number,
+    aspectRatio: number,
+    hasAscender: boolean,
+    hasDescender: boolean,
+    isLower: boolean,
+    boost: number
+  ) => {
+    if (char === '-' || char === "'") return;
+    const simAspect = cosineSim(features.aspectVec, aNorm, aspectVec, aspectNorm);
+    const simStretch = cosineSim(features.stretchVec, sNorm, stretchVec, stretchNorm);
+    const simHog = cosineSim(features.hogVec, hNorm, hogVec, hogNorm);
+    let shape = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
+
+    const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (aspectRatio + 0.1)));
+    shape -= Math.min(0.22, arDiff * 0.12);
+
+    if (charHint.hasAscender === hasAscender) shape += 0.06;
+    else shape -= charHint.hasAscender ? 0.075 : 0.085;
+
+    if (charHint.hasDescender === hasDescender) shape += 0.07;
+    else shape -= charHint.hasDescender ? 0.09 : 0.1;
+
+    if (features.holes >= 1 && LOOP_CHARS.has(char)) shape += 0.05;
+    else if (features.holes >= 1 && !LOOP_CHARS.has(char)) shape -= 0.055;
+
+    if (features.hasUpperDot) {
+      if (DOT_CHARS.has(char)) shape += 0.16;
+      else if (char === 'l' || char === 'I' || char === 't') shape -= 0.07;
+    } else if (DOT_CHARS.has(char)) {
+      shape -= 0.07;
+    }
+
+    if (features.hasCrossbar && CROSS_CHARS.has(char)) shape += 0.07;
+    if (WIDE_CHARS.has(char) && features.aspectRatio < 0.65) shape -= 0.12;
+    if (NARROW_CHARS.has(char) && features.aspectRatio > 1.05) shape -= 0.14;
+    if (isLower) shape += 0.02;
+
+    shape = Math.max(0, Math.min(1, shape * boost));
+    const prev = bestShapeByChar.get(char);
+    if (prev === undefined || shape > prev) bestShapeByChar.set(char, shape);
+  };
+
+  for (const tpl of templates) {
+    evalProto(
+      tpl.char,
+      tpl.aspectVec,
+      tpl.aspectNorm,
+      tpl.stretchVec,
+      tpl.stretchNorm,
+      tpl.hogVec,
+      tpl.hogNorm,
+      tpl.aspectRatio,
+      tpl.hasAscender,
+      tpl.hasDescender,
+      tpl.isLower,
+      1.0
+    );
+  }
+
+  if (useCustom) {
+    for (const proto of customPrototypes) {
+      evalProto(
+        proto.char,
+        proto.aspectVec,
+        proto.aspectNorm,
+        proto.stretchVec,
+        proto.stretchNorm,
+        proto.hogVec,
+        proto.hogNorm,
+        proto.aspectRatio,
+        proto.hasAscender,
+        proto.hasDescender,
+        proto.isLower,
+        1 + Math.min(0.05, proto.weight * 0.03)
+      );
+    }
+  }
+
+  const userSigs = shapeOnly
+    ? []
+    : features.orderedStrokes.map(s => buildStrokeSignature(s.pts, s.isDot));
+
+  const candidates: CharacterCandidate[] = [];
+  for (const [char, shapeScore] of bestShapeByChar.entries()) {
+    if (shapeOnly) {
+      candidates.push({
+        char,
+        score: shapeScore,
+        shapeScore,
+        directionScore: shapeScore,
+        orderScore: shapeScore,
+        countScore: 1,
+      });
+    } else {
+      const { directionScore, orderScore, countScore } = scoreOrderDirectionAndCount(
+        char,
+        userSigs,
+        features.strokeCount
+      );
+      const total =
+        shapeScore * 0.42 +
+        directionScore * 0.26 +
+        orderScore * 0.18 +
+        countScore * 0.14;
+      candidates.push({
+        char,
+        score: Math.max(0, Math.min(1, total)),
+        shapeScore,
+        directionScore,
+        orderScore,
+        countScore,
+      });
+    }
+  }
+
+  return candidates.sort((a, b) => b.score - a.score).slice(0, 5);
+}
+
+/**
  * Instantly recognize English handwriting holistically (shape + stroke count + stroke order + direction).
  * Zero network calls, zero AI.
  */
@@ -1496,6 +2072,7 @@ export function recognizeHandwriting(
   strokes: HandwritingStroke[],
   rows: RulingRowGeometry[]
 ): HandwritingRecognitionResult {
+  ensureCustomModelLoaded();
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
   if (inkStrokes.length === 0 || rows.length === 0) {
