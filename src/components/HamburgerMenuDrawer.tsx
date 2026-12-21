@@ -29,6 +29,7 @@ import {
   BookOpenCheck,
   QrCode,
   Layers,
+  NotebookPen,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -50,6 +51,7 @@ interface HamburgerMenuDrawerProps {
   onOpenIrregularVerbs?: () => void;
   onOpenPronouns?: () => void;
   onOpenGrammar?: () => void;
+  onOpenNotebook?: () => void;
   onOpenQuiz: () => void;
   onOpenExam: () => void;
   onOpenProfile: () => void;
@@ -87,6 +89,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenIrregularVerbs,
   onOpenPronouns,
   onOpenGrammar,
+  onOpenNotebook,
   onOpenQuiz,
   onOpenExam,
   onOpenProfile,
@@ -176,6 +179,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             label: '論表例文',
             icon: BookOpenCheck,
             onClick: () => navigate(onOpenGrammar),
+          },
+        ]
+      : []),
+    ...(onOpenNotebook
+      ? [
+          {
+            label: '手書きノート',
+            icon: NotebookPen,
+            onClick: () => navigate(onOpenNotebook),
           },
         ]
       : []),

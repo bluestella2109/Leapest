@@ -35,6 +35,7 @@ import {
   BookOpenCheck,
   QrCode,
   Layers,
+  NotebookPen,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import { getUserProfile, getLearnerRankInfo, formatDurationShort, getDaysUntilExam } from '../utils/history';
@@ -73,6 +74,7 @@ interface HomeScreenProps {
   onOpenPronouns?: () => void;
   onOpenGrammar?: () => void;
   grammarCount?: number;
+  onOpenNotebook?: () => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
   onOpenMenu?: () => void;
@@ -115,6 +117,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenPronouns,
   onOpenGrammar,
   grammarCount = 572,
+  onOpenNotebook,
   onOpenAdmin,
   onOpenGuide,
   onOpenMenu,
@@ -266,6 +269,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 >
                   <BookOpenCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                   <span>論表例文</span>
+                </button>
+              )}
+              {onOpenNotebook && (
+                <button
+                  type="button"
+                  onClick={onOpenNotebook}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold text-[#3D2B5A] dark:text-purple-100 hover:bg-purple-100/80 dark:hover:bg-[#24193D] flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <NotebookPen className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                  <span>手書きノート</span>
                 </button>
               )}
               <button
@@ -466,6 +479,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span>クエスト挑戦</span>
               </button>
 
+              {onOpenNotebook && (
+                <button
+                  type="button"
+                  onClick={onOpenNotebook}
+                  className="col-span-2 py-2.5 px-4 rounded-xl bg-[#FAF4E8] hover:bg-[#F3E8D2] dark:bg-[#22183A] dark:hover:bg-[#2D204C] border border-[#C9A45C]/65 text-[#3D2B5A] dark:text-[#F4E6C8] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                >
+                  <NotebookPen className="w-4 h-4 text-[#A88438] dark:text-[#E4C988] shrink-0" />
+                  <span>英語4本線 手書きノート（左に単語・右に4本線）</span>
+                </button>
+              )}
               {onOpenSpeedReview && (
                 <button
                   type="button"
@@ -828,6 +851,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         onOpenIrregularVerbs={onOpenIrregularVerbs}
         onOpenPronouns={onOpenPronouns}
         onOpenGrammar={onOpenGrammar}
+        onOpenNotebook={onOpenNotebook}
         onOpenTransfer={onOpenTransfer}
         onOpenQuiz={onOpenQuiz}
         onOpenExam={onOpenExam}

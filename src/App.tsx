@@ -100,6 +100,11 @@ const PronounsReferenceScreen = lazy(() =>
 const GrammarStudioScreen = lazy(() =>
   import('./components/GrammarStudioScreen').then(m => ({ default: m.GrammarStudioScreen }))
 );
+const HandwritingNotebookScreen = lazy(() =>
+  import('./components/HandwritingNotebookScreen').then(m => ({
+    default: m.HandwritingNotebookScreen,
+  }))
+);
 const QuickDictionaryModal = lazy(() =>
   import('./components/QuickDictionaryModal').then(m => ({ default: m.QuickDictionaryModal }))
 );
@@ -232,6 +237,7 @@ export default function App() {
     | 'irregular_verbs'
     | 'pronouns'
     | 'grammar'
+    | 'notebook'
   >('home');
   const [wordbookDataset, setWordbookDataset] = useState<StudyDataset>('words');
   const [quizRange, setQuizRange] = useState<{
@@ -731,6 +737,7 @@ export default function App() {
     view === 'irregular_verbs' ||
     view === 'pronouns' ||
     view === 'grammar' ||
+    view === 'notebook' ||
     (view === 'exam' && !isExamActive);
 
   const mobileNavActiveTab: MobileNavTab =
@@ -773,6 +780,7 @@ export default function App() {
             onOpenPronouns={() => setView('pronouns')}
             onOpenGrammar={() => setView('grammar')}
             grammarCount={grammarItems.length}
+            onOpenNotebook={() => setView('notebook')}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
             onOpenMenu={() => setIsMenuOpen(true)}
@@ -979,6 +987,20 @@ export default function App() {
             isSyncingSheet={isSyncingSheet}
             lastSyncedTime={grammarLastSyncedTime}
             onSyncSheet={() => handleSyncSheet(true)}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'notebook' && (
+          <HandwritingNotebookScreen
+            words={masterWords}
+            idioms={idiomWords}
+            syntaxItems={syntaxWords}
+            initialDataset={wordbookDataset}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -1246,6 +1268,10 @@ export default function App() {
         onOpenGrammar={() => {
           setIsMenuOpen(false);
           setView('grammar');
+        }}
+        onOpenNotebook={() => {
+          setIsMenuOpen(false);
+          setView('notebook');
         }}
         onOpenQuiz={() => {
           setIsMenuOpen(false);

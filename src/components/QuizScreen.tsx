@@ -36,8 +36,21 @@ import {
   X,
   Triangle,
   Menu,
+  PenTool,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { HandwritingPad } from './HandwritingPad';
+import {
+  PenSettings,
+  HandwritingStroke,
+  loadPenSettings,
+  savePenSettings,
+} from '../utils/handwritingStorage';
+import {
+  HandwritingRecognitionResult,
+  TargetMatchEvaluation,
+  evaluateHandwritingAgainstTarget,
+} from '../utils/handwritingRecognizer';
 import {
   WordItem,
   TimerSettings,
@@ -115,6 +128,7 @@ export type QuizMode =
   | 'jp_to_en'
   | 'example_fill'
   | 'spelling'
+  | 'handwriting'
   | 'survival';
 
 const CHOICE_BASED_MODES: QuizMode[] = [
@@ -391,6 +405,17 @@ function buildQuestionList(
     });
     if (singleWords.length >= 3) {
       candidates = singleWords;
+    }
+  } else if (mode === 'handwriting') {
+    const writable = shuffledPool.filter(w => {
+      const clean = stripWordMarkup(w.word)
+        .replace(/[～〜~]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return clean.length >= 2 && clean.length <= 22 && /^[a-zA-Z\s'-]+$/.test(clean);
+    });
+    if (writable.length >= 1) {
+      candidates = writable;
     }
   }
 
@@ -692,6 +717,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
   const [autoMasteredWordId, setAutoMasteredWordId] = useState<number | null>(null);
+
+  // Offline zero-AI handwriting quest states
+  const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
+  const [hwStrokes, setHwStrokes] = useState<HandwritingStroke[]>([]);
+  const [hwRecognition, setHwRecognition] = useState<HandwritingRecognitionResult | null>(null);
+  const [hwEvaluation, setHwEvaluation] = useState<TargetMatchEvaluation | null>(null);
+  const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
+  const handlePenSettingsChange = useCallback((next: PenSettings) => {
+    setPenSettings(next);
+    savePenSettings(next);
+  }, []);
 
   // 3D Flashcard state
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -1107,6 +1143,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setHwStrokes([]);
+    setHwRecognition(null);
+    setHwEvaluation(null);
+    setHwSubmitted(false);
     setIsCorrectAnswer(null);
     setAutoMasteredWordId(null);
     setIsCardFlipped(false);
@@ -1212,6 +1252,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setHwStrokes([]);
+    setHwRecognition(null);
+    setHwEvaluation(null);
+    setHwSubmitted(false);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -1387,6 +1431,79 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
     }
+  };
+
+  // Offline zero-AI handwriting submit
+  const handleHandwritingSubmit = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (!currentQuestion || hwSubmitted) return;
+    const expected = stripWordMarkup(currentQuestion.target.word)
+      .replace(/[～〜~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const rec: HandwritingRecognitionResult = hwRecognition ?? {
+      text: '',
+      chars: [],
+      durationMs: 0,
+      hasStrokes: hwStrokes.length > 0,
+    };
+    const evaluation = evaluateHandwritingAgainstTarget(rec, expected);
+    setHwEvaluation(evaluation);
+    setHwSubmitted(true);
+
+    const isRight = evaluation.isExactMatch || evaluation.isCandidateMatch;
+    setIsCorrectAnswer(isRight);
+
+    if (isRight) {
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
+      refreshWordStates();
+      const nextCombo = combo + 1;
+      const earned = Math.round((170 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(prev => prev + earned);
+      setCorrectCount(prev => prev + 1);
+      playQuizSound('correct', settings.soundVolume);
+      speakWord(currentQuestion.target.word);
+      triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
+    } else {
+      setCombo(0);
+      recordWordMiss(currentQuestion.target);
+      playQuizSound('wrong', settings.soundVolume);
+    }
+  };
+
+  // Manual self-correction when offline recognizer misread a handwritten letter
+  const handleHandwritingMarkCorrect = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    if (!currentQuestion || !hwSubmitted || isCorrectAnswer) return;
+    const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+    if (autoMastered) {
+      setAutoMasteredWordId(currentQuestion.target.id);
+    }
+    missedIdsRef.current.delete(currentQuestion.target.id);
+    setMissedWords(prev => prev.filter(w => w.id !== currentQuestion.target.id));
+    refreshWordStates();
+    const nextCombo = combo + 1;
+    const earned = Math.round((140 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+    setCombo(nextCombo);
+    setMaxCombo(prev => Math.max(prev, nextCombo));
+    setScore(prev => prev + earned);
+    setCorrectCount(prev => prev + 1);
+    setIsCorrectAnswer(true);
+    playQuizSound('correct', settings.soundVolume);
+    speakWord(currentQuestion.target.word);
+    triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
+  };
+
+  const handleHandwritingRetry = () => {
+    if (!currentQuestion || !hwSubmitted) return;
+    setHwStrokes([]);
+    setHwRecognition(null);
+    setHwEvaluation(null);
+    setHwSubmitted(false);
+    setIsCorrectAnswer(null);
   };
 
   // Scramble tile actions
@@ -1645,6 +1762,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setHwStrokes([]);
+    setHwRecognition(null);
+    setHwEvaluation(null);
+    setHwSubmitted(false);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -1708,6 +1829,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const hasAnsweredCurrent =
     selectedChoiceKey !== null ||
     spellingSubmitted ||
+    hwSubmitted ||
     scrambleSubmitted ||
     sentenceSubmitted;
 
@@ -1774,6 +1896,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       desc: '意味と例文ヒントを見て正確な英単語をタイプする本格派。',
       icon: Keyboard,
       badge: '高得点 1.5x',
+    },
+    {
+      id: 'handwriting' as QuizMode,
+      title: '手書き4本線クイズ',
+      desc: '英語の4本線にペンや鉛筆で手書き回答。AIを使わず即座に文字判定します。',
+      icon: PenTool,
+      badge: 'AIなし即時判定',
     },
     {
       id: 'survival' as QuizMode,
@@ -2936,11 +3065,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </>
               )}
 
-              {(mode === 'spelling' || mode === 'scramble') && (
+              {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
                     {mode === 'scramble'
                       ? '文字タイルをタップして正しい英単語を組み立ててください'
+                      : mode === 'handwriting'
+                      ? '意味とヒントから英語の4本線に手書きで書いてください（AIなし即時判定）'
                       : '意味とヒントから正しい英単語を入力してください'}
                   </div>
                   <div className="text-xl sm:text-2xl font-bold text-[#241738] dark:text-white">
@@ -3158,6 +3289,123 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </div>
               </form>
             )}
+
+            {/* Offline Zero-AI 4-Line Handwriting Input */}
+            {mode === 'handwriting' && (() => {
+              const targetClean = stripWordMarkup(currentQuestion.target.word)
+                .replace(/[～〜~]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+              const needsTwoRows = targetClean.includes(' ') || targetClean.length >= 13;
+              const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
+              const liveText = hwRecognition?.text || '';
+
+              return (
+                <div className="relative z-10 space-y-3">
+                  <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                    {prefixLen > 0 ? (
+                      <>
+                        頭文字ヒント:{' '}
+                        <strong className="text-purple-700 dark:text-purple-300">
+                          {targetClean.slice(0, prefixLen)}...
+                        </strong>{' '}
+                        ({targetClean.length}文字)
+                      </>
+                    ) : (
+                      <>文字数ヒントのみ: {targetClean.length}文字</>
+                    )}
+                  </div>
+
+                  <HandwritingPad
+                    key={`quiz-hw-${currentIdx}-${currentQuestion.target.id}`}
+                    strokes={hwStrokes}
+                    onStrokesChange={setHwStrokes}
+                    penSettings={penSettings}
+                    onPenSettingsChange={handlePenSettingsChange}
+                    isDark={theme === 'dark'}
+                    rowCount={needsTwoRows ? 2 : 1}
+                    ghostText={targetClean}
+                    forceHideGhost={!hwSubmitted}
+                    showToolbar
+                    compactToolbar
+                    showSpacingControl
+                    showGhostToggle={hwSubmitted}
+                    disabled={hwSubmitted}
+                    onRecognized={setHwRecognition}
+                    placeholder="4本線に書いてください（活字体推奨）"
+                  />
+
+                  {/* Instant Non-AI Live Readout */}
+                  <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 whitespace-nowrap">
+                        即時読み取り:
+                      </span>
+                      <span className="font-mono text-base sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-wider truncate">
+                        {liveText || (hwStrokes.length > 0 ? '解析中…' : '—')}
+                      </span>
+                    </div>
+
+                    {!hwSubmitted ? (
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={e => handleHandwritingSubmit(e)}
+                          disabled={hwStrokes.length === 0}
+                          className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
+                        >
+                          即座に判定
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={handleHandwritingRetry}
+                          className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer"
+                        >
+                          書き直す
+                        </button>
+                        {!isCorrectAnswer && (
+                          <button
+                            type="button"
+                            onClick={e => handleHandwritingMarkCorrect(e)}
+                            className="px-3 py-1.5 rounded-xl border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer"
+                          >
+                            誤認識のため正解にする
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Character-by-Character Evaluation Feedback */}
+                  {hwSubmitted && hwEvaluation && hwEvaluation.charMatches.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
+                      {hwEvaluation.charMatches.map((cm, idx) => (
+                        <div
+                          key={idx}
+                          className={`min-w-[28px] px-1.5 py-1 rounded-lg border text-center font-mono ${
+                            cm.status === 'match'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-200'
+                              : cm.status === 'close'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 text-amber-800 dark:text-amber-200'
+                              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-800 dark:text-rose-200'
+                          }`}
+                        >
+                          <div className="text-xs font-extrabold leading-tight">
+                            {cm.expected || ' '}
+                          </div>
+                          <div className="text-[9px] opacity-75 leading-tight">
+                            {cm.got || '·'}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Multiple Choice 5 Options (4 candidates + この中にはない) */}
             {(mode === 'en_to_jp' ||
@@ -3460,6 +3708,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       { mode: 'en_to_jp', label: '5択 (英→日)' },
                       { mode: 'jp_to_en', label: '5択 (日→英)' },
                       { mode: 'spelling', label: 'スペル記述' },
+                      { mode: 'handwriting', label: '手書き4本線' },
                       { mode: 'example_fill', label: '例文穴埋め' },
                       { mode: 'flashcard', label: 'フラッシュカード' },
                     ] as Array<{ mode: QuizMode; label: string }>
