@@ -13,10 +13,12 @@ import {
   AlignCenterHorizontal,
   Plus,
   Minus,
+  Hand,
 } from 'lucide-react';
 import {
   PenTool,
   PenSettings,
+  PalmRejectionMode,
   PEN_COLORS,
   PEN_TOOL_META,
   RULING_HEIGHT_PX,
@@ -32,6 +34,13 @@ import {
   RulingRowGeometry,
 } from '../utils/handwritingRecognizer';
 
+/**
+ * Shared module-level stylus detection timestamp so palm rejection works instantly
+ * across ALL notebook rows and quiz pads the moment Apple Pencil is used once!
+ */
+let globalLastPenEventAt = 0;
+let globalStylusSeen = false;
+
 /** Deterministic pseudo-random helper so pencil texture never flickers on redraw */
 function hash01(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
@@ -42,22 +51,20 @@ function renderStroke(
   ctx: CanvasRenderingContext2D,
   stroke: HandwritingStroke,
   isDark: boolean,
-  scaleX: number,
-  scaleY: number
+  scale: number
 ): void {
   const pts = stroke.points;
   if (pts.length === 0) return;
 
   const color = resolveStrokeColor(stroke.colorId, isDark);
-  const avgScale = (scaleX + scaleY) / 2;
-  const baseWidth = Math.max(1, stroke.width * avgScale);
+  const baseWidth = Math.max(1, stroke.width * scale);
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const sx = (x: number) => x * scaleX;
-  const sy = (y: number) => y * scaleY;
+  const sx = (x: number) => x * scale;
+  const sy = (y: number) => y * scale;
 
   if (stroke.tool === 'marker') {
     ctx.strokeStyle = color;
@@ -106,7 +113,6 @@ function renderStroke(
   }
 
   if (stroke.tool === 'pencil') {
-    // Graphite core stroke + subtle deterministic grain dots
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
 
@@ -119,7 +125,6 @@ function renderStroke(
       return;
     }
 
-    // Soft under-pass
     ctx.globalAlpha = isDark ? 0.42 : 0.32;
     ctx.lineWidth = baseWidth * 1.18;
     ctx.beginPath();
@@ -129,9 +134,7 @@ function renderStroke(
     }
     ctx.stroke();
 
-    // Primary graphite tooth pass
     ctx.globalAlpha = isDark ? 0.72 : 0.62;
-    ctx.lineWidth = baseWidth * 0.85;
     let seedBase = 0;
     for (let i = 0; i < stroke.id.length; i++) seedBase += stroke.id.charCodeAt(i);
     for (let i = 1; i < pts.length; i++) {
@@ -145,7 +148,6 @@ function renderStroke(
       ctx.lineTo(sx(p1.x), sy(p1.y));
       ctx.stroke();
 
-      // Scattered micro-grain
       const dist = Math.hypot(sx(p1.x) - sx(p0.x), sy(p1.y) - sy(p0.y));
       if (dist > 1.5) {
         const specks = Math.min(4, Math.ceil(dist / 5));
@@ -165,7 +167,7 @@ function renderStroke(
     return;
   }
 
-  // Fountain pen: variable width by pressure and velocity
+  // Fountain pen: variable width by pressure and velocity (identical after reload because relative t & p are preserved!)
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   ctx.globalAlpha = 0.94;
@@ -183,7 +185,7 @@ function renderStroke(
     const p1 = pts[i];
     const dist = Math.hypot(sx(p1.x) - sx(p0.x), sy(p1.y) - sy(p0.y));
     const dt = p0.t !== undefined && p1.t !== undefined ? Math.max(4, p1.t - p0.t) : 16;
-    const speed = dist / dt; // px/ms
+    const speed = dist / dt;
 
     const hasRealPressure = p1.p !== undefined && p1.p > 0.01 && Math.abs(p1.p - 0.5) > 0.03;
     const targetWidth = hasRealPressure
@@ -193,7 +195,6 @@ function renderStroke(
     const w = prevWidth * 0.55 + targetWidth * 0.45;
     prevWidth = w;
 
-    // Slight calligraphic nib angle bias (thicker on downstrokes)
     const dy = Math.abs(sy(p1.y) - sy(p0.y));
     const dx = Math.abs(sx(p1.x) - sx(p0.x));
     const nibFactor = 0.84 + (dy / (dx + dy + 0.01)) * 0.34;
@@ -252,14 +253,11 @@ function drawFourLineRuling(
   options: {
     ghostText?: string;
     showCharGuides?: boolean;
-    charGuideWidth?: number;
   }
 ): void {
-  // Subtle paper background
   ctx.fillStyle = isDark ? '#191327' : '#FFFDF8';
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle left margin vertical accent line (like a real English notebook)
   const marginX = 16;
   ctx.save();
   ctx.strokeStyle = isDark ? 'rgba(251, 113, 133, 0.14)' : 'rgba(225, 29, 72, 0.13)';
@@ -274,11 +272,9 @@ function drawFourLineRuling(
     const xStart = 0;
     const xEnd = width;
 
-    // Subtle tinted x-height band for effortless eye alignment
     ctx.fillStyle = isDark ? 'rgba(139, 92, 246, 0.055)' : 'rgba(99, 102, 241, 0.042)';
     ctx.fillRect(xStart, row.mid, width, row.base - row.mid);
 
-    // Optional faint vertical letter guide ticks
     if (options.showCharGuides) {
       const step = Math.max(28, (row.base - row.mid) * 1.45);
       ctx.save();
@@ -294,7 +290,6 @@ function drawFourLineRuling(
       ctx.restore();
     }
 
-    // 1. Top ascender line (solid thin blue-slate)
     ctx.save();
     ctx.strokeStyle = isDark ? 'rgba(147, 197, 253, 0.34)' : 'rgba(59, 130, 246, 0.42)';
     ctx.lineWidth = 1.1;
@@ -304,7 +299,6 @@ function drawFourLineRuling(
     ctx.stroke();
     ctx.restore();
 
-    // 2. Midline x-height line (dashed subtle gray-blue)
     ctx.save();
     ctx.strokeStyle = isDark ? 'rgba(196, 181, 253, 0.32)' : 'rgba(100, 116, 139, 0.45)';
     ctx.lineWidth = 1;
@@ -315,7 +309,6 @@ function drawFourLineRuling(
     ctx.stroke();
     ctx.restore();
 
-    // 3. Baseline (clear solid rose/red line — iconic English 4-line ruling!)
     ctx.save();
     ctx.strokeStyle = isDark ? 'rgba(251, 113, 133, 0.72)' : 'rgba(225, 29, 72, 0.65)';
     ctx.lineWidth = 1.5;
@@ -325,7 +318,6 @@ function drawFourLineRuling(
     ctx.stroke();
     ctx.restore();
 
-    // 4. Bottom descender line (solid thin blue-slate)
     ctx.save();
     ctx.strokeStyle = isDark ? 'rgba(147, 197, 253, 0.3)' : 'rgba(59, 130, 246, 0.38)';
     ctx.lineWidth = 1.1;
@@ -336,7 +328,6 @@ function drawFourLineRuling(
     ctx.restore();
   }
 
-  // Optional ghost tracing guide aligned exactly to row 0 baseline
   if (options.ghostText && rows[0]) {
     const row = rows[0];
     const xHeight = row.base - row.mid;
@@ -394,6 +385,13 @@ function getToolIcon(tool: PenTool) {
   }
 }
 
+const PALM_MODE_CYCLE: PalmRejectionMode[] = ['auto', 'pen_only', 'all'];
+const PALM_MODE_LABEL: Record<PalmRejectionMode, string> = {
+  auto: '誤反応防止:自動',
+  pen_only: 'Apple Pencil専用',
+  all: '指でも書ける',
+};
+
 export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
   settings,
   onChange,
@@ -420,6 +418,16 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
       colorId: tool === 'marker' && settings.colorId === 'black' ? 'gold' : settings.colorId,
     });
   };
+
+  const handleCyclePalmMode = () => {
+    const idx = PALM_MODE_CYCLE.indexOf(settings.palmRejection);
+    const next = PALM_MODE_CYCLE[(idx + 1) % PALM_MODE_CYCLE.length];
+    onChange({ ...settings, palmRejection: next });
+  };
+
+  const isPenLocked =
+    settings.palmRejection === 'pen_only' ||
+    (settings.palmRejection === 'auto' && (settings.stylusDetected || globalStylusSeen));
 
   return (
     <div
@@ -499,7 +507,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
         )}
       </div>
 
-      {/* Row 2: Color swatches + Width slider + Guide toggles */}
+      {/* Row 2: Color swatches + Width slider + Palm rejection & Guide toggles */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 border-t border-purple-100 dark:border-purple-900/50">
         {/* Colors */}
         <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="インクの色">
@@ -560,8 +568,28 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
           />
         </div>
 
-        {/* Guides & Spacing */}
+        {/* Palm rejection, Guides & Spacing */}
         <div className="flex items-center gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleCyclePalmMode}
+            title="タップで切替: 誤反応防止(自動) → Apple Pencil専用 → 指でも書ける"
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer whitespace-nowrap ${
+              isPenLocked
+                ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-800 dark:text-emerald-200'
+                : settings.palmRejection === 'all'
+                ? 'border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                : 'bg-purple-50 dark:bg-purple-900/35 border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-200'
+            }`}
+          >
+            <Hand className="w-3 h-3 shrink-0" />
+            <span>
+              {settings.palmRejection === 'auto' && isPenLocked
+                ? 'ペン専用(小指ガード中)'
+                : PALM_MODE_LABEL[settings.palmRejection]}
+            </span>
+          </button>
+
           {showGhostToggle && (
             <button
               type="button"
@@ -630,30 +658,24 @@ export interface HandwritingPadProps {
   penSettings: PenSettings;
   onPenSettingsChange?: (next: PenSettings) => void;
   isDark: boolean;
-  /** Number of English 4-line rows */
   rowCount?: number;
-  /** Allow user to add/remove rows right on the pad */
   allowResizeRows?: boolean;
   onRowCountChange?: (next: number) => void;
-  /** Optional ghost tracing text displayed lightly along row 0 baseline */
   ghostText?: string;
-  /** Override whether ghost guide renders (e.g. hide in quiz unless toggled) */
   forceHideGhost?: boolean;
-  /** Show embedded pen toolbar */
   showToolbar?: boolean;
   compactToolbar?: boolean;
   showSpacingControl?: boolean;
   showGhostToggle?: boolean;
-  /** Disable drawing (e.g. after quiz submission) */
   disabled?: boolean;
-  /** Saved canvas reference width/height so resized views scale neatly */
-  sourceCanvasWidth?: number;
+  /** Immutable row height (px) recorded when saved strokes were originally written */
+  sourceRowHeight?: number;
+  /** Legacy fallback if an older saved entry didn't store rowHeight */
   sourceCanvasHeight?: number;
-  /** Called right after strokes change to report current canvas logical size */
-  onCanvasSizeChange?: (width: number, height: number) => void;
-  /** Instant offline recognition callback (zero AI) */
+  sourceRowCount?: number;
+  /** Called only when drawing creates/modifies strokes so parent saves exact coordinate metadata */
+  onCommitMetadata?: (meta: { width: number; height: number; rowHeight: number }) => void;
   onRecognized?: (result: HandwritingRecognitionResult) => void;
-  /** Placeholder caption shown softly before first stroke */
   placeholder?: string;
   className?: string;
 }
@@ -674,9 +696,10 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   showSpacingControl = false,
   showGhostToggle = true,
   disabled = false,
-  sourceCanvasWidth,
+  sourceRowHeight,
   sourceCanvasHeight,
-  onCanvasSizeChange,
+  sourceRowCount,
+  onCommitMetadata,
   onRecognized,
   placeholder,
   className = '',
@@ -691,6 +714,8 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
   const activeStrokeRef = useRef<HandwritingStroke | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
+  const activePointerTypeRef = useRef<string | null>(null);
+  const lastTouchStrokeRef = useRef<{ id: string; at: number; prevStrokes: HandwritingStroke[] } | null>(null);
   const erasedDuringDragRef = useRef<boolean>(false);
   const strokeStartSnapshotRef = useRef<HandwritingStroke[] | null>(null);
   const recognitionTimerRef = useRef<number | null>(null);
@@ -698,15 +723,26 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   const strokesRef = useRef<HandwritingStroke[]>(strokes);
   strokesRef.current = strokes;
 
-  const rowHeight = RULING_HEIGHT_PX[penSettings.rulingSpacing];
-  const logicalHeight = Math.max(rowHeight, rowCount * rowHeight + 8);
-  const rows = useMemo(() => buildRulingRows(rowCount, rowHeight, 4), [rowCount, rowHeight]);
+  const currentRowHeight = RULING_HEIGHT_PX[penSettings.rulingSpacing];
+  const logicalHeight = Math.max(currentRowHeight, rowCount * currentRowHeight + 8);
+  const rows = useMemo(() => buildRulingRows(rowCount, currentRowHeight, 4), [rowCount, currentRowHeight]);
 
-  const effectiveWidth = sourceCanvasWidth && sourceCanvasWidth > 0 ? sourceCanvasWidth : containerWidth;
-  const effectiveHeight =
-    sourceCanvasHeight && sourceCanvasHeight > 0 ? sourceCanvasHeight : logicalHeight;
+  /**
+   * Distortion-free UNIFORM scale factor anchored to the 4-line row height!
+   * Even if window width changes, iPad rotates, or user switches list/focus mode,
+   * letters keep their EXACT original proportions, slant, curves, and stroke thickness.
+   */
+  const referenceRowHeight = useMemo(() => {
+    if (sourceRowHeight && sourceRowHeight > 16) return sourceRowHeight;
+    if (sourceCanvasHeight && sourceCanvasHeight > 16 && sourceRowCount && sourceRowCount > 0) {
+      return Math.max(30, (sourceCanvasHeight - 8) / sourceRowCount);
+    }
+    return currentRowHeight;
+  }, [sourceRowHeight, sourceCanvasHeight, sourceRowCount, currentRowHeight]);
 
-  // Observe container width for razor-sharp responsive DPI canvas
+  const uniformScale = strokes.length > 0 ? currentRowHeight / Math.max(1, referenceRowHeight) : 1;
+
+  // Observe container width for sharp DPI canvas without stretching strokes
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -723,10 +759,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     window.addEventListener('resize', updateWidth);
     return () => window.removeEventListener('resize', updateWidth);
   }, []);
-
-  useEffect(() => {
-    onCanvasSizeChange?.(containerWidth, logicalHeight);
-  }, [containerWidth, logicalHeight, onCanvasSizeChange]);
 
   // Draw 4-line English ruling background layer
   useEffect(() => {
@@ -770,35 +802,29 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, containerWidth, logicalHeight);
 
-      const scaleX = containerWidth / Math.max(1, effectiveWidth);
-      const scaleY = logicalHeight / Math.max(1, effectiveHeight);
-
-      // Draw translucent highlighter/marker strokes underneath regular ink
       for (const s of list) {
-        if (s.tool === 'marker') renderStroke(ctx, s, isDark, scaleX, scaleY);
+        if (s.tool === 'marker') renderStroke(ctx, s, isDark, uniformScale);
       }
       if (active && active.tool === 'marker') {
-        renderStroke(ctx, active, isDark, scaleX, scaleY);
+        renderStroke(ctx, active, isDark, uniformScale);
       }
 
-      // Draw crisp ink strokes on top
       for (const s of list) {
-        if (s.tool !== 'marker') renderStroke(ctx, s, isDark, scaleX, scaleY);
+        if (s.tool !== 'marker') renderStroke(ctx, s, isDark, uniformScale);
       }
       if (active && active.tool !== 'marker') {
-        renderStroke(ctx, active, isDark, scaleX, scaleY);
+        renderStroke(ctx, active, isDark, uniformScale);
       }
     },
-    [containerWidth, logicalHeight, effectiveWidth, effectiveHeight, isDark]
+    [containerWidth, logicalHeight, uniformScale, isDark]
   );
 
   useEffect(() => {
     redrawInkLayer(strokes, activeStrokeRef.current);
   }, [strokes, redrawInkLayer]);
 
-  // Run instant non-AI handwriting recognition shortly after strokes settle
   const scheduleRecognition = useCallback(
-    (nextStrokes: HandwritingStroke[], delayMs = 90) => {
+    (nextStrokes: HandwritingStroke[], delayMs = 95) => {
       if (!onRecognized) return;
       if (recognitionTimerRef.current !== null) {
         window.clearTimeout(recognitionTimerRef.current);
@@ -808,21 +834,22 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         return;
       }
       recognitionTimerRef.current = window.setTimeout(() => {
-        // Scale strokes into current display coordinate space if loaded from different size
-        const scaleX = containerWidth / Math.max(1, effectiveWidth);
-        const scaleY = logicalHeight / Math.max(1, effectiveHeight);
         const scaledStrokes =
-          Math.abs(scaleX - 1) < 0.01 && Math.abs(scaleY - 1) < 0.01
+          Math.abs(uniformScale - 1) < 0.01
             ? nextStrokes
             : nextStrokes.map(s => ({
                 ...s,
-                points: s.points.map(p => ({ ...p, x: p.x * scaleX, y: p.y * scaleY })),
+                points: s.points.map(p => ({
+                  ...p,
+                  x: p.x * uniformScale,
+                  y: p.y * uniformScale,
+                })),
               }));
         const result = recognizeHandwriting(scaledStrokes, rows);
         onRecognized(result);
       }, delayMs);
     },
-    [onRecognized, containerWidth, logicalHeight, effectiveWidth, effectiveHeight, rows]
+    [onRecognized, uniformScale, rows]
   );
 
   useEffect(() => {
@@ -833,26 +860,110 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     };
   }, []);
 
+  /**
+   * Smart Apple Pencil / Palm Rejection filter.
+   * Rejects pinky/palm resting contacts reliably on iPad Safari and stylus tablets.
+   */
+  const shouldRejectTouch = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>): boolean => {
+      if (e.pointerType !== 'touch') return false;
+
+      // Always reject touch in pen_only mode
+      if (penSettings.palmRejection === 'pen_only') return true;
+
+      // In 'auto' mode, once a stylus is detected (this session OR remembered), lock out touch completely
+      if (penSettings.palmRejection === 'auto') {
+        if (penSettings.stylusDetected || globalStylusSeen) return true;
+        // Brief safety window after any recent pen event
+        if (Date.now() - globalLastPenEventAt < 900) return true;
+      }
+
+      // Even before first pen event (or in 'all' mode), reject broad palm/pinky-side contact patches!
+      const contactW = (e as unknown as PointerEvent).width || 0;
+      const contactH = (e as unknown as PointerEvent).height || 0;
+      if (contactW > 30 || contactH > 30) return true;
+
+      return false;
+    },
+    [penSettings.palmRejection, penSettings.stylusDetected]
+  );
+
+  const registerPenActivity = useCallback(() => {
+    const now = Date.now();
+    globalLastPenEventAt = now;
+    if (!globalStylusSeen) {
+      globalStylusSeen = true;
+    }
+    if (!penSettings.stylusDetected && onPenSettingsChange) {
+      onPenSettingsChange({ ...penSettings, stylusDetected: true });
+    }
+  }, [penSettings, onPenSettingsChange]);
+
   const toStrokePoint = (e: React.PointerEvent<HTMLCanvasElement>): HandwritingPoint => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const scaleX = effectiveWidth / Math.max(1, rect.width);
-    const scaleY = effectiveHeight / Math.max(1, rect.height);
+    const inv = 1 / Math.max(0.05, uniformScale);
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (e.clientX - rect.left) * inv,
+      y: (e.clientY - rect.top) * inv,
       p: e.pointerType === 'pen' ? e.pressure : 0.5,
       t: Date.now(),
     };
   };
 
+  const commitStrokes = useCallback(
+    (nextStrokes: HandwritingStroke[]) => {
+      onStrokesChange(nextStrokes);
+      onCommitMetadata?.({
+        width: containerWidth,
+        height: logicalHeight,
+        rowHeight: strokesRef.current.length === 0 ? currentRowHeight : referenceRowHeight,
+      });
+    },
+    [onStrokesChange, onCommitMetadata, containerWidth, logicalHeight, currentRowHeight, referenceRowHeight]
+  );
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (disabled) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    // 1. Apple Pencil landed! Cancel ANY accidental pinky/palm touch stroke immediately.
+    if (e.pointerType === 'pen') {
+      registerPenActivity();
+
+      // If a stray pinky touch stroke is currently in progress, throw it away!
+      if (activePointerTypeRef.current === 'touch' && activeStrokeRef.current) {
+        activeStrokeRef.current = null;
+        activePointerIdRef.current = null;
+        activePointerTypeRef.current = null;
+        redrawInkLayer(strokesRef.current, null);
+      }
+
+      // If a stray pinky touch stroke finished moments ago (< 700ms before pen landed), roll it back!
+      const recentTouch = lastTouchStrokeRef.current;
+      if (recentTouch && Date.now() - recentTouch.at < 700) {
+        const cleaned = strokesRef.current.filter(s => s.id !== recentTouch.id);
+        if (cleaned.length !== strokesRef.current.length) {
+          commitStrokes(cleaned);
+          redrawInkLayer(cleaned, null);
+          scheduleRecognition(cleaned, 60);
+        }
+        lastTouchStrokeRef.current = null;
+      }
+    } else if (shouldRejectTouch(e)) {
+      return;
+    }
+
+    // 2. Ignore secondary simultaneous pointers (palm resting while writing)
+    if (activePointerIdRef.current !== null && activePointerIdRef.current !== e.pointerId) {
+      return;
+    }
+
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
     activePointerIdRef.current = e.pointerId;
+    activePointerTypeRef.current = e.pointerType;
 
     const pt = toStrokePoint(e);
 
@@ -863,7 +974,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       const remaining = strokesRef.current.filter(s => !strokeHitByEraser(s, pt.x, pt.y, radius));
       if (remaining.length !== strokesRef.current.length) {
         erasedDuringDragRef.current = true;
-        onStrokesChange(remaining);
+        commitStrokes(remaining);
         redrawInkLayer(remaining, null);
         scheduleRecognition(remaining, 80);
       }
@@ -874,7 +985,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       tool: penSettings.tool,
       colorId: penSettings.colorId,
-      width: penSettings.width,
+      width: penSettings.width / Math.max(0.05, uniformScale),
       points: [pt],
     };
     activeStrokeRef.current = newStroke;
@@ -883,6 +994,15 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (disabled || activePointerIdRef.current !== e.pointerId) return;
+    if (e.pointerType === 'pen') {
+      globalLastPenEventAt = Date.now();
+    } else if (e.pointerType === 'touch' && shouldRejectTouch(e)) {
+      activeStrokeRef.current = null;
+      activePointerIdRef.current = null;
+      activePointerTypeRef.current = null;
+      redrawInkLayer(strokesRef.current, null);
+      return;
+    }
     e.preventDefault();
 
     const pt = toStrokePoint(e);
@@ -892,7 +1012,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       const remaining = strokesRef.current.filter(s => !strokeHitByEraser(s, pt.x, pt.y, radius));
       if (remaining.length !== strokesRef.current.length) {
         erasedDuringDragRef.current = true;
-        onStrokesChange(remaining);
+        commitStrokes(remaining);
         redrawInkLayer(remaining, null);
         scheduleRecognition(remaining, 80);
       }
@@ -902,18 +1022,16 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     const active = activeStrokeRef.current;
     if (!active) return;
 
-    // Use coalesced events if supported (super smooth Apple Pencil / high-Hz stylus!)
     const native = e.nativeEvent as PointerEvent & { getCoalescedEvents?: () => PointerEvent[] };
     if (typeof native.getCoalescedEvents === 'function') {
       const rect = e.currentTarget.getBoundingClientRect();
-      const scaleX = effectiveWidth / Math.max(1, rect.width);
-      const scaleY = effectiveHeight / Math.max(1, rect.height);
+      const inv = 1 / Math.max(0.05, uniformScale);
       const coalesced = native.getCoalescedEvents();
       if (coalesced.length > 0) {
         for (const ce of coalesced) {
           active.points.push({
-            x: (ce.clientX - rect.left) * scaleX,
-            y: (ce.clientY - rect.top) * scaleY,
+            x: (ce.clientX - rect.left) * inv,
+            y: (ce.clientY - rect.top) * inv,
             p: ce.pointerType === 'pen' ? ce.pressure : 0.5,
             t: Date.now(),
           });
@@ -929,8 +1047,13 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   };
 
   const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'pen') {
+      globalLastPenEventAt = Date.now();
+    }
     if (activePointerIdRef.current !== e.pointerId) return;
+    const endedType = activePointerTypeRef.current;
     activePointerIdRef.current = null;
+    activePointerTypeRef.current = null;
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -953,11 +1076,18 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
     const prevStrokes = strokesRef.current;
     const nextStrokes = [...prevStrokes, active];
+
+    if (endedType === 'touch') {
+      lastTouchStrokeRef.current = { id: active.id, at: Date.now(), prevStrokes };
+    } else {
+      lastTouchStrokeRef.current = null;
+    }
+
     setUndoStack(prev => [...prev.slice(-29), prevStrokes]);
     setRedoStack([]);
-    onStrokesChange(nextStrokes);
+    commitStrokes(nextStrokes);
     redrawInkLayer(nextStrokes, null);
-    scheduleRecognition(nextStrokes, 90);
+    scheduleRecognition(nextStrokes, 95);
   };
 
   const handleUndo = useCallback(() => {
@@ -965,24 +1095,24 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       const previous = undoStack[undoStack.length - 1];
       setUndoStack(prev => prev.slice(0, -1));
       setRedoStack(prev => [...prev.slice(-29), strokesRef.current]);
-      onStrokesChange(previous);
+      commitStrokes(previous);
       scheduleRecognition(previous, 60);
     } else if (strokesRef.current.length > 0) {
       const previous = strokesRef.current.slice(0, -1);
       setRedoStack(prev => [...prev.slice(-29), strokesRef.current]);
-      onStrokesChange(previous);
+      commitStrokes(previous);
       scheduleRecognition(previous, 60);
     }
-  }, [undoStack, onStrokesChange, scheduleRecognition]);
+  }, [undoStack, commitStrokes, scheduleRecognition]);
 
   const handleRedo = useCallback(() => {
     if (redoStack.length === 0) return;
     const next = redoStack[redoStack.length - 1];
     setRedoStack(prev => prev.slice(0, -1));
     setUndoStack(prev => [...prev.slice(-29), strokesRef.current]);
-    onStrokesChange(next);
+    commitStrokes(next);
     scheduleRecognition(next, 60);
-  }, [redoStack, onStrokesChange, scheduleRecognition]);
+  }, [redoStack, commitStrokes, scheduleRecognition]);
 
   const handleClear = useCallback(() => {
     if (strokesRef.current.length === 0) return;
@@ -1034,6 +1164,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={finishPointer}
           onPointerCancel={finishPointer}
+          onContextMenu={e => e.preventDefault()}
           className={`absolute inset-0 w-full h-full touch-none select-none ${
             disabled
               ? 'cursor-default'
@@ -1041,6 +1172,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
               ? 'cursor-cell'
               : 'cursor-crosshair'
           }`}
+          style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
           aria-label="英語4本線の手書き入力欄"
         />
 
@@ -1052,7 +1184,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
           </div>
         )}
 
-        {/* Quick corner controls when toolbar is hoisted (e.g. notebook list rows) */}
         {!showToolbar && (strokes.length > 0 || canUndo) && !disabled && (
           <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-80 hover:opacity-100 transition">
             <button

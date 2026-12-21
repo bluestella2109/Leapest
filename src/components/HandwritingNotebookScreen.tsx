@@ -137,9 +137,20 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
   }) => {
     const saved = useMemo(() => loadNotebookEntry(dataset, item.id), [dataset, item.id]);
     const [strokes, setStrokes] = useState<HandwritingStroke[]>(() => saved?.strokes ?? []);
-    const [canvasMeta, setCanvasMeta] = useState<{ w: number; h: number }>({
-      w: saved?.canvasWidth ?? 520,
-      h: saved?.canvasHeight ?? 152,
+    const metaRef = useRef<{ width: number; height: number; rowHeight?: number; rowCount: number }>({
+      width: saved?.canvasWidth ?? 520,
+      height: saved?.canvasHeight ?? 152,
+      rowHeight: saved?.rowHeight,
+      rowCount: saved?.rowCount ?? 2,
+    });
+    const [sourceMeta, setSourceMeta] = useState<{
+      rowHeight?: number;
+      canvasHeight?: number;
+      rowCount?: number;
+    }>({
+      rowHeight: saved?.rowHeight,
+      canvasHeight: saved?.canvasHeight,
+      rowCount: saved?.rowCount,
     });
     const [recognized, setRecognized] = useState<HandwritingRecognitionResult | null>(null);
     const [peekWord, setPeekWord] = useState(false);
@@ -156,9 +167,16 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     useEffect(() => {
       const entry = loadNotebookEntry(dataset, item.id);
       setStrokes(entry?.strokes ?? []);
-      setCanvasMeta({
-        w: entry?.canvasWidth ?? 520,
-        h: entry?.canvasHeight ?? 152,
+      metaRef.current = {
+        width: entry?.canvasWidth ?? 520,
+        height: entry?.canvasHeight ?? 152,
+        rowHeight: entry?.rowHeight,
+        rowCount: entry?.rowCount ?? 2,
+      };
+      setSourceMeta({
+        rowHeight: entry?.rowHeight,
+        canvasHeight: entry?.canvasHeight,
+        rowCount: entry?.rowCount,
       });
       setRecognized(null);
       setPeekWord(false);
@@ -169,17 +187,22 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
       (next: HandwritingStroke[]) => {
         setStrokes(next);
         onHasStrokeChange(item.id, next.length > 0);
+        if (next.length === 0) {
+          setSourceMeta({});
+          metaRef.current.rowHeight = undefined;
+        }
         if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = window.setTimeout(() => {
           saveNotebookEntry(dataset, item.id, {
             strokes: next,
-            canvasWidth: canvasMeta.w,
-            canvasHeight: canvasMeta.h,
-            rowCount: dataset === 'words' ? 2 : 2,
+            canvasWidth: metaRef.current.width,
+            canvasHeight: metaRef.current.height,
+            rowHeight: metaRef.current.rowHeight,
+            rowCount: 2,
           });
-        }, 260);
+        }, 220);
       },
-      [dataset, item.id, canvasMeta.w, canvasMeta.h, onHasStrokeChange]
+      [dataset, item.id, onHasStrokeChange]
     );
 
     useEffect(() => {
@@ -188,9 +211,22 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
       };
     }, []);
 
-    const handleCanvasSizeChange = useCallback((w: number, h: number) => {
-      setCanvasMeta(prev => (prev.w === w && prev.h === h ? prev : { w, h }));
-    }, []);
+    const handleCommitMetadata = useCallback(
+      (meta: { width: number; height: number; rowHeight: number }) => {
+        metaRef.current = {
+          width: meta.width,
+          height: meta.height,
+          rowHeight: meta.rowHeight,
+          rowCount: 2,
+        };
+        setSourceMeta({
+          rowHeight: meta.rowHeight,
+          canvasHeight: meta.height,
+          rowCount: 2,
+        });
+      },
+      []
+    );
 
     const evaluation = useMemo(() => {
       if (!recognized || !recognized.text || !cleanWord) return null;
@@ -322,13 +358,19 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             {evaluation && (
               <div
                 className={`text-[11px] font-mono font-bold truncate max-w-[160px] ${
-                  evaluation.isExactMatch || evaluation.isCandidateMatch
+                  evaluation.isExactMatch ||
+                  evaluation.isCandidateMatch ||
+                  evaluation.isGenerousMatch
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-[#6D5B8A] dark:text-purple-300'
                 }`}
                 title={`認識結果: ${evaluation.recognized}`}
               >
-                {evaluation.isExactMatch || evaluation.isCandidateMatch ? '✓ ' : ''}
+                {evaluation.isExactMatch ||
+                evaluation.isCandidateMatch ||
+                evaluation.isGenerousMatch
+                  ? '✓ '
+                  : ''}
                 {evaluation.recognized}
               </div>
             )}
@@ -345,9 +387,10 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             rowCount={2}
             ghostText={cleanWord}
             showToolbar={false}
-            sourceCanvasWidth={saved ? canvasMeta.w : undefined}
-            sourceCanvasHeight={saved ? canvasMeta.h : undefined}
-            onCanvasSizeChange={handleCanvasSizeChange}
+            sourceRowHeight={sourceMeta.rowHeight}
+            sourceCanvasHeight={sourceMeta.canvasHeight}
+            sourceRowCount={sourceMeta.rowCount}
+            onCommitMetadata={handleCommitMetadata}
             onRecognized={setRecognized}
             placeholder="4本線に書いて練習"
           />
@@ -475,8 +518,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
   const [focusStrokes, setFocusStrokes] = useState<HandwritingStroke[]>([]);
   const [focusRowCount, setFocusRowCount] = useState<number>(4);
-  const [focusCanvasMeta, setFocusCanvasMeta] = useState<{ w: number; h: number }>({ w: 560, h: 312 });
-  const [focusSavedMeta, setFocusSavedMeta] = useState<{ w?: number; h?: number }>({});
+  const focusMetaRef = useRef<{ width: number; height: number; rowHeight?: number; rowCount: number }>({
+    width: 560,
+    height: 312,
+    rowHeight: undefined,
+    rowCount: 4,
+  });
+  const [focusSavedMeta, setFocusSavedMeta] = useState<{
+    rowHeight?: number;
+    canvasHeight?: number;
+    rowCount?: number;
+  }>({});
   const [focusRecognition, setFocusRecognition] = useState<HandwritingRecognitionResult | null>(null);
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
   const focusSaveTimerRef = useRef<number | null>(null);
@@ -485,8 +537,19 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     if (!focusItem || layout !== 'focus') return;
     const saved = loadNotebookEntry(dataset, focusItem.id);
     setFocusStrokes(saved?.strokes ?? []);
-    setFocusRowCount(saved?.rowCount && saved.rowCount >= 2 ? saved.rowCount : 4);
-    setFocusSavedMeta({ w: saved?.canvasWidth, h: saved?.canvasHeight });
+    const rc = saved?.rowCount && saved.rowCount >= 2 ? saved.rowCount : 4;
+    setFocusRowCount(rc);
+    focusMetaRef.current = {
+      width: saved?.canvasWidth ?? 560,
+      height: saved?.canvasHeight ?? 312,
+      rowHeight: saved?.rowHeight,
+      rowCount: rc,
+    };
+    setFocusSavedMeta({
+      rowHeight: saved?.rowHeight,
+      canvasHeight: saved?.canvasHeight,
+      rowCount: saved?.rowCount,
+    });
     setFocusRecognition(null);
   }, [dataset, focusItem, layout]);
 
@@ -494,6 +557,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     (next: HandwritingStroke[]) => {
       if (!focusItem) return;
       setFocusStrokes(next);
+      if (next.length === 0) {
+        setFocusSavedMeta({});
+        focusMetaRef.current.rowHeight = undefined;
+      }
       setNotedIds(prev => {
         const copy = new Set(prev);
         if (next.length > 0) copy.add(focusItem.id);
@@ -504,13 +571,31 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       focusSaveTimerRef.current = window.setTimeout(() => {
         saveNotebookEntry(dataset, focusItem.id, {
           strokes: next,
-          canvasWidth: focusCanvasMeta.w,
-          canvasHeight: focusCanvasMeta.h,
+          canvasWidth: focusMetaRef.current.width,
+          canvasHeight: focusMetaRef.current.height,
+          rowHeight: focusMetaRef.current.rowHeight,
           rowCount: focusRowCount,
         });
-      }, 240);
+      }, 220);
     },
-    [dataset, focusItem, focusCanvasMeta.w, focusCanvasMeta.h, focusRowCount]
+    [dataset, focusItem, focusRowCount]
+  );
+
+  const handleFocusCommitMetadata = useCallback(
+    (meta: { width: number; height: number; rowHeight: number }) => {
+      focusMetaRef.current = {
+        width: meta.width,
+        height: meta.height,
+        rowHeight: meta.rowHeight,
+        rowCount: focusRowCount,
+      };
+      setFocusSavedMeta({
+        rowHeight: meta.rowHeight,
+        canvasHeight: meta.height,
+        rowCount: focusRowCount,
+      });
+    },
+    [focusRowCount]
   );
 
   useEffect(() => {
@@ -1029,17 +1114,22 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   )}
 
                   {/* Instant Non-AI Recognition Result Box */}
-                  {focusRecognition && focusRecognition.hasStrokes && (
+                  {focusRecognition && focusRecognition.hasStrokes && (() => {
+                    const matched =
+                      focusEvaluation?.isExactMatch ||
+                      focusEvaluation?.isCandidateMatch ||
+                      focusEvaluation?.isGenerousMatch;
+                    return (
                     <div
                       className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
-                        focusEvaluation?.isExactMatch || focusEvaluation?.isCandidateMatch
+                        matched
                           ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
                           : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-300/80 dark:border-purple-700 text-[#241738] dark:text-purple-100'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold flex items-center gap-1">
-                          {focusEvaluation?.isExactMatch || focusEvaluation?.isCandidateMatch ? (
+                          {matched ? (
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
@@ -1050,13 +1140,14 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                       <div className="font-mono text-base font-extrabold tracking-wide">
                         {focusRecognition.text || '…'}
                       </div>
-                      {focusEvaluation && (focusEvaluation.isExactMatch || focusEvaluation.isCandidateMatch) && (
+                      {matched && (
                         <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          スペル一致！
+                          {focusEvaluation?.isExactMatch ? 'スペル一致！' : 'OK! 判定クリア'}
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* Left Footer: Status + Prev/Next */}
@@ -1126,11 +1217,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   showToolbar
                   showSpacingControl
                   showGhostToggle
-                  sourceCanvasWidth={focusSavedMeta.w}
-                  sourceCanvasHeight={focusSavedMeta.h}
-                  onCanvasSizeChange={(w, h) =>
-                    setFocusCanvasMeta(prev => (prev.w === w && prev.h === h ? prev : { w, h }))
-                  }
+                  sourceRowHeight={focusSavedMeta.rowHeight}
+                  sourceCanvasHeight={focusSavedMeta.canvasHeight}
+                  sourceRowCount={focusSavedMeta.rowCount}
+                  onCommitMetadata={handleFocusCommitMetadata}
                   onRecognized={setFocusRecognition}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
                 />

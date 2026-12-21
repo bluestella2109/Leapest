@@ -2,6 +2,7 @@ import { StudyDataset } from '../types';
 
 export type PenTool = 'ballpoint' | 'pencil' | 'fountain' | 'marker' | 'eraser';
 export type RulingSpacing = 'compact' | 'normal' | 'large';
+export type PalmRejectionMode = 'auto' | 'pen_only' | 'all';
 
 export interface PenColorOption {
   id: string;
@@ -82,6 +83,10 @@ export interface PenSettings {
   showCharGuides: boolean;
   rulingSpacing: RulingSpacing;
   autoRecognize: boolean;
+  /** Palm rejection mode: 'auto' locks out touch automatically when Apple Pencil is detected */
+  palmRejection: PalmRejectionMode;
+  /** Remembers whether a stylus/Apple Pencil has been detected on this device */
+  stylusDetected: boolean;
 }
 
 export const DEFAULT_PEN_SETTINGS: PenSettings = {
@@ -92,6 +97,8 @@ export const DEFAULT_PEN_SETTINGS: PenSettings = {
   showCharGuides: false,
   rulingSpacing: 'normal',
   autoRecognize: true,
+  palmRejection: 'auto',
+  stylusDetected: false,
 };
 
 export interface HandwritingPoint {
@@ -99,7 +106,7 @@ export interface HandwritingPoint {
   y: number;
   /** Normalized pressure 0..1 */
   p?: number;
-  /** Relative timestamp ms */
+  /** Timestamp ms (stored losslessly as relative ms from stroke start) */
   t?: number;
 }
 
@@ -116,13 +123,15 @@ export interface SavedNotebookEntry {
   strokes: HandwritingStroke[];
   canvasWidth: number;
   canvasHeight: number;
+  /** Exact 4-line row height in px when these strokes were written (enables distortion-free uniform scaling!) */
+  rowHeight?: number;
   rowCount: number;
   updatedAt: number;
 }
 
 const PEN_PREFS_KEY = 'leapest_handwriting_pen_prefs_v1';
 const NOTEBOOK_STROKES_KEY = 'leapest_handwriting_notes_v1';
-const MAX_NOTEBOOK_ENTRIES = 240;
+const MAX_NOTEBOOK_ENTRIES = 260;
 
 export function resolveStrokeColor(colorId: string, isDark: boolean): string {
   const found = PEN_COLORS.find(c => c.id === colorId);
@@ -157,6 +166,13 @@ export function loadPenSettings(): PenSettings {
         parsed.rulingSpacing === 'large'
           ? parsed.rulingSpacing
           : DEFAULT_PEN_SETTINGS.rulingSpacing,
+      palmRejection:
+        parsed.palmRejection === 'auto' ||
+        parsed.palmRejection === 'pen_only' ||
+        parsed.palmRejection === 'all'
+          ? parsed.palmRejection
+          : DEFAULT_PEN_SETTINGS.palmRejection,
+      stylusDetected: Boolean(parsed.stylusDetected),
     };
   } catch {
     return DEFAULT_PEN_SETTINGS;
@@ -188,23 +204,35 @@ function loadNotebookStore(): NotebookStoreMap {
   }
 }
 
-function compactStrokes(strokes: HandwritingStroke[]): HandwritingStroke[] {
-  return strokes.map(stroke => ({
-    ...stroke,
-    points: stroke.points
-      // Downsample very dense points while preserving endpoints & corners
-      .filter((pt, idx, arr) => {
-        if (idx === 0 || idx === arr.length - 1) return true;
-        const prev = arr[idx - 1];
-        const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y);
-        return dist >= 1.5;
-      })
-      .map(pt => ({
-        x: Math.round(pt.x * 10) / 10,
-        y: Math.round(pt.y * 10) / 10,
-        ...(pt.p !== undefined ? { p: Math.round(pt.p * 100) / 100 } : {}),
-      })),
-  }));
+/**
+ * Lossless stroke serialization:
+ * - Keeps EVERY original point (never drops corners or curves!)
+ * - Rounds coordinates only to 0.1px precision (sub-pixel identical on any Retina display)
+ * - Preserves pen pressure (p) and relative timing (t) so fountain pen taper stays identical after reload
+ */
+function serializeStrokesLossless(strokes: HandwritingStroke[]): HandwritingStroke[] {
+  return strokes.map(stroke => {
+    const t0 = stroke.points[0]?.t ?? 0;
+    const hasTimes = stroke.points.some(pt => pt.t !== undefined);
+    const hasPressure = stroke.points.some(pt => pt.p !== undefined);
+
+    return {
+      ...stroke,
+      points: stroke.points.map(pt => {
+        const out: HandwritingPoint = {
+          x: Math.round(pt.x * 10) / 10,
+          y: Math.round(pt.y * 10) / 10,
+        };
+        if (hasPressure && pt.p !== undefined) {
+          out.p = Math.round(pt.p * 100) / 100;
+        }
+        if (hasTimes && pt.t !== undefined) {
+          out.t = Math.max(0, Math.round(pt.t - t0));
+        }
+        return out;
+      }),
+    };
+  });
 }
 
 function persistNotebookStore(store: NotebookStoreMap): void {
@@ -219,11 +247,11 @@ function persistNotebookStore(store: NotebookStoreMap): void {
   try {
     localStorage.setItem(NOTEBOOK_STROKES_KEY, JSON.stringify(store));
   } catch {
-    // If quota is hit, prune oldest 30% and retry once
+    // If quota is hit, prune oldest 30% and retry once (never corrupts remaining strokes)
     const sorted = Object.entries(store).sort(
       (a, b) => (a[1].updatedAt || 0) - (b[1].updatedAt || 0)
     );
-    const keepFrom = Math.floor(sorted.length * 0.35);
+    const keepFrom = Math.floor(sorted.length * 0.3);
     const pruned: NotebookStoreMap = {};
     for (let i = keepFrom; i < sorted.length; i++) {
       pruned[sorted[i][0]] = sorted[i][1];
@@ -256,7 +284,7 @@ export function saveNotebookEntry(
   } else {
     store[key] = {
       ...entry,
-      strokes: compactStrokes(entry.strokes),
+      strokes: serializeStrokesLossless(entry.strokes),
       updatedAt: Date.now(),
     };
   }

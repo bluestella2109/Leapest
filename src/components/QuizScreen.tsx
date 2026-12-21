@@ -1450,7 +1450,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwEvaluation(evaluation);
     setHwSubmitted(true);
 
-    const isRight = evaluation.isExactMatch || evaluation.isCandidateMatch;
+    const isRight =
+      evaluation.isExactMatch ||
+      evaluation.isCandidateMatch ||
+      evaluation.isGenerousMatch;
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
