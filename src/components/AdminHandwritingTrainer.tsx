@@ -36,16 +36,23 @@ import {
   clearAllTrainingData,
   compileAndActivateModel,
   deleteTrainingSample,
+  deleteTrainingSamplesBatch,
   evaluateRecognizerAccuracy,
   exportTrainingDataJson,
   importDatasetFile,
   loadAllTrainingSamples,
   loadCompiledModel,
   runSyntheticBulkTraining,
+  seedBundledDatasetIfNeeded,
   summarizeTrainerData,
   toggleCustomModelEnabled,
 } from '../utils/handwritingTrainer';
 import { CompiledHandwritingModel } from '../utils/handwritingRecognizer';
+import { HandwritingSampleTable } from './HandwritingSampleTable';
+import {
+  HandwritingSampleDetailModal,
+  HandwritingSampleThumbnail,
+} from './HandwritingSamplePreview';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
 
@@ -89,6 +96,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
 
   // Accuracy benchmark state
   const [report, setReport] = useState<AccuracyReport | null>(null);
+  const [quickPreviewSample, setQuickPreviewSample] = useState<TrainingSample | null>(null);
 
   const flash = useCallback((type: 'ok' | 'err', text: string) => {
     setStatusMsg({ type, text });
@@ -110,8 +118,33 @@ export const AdminHandwritingTrainer: React.FC = () => {
   }, [flash]);
 
   useEffect(() => {
-    refreshData();
-  }, [refreshData]);
+    let active = true;
+    (async () => {
+      try {
+        const res = await seedBundledDatasetIfNeeded({
+          onProgress: p => {
+            if (active) setProgress(p);
+          },
+        });
+        if (active && res.seeded) {
+          flash(
+            'ok',
+            `添付データセット（${res.sampleCount.toLocaleString()}件）を読み込み、認識モデルを学習・反映しました`
+          );
+        }
+      } catch {
+        // Ignore auto-seed error and still display local DB contents
+      } finally {
+        if (active) {
+          setProgress(null);
+          await refreshData();
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshData, flash]);
 
   const summary: TrainerDatasetSummary = useMemo(
     () => summarizeTrainerData(samples, model),
@@ -185,12 +218,53 @@ export const AdminHandwritingTrainer: React.FC = () => {
         await deleteTrainingSample(id);
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
+        flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '削除に失敗しました');
       }
     },
     [flash]
   );
+
+  const handleDeleteSamplesBatch = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return;
+      try {
+        await deleteTrainingSamplesBatch(ids);
+        const idSet = new Set(ids);
+        setSamples(prev => prev.filter(s => !idSet.has(s.id)));
+        setPendingManualDirty(true);
+        flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
+      } catch (err) {
+        flash('err', err instanceof Error ? err.message : '一括削除に失敗しました');
+      }
+    },
+    [flash]
+  );
+
+  const handleTrainFromBundledDataset = useCallback(async () => {
+    setBusyTask('bundled');
+    setProgress({ phase: '添付データセットを読み込み中...', current: 0, total: 100, percent: 5 });
+    try {
+      const res = await seedBundledDatasetIfNeeded({
+        force: true,
+        recompile: true,
+        onProgress: setProgress,
+      });
+      await refreshData();
+      setModel(res.model);
+      setPendingManualDirty(false);
+      flash(
+        'ok',
+        `添付データ（${res.sampleCount.toLocaleString()}件）をもとに手書き文字データを学習・反映しました`
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : '添付データの学習に失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [refreshData, flash]);
 
   const handleCompileModel = useCallback(async () => {
     if (samples.length === 0) {
@@ -629,20 +703,28 @@ export const AdminHandwritingTrainer: React.FC = () => {
         {manualSamplesForTarget.length > 0 && (
           <div className="pt-2 border-t border-purple-100 dark:border-purple-800/50 space-y-2">
             <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
-              「{targetChar}」の手書き登録履歴（最新 {Math.min(12, manualSamplesForTarget.length)}件）
+              「{targetChar}」の手書き登録履歴（最新 {Math.min(12, manualSamplesForTarget.length)}件 · クリックでプレビュー）
             </div>
             <div className="flex flex-wrap gap-1.5">
               {manualSamplesForTarget.slice(0, 12).map(s => (
                 <div
                   key={s.id}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#271B42] border border-purple-200/80 dark:border-purple-800/60 text-[11px] text-[#3D2B5A] dark:text-purple-200"
+                  className="flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-lg bg-purple-50 dark:bg-[#271B42] border border-purple-200/80 dark:border-purple-800/60 text-[11px] text-[#3D2B5A] dark:text-purple-200"
                 >
-                  <span className="font-bold">{s.label}</span>
-                  <span className="opacity-70">{s.strokeCount ?? 1}画</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuickPreviewSample(s)}
+                    className="flex items-center gap-1.5 cursor-pointer hover:opacity-85"
+                    title="クリックしてプレビュー"
+                  >
+                    <HandwritingSampleThumbnail sample={s} size={26} isDark={isDark} />
+                    <span className="font-bold">{s.label}</span>
+                    <span className="opacity-70 tabular-nums">{s.strokeCount ?? 1}画</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteSample(s.id)}
-                    className="text-rose-500 hover:text-rose-600 cursor-pointer"
+                    className="text-rose-500 hover:text-rose-600 cursor-pointer ml-0.5"
                     aria-label="削除"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -759,6 +841,27 @@ export const AdminHandwritingTrainer: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Bundled attached dataset training action */}
+        <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+              標準同梱データセットから学習（全52文字・手書き実データ499件＋取込6,240件）
+            </div>
+            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+              添付データをもとに全サンプルを読み込み、形状プロトタイプと書き順・方向モデルを再学習します。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleTrainFromBundledDataset}
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>添付データから再学習</span>
+          </button>
+        </div>
       </section>
 
       {/* Section 3: Accuracy Benchmark & 52-Letter Heatmap */}
@@ -847,6 +950,28 @@ export const AdminHandwritingTrainer: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* Section 4: Sample Management Table (Preview & Individual Delete) */}
+      <HandwritingSampleTable
+        samples={samples}
+        selectedChar={targetChar}
+        isDark={isDark}
+        isBusy={isBusy}
+        pendingDirty={pendingManualDirty}
+        onDeleteSample={handleDeleteSample}
+        onDeleteSamplesBatch={handleDeleteSamplesBatch}
+        onRecompileModel={handleCompileModel}
+        onLoadBundledDataset={handleTrainFromBundledDataset}
+      />
+
+      {/* Quick preview modal from Section 1 strip */}
+      <HandwritingSampleDetailModal
+        sample={quickPreviewSample}
+        isDark={isDark}
+        isBusy={isBusy}
+        onClose={() => setQuickPreviewSample(null)}
+        onDelete={handleDeleteSample}
+      />
     </div>
   );
 };

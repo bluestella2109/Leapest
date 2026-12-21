@@ -679,8 +679,25 @@ export function ensureCustomModelLoaded(): void {
         getReq.onsuccess = () => {
           if (getReq.result) {
             compileRuntimeCustomModel(getReq.result as CompiledHandwritingModel);
+            db.close();
+          } else {
+            db.close();
+            let cleared = false;
+            try {
+              cleared =
+                typeof localStorage !== 'undefined' &&
+                localStorage.getItem('leapest_hw_bundled_seed_v1') === 'cleared';
+            } catch {
+              cleared = false;
+            }
+            if (!cleared) {
+              import('./handwritingTrainer')
+                .then(m => m.seedBundledDatasetIfNeeded())
+                .catch(() => {
+                  // Ignore background seed failures — built-in templates remain active
+                });
+            }
           }
-          db.close();
         };
         getReq.onerror = () => db.close();
       } catch {

@@ -94,6 +94,31 @@ const MAX_PROTOTYPES_PER_CHAR = 10;
 const MAX_STROKE_EXEMPLARS_PER_CHAR = 6;
 const MAX_STORED_SAMPLES_PER_SOURCE_CHAR = 260;
 
+export const BUNDLED_HANDWRITING_DATASET_URL =
+  '/assets/aistudio/leapest-handwriting-data-2026-12-21_9a5afe84.json';
+const BUNDLED_SEED_STATUS_KEY = 'leapest_hw_bundled_seed_v1';
+
+function setBundledSeedStatus(status: 'seeded' | 'cleared'): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(BUNDLED_SEED_STATUS_KEY, status);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isBundledSeedCleared(): boolean {
+  try {
+    return (
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem(BUNDLED_SEED_STATUS_KEY) === 'cleared'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function roundVec(vec: ArrayLike<number>, digits = 3): number[] {
   const factor = Math.pow(10, digits);
   const out = new Array<number>(vec.length);
@@ -187,6 +212,26 @@ export async function deleteTrainingSample(id: string): Promise<void> {
   });
 }
 
+export async function deleteTrainingSamplesBatch(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const db = await openTrainerDB();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(HW_TRAINER_SAMPLES_STORE, 'readwrite');
+    const store = tx.objectStore(HW_TRAINER_SAMPLES_STORE);
+    for (const id of ids) {
+      store.delete(id);
+    }
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error || new Error('サンプルの一括削除に失敗しました'));
+    };
+  });
+}
+
 export async function loadCompiledModel(): Promise<CompiledHandwritingModel | null> {
   const db = await openTrainerDB();
   return new Promise((resolve, reject) => {
@@ -233,6 +278,7 @@ export async function clearAllTrainingData(): Promise<void> {
     tx.oncomplete = () => {
       db.close();
       setCustomHandwritingModel(null);
+      setBundledSeedStatus('cleared');
       resolve();
     };
     tx.onerror = () => {
@@ -708,7 +754,187 @@ export async function runSyntheticBulkTraining(
     true
   );
 
+  setBundledSeedStatus('seeded');
   return { generatedCount: newSamples.length, model };
+}
+
+let activeBundledSeedPromise: Promise<{
+  seeded: boolean;
+  sampleCount: number;
+  model: CompiledHandwritingModel | null;
+}> | null = null;
+
+function sanitizeBundledSamples(rawSamples: unknown[]): TrainingSample[] {
+  const out: TrainingSample[] = [];
+  for (const item of rawSamples) {
+    if (!item || typeof item !== 'object') continue;
+    const s = item as Partial<TrainingSample>;
+    if (
+      typeof s.label !== 'string' ||
+      s.label.length !== 1 ||
+      !Array.isArray(s.aspectVec) ||
+      !Array.isArray(s.stretchVec) ||
+      !Array.isArray(s.hogVec)
+    ) {
+      continue;
+    }
+    const source: SampleSource =
+      s.source === 'manual' ||
+      s.source === 'synthetic' ||
+      s.source === 'csv_import' ||
+      s.source === 'json_import'
+        ? s.source
+        : 'json_import';
+
+    out.push({
+      id: typeof s.id === 'string' && s.id.length > 0 ? s.id : makeId(`imp_${s.label}`),
+      label: s.label,
+      source,
+      createdAt: typeof s.createdAt === 'number' ? s.createdAt : Date.now(),
+      aspectVec: s.aspectVec,
+      stretchVec: s.stretchVec,
+      hogVec: s.hogVec,
+      aspectRatio: typeof s.aspectRatio === 'number' ? s.aspectRatio : 1,
+      holes: typeof s.holes === 'number' ? s.holes : 0,
+      orderedStrokes: Array.isArray(s.orderedStrokes) ? s.orderedStrokes : undefined,
+      strokeCount: typeof s.strokeCount === 'number' ? s.strokeCount : undefined,
+      hasUpperDot: typeof s.hasUpperDot === 'boolean' ? s.hasUpperDot : undefined,
+      hasCrossbar: typeof s.hasCrossbar === 'boolean' ? s.hasCrossbar : undefined,
+    });
+  }
+  return out;
+}
+
+/**
+ * Loads the attached handwriting dataset (/assets/aistudio/leapest-handwriting-data-2026-12-21_9a5afe84.json),
+ * persists its samples into IndexedDB, and compiles/activates the handwriting recognition model.
+ */
+export async function seedBundledDatasetIfNeeded(options?: {
+  force?: boolean;
+  recompile?: boolean;
+  onProgress?: (p: TrainingProgress) => void;
+}): Promise<{
+  seeded: boolean;
+  sampleCount: number;
+  model: CompiledHandwritingModel | null;
+}> {
+  const force = Boolean(options?.force);
+  const recompile = Boolean(options?.recompile);
+
+  if (!force && activeBundledSeedPromise) {
+    return activeBundledSeedPromise;
+  }
+
+  const run = async (): Promise<{
+    seeded: boolean;
+    sampleCount: number;
+    model: CompiledHandwritingModel | null;
+  }> => {
+    if (!force) {
+      if (isBundledSeedCleared()) {
+        return { seeded: false, sampleCount: 0, model: await loadCompiledModel() };
+      }
+      const [existingSamples, existingModel] = await Promise.all([
+        loadAllTrainingSamples(),
+        loadCompiledModel(),
+      ]);
+      if (existingSamples.length > 0 || existingModel) {
+        setBundledSeedStatus('seeded');
+        return {
+          seeded: false,
+          sampleCount: existingSamples.length,
+          model: existingModel,
+        };
+      }
+    }
+
+    options?.onProgress?.({
+      phase: '添付手書きデータセットを取得中...',
+      current: 0,
+      total: 100,
+      percent: 10,
+    });
+
+    const resp = await fetch(BUNDLED_HANDWRITING_DATASET_URL);
+    if (!resp.ok) {
+      throw new Error(`添付データセットの取得に失敗しました (HTTP ${resp.status})`);
+    }
+    const parsed = (await resp.json()) as Partial<ExportedTrainerBundle>;
+    const rawSamples = Array.isArray(parsed.samples) ? parsed.samples : [];
+    const valid = sanitizeBundledSamples(rawSamples);
+    if (valid.length === 0) {
+      throw new Error('添付データセット内に有効な手書きサンプルが見つかりませんでした');
+    }
+
+    options?.onProgress?.({
+      phase: `手書きサンプル (${valid.length.toLocaleString()}件) を保存中...`,
+      current: 45,
+      total: 100,
+      percent: 45,
+    });
+    await yieldToUI();
+
+    const CHUNK = 1500;
+    for (let i = 0; i < valid.length; i += CHUNK) {
+      await saveTrainingSamplesBatch(valid.slice(i, i + CHUNK));
+      const pct = 45 + Math.round(((i + CHUNK) / valid.length) * 25);
+      options?.onProgress?.({
+        phase: `手書きサンプル (${Math.min(i + CHUNK, valid.length).toLocaleString()} / ${valid.length.toLocaleString()}件) を保存中...`,
+        current: Math.min(i + CHUNK, valid.length),
+        total: valid.length,
+        percent: Math.min(70, pct),
+      });
+      await yieldToUI();
+    }
+
+    const allSamples = force ? await loadAllTrainingSamples() : valid;
+    let model: CompiledHandwritingModel;
+
+    const bundledModel =
+      !recompile &&
+      !force &&
+      parsed.model &&
+      parsed.model.prototypesByChar &&
+      Object.keys(parsed.model.prototypesByChar).length > 0
+        ? { ...parsed.model, enabled: true }
+        : null;
+
+    if (bundledModel) {
+      model = bundledModel;
+      await saveCompiledModel(model);
+      options?.onProgress?.({
+        phase: '学習済みモデルを適用しました',
+        current: 100,
+        total: 100,
+        percent: 100,
+      });
+    } else {
+      model = await compileAndActivateModel(
+        allSamples,
+        p => {
+          options?.onProgress?.({
+            phase: p.phase,
+            current: p.current,
+            total: p.total,
+            percent: 70 + Math.round(p.percent * 0.3),
+          });
+        },
+        true
+      );
+    }
+
+    setBundledSeedStatus('seeded');
+    return { seeded: true, sampleCount: valid.length, model };
+  };
+
+  if (force) {
+    return run();
+  }
+
+  activeBundledSeedPromise = run().finally(() => {
+    activeBundledSeedPromise = null;
+  });
+  return activeBundledSeedPromise;
 }
 
 /**
@@ -758,6 +984,7 @@ export async function importDatasetFile(
       p => onProgress?.({ ...p, percent: 50 + Math.round(p.percent * 0.5) }),
       true
     );
+    setBundledSeedStatus('seeded');
     return { importedCount: valid.length, format: 'json', model };
   }
 
@@ -846,6 +1073,7 @@ export async function importDatasetFile(
     true
   );
 
+  setBundledSeedStatus('seeded');
   return { importedCount: imported.length, format: 'csv', model };
 }
 
