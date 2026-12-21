@@ -1,31 +1,24 @@
 /**
- * Instant, 100% offline, ZERO-AI English handwriting recognizer (v2).
+ * Instant, 100% offline, ZERO-AI English handwriting recognizer (v3).
  *
- * Designed specifically for real human English handwriting habits:
- * - Authentic handwritten allograph templates (single-story 'a' & 'g', curved 't' & 'j',
- *   hooked 'l', arched 'r', fast 'e'/'k'/'s'/'y', etc.) PLUS upright & slanted font templates
- * - 4-line English ruling geometry blended with the writer's own median baseline rhythm
- * - Multi-feature matching: aspect-preserving blurred bitmap + 4x4 oriented stroke direction
- *   histogram (HOG) + stretched bitmap + gentle vertical-zone & soft loop priors
- * - Valley splitting for fast connected letter pairs & generous dot/crossbar grouping
- * - Generous, fair target evaluation: case-insensitive, stray-speck tolerant, ligature-aware
- *   ('rn'<->'m', 'vv'<->'w', 'cl'<->'d', 'li'<->'h'), lookalike confusion pairs,
- *   edit-distance tolerance, and top-K candidate alignment
+ * Holistically scores every written character on 4 dimensions:
+ *   1. Shape (形)          — aspect-preserving blurred bitmap + 4x4 HOG + 4-line ruling zone
+ *   2. Stroke Direction    — chronological tangent-vector flow, start/end vectors & CW/CCW turning
+ *   3. Stroke Order (書き順) — ordered stroke-by-stroke correspondence against canonical templates
+ *   4. Stroke Count (画数)  — standard stroke count expectation (rewards exact count, penalizes mismatch)
+ *
+ * Grading is STRICT and spelling-accurate: every letter must match in exact order and count
+ * (no loose substitution groups, no partial-word passes).
  */
 
 import { HandwritingStroke, HandwritingPoint } from './handwritingStorage';
 
 export interface RulingRowGeometry {
   index: number;
-  /** Top ascender line Y */
   top: number;
-  /** Midline (x-height top) Y */
   mid: number;
-  /** Baseline (red/rose solid line) Y */
   base: number;
-  /** Bottom descender line Y */
   bottom: number;
-  /** Full row height */
   height: number;
 }
 
@@ -56,12 +49,17 @@ export function buildRulingRows(rowCount: number, rowHeight: number, paddingTop 
 export interface CharacterCandidate {
   char: string;
   score: number;
+  shapeScore: number;
+  directionScore: number;
+  orderScore: number;
+  countScore: number;
 }
 
 export interface RecognizedCharBox {
   char: string;
   confidence: number;
   candidates: CharacterCandidate[];
+  strokeCount: number;
   minX: number;
   minY: number;
   maxX: number;
@@ -79,19 +77,20 @@ export interface HandwritingRecognitionResult {
 
 export interface TargetMatchEvaluation {
   expected: string;
-  recognized: string;
   isExactMatch: boolean;
   isCandidateMatch: boolean;
-  /** True when the handwriting is clearly close enough / forgivably recognized */
-  isGenerousMatch: boolean;
   similarity: number; // 0..1
-  charMatches: Array<{ expected: string; got: string; status: 'match' | 'close' | 'miss' }>;
+  avgDirectionScore: number;
+  avgOrderScore: number;
+  avgCountScore: number;
+  charMatches: Array<{ status: 'match' | 'close' | 'miss' }>;
 }
 
 const GRID = 20;
 const GRID_LEN = GRID * GRID;
-const HOG_CELLS = 4; // 4x4 grid * 4 orientation bins = 64 floats
+const HOG_CELLS = 4;
 const HOG_LEN = HOG_CELLS * HOG_CELLS * 4;
+const RESAMPLE_N = 12;
 
 const ASCENDER_CHARS = new Set('bdfhkltABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
 const DESCENDER_CHARS = new Set('gjpqy'.split(''));
@@ -100,6 +99,390 @@ const CROSS_CHARS = new Set(['t', 'f', 'A', 'E', 'F', 'H', 'I', 'T', 'x', 'X', '
 const WIDE_CHARS = new Set(['m', 'w', 'M', 'W']);
 const NARROW_CHARS = new Set(['i', 'l', 'j', 'r', 't', 'f', 'I', "'"]);
 const LOOP_CHARS = new Set('abdegopqABDOPQR'.split(''));
+
+/** Standard English print stroke counts (primary textbook count + common natural continuous variant) */
+const STANDARD_STROKE_COUNTS: Record<string, number[]> = {
+  a: [2, 1],
+  b: [2, 1],
+  c: [1],
+  d: [2, 1],
+  e: [1],
+  f: [2],
+  g: [2, 1],
+  h: [2, 1],
+  i: [2],
+  j: [2],
+  k: [3, 2],
+  l: [1],
+  m: [1, 3, 2],
+  n: [2, 1],
+  o: [1],
+  p: [2, 1],
+  q: [2, 1],
+  r: [2, 1],
+  s: [1],
+  t: [2],
+  u: [2, 1],
+  v: [1],
+  w: [1],
+  x: [2],
+  y: [2],
+  z: [1, 2],
+  A: [3],
+  B: [2, 3],
+  C: [1],
+  D: [2],
+  E: [4],
+  F: [3],
+  G: [2, 1],
+  H: [3],
+  I: [1, 3],
+  J: [1, 2],
+  K: [3, 2],
+  L: [2, 1],
+  M: [1, 4],
+  N: [3, 1],
+  O: [1],
+  P: [2],
+  Q: [2],
+  R: [3, 2],
+  S: [1],
+  T: [2],
+  U: [1],
+  V: [1],
+  W: [1, 4],
+  X: [2],
+  Y: [3, 2],
+  Z: [1, 2],
+  '-': [1],
+  "'": [1],
+};
+
+type NormPt = [number, number];
+type OrderedStrokeModel = NormPt[][];
+
+/**
+ * Canonical ordered stroke-by-stroke handwriting models in [0..1, 0..1] box coordinates.
+ * Every polyline is ordered BOTH by stroke order (1st, 2nd, 3rd stroke) AND exact stroke direction (start -> end).
+ */
+const CANONICAL_STROKE_MODELS: Record<string, OrderedStrokeModel[]> = {
+  a: [
+    [
+      // 1. CCW oval bowl, 2. right stem top-to-bottom
+      [[0.74, 0.28], [0.5, 0.14], [0.22, 0.24], [0.14, 0.5], [0.24, 0.78], [0.5, 0.86], [0.74, 0.7]],
+      [[0.76, 0.16], [0.76, 0.86]],
+    ],
+    [
+      [[0.74, 0.28], [0.46, 0.14], [0.2, 0.28], [0.15, 0.58], [0.3, 0.84], [0.58, 0.84], [0.76, 0.62], [0.76, 0.18], [0.76, 0.86]],
+    ],
+  ],
+  b: [
+    [
+      // 1. Left stem top->bottom, 2. right CW bowl
+      [[0.22, 0.08], [0.22, 0.9]],
+      [[0.22, 0.54], [0.44, 0.42], [0.7, 0.48], [0.82, 0.66], [0.74, 0.84], [0.46, 0.9], [0.22, 0.82]],
+    ],
+  ],
+  c: [
+    [[[0.8, 0.26], [0.6, 0.14], [0.32, 0.2], [0.18, 0.5], [0.3, 0.8], [0.58, 0.88], [0.82, 0.74]]],
+  ],
+  d: [
+    [
+      // 1. Left CCW bowl, 2. right tall stem top->bottom
+      [[0.76, 0.48], [0.52, 0.4], [0.24, 0.5], [0.18, 0.72], [0.32, 0.88], [0.58, 0.88], [0.76, 0.74]],
+      [[0.78, 0.08], [0.78, 0.9]],
+    ],
+  ],
+  e: [
+    [[[0.18, 0.52], [0.82, 0.48], [0.76, 0.22], [0.52, 0.12], [0.26, 0.24], [0.16, 0.56], [0.3, 0.84], [0.62, 0.88], [0.84, 0.74]]],
+  ],
+  f: [
+    [
+      // 1. Curved top down, 2. left->right crossbar
+      [[0.76, 0.16], [0.6, 0.08], [0.46, 0.18], [0.44, 0.5], [0.44, 0.9]],
+      [[0.2, 0.42], [0.76, 0.4]],
+    ],
+  ],
+  g: [
+    [
+      // 1. Left CCW bowl, 2. right descending J-hook
+      [[0.76, 0.2], [0.5, 0.12], [0.24, 0.24], [0.2, 0.48], [0.38, 0.6], [0.64, 0.56], [0.78, 0.4]],
+      [[0.78, 0.14], [0.78, 0.72], [0.66, 0.9], [0.4, 0.94], [0.2, 0.8]],
+    ],
+    [
+      [[0.74, 0.22], [0.44, 0.12], [0.2, 0.28], [0.22, 0.54], [0.48, 0.6], [0.76, 0.46], [0.78, 0.16], [0.76, 0.74], [0.56, 0.94], [0.26, 0.9]],
+    ],
+  ],
+  h: [
+    [
+      // 1. Left tall stem top->bottom, 2. arch right->down
+      [[0.22, 0.08], [0.22, 0.9]],
+      [[0.22, 0.58], [0.42, 0.42], [0.66, 0.44], [0.78, 0.62], [0.78, 0.9]],
+    ],
+  ],
+  i: [
+    [
+      // 1. Short stem top->bottom, 2. upper dot
+      [[0.5, 0.36], [0.5, 0.9]],
+      [[0.5, 0.14], [0.52, 0.18]],
+    ],
+  ],
+  j: [
+    [
+      // 1. Descending J-hook top->bottom->left, 2. upper dot
+      [[0.62, 0.26], [0.62, 0.74], [0.48, 0.92], [0.24, 0.9], [0.18, 0.78]],
+      [[0.62, 0.08], [0.64, 0.12]],
+    ],
+  ],
+  k: [
+    [
+      // 1. Left tall stem top->bottom, 2. upper diagonal inward, 3. lower diagonal outward
+      [[0.22, 0.08], [0.22, 0.9]],
+      [[0.76, 0.38], [0.26, 0.62]],
+      [[0.38, 0.56], [0.78, 0.9]],
+    ],
+    [
+      [[0.22, 0.08], [0.22, 0.9]],
+      [[0.76, 0.38], [0.26, 0.64], [0.78, 0.9]],
+    ],
+  ],
+  l: [
+    [[[0.48, 0.08], [0.48, 0.9]]],
+    [[[0.45, 0.08], [0.45, 0.82], [0.58, 0.9], [0.7, 0.86]]],
+  ],
+  m: [
+    [
+      [[0.1, 0.22], [0.1, 0.86]],
+      [[0.1, 0.42], [0.28, 0.2], [0.46, 0.3], [0.48, 0.56], [0.48, 0.86]],
+      [[0.48, 0.42], [0.66, 0.2], [0.84, 0.3], [0.88, 0.56], [0.88, 0.86]],
+    ],
+    [
+      [[0.1, 0.22], [0.1, 0.86], [0.1, 0.4], [0.28, 0.2], [0.48, 0.42], [0.48, 0.86], [0.48, 0.4], [0.68, 0.2], [0.88, 0.44], [0.88, 0.86]],
+    ],
+  ],
+  n: [
+    [
+      [[0.2, 0.18], [0.2, 0.88]],
+      [[0.2, 0.44], [0.42, 0.18], [0.68, 0.22], [0.8, 0.44], [0.8, 0.88]],
+    ],
+    [
+      [[0.2, 0.18], [0.2, 0.88], [0.2, 0.44], [0.44, 0.18], [0.7, 0.24], [0.8, 0.46], [0.8, 0.88]],
+    ],
+  ],
+  o: [
+    // CCW oval starting near top-right
+    [[[0.54, 0.14], [0.26, 0.22], [0.14, 0.5], [0.26, 0.8], [0.54, 0.88], [0.8, 0.74], [0.84, 0.44], [0.7, 0.18], [0.54, 0.14]]],
+  ],
+  p: [
+    [
+      [[0.22, 0.14], [0.22, 0.94]],
+      [[0.22, 0.22], [0.52, 0.12], [0.78, 0.22], [0.82, 0.46], [0.64, 0.62], [0.22, 0.58]],
+    ],
+  ],
+  q: [
+    [
+      [[0.76, 0.22], [0.48, 0.12], [0.22, 0.24], [0.18, 0.48], [0.38, 0.62], [0.72, 0.56]],
+      [[0.76, 0.14], [0.76, 0.94]],
+    ],
+  ],
+  r: [
+    [
+      [[0.26, 0.18], [0.26, 0.88]],
+      [[0.26, 0.44], [0.46, 0.2], [0.72, 0.18], [0.82, 0.28]],
+    ],
+    [
+      [[0.28, 0.18], [0.28, 0.88], [0.28, 0.44], [0.48, 0.2], [0.76, 0.22]],
+    ],
+  ],
+  s: [
+    [[[0.78, 0.26], [0.56, 0.14], [0.28, 0.22], [0.22, 0.4], [0.48, 0.52], [0.76, 0.62], [0.78, 0.8], [0.48, 0.9], [0.18, 0.78]]],
+  ],
+  t: [
+    [
+      // 1. Vertical stem top->bottom (optional hook), 2. horizontal crossbar left->right
+      [[0.46, 0.1], [0.46, 0.78], [0.58, 0.88], [0.76, 0.82]],
+      [[0.22, 0.36], [0.76, 0.34]],
+    ],
+    [
+      [[0.5, 0.1], [0.5, 0.88]],
+      [[0.22, 0.36], [0.78, 0.36]],
+    ],
+  ],
+  u: [
+    [
+      [[0.2, 0.18], [0.2, 0.68], [0.38, 0.86], [0.64, 0.84], [0.8, 0.62], [0.8, 0.18]],
+      [[0.8, 0.18], [0.8, 0.88]],
+    ],
+    [
+      [[0.2, 0.18], [0.22, 0.68], [0.4, 0.86], [0.64, 0.84], [0.8, 0.6], [0.8, 0.18], [0.8, 0.88]],
+    ],
+  ],
+  v: [
+    [[[0.14, 0.18], [0.5, 0.88], [0.86, 0.18]]],
+  ],
+  w: [
+    [[[0.08, 0.18], [0.26, 0.86], [0.5, 0.36], [0.74, 0.86], [0.92, 0.18]]],
+  ],
+  x: [
+    [
+      [[0.18, 0.18], [0.82, 0.86]],
+      [[0.82, 0.18], [0.18, 0.86]],
+    ],
+  ],
+  y: [
+    [
+      [[0.18, 0.16], [0.5, 0.56]],
+      [[0.82, 0.16], [0.32, 0.94]],
+    ],
+    [
+      [[0.18, 0.16], [0.22, 0.46], [0.44, 0.58], [0.72, 0.48], [0.8, 0.16]],
+      [[0.8, 0.16], [0.76, 0.72], [0.56, 0.92], [0.28, 0.9]],
+    ],
+  ],
+  z: [
+    [[[0.18, 0.2], [0.82, 0.2], [0.18, 0.84], [0.84, 0.84]]],
+    [
+      [[0.18, 0.2], [0.82, 0.2], [0.18, 0.84], [0.84, 0.84]],
+      [[0.3, 0.52], [0.72, 0.52]],
+    ],
+  ],
+  // Canonical Uppercase Stroke Order Models
+  A: [
+    [
+      [[0.5, 0.1], [0.16, 0.9]],
+      [[0.5, 0.1], [0.84, 0.9]],
+      [[0.26, 0.6], [0.74, 0.6]],
+    ],
+  ],
+  B: [
+    [
+      [[0.2, 0.1], [0.2, 0.9]],
+      [[0.2, 0.12], [0.64, 0.14], [0.76, 0.3], [0.62, 0.48], [0.2, 0.5], [0.7, 0.54], [0.82, 0.72], [0.66, 0.9], [0.2, 0.9]],
+    ],
+  ],
+  C: [[[[0.82, 0.26], [0.6, 0.1], [0.3, 0.2], [0.16, 0.5], [0.3, 0.82], [0.6, 0.9], [0.84, 0.74]]]],
+  D: [
+    [
+      [[0.2, 0.1], [0.2, 0.9]],
+      [[0.2, 0.12], [0.62, 0.14], [0.82, 0.38], [0.82, 0.64], [0.62, 0.88], [0.2, 0.9]],
+    ],
+  ],
+  E: [
+    [
+      [[0.22, 0.1], [0.22, 0.9]],
+      [[0.22, 0.12], [0.8, 0.12]],
+      [[0.22, 0.5], [0.7, 0.5]],
+      [[0.22, 0.88], [0.82, 0.88]],
+    ],
+  ],
+  F: [
+    [
+      [[0.22, 0.1], [0.22, 0.9]],
+      [[0.22, 0.12], [0.8, 0.12]],
+      [[0.22, 0.5], [0.7, 0.5]],
+    ],
+  ],
+  H: [
+    [
+      [[0.2, 0.1], [0.2, 0.9]],
+      [[0.8, 0.1], [0.8, 0.9]],
+      [[0.2, 0.5], [0.8, 0.5]],
+    ],
+  ],
+  I: [
+    [[[0.5, 0.1], [0.5, 0.9]]],
+    [
+      [[0.26, 0.12], [0.74, 0.12]],
+      [[0.5, 0.12], [0.5, 0.88]],
+      [[0.26, 0.88], [0.74, 0.88]],
+    ],
+  ],
+  K: [
+    [
+      [[0.2, 0.1], [0.2, 0.9]],
+      [[0.8, 0.12], [0.24, 0.52]],
+      [[0.36, 0.44], [0.82, 0.9]],
+    ],
+  ],
+  L: [
+    [
+      [[0.24, 0.1], [0.24, 0.88]],
+      [[0.24, 0.88], [0.8, 0.88]],
+    ],
+    [[[0.24, 0.1], [0.24, 0.88], [0.8, 0.88]]],
+  ],
+  M: [
+    [
+      [[0.12, 0.9], [0.16, 0.1], [0.5, 0.6], [0.84, 0.1], [0.88, 0.9]],
+    ],
+    [
+      [[0.12, 0.1], [0.12, 0.9]],
+      [[0.12, 0.1], [0.5, 0.62]],
+      [[0.88, 0.1], [0.5, 0.62]],
+      [[0.88, 0.1], [0.88, 0.9]],
+    ],
+  ],
+  N: [
+    [
+      [[0.2, 0.1], [0.2, 0.9]],
+      [[0.2, 0.1], [0.8, 0.9]],
+      [[0.8, 0.1], [0.8, 0.9]],
+    ],
+    [[[0.2, 0.9], [0.2, 0.1], [0.8, 0.9], [0.8, 0.1]]],
+  ],
+  O: [[[[0.52, 0.1], [0.22, 0.22], [0.12, 0.5], [0.22, 0.8], [0.52, 0.9], [0.8, 0.78], [0.88, 0.5], [0.78, 0.2], [0.52, 0.1]]]],
+  P: [
+    [
+      [[0.22, 0.1], [0.22, 0.9]],
+      [[0.22, 0.12], [0.68, 0.14], [0.82, 0.3], [0.68, 0.52], [0.22, 0.52]],
+    ],
+  ],
+  R: [
+    [
+      [[0.22, 0.1], [0.22, 0.9]],
+      [[0.22, 0.12], [0.68, 0.14], [0.8, 0.3], [0.66, 0.5], [0.22, 0.52]],
+      [[0.48, 0.52], [0.82, 0.9]],
+    ],
+  ],
+  S: [[[[0.8, 0.24], [0.56, 0.1], [0.26, 0.2], [0.22, 0.38], [0.5, 0.5], [0.78, 0.62], [0.8, 0.8], [0.5, 0.9], [0.18, 0.76]]]],
+  T: [
+    [
+      [[0.14, 0.14], [0.86, 0.14]],
+      [[0.5, 0.14], [0.5, 0.9]],
+    ],
+  ],
+  U: [[[[0.18, 0.12], [0.18, 0.66], [0.34, 0.88], [0.66, 0.88], [0.82, 0.66], [0.82, 0.12]]]],
+  V: [[[[0.14, 0.12], [0.5, 0.9], [0.86, 0.12]]]],
+  W: [[[[0.08, 0.12], [0.28, 0.88], [0.5, 0.34], [0.72, 0.88], [0.92, 0.12]]]],
+  X: [
+    [
+      [[0.16, 0.12], [0.84, 0.88]],
+      [[0.84, 0.12], [0.16, 0.88]],
+    ],
+  ],
+  Y: [
+    [
+      [[0.18, 0.12], [0.5, 0.52]],
+      [[0.82, 0.12], [0.5, 0.52]],
+      [[0.5, 0.52], [0.5, 0.9]],
+    ],
+    [
+      [[0.18, 0.12], [0.5, 0.52]],
+      [[0.82, 0.12], [0.5, 0.52], [0.5, 0.9]],
+    ],
+  ],
+  Z: [[[[0.16, 0.14], [0.84, 0.14], [0.16, 0.88], [0.84, 0.88]]]],
+};
+
+interface StrokeSignature {
+  pts: NormPt[];        // RESAMPLE_N normalized points in [0..1, 0..1]
+  tangents: NormPt[];   // RESAMPLE_N-1 unit direction vectors (dx, dy)
+  start: NormPt;
+  end: NormPt;
+  netVec: NormPt;       // normalized overall displacement vector
+  turning: number;      // signed total turning angle (CCW vs CW!)
+  isDot: boolean;
+}
 
 interface CharTemplate {
   char: string;
@@ -116,210 +499,236 @@ interface CharTemplate {
   isLower: boolean;
 }
 
-const CHARSET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-'".split('');
-
 const TEMPLATE_FONTS = [
   '400 54px "Helvetica Neue", Arial, sans-serif',
   '500 52px Arial, Helvetica, sans-serif',
   '400 54px Verdana, Geneva, sans-serif',
   '400 54px Georgia, serif',
-  '400 54px "Trebuchet MS", sans-serif',
-  '400 54px "Comic Sans MS", "Bradley Hand", sans-serif',
 ];
 
-/**
- * Hand-crafted human handwriting allograph polylines in normalized [0..1, 0..1] box coordinates.
- * Captures the shapes people ACTUALLY write (single-story a & g, hooked t & j & l, etc.).
- */
-const HANDWRITTEN_ALLOGRAPHS: Record<string, Array<Array<Array<[number, number]>>>> = {
-  a: [
-    // Single-story round 'a' with straight right stem (most common handwritten form!)
-    [
-      [[0.72, 0.25], [0.5, 0.14], [0.24, 0.22], [0.14, 0.5], [0.24, 0.78], [0.5, 0.86], [0.72, 0.72], [0.76, 0.45]],
-      [[0.76, 0.16], [0.76, 0.84], [0.84, 0.88]],
-    ],
-    // Single-stroke looped 'a'
-    [
-      [[0.72, 0.26], [0.46, 0.14], [0.2, 0.28], [0.15, 0.58], [0.3, 0.84], [0.58, 0.84], [0.76, 0.62], [0.78, 0.18], [0.78, 0.84], [0.88, 0.86]],
-    ],
-  ],
-  b: [
-    [
-      [[0.22, 0.08], [0.22, 0.9]],
-      [[0.22, 0.54], [0.42, 0.42], [0.68, 0.46], [0.82, 0.64], [0.76, 0.84], [0.5, 0.9], [0.22, 0.82]],
-    ],
-  ],
-  c: [
-    [
-      [[0.8, 0.28], [0.62, 0.14], [0.34, 0.18], [0.18, 0.48], [0.28, 0.78], [0.56, 0.88], [0.82, 0.74]],
-    ],
-  ],
-  d: [
-    [
-      [[0.76, 0.48], [0.54, 0.4], [0.26, 0.48], [0.18, 0.72], [0.3, 0.88], [0.58, 0.88], [0.78, 0.74]],
-      [[0.78, 0.08], [0.78, 0.9]],
-    ],
-  ],
-  e: [
-    // Classic handwritten horizontal-start 'e'
-    [
-      [[0.18, 0.52], [0.82, 0.48], [0.78, 0.24], [0.54, 0.12], [0.26, 0.22], [0.16, 0.54], [0.28, 0.82], [0.6, 0.88], [0.84, 0.74]],
-    ],
-    // Quick tilted fast 'e'
-    [
-      [[0.24, 0.5], [0.76, 0.36], [0.62, 0.14], [0.3, 0.2], [0.18, 0.56], [0.32, 0.84], [0.68, 0.84], [0.84, 0.7]],
-    ],
-  ],
-  f: [
-    [
-      [[0.76, 0.18], [0.62, 0.08], [0.46, 0.16], [0.44, 0.46], [0.44, 0.9]],
-      [[0.2, 0.42], [0.76, 0.4]],
-    ],
-  ],
-  g: [
-    // Single-story 'g' with J-hook descender (90% of real handwriting!)
-    [
-      [[0.76, 0.2], [0.5, 0.12], [0.24, 0.24], [0.2, 0.48], [0.36, 0.6], [0.62, 0.58], [0.78, 0.42]],
-      [[0.78, 0.14], [0.78, 0.72], [0.68, 0.9], [0.42, 0.94], [0.22, 0.82]],
-    ],
-    // Single-stroke 'g'
-    [
-      [[0.74, 0.22], [0.44, 0.12], [0.2, 0.28], [0.22, 0.54], [0.48, 0.6], [0.76, 0.46], [0.78, 0.16], [0.76, 0.74], [0.58, 0.94], [0.3, 0.92], [0.18, 0.78]],
-    ],
-  ],
-  h: [
-    [
-      [[0.22, 0.08], [0.22, 0.9]],
-      [[0.22, 0.58], [0.42, 0.42], [0.66, 0.44], [0.78, 0.62], [0.78, 0.9]],
-    ],
-  ],
-  i: [
-    [[[0.5, 0.34], [0.5, 0.9]]],
-    [[[0.5, 0.36], [0.5, 0.84], [0.64, 0.88]]],
-  ],
-  j: [
-    [[[0.62, 0.24], [0.62, 0.74], [0.48, 0.92], [0.24, 0.9], [0.18, 0.76]]],
-  ],
-  k: [
-    [
-      [[0.22, 0.08], [0.22, 0.9]],
-      [[0.76, 0.38], [0.28, 0.64], [0.78, 0.9]],
-    ],
-  ],
-  l: [
-    [[[0.48, 0.08], [0.48, 0.9]]],
-    [[[0.45, 0.08], [0.45, 0.82], [0.58, 0.9], [0.7, 0.86]]],
-  ],
-  m: [
-    [
-      [[0.1, 0.22], [0.1, 0.86]],
-      [[0.1, 0.42], [0.26, 0.2], [0.44, 0.28], [0.48, 0.5], [0.48, 0.86]],
-      [[0.48, 0.42], [0.66, 0.2], [0.84, 0.28], [0.88, 0.5], [0.88, 0.86]],
-    ],
-  ],
-  n: [
-    [
-      [[0.2, 0.18], [0.2, 0.88]],
-      [[0.2, 0.44], [0.42, 0.18], [0.68, 0.22], [0.8, 0.44], [0.8, 0.88]],
-    ],
-  ],
-  o: [
-    [
-      [[0.52, 0.14], [0.26, 0.22], [0.14, 0.5], [0.26, 0.8], [0.54, 0.88], [0.8, 0.74], [0.84, 0.44], [0.7, 0.18], [0.52, 0.14]],
-    ],
-    // Slightly open top fast 'o'
-    [
-      [[0.42, 0.18], [0.2, 0.3], [0.14, 0.58], [0.3, 0.84], [0.6, 0.86], [0.84, 0.64], [0.8, 0.32], [0.58, 0.16]],
-    ],
-  ],
-  p: [
-    [
-      [[0.22, 0.14], [0.22, 0.94]],
-      [[0.22, 0.22], [0.52, 0.12], [0.78, 0.22], [0.82, 0.46], [0.64, 0.62], [0.22, 0.58]],
-    ],
-  ],
-  q: [
-    [
-      [[0.76, 0.22], [0.48, 0.12], [0.22, 0.24], [0.18, 0.48], [0.38, 0.62], [0.72, 0.56]],
-      [[0.76, 0.14], [0.76, 0.94]],
-    ],
-    [
-      [[0.76, 0.22], [0.48, 0.12], [0.22, 0.24], [0.18, 0.48], [0.38, 0.62], [0.72, 0.56]],
-      [[0.76, 0.14], [0.76, 0.94], [0.92, 0.78]],
-    ],
-  ],
-  r: [
-    // Classic quick handwritten 'r'
-    [
-      [[0.26, 0.18], [0.26, 0.88]],
-      [[0.26, 0.44], [0.46, 0.2], [0.72, 0.18], [0.82, 0.28]],
-    ],
-    // Single-stroke curved 'r'
-    [
-      [[0.28, 0.88], [0.28, 0.22], [0.48, 0.18], [0.78, 0.24]],
-    ],
-  ],
-  s: [
-    [
-      [[0.78, 0.26], [0.56, 0.14], [0.28, 0.22], [0.22, 0.4], [0.48, 0.52], [0.76, 0.62], [0.78, 0.8], [0.48, 0.9], [0.18, 0.78]],
-    ],
-  ],
-  t: [
-    // Hooked bottom 't' (very common handwritten form!)
-    [
-      [[0.46, 0.1], [0.46, 0.76], [0.58, 0.88], [0.78, 0.8]],
-      [[0.22, 0.36], [0.76, 0.34]],
-    ],
-    // Straight 't'
-    [
-      [[0.5, 0.1], [0.5, 0.88]],
-      [[0.22, 0.36], [0.78, 0.36]],
-    ],
-  ],
-  u: [
-    [
-      [[0.2, 0.18], [0.2, 0.64], [0.32, 0.84], [0.58, 0.86], [0.78, 0.64], [0.8, 0.18], [0.82, 0.86]],
-    ],
-    [
-      [[0.2, 0.18], [0.22, 0.68], [0.4, 0.86], [0.64, 0.84], [0.8, 0.6], [0.8, 0.18]],
-    ],
-  ],
-  v: [
-    [[[0.14, 0.18], [0.5, 0.88], [0.86, 0.18]]],
-  ],
-  w: [
-    [[[0.08, 0.18], [0.26, 0.86], [0.5, 0.36], [0.74, 0.86], [0.92, 0.18]]],
-    [[[0.08, 0.18], [0.22, 0.82], [0.38, 0.86], [0.5, 0.44], [0.64, 0.86], [0.82, 0.82], [0.92, 0.18]]],
-  ],
-  x: [
-    [
-      [[0.18, 0.18], [0.82, 0.86]],
-      [[0.82, 0.18], [0.18, 0.86]],
-    ],
-  ],
-  y: [
-    // Rounded cup + descender hook
-    [
-      [[0.18, 0.16], [0.22, 0.46], [0.42, 0.58], [0.72, 0.48], [0.8, 0.16]],
-      [[0.8, 0.16], [0.76, 0.72], [0.56, 0.92], [0.28, 0.9]],
-    ],
-    // Diagonal straight 'y'
-    [
-      [[0.18, 0.16], [0.5, 0.54]],
-      [[0.82, 0.16], [0.32, 0.94]],
-    ],
-  ],
-  z: [
-    [[[0.18, 0.2], [0.82, 0.2], [0.18, 0.84], [0.84, 0.84]]],
-    // Crossed 'z'
-    [
-      [[0.18, 0.2], [0.82, 0.2], [0.18, 0.84], [0.84, 0.84]],
-      [[0.3, 0.52], [0.72, 0.52]],
-    ],
-  ],
-};
-
 let cachedTemplates: CharTemplate[] | null = null;
+let cachedStrokeModels: Map<string, StrokeSignature[][]> | null = null;
+
+function resamplePolyline(raw: NormPt[], n = RESAMPLE_N): NormPt[] {
+  if (raw.length === 0) return [];
+  if (raw.length === 1) return Array.from({ length: n }, () => [raw[0][0], raw[0][1]] as NormPt);
+
+  let totalLen = 0;
+  for (let i = 1; i < raw.length; i++) {
+    totalLen += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
+  }
+  if (totalLen < 1e-4) {
+    return Array.from({ length: n }, () => [raw[0][0], raw[0][1]] as NormPt);
+  }
+
+  const interval = totalLen / (n - 1);
+  const out: NormPt[] = [[raw[0][0], raw[0][1]]];
+  let acc = 0;
+  let idx = 1;
+  let prev: NormPt = [raw[0][0], raw[0][1]];
+
+  while (idx < raw.length && out.length < n) {
+    const curr = raw[idx];
+    const d = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+    if (acc + d >= interval) {
+      const t = d > 1e-6 ? (interval - acc) / d : 0;
+      const nx = prev[0] + t * (curr[0] - prev[0]);
+      const ny = prev[1] + t * (curr[1] - prev[1]);
+      out.push([nx, ny]);
+      prev = [nx, ny];
+      acc = 0;
+    } else {
+      acc += d;
+      prev = [curr[0], curr[1]];
+      idx++;
+    }
+  }
+  while (out.length < n) {
+    const last = raw[raw.length - 1];
+    out.push([last[0], last[1]]);
+  }
+  return out;
+}
+
+function buildStrokeSignature(normPts: NormPt[], isDot = false): StrokeSignature {
+  const pts = resamplePolyline(normPts, RESAMPLE_N);
+  const tangents: NormPt[] = [];
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i][0] - pts[i - 1][0];
+    const dy = pts[i][1] - pts[i - 1][1];
+    const len = Math.hypot(dx, dy);
+    tangents.push(len > 1e-5 ? [dx / len, dy / len] : [0, 0]);
+  }
+
+  const start = pts[0] || [0.5, 0.5];
+  const end = pts[pts.length - 1] || [0.5, 0.5];
+  const ndx = end[0] - start[0];
+  const ndy = end[1] - start[1];
+  const nlen = Math.hypot(ndx, ndy);
+  const netVec: NormPt = nlen > 1e-5 ? [ndx / nlen, ndy / nlen] : [0, 0];
+
+  // Signed turning angle (distinguishes clockwise vs counter-clockwise loops like o/a/d vs b/p!)
+  let turning = 0;
+  for (let i = 1; i < tangents.length; i++) {
+    const a = tangents[i - 1];
+    const b = tangents[i];
+    const cross = a[0] * b[1] - a[1] * b[0];
+    const dot = a[0] * b[0] + a[1] * b[1];
+    turning += Math.atan2(cross, dot);
+  }
+
+  return { pts, tangents, start, end, netVec, turning, isDot };
+}
+
+function getStrokeModels(): Map<string, StrokeSignature[][]> {
+  if (cachedStrokeModels) return cachedStrokeModels;
+  const map = new Map<string, StrokeSignature[][]>();
+  for (const [ch, variants] of Object.entries(CANONICAL_STROKE_MODELS)) {
+    const sigVariants = variants.map(strokes =>
+      strokes.map(poly => {
+        const minX = Math.min(...poly.map(p => p[0]));
+        const maxX = Math.max(...poly.map(p => p[0]));
+        const minY = Math.min(...poly.map(p => p[1]));
+        const maxY = Math.max(...poly.map(p => p[1]));
+        const isDot = maxX - minX < 0.08 && maxY - minY < 0.08;
+        return buildStrokeSignature(poly, isDot);
+      })
+    );
+    map.set(ch, sigVariants);
+  }
+  cachedStrokeModels = map;
+  return map;
+}
+
+/**
+ * Compares a single user stroke signature against a template stroke signature,
+ * strictly sensitive to DIRECTION (start->end tangent flow + CW/CCW turning + position).
+ */
+function compareStrokeSignatures(u: StrokeSignature, t: StrokeSignature): number {
+  if (u.isDot && t.isDot) {
+    const dist = Math.hypot(u.start[0] - t.start[0], u.start[1] - t.start[1]);
+    return Math.max(0, 1 - dist * 1.4);
+  }
+  if (u.isDot !== t.isDot) return 0.15;
+
+  // 1. Directional tangent correlation (STRICTLY penalizes reversed drawing direction!)
+  let tangentDotSum = 0;
+  const len = Math.min(u.tangents.length, t.tangents.length);
+  for (let i = 0; i < len; i++) {
+    tangentDotSum += u.tangents[i][0] * t.tangents[i][0] + u.tangents[i][1] * t.tangents[i][1];
+  }
+  const tangentSim = len > 0 ? Math.max(0, (tangentDotSum / len + 1) / 2) : 0.5;
+  // Sharpen penalty when direction is opposite!
+  const rawAvgDot = len > 0 ? tangentDotSum / len : 0;
+  const dirPenalty = rawAvgDot < 0.05 ? Math.min(0.42, (0.05 - rawAvgDot) * 0.45) : 0;
+
+  // 2. Point-by-point spatial trajectory agreement (checks start->middle->end path!)
+  let posDistSum = 0;
+  const plen = Math.min(u.pts.length, t.pts.length);
+  for (let i = 0; i < plen; i++) {
+    posDistSum += Math.hypot(u.pts[i][0] - t.pts[i][0], u.pts[i][1] - t.pts[i][1]);
+  }
+  const posSim = plen > 0 ? Math.max(0, 1 - (posDistSum / plen) * 1.35) : 0.5;
+
+  // 3. Start & end anchor agreement
+  const startDist = Math.hypot(u.start[0] - t.start[0], u.start[1] - t.start[1]);
+  const endDist = Math.hypot(u.end[0] - t.end[0], u.end[1] - t.end[1]);
+  const anchorSim = Math.max(0, 1 - (startDist + endDist) * 0.65);
+
+  // 4. Overall vector agreement + CW/CCW turning sign check
+  const netDot = u.netVec[0] * t.netVec[0] + u.netVec[1] * t.netVec[1];
+  const netSim = Math.max(0, (netDot + 1) / 2);
+
+  let turnBonus = 0;
+  if (Math.abs(t.turning) > 2.2) {
+    // Template has a distinct loop/curve — reward matching rotation sign (CW vs CCW)!
+    if (Math.sign(u.turning) === Math.sign(t.turning) && Math.abs(u.turning) > 1.2) {
+      turnBonus = 0.08;
+    } else if (Math.sign(u.turning) !== Math.sign(t.turning) && Math.abs(u.turning) > 2.0) {
+      turnBonus = -0.18;
+    }
+  }
+
+  return Math.max(
+    0,
+    Math.min(1, tangentSim * 0.42 + posSim * 0.30 + anchorSim * 0.16 + netSim * 0.12 + turnBonus - dirPenalty)
+  );
+}
+
+/**
+ * Scores STROKE ORDER + STROKE DIRECTION + STROKE COUNT simultaneously
+ * against all canonical ordered stroke models for a candidate character.
+ */
+function scoreOrderDirectionAndCount(
+  char: string,
+  userSigs: StrokeSignature[],
+  userCount: number
+): { directionScore: number; orderScore: number; countScore: number } {
+  // 1. Stroke Count Score (画数)
+  const expectedCounts = STANDARD_STROKE_COUNTS[char] ?? [1, 2];
+  let minDiff = Infinity;
+  for (const ec of expectedCounts) {
+    const diff = Math.abs(userCount - ec);
+    if (diff < minDiff) minDiff = diff;
+  }
+  const countScore =
+    minDiff === 0 ? 1.0 : minDiff === 1 ? 0.56 : minDiff === 2 ? 0.22 : 0.05;
+
+  // 2. Stroke Order & Direction Score (書き順 & 書く方向)
+  const models = getStrokeModels().get(char);
+  if (!models || models.length === 0) {
+    return { directionScore: 0.52, orderScore: 0.52, countScore };
+  }
+
+  let bestDir = 0;
+  let bestOrder = 0;
+
+  for (const model of models) {
+    const mLen = model.length;
+    const uLen = userSigs.length;
+
+    if (uLen === mLen) {
+      // Exact stroke count match: compare strictly IN ORDER (1st->1st, 2nd->2nd, ...)!
+      let sum = 0;
+      for (let i = 0; i < mLen; i++) {
+        sum += compareStrokeSignatures(userSigs[i], model[i]);
+      }
+      const inOrderAvg = sum / mLen;
+
+      // Also check if reversed/permuted order matches much better -> explicit order penalty!
+      let outOfOrderBonus = 0;
+      if (mLen >= 2) {
+        let bestOutOrder = 0;
+        const revSum =
+          userSigs.reduce((acc, s, i) => acc + compareStrokeSignatures(s, model[mLen - 1 - i]), 0) /
+          mLen;
+        bestOutOrder = revSum;
+        if (bestOutOrder > inOrderAvg + 0.14) {
+          // Clearly wrote strokes in the WRONG order!
+          outOfOrderBonus = -0.26;
+        }
+      }
+
+      const ordScore = Math.max(0, Math.min(1, inOrderAvg + outOfOrderBonus));
+      if (ordScore > bestOrder) bestOrder = ordScore;
+      if (inOrderAvg > bestDir) bestDir = inOrderAvg;
+    } else {
+      // Stroke count differs: align direction/order on overlapping prefix & penalize mismatch
+      const minLen = Math.min(uLen, mLen);
+      const maxLen = Math.max(uLen, mLen);
+      let sum = 0;
+      for (let i = 0; i < minLen; i++) {
+        sum += compareStrokeSignatures(userSigs[i], model[i]);
+      }
+      const partialAvg = minLen > 0 ? sum / maxLen : 0;
+      const ordScore = Math.max(0, partialAvg * 0.82);
+      if (ordScore > bestOrder) bestOrder = ordScore;
+      if (partialAvg > bestDir) bestDir = partialAvg;
+    }
+  }
+
+  return { directionScore: bestDir, orderScore: bestOrder, countScore };
+}
 
 function blurGrid(src: Float32Array): Float32Array {
   const dst = new Float32Array(GRID_LEN);
@@ -344,10 +753,6 @@ function blurGrid(src: Float32Array): Float32Array {
   return dst;
 }
 
-/**
- * Lightweight 4x4 spatial oriented gradient histogram (4 angle bins: 0, 45, 90, 135 deg).
- * Huge boost for distinguishing c/e/o, u/n/v, b/d/p/q, k/h/r, s/z!
- */
 function computeHOG(grid: Float32Array): Float32Array {
   const hog = new Float32Array(HOG_LEN);
   const cellSize = GRID / HOG_CELLS;
@@ -360,8 +765,8 @@ function computeHOG(grid: Float32Array): Float32Array {
       const mag = Math.hypot(gx, gy);
       if (mag < 0.04) continue;
 
-      let angle = Math.atan2(gy, gx); // -pi..pi
-      if (angle < 0) angle += Math.PI; // 0..pi (unsigned edge orientation)
+      let angle = Math.atan2(gy, gx);
+      if (angle < 0) angle += Math.PI;
       const bin = Math.min(3, Math.floor((angle / Math.PI) * 4));
       const cx = Math.min(HOG_CELLS - 1, Math.floor(x / cellSize));
       hog[(cy * HOG_CELLS + cx) * 4 + bin] += mag;
@@ -382,7 +787,6 @@ function cosineSim(a: Float32Array, aNorm: number, b: Float32Array, bNorm: numbe
   return dot / (aNorm * bNorm);
 }
 
-/** Fast flood-fill hole detector on a 20x20 mask */
 function countEnclosedHoles(raw: Float32Array): number {
   const threshold = 0.22;
   const visited = new Uint8Array(GRID_LEN);
@@ -546,10 +950,10 @@ function getTemplates(): CharTemplate[] {
   if (!ctx) return [];
 
   const list: CharTemplate[] = [];
-  const slants = [0, -0.17]; // Upright + natural right-handwriting slant!
+  const slants = [0, -0.15];
+  const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-'".split('');
 
-  // 1. Multi-font upright & slanted templates
-  for (const ch of CHARSET) {
+  for (const ch of charset) {
     for (let fIdx = 0; fIdx < TEMPLATE_FONTS.length; fIdx++) {
       const font = TEMPLATE_FONTS[fIdx];
       const angleList = fIdx <= 1 ? slants : [0];
@@ -574,8 +978,8 @@ function getTemplates(): CharTemplate[] {
     }
   }
 
-  // 2. Authentic human handwritten vector allographs (upright + slanted!)
-  for (const [ch, variants] of Object.entries(HANDWRITTEN_ALLOGRAPHS)) {
+  // Also rasterize canonical handwritten allographs so shape matching aligns with real handwriting!
+  for (const [ch, variants] of Object.entries(CANONICAL_STROKE_MODELS)) {
     const isTall = ASCENDER_CHARS.has(ch) || DESCENDER_CHARS.has(ch);
     const boxW = WIDE_CHARS.has(ch) ? 62 : NARROW_CHARS.has(ch) ? 30 : 48;
     const boxH = isTall ? 68 : 48;
@@ -588,7 +992,7 @@ function getTemplates(): CharTemplate[] {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 5.6;
+        ctx.lineWidth = 5.4;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
@@ -619,6 +1023,7 @@ function getTemplates(): CharTemplate[] {
 
 interface StrokeBox {
   stroke: HandwritingStroke;
+  orderIndex: number; // Exact chronological stroke order written by the user!
   minX: number;
   minY: number;
   maxX: number;
@@ -633,7 +1038,11 @@ interface StrokeBox {
   isMicroSpeck: boolean;
 }
 
-function computeStrokeBox(stroke: HandwritingStroke, rows: RulingRowGeometry[]): StrokeBox {
+function computeStrokeBox(
+  stroke: HandwritingStroke,
+  orderIndex: number,
+  rows: RulingRowGeometry[]
+): StrokeBox {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -670,6 +1079,7 @@ function computeStrokeBox(stroke: HandwritingStroke, rows: RulingRowGeometry[]):
 
   return {
     stroke,
+    orderIndex,
     minX,
     minY,
     maxX,
@@ -686,6 +1096,7 @@ function computeStrokeBox(stroke: HandwritingStroke, rows: RulingRowGeometry[]):
 }
 
 interface CharCluster {
+  /** Kept in exact chronological writing order (orderIndex asc) */
   boxes: StrokeBox[];
   minX: number;
   minY: number;
@@ -697,32 +1108,30 @@ interface CharCluster {
 }
 
 function makeCluster(boxes: StrokeBox[], rowIndex: number): CharCluster {
+  // CRITICAL: preserve chronological order for stroke order & direction analysis!
+  const ordered = [...boxes].sort((a, b) => a.orderIndex - b.orderIndex);
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  for (const b of boxes) {
+  for (const b of ordered) {
     if (b.minX < minX) minX = b.minX;
     if (b.minY < minY) minY = b.minY;
     if (b.maxX > maxX) maxX = b.maxX;
     if (b.maxY > maxY) maxY = b.maxY;
   }
   const hasUpperDot =
-    boxes.length >= 2 &&
-    boxes.some(b => {
+    ordered.length >= 2 &&
+    ordered.some(b => {
       if (!b.isDot) return false;
-      const others = boxes.filter(o => o !== b);
+      const others = ordered.filter(o => o !== b);
       const otherTop = Math.min(...others.map(o => o.minY));
       return b.maxY <= otherTop + Math.max(6, (maxY - minY) * 0.34);
     });
-  const hasCrossbar = boxes.length >= 2 && boxes.some(b => b.isHBar);
-  return { boxes, minX, minY, maxX, maxY, rowIndex, hasUpperDot, hasCrossbar };
+  const hasCrossbar = ordered.length >= 2 && ordered.some(b => b.isHBar);
+  return { boxes: ordered, minX, minY, maxX, maxY, rowIndex, hasUpperDot, hasCrossbar };
 }
 
-/**
- * Splits an unusually wide multi-stroke cluster at the deepest horizontal ink gap
- * (helps fast writers who accidentally let two neighboring letters touch!).
- */
 function maybeSplitWideCluster(group: StrokeBox[], xHeight: number): StrokeBox[][] {
   if (group.length < 2) return [group];
   const gMinX = Math.min(...group.map(b => b.minX));
@@ -730,7 +1139,6 @@ function maybeSplitWideCluster(group: StrokeBox[], xHeight: number): StrokeBox[]
   const totalW = gMaxX - gMinX;
   if (totalW <= xHeight * 1.75 || group.some(b => b.isHBar)) return [group];
 
-  // Try partitioning sorted strokes into left/right where overlap is smallest
   const sorted = [...group].sort((a, b) => a.cx - b.cx);
   let bestSplit = -1;
   let bestScore = Infinity;
@@ -753,11 +1161,9 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
   if (rowBoxes.length === 0) return [];
   const xHeight = Math.max(12, row.base - row.mid);
 
-  // Drop accidental single-pixel dust specks unless they're the only strokes
   const nonSpecks = rowBoxes.filter(b => !b.isMicroSpeck || b.cy < row.mid + xHeight * 0.35);
   const working = nonSpecks.length > 0 ? nonSpecks : rowBoxes;
 
-  // Separate dots sitting above midline so they reliably attach to i / j stems
   const dots: StrokeBox[] = [];
   const main: StrokeBox[] = [];
   for (const b of working) {
@@ -827,8 +1233,7 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
     }
   }
 
-  // Re-attach dots (slightly right-biased for natural right-handed writing!)
-  const orphanDots: StrokeBox[] = [];
+  // Re-attach dots to closest narrow stem
   for (const dot of dots) {
     let bestGroup: StrokeBox[] | null = null;
     let bestDist = Infinity;
@@ -837,7 +1242,6 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
       const gMaxX = Math.max(...group.map(g => g.maxX));
       const gMinY = Math.min(...group.map(g => g.minY));
       const gCx = (gMinX + gMaxX) / 2;
-      // Right-handed writers tend to dot slightly to the right of the stem
       const dx = Math.abs(dot.cx - (gCx + xHeight * 0.08));
       const isNarrowStem = gMaxX - gMinX < xHeight * 0.78;
       if (isNarrowStem && dot.cy <= gMinY + xHeight * 0.45 && dx < xHeight * 0.78) {
@@ -849,14 +1253,7 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
     }
     if (bestGroup) {
       bestGroup.push(dot);
-    } else if (!dot.isMicroSpeck) {
-      orphanDots.push(dot);
-    }
-  }
-
-  // Only keep orphan dots if they aren't right next to the edge (avoid stray pinky/tip taps)
-  for (const dot of orphanDots) {
-    if (dot.width >= 3.5 || dot.height >= 3.5) {
+    } else if (!dot.isMicroSpeck && (dot.width >= 3.5 || dot.height >= 3.5)) {
       clusters.push([dot]);
     }
   }
@@ -871,22 +1268,18 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
     .sort((a, b) => a.minX - b.minX);
 }
 
-/** Gently estimates the writer's actual baseline rhythm in a row blended with the 4-line guide */
 function estimateAdaptiveRow(row: RulingRowGeometry, clusters: CharCluster[]): RulingRowGeometry {
   if (clusters.length < 2) return row;
   const xHeight = Math.max(12, row.base - row.mid);
-
   const bottoms = clusters
     .filter(c => c.maxY - c.minY > xHeight * 0.45 && c.maxY < row.bottom + xHeight * 0.25)
     .map(c => c.maxY)
     .sort((a, b) => a - b);
 
   if (bottoms.length < 2) return row;
-  // Take 60th percentile (avoids descenders like g/y pulling the baseline down!)
   const estBase = bottoms[Math.min(bottoms.length - 1, Math.floor(bottoms.length * 0.52))];
   const drift = estBase - row.base;
-  // Blend conservatively (max 25% shift) so 4-line ruling stays authoritative
-  const clampedDrift = Math.max(-xHeight * 0.24, Math.min(xHeight * 0.24, drift * 0.55));
+  const clampedDrift = Math.max(-xHeight * 0.2, Math.min(xHeight * 0.2, drift * 0.45));
   return {
     ...row,
     mid: row.mid + clampedDrift,
@@ -903,6 +1296,7 @@ function rasterizeCluster(cluster: CharCluster): {
   hogNorm: number;
   aspectRatio: number;
   holes: number;
+  strokeSignatures: StrokeSignature[];
 } {
   const rawAspect = new Float32Array(GRID_LEN);
   const rawStretch = new Float32Array(GRID_LEN);
@@ -933,9 +1327,19 @@ function rasterizeCluster(cluster: CharCluster): {
     }
   };
 
+  // Build normalized chronological stroke signatures for order/direction evaluation
+  const strokeSignatures: StrokeSignature[] = [];
+
   for (const box of cluster.boxes) {
     const pts: HandwritingPoint[] = box.stroke.points;
     if (pts.length === 0) continue;
+
+    // Normalize stroke coordinates inside the character bounding box [0..1, 0..1]
+    const normPts: NormPt[] = pts.map(p => [
+      (p.x - cluster.minX) / bw,
+      (p.y - cluster.minY) / bh,
+    ]);
+    strokeSignatures.push(buildStrokeSignature(normPts, box.isDot));
 
     if (pts.length === 1) {
       const p = pts[0];
@@ -981,6 +1385,7 @@ function rasterizeCluster(cluster: CharCluster): {
     hogNorm: vectorNorm(hogVec),
     aspectRatio,
     holes,
+    strokeSignatures,
   };
 }
 
@@ -992,99 +1397,100 @@ function classifyCluster(
   const xHeight = Math.max(12, row.base - row.mid);
   const cw = Math.max(1, cluster.maxX - cluster.minX);
   const ch = Math.max(1, cluster.maxY - cluster.minY);
+  const strokeCount = cluster.boxes.length;
 
-  // Fast-path punctuation detection from 4-line position
-  if (cluster.boxes.length === 1 && cluster.boxes[0].isHBar && cw > ch * 1.9 && ch < xHeight * 0.48) {
+  // Punctuation fast-paths
+  if (strokeCount === 1 && cluster.boxes[0].isHBar && cw > ch * 1.9 && ch < xHeight * 0.48) {
     return [
-      { char: '-', score: 0.96 },
-      { char: "'", score: 0.2 },
+      { char: '-', score: 0.96, shapeScore: 0.96, directionScore: 0.95, orderScore: 1, countScore: 1 },
     ];
   }
   if (cluster.maxY < row.mid + xHeight * 0.35 && ch < xHeight * 0.65 && cw < xHeight * 0.55) {
     return [
-      { char: "'", score: 0.9 },
-      { char: '-', score: 0.2 },
+      { char: "'", score: 0.9, shapeScore: 0.9, directionScore: 0.9, orderScore: 1, countScore: 1 },
     ];
   }
 
-  // Tolerant 4-line vertical zone detection (real handwriting drifts slightly!)
   const hasAscender = cluster.minY < row.mid - xHeight * 0.22;
   const hasDescender = cluster.maxY > row.base + xHeight * 0.24;
 
   const features = rasterizeCluster(cluster);
-  const bestByChar = new Map<string, number>();
+  const bestShapeByChar = new Map<string, number>();
 
+  // 1. Compute SHAPE score (形) per character
   for (const tpl of templates) {
     const simAspect = cosineSim(features.aspectVec, features.aspectNorm, tpl.aspectVec, tpl.aspectNorm);
     const simStretch = cosineSim(features.stretchVec, features.stretchNorm, tpl.stretchVec, tpl.stretchNorm);
     const simHog = cosineSim(features.hogVec, features.hogNorm, tpl.hogVec, tpl.hogNorm);
 
-    let score = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
+    let shape = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
 
-    // Gentle aspect ratio agreement
     const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (tpl.aspectRatio + 0.1)));
-    score -= Math.min(0.2, arDiff * 0.11);
+    shape -= Math.min(0.22, arDiff * 0.12);
 
-    // Tolerant 4-line vertical zone scoring (softened so slightly short/tall strokes stay competitive!)
     if (tpl.char !== '-' && tpl.char !== "'") {
-      if (hasAscender === tpl.hasAscender) {
-        score += 0.055;
-      } else if (hasAscender && !tpl.hasAscender) {
-        score -= 0.065;
-      } else if (!hasAscender && tpl.hasAscender) {
-        score -= 0.07;
-      }
+      if (hasAscender === tpl.hasAscender) shape += 0.06;
+      else shape -= hasAscender ? 0.075 : 0.085;
 
-      if (hasDescender === tpl.hasDescender) {
-        score += 0.065;
-      } else if (hasDescender && !tpl.hasDescender) {
-        score -= 0.075;
-      } else if (!hasDescender && tpl.hasDescender) {
-        score -= 0.085;
-      }
+      if (hasDescender === tpl.hasDescender) shape += 0.07;
+      else shape -= hasDescender ? 0.09 : 0.1;
     }
 
-    // Generous topological loop bonus (NEVER heavily penalize slightly unclosed handwritten loops!)
-    if (features.holes >= 1 && LOOP_CHARS.has(tpl.char)) {
-      score += 0.05;
-    } else if (features.holes >= 1 && !LOOP_CHARS.has(tpl.char)) {
-      score -= 0.05;
-    }
+    if (features.holes >= 1 && LOOP_CHARS.has(tpl.char)) shape += 0.05;
+    else if (features.holes >= 1 && !LOOP_CHARS.has(tpl.char)) shape -= 0.055;
 
-    // Dot & crossbar priors
     if (cluster.hasUpperDot) {
-      if (DOT_CHARS.has(tpl.char)) score += 0.18;
-      else if (tpl.char === 'l' || tpl.char === 'I' || tpl.char === 't') score -= 0.06;
+      if (DOT_CHARS.has(tpl.char)) shape += 0.16;
+      else if (tpl.char === 'l' || tpl.char === 'I' || tpl.char === 't') shape -= 0.07;
     } else if (DOT_CHARS.has(tpl.char)) {
-      score -= 0.04;
+      shape -= 0.07;
     }
 
-    if (cluster.hasCrossbar && CROSS_CHARS.has(tpl.char)) {
-      score += 0.075;
-    }
+    if (cluster.hasCrossbar && CROSS_CHARS.has(tpl.char)) shape += 0.07;
 
-    // Sanity width adjustment
-    if (WIDE_CHARS.has(tpl.char) && features.aspectRatio < 0.65) score -= 0.1;
-    if (NARROW_CHARS.has(tpl.char) && features.aspectRatio > 1.05) score -= 0.12;
+    if (WIDE_CHARS.has(tpl.char) && features.aspectRatio < 0.65) shape -= 0.12;
+    if (NARROW_CHARS.has(tpl.char) && features.aspectRatio > 1.05) shape -= 0.14;
 
-    // Gentle lowercase bias for vocabulary practice
-    if (tpl.isLower) score += 0.022;
+    if (tpl.isLower) shape += 0.02;
 
-    const prev = bestByChar.get(tpl.char);
-    if (prev === undefined || score > prev) {
-      bestByChar.set(tpl.char, score);
+    shape = Math.max(0, Math.min(1, shape));
+    const prev = bestShapeByChar.get(tpl.char);
+    if (prev === undefined || shape > prev) {
+      bestShapeByChar.set(tpl.char, shape);
     }
   }
 
-  return Array.from(bestByChar.entries())
-    .map(([char, score]) => ({ char, score: Math.max(0, Math.min(1, score)) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 10);
+  // 2. Combine holistically:
+  //    Shape (42%) + Stroke Direction (26%) + Stroke Order (18%) + Stroke Count (14%)
+  const candidates: CharacterCandidate[] = [];
+  for (const [char, shapeScore] of bestShapeByChar.entries()) {
+    const { directionScore, orderScore, countScore } = scoreOrderDirectionAndCount(
+      char,
+      features.strokeSignatures,
+      strokeCount
+    );
+    const total =
+      shapeScore * 0.42 +
+      directionScore * 0.26 +
+      orderScore * 0.18 +
+      countScore * 0.14;
+
+    candidates.push({
+      char,
+      score: Math.max(0, Math.min(1, total)),
+      shapeScore,
+      directionScore,
+      orderScore,
+      countScore,
+    });
+  }
+
+  return candidates.sort((a, b) => b.score - a.score).slice(0, 8);
 }
 
 /**
- * Instantly recognize English handwriting strokes laid out on 4-line ruling rows.
- * Zero network calls, zero AI — pure in-browser handwriting math.
+ * Instantly recognize English handwriting holistically (shape + stroke count + stroke order + direction).
+ * Zero network calls, zero AI.
  */
 export function recognizeHandwriting(
   strokes: HandwritingStroke[],
@@ -1101,7 +1507,8 @@ export function recognizeHandwriting(
     return { text: '', chars: [], durationMs: 0, hasStrokes: true };
   }
 
-  const strokeBoxes = inkStrokes.map(s => computeStrokeBox(s, rows));
+  // Preserve chronological order index for every stroke!
+  const strokeBoxes = inkStrokes.map((s, idx) => computeStrokeBox(s, idx, rows));
   const byRow = new Map<number, StrokeBox[]>();
   for (const sb of strokeBoxes) {
     const arr = byRow.get(sb.rowIndex);
@@ -1134,11 +1541,19 @@ export function recognizeHandwriting(
       }
 
       const candidates = classifyCluster(cluster, adaptiveRow, templates);
-      const top = candidates[0] || { char: '?', score: 0 };
+      const top = candidates[0] || {
+        char: '?',
+        score: 0,
+        shapeScore: 0,
+        directionScore: 0,
+        orderScore: 0,
+        countScore: 0,
+      };
       recognizedChars.push({
         char: top.char,
         confidence: top.score,
         candidates,
+        strokeCount: cluster.boxes.length,
         minX: cluster.minX,
         minY: cluster.minY,
         maxX: cluster.maxX,
@@ -1160,77 +1575,15 @@ export function recognizeHandwriting(
   };
 }
 
-/** Common real-world handwritten confusion equivalence groups */
-const LOOKALIKE_GROUPS: string[] = [
-  'liI',
-  'oO0ce',
-  'aou',
-  'gqy',
-  'hn',
-  'uv',
-  'rn',
-  'bd',
-  'pq',
-  'ft',
-  'sz',
-  'kx',
-];
-
-function areHandwritingLookalikes(a: string, b: string): boolean {
-  const la = a.toLowerCase();
-  const lb = b.toLowerCase();
-  if (la === lb) return true;
-  for (const g of LOOKALIKE_GROUPS) {
-    if (g.includes(la) && g.includes(lb)) return true;
-  }
-  return false;
-}
-
-/** Canonicalizes common multi-stroke ligature splits for tolerant comparison */
-function foldLigatures(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[\s'-]+/g, '')
-    .replace(/rn/g, 'm')
-    .replace(/vv/g, 'w')
-    .replace(/cl/g, 'd')
-    .replace(/li/g, 'h');
-}
-
-function weightedEditDistance(a: string, b: string): number {
-  const m = a.length;
-  const n = b.length;
-  if (m === 0) return n;
-  if (n === 0) return m;
-  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
-
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      const ca = a[i - 1];
-      const cb = b[j - 1];
-      let subCost = 1;
-      if (ca === cb) subCost = 0;
-      else if (areHandwritingLookalikes(ca, cb)) subCost = 0.42;
-
-      dp[i][j] = Math.min(
-        dp[i - 1][j] + 1,
-        dp[i][j - 1] + 1,
-        dp[i - 1][j - 1] + subCost
-      );
-    }
-  }
-  return dp[m][n];
-}
-
 function normalizeForCompare(s: string): string {
   return s.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /**
- * Evaluates handwritten input against the target word/phrase with GENEROUS,
- * real-world human handwriting fairness (100% zero-AI, instant).
+ * STRICT, spelling-accurate holistic evaluation.
+ * Requires exact character count and order, plus solid holistic score across
+ * shape, stroke count, stroke order, and writing direction.
+ * Does NOT expose decoded characters in the returned evaluation UI objects.
  */
 export function evaluateHandwritingAgainstTarget(
   result: HandwritingRecognitionResult,
@@ -1238,114 +1591,107 @@ export function evaluateHandwritingAgainstTarget(
 ): TargetMatchEvaluation {
   const expectedClean = targetWord.trim();
   const expectedNorm = normalizeForCompare(expectedClean);
+  const expNoSpace = expectedNorm.replace(/\s+/g, '');
   const recognizedNorm = normalizeForCompare(result.text);
+  const recNoSpace = recognizedNorm.replace(/\s+/g, '');
 
-  const expNoSpace = expectedNorm.replace(/[\s]+/g, '');
-  const recNoSpace = recognizedNorm.replace(/[\s]+/g, '');
-
-  const isExactMatch =
-    expNoSpace.length > 0 &&
-    (recognizedNorm === expectedNorm || recNoSpace === expNoSpace);
-
-  const charMatches: Array<{ expected: string; got: string; status: 'match' | 'close' | 'miss' }> = [];
-
+  const charMatches: Array<{ status: 'match' | 'close' | 'miss' }> = [];
   let exactCharHits = 0;
-  let candidateHits = 0;
+  let closeCharHits = 0;
+  let sumDir = 0;
+  let sumOrder = 0;
+  let sumCount = 0;
+  let sumTotal = 0;
+  let scoredCount = 0;
 
-  if (result.chars.length === expNoSpace.length && expNoSpace.length > 0) {
-    for (let i = 0; i < expNoSpace.length; i++) {
-      const expCh = expNoSpace[i];
-      const rec = result.chars[i];
-      const gotCh = rec.char.toLowerCase();
-      if (gotCh === expCh) {
-        exactCharHits++;
-        candidateHits++;
-        charMatches.push({ expected: expCh, got: rec.char, status: 'match' });
-      } else {
-        // Generous top-8 candidate window!
-        const alt = rec.candidates.find(
-          (c, idx) =>
-            idx > 0 &&
-            idx <= 7 &&
-            c.char.toLowerCase() === expCh &&
-            (c.score >= 0.42 || rec.confidence - c.score <= 0.28)
-        );
-        if (alt || areHandwritingLookalikes(expCh, gotCh)) {
-          candidateHits++;
-          charMatches.push({ expected: expCh, got: alt ? alt.char : rec.char, status: 'close' });
-        } else {
-          charMatches.push({ expected: expCh, got: rec.char, status: 'miss' });
-        }
-      }
+  const exactLen = result.chars.length === expNoSpace.length && expNoSpace.length > 0;
+  const maxLen = Math.max(expNoSpace.length, result.chars.length);
+
+  for (let i = 0; i < maxLen; i++) {
+    const expCh = expNoSpace[i] || '';
+    const rec = result.chars[i];
+
+    if (!expCh) {
+      charMatches.push({ status: 'miss' });
+      continue;
     }
-  } else {
-    const len = Math.max(expNoSpace.length, result.chars.length);
-    for (let i = 0; i < len; i++) {
-      const expCh = expNoSpace[i] || '';
-      const rec = result.chars[i];
-      const gotCh = rec ? rec.char : '';
-      if (expCh && gotCh && expCh === gotCh.toLowerCase()) {
-        exactCharHits++;
-        candidateHits++;
-        charMatches.push({ expected: expCh, got: gotCh, status: 'match' });
-      } else if (expCh && rec) {
-        const alt = rec.candidates.find(
-          (c, idx) =>
-            idx > 0 &&
-            idx <= 6 &&
-            c.char.toLowerCase() === expCh &&
-            (c.score >= 0.4 || rec.confidence - c.score <= 0.25)
-        );
-        if (alt || areHandwritingLookalikes(expCh, gotCh)) {
-          candidateHits++;
-          charMatches.push({ expected: expCh, got: alt ? alt.char : gotCh, status: 'close' });
-        } else {
-          charMatches.push({ expected: expCh, got: gotCh, status: 'miss' });
-        }
-      } else if (expCh) {
-        charMatches.push({ expected: expCh, got: '', status: 'miss' });
-      }
+    if (!rec) {
+      charMatches.push({ status: 'miss' });
+      continue;
+    }
+
+    const topCand = rec.candidates[0];
+    const targetCand = rec.candidates.find(c => c.char.toLowerCase() === expCh);
+
+    if (rec.char.toLowerCase() === expCh && topCand && topCand.score >= 0.42) {
+      exactCharHits++;
+      sumDir += topCand.directionScore;
+      sumOrder += topCand.orderScore;
+      sumCount += topCand.countScore;
+      sumTotal += topCand.score;
+      scoredCount++;
+      charMatches.push({ status: 'match' });
+    } else if (
+      exactLen &&
+      targetCand &&
+      rec.candidates[1] &&
+      rec.candidates[1].char.toLowerCase() === expCh &&
+      rec.confidence - targetCand.score <= 0.055 &&
+      targetCand.score >= 0.46
+    ) {
+      // Strictly razor-thin #2 tie ONLY (e.g. near-identical stroke/shape/order)
+      closeCharHits++;
+      sumDir += targetCand.directionScore;
+      sumOrder += targetCand.orderScore;
+      sumCount += targetCand.countScore;
+      sumTotal += targetCand.score;
+      scoredCount++;
+      charMatches.push({ status: 'close' });
+    } else {
+      sumDir += targetCand?.directionScore ?? topCand?.directionScore ?? 0;
+      sumOrder += targetCand?.orderScore ?? topCand?.orderScore ?? 0;
+      sumCount += targetCand?.countScore ?? topCand?.countScore ?? 0;
+      sumTotal += targetCand?.score ?? 0;
+      scoredCount++;
+      charMatches.push({ status: 'miss' });
     }
   }
 
-  // Ligature-folded edit distance (forgives 'rn' for 'm', 'vv' for 'w', 'cl' for 'd', etc.)
-  const foldedExp = foldLigatures(expNoSpace);
-  const foldedRec = foldLigatures(recNoSpace);
-  const wDist = weightedEditDistance(foldedExp, foldedRec);
-  const foldedMax = Math.max(1, foldedExp.length, foldedRec.length);
-  const editSimilarity = Math.max(0, 1 - wDist / foldedMax);
+  const avgDirectionScore = scoredCount > 0 ? sumDir / scoredCount : 0;
+  const avgOrderScore = scoredCount > 0 ? sumOrder / scoredCount : 0;
+  const avgCountScore = scoredCount > 0 ? sumCount / scoredCount : 0;
+  const avgTotalScore = scoredCount > 0 ? sumTotal / scoredCount : 0;
 
-  const rawMax = Math.max(1, expNoSpace.length, result.chars.length);
-  const candidateSimilarity = Math.max(0, Math.min(1, candidateHits / rawMax));
-  const similarity = Math.max(editSimilarity, candidateSimilarity);
+  // Strict exact spelling check WITH minimum holistic stroke quality!
+  const qualityOk = avgTotalScore >= 0.46 && avgCountScore >= 0.5 && avgDirectionScore >= 0.42;
 
-  // Check generous candidate-level match (exact length or off-by-1 with strong candidate support)
+  const isExactMatch =
+    exactLen &&
+    (recognizedNorm === expectedNorm || recNoSpace === expNoSpace) &&
+    exactCharHits === expNoSpace.length &&
+    qualityOk;
+
+  // Only allow at most 1 razor-thin #2 tie on words with >= 5 letters (zero misses allowed!)
+  const allowedClose = expNoSpace.length >= 5 ? 1 : 0;
   const isCandidateMatch =
     !isExactMatch &&
-    expNoSpace.length > 0 &&
-    ((result.chars.length === expNoSpace.length && candidateHits >= Math.ceil(expNoSpace.length * 0.72)) ||
-      (Math.abs(result.chars.length - expNoSpace.length) <= 1 && foldedExp === foldedRec));
+    exactLen &&
+    closeCharHits > 0 &&
+    closeCharHits <= allowedClose &&
+    exactCharHits + closeCharHits === expNoSpace.length &&
+    qualityOk;
 
-  // Generous overall pass: forgives natural messy handwriting when structure clearly matches!
-  const requiredSim =
-    expNoSpace.length <= 2 ? 0.85 : expNoSpace.length <= 4 ? 0.65 : expNoSpace.length <= 7 ? 0.58 : 0.54;
-  const hasEnoughInput = result.chars.length >= Math.max(1, Math.floor(expNoSpace.length * 0.6));
-  const isGenerousMatch =
-    !isExactMatch &&
-    !isCandidateMatch &&
-    expNoSpace.length > 0 &&
-    hasEnoughInput &&
-    (similarity >= requiredSim ||
-      (exactCharHits >= Math.ceil(expNoSpace.length * 0.5) &&
-        candidateHits >= Math.ceil(expNoSpace.length * 0.75)));
+  const similarity =
+    maxLen > 0 ? Math.max(0, Math.min(1, (exactCharHits + closeCharHits * 0.75) / maxLen)) : 0;
 
   return {
     expected: expectedClean,
-    recognized: result.text,
     isExactMatch,
     isCandidateMatch,
-    isGenerousMatch,
     similarity,
+    avgDirectionScore,
+    avgOrderScore,
+    avgCountScore,
     charMatches,
   };
 }

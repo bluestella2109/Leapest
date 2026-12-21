@@ -1450,10 +1450,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwEvaluation(evaluation);
     setHwSubmitted(true);
 
-    const isRight =
-      evaluation.isExactMatch ||
-      evaluation.isCandidateMatch ||
-      evaluation.isGenerousMatch;
+    const isRight = evaluation.isExactMatch || evaluation.isCandidateMatch;
     setIsCorrectAnswer(isRight);
 
     if (isRight) {
@@ -3301,7 +3298,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 .trim();
               const needsTwoRows = targetClean.includes(' ') || targetClean.length >= 13;
               const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
-              const liveText = hwRecognition?.text || '';
 
               return (
                 <div className="relative z-10 space-y-3">
@@ -3338,14 +3334,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     placeholder="4本線に書いてください（活字体推奨）"
                   />
 
-                  {/* Instant Non-AI Live Readout */}
+                  {/* Action & Status Bar (recognized text intentionally hidden) */}
                   <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 whitespace-nowrap">
-                        即時読み取り:
-                      </span>
-                      <span className="font-mono text-base sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-wider truncate">
-                        {liveText || (hwStrokes.length > 0 ? '解析中…' : '—')}
+                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
+                        {hwStrokes.length > 0
+                          ? `手書き入力済み（${hwStrokes.length}画）· 形・画数・書き順・方向で判定`
+                          : '4本線に書いてから判定ボタンを押してください'}
                       </span>
                     </div>
 
@@ -3382,7 +3377,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     )}
                   </div>
 
-                  {/* Character-by-Character Evaluation Feedback */}
+                  {/* Per-position match indicators (no recognized text shown) */}
                   {hwSubmitted && hwEvaluation && hwEvaluation.charMatches.length > 0 && (
                     <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
                       {hwEvaluation.charMatches.map((cm, idx) => (
@@ -3396,11 +3391,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                               : 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-800 dark:text-rose-200'
                           }`}
                         >
+                          <div className="text-[10px] opacity-70 leading-tight">{idx + 1}</div>
                           <div className="text-xs font-extrabold leading-tight">
-                            {cm.expected || ' '}
-                          </div>
-                          <div className="text-[9px] opacity-75 leading-tight">
-                            {cm.got || '·'}
+                            {cm.status === 'match' ? '○' : cm.status === 'close' ? '△' : '×'}
                           </div>
                         </div>
                       ))}

@@ -355,23 +355,10 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
               })}
             </div>
 
-            {evaluation && (
-              <div
-                className={`text-[11px] font-mono font-bold truncate max-w-[160px] ${
-                  evaluation.isExactMatch ||
-                  evaluation.isCandidateMatch ||
-                  evaluation.isGenerousMatch
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-[#6D5B8A] dark:text-purple-300'
-                }`}
-                title={`認識結果: ${evaluation.recognized}`}
-              >
-                {evaluation.isExactMatch ||
-                evaluation.isCandidateMatch ||
-                evaluation.isGenerousMatch
-                  ? '✓ '
-                  : ''}
-                {evaluation.recognized}
+            {evaluation && (evaluation.isExactMatch || evaluation.isCandidateMatch) && (
+              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>一致</span>
               </div>
             )}
           </div>
@@ -1113,39 +1100,32 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                     </div>
                   )}
 
-                  {/* Instant Non-AI Recognition Result Box */}
+                  {/* Instant Non-AI Holistic Verdict (recognized characters intentionally hidden) */}
                   {focusRecognition && focusRecognition.hasStrokes && (() => {
                     const matched =
                       focusEvaluation?.isExactMatch ||
-                      focusEvaluation?.isCandidateMatch ||
-                      focusEvaluation?.isGenerousMatch;
+                      focusEvaluation?.isCandidateMatch;
                     return (
-                    <div
-                      className={`p-3.5 rounded-2xl border text-xs space-y-1.5 ${
-                        matched
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
-                          : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-300/80 dark:border-purple-700 text-[#241738] dark:text-purple-100'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold flex items-center gap-1">
+                      <div
+                        className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                          matched
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
+                            : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-300/80 dark:border-purple-700 text-[#241738] dark:text-purple-100'
+                        }`}
+                      >
+                        <div className="font-bold flex items-center gap-1.5">
                           {matched ? (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                           )}
-                          即時判定（AI不使用）
-                        </span>
-                      </div>
-                      <div className="font-mono text-base font-extrabold tracking-wide">
-                        {focusRecognition.text || '…'}
-                      </div>
-                      {matched && (
-                        <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                          {focusEvaluation?.isExactMatch ? 'スペル一致！' : 'OK! 判定クリア'}
+                          <span>
+                            {matched
+                              ? 'スペル一致（形・画数・書き順・方向 OK）'
+                              : '判定中 — 形・画数・書き順・方向を確認中'}
+                          </span>
                         </div>
-                      )}
-                    </div>
+                      </div>
                     );
                   })()}
                 </div>
