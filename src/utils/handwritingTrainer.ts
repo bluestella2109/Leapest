@@ -94,8 +94,7 @@ const MAX_PROTOTYPES_PER_CHAR = 10;
 const MAX_STROKE_EXEMPLARS_PER_CHAR = 6;
 const MAX_STORED_SAMPLES_PER_SOURCE_CHAR = 260;
 
-export const BUNDLED_HANDWRITING_DATASET_URL =
-  '/assets/aistudio/leapest-handwriting-data-2026-12-21_9a5afe84.json';
+export const BUNDLED_HANDWRITING_DATASET_URL = '';
 const BUNDLED_SEED_STATUS_KEY = 'leapest_hw_bundled_seed_v1';
 
 function setBundledSeedStatus(status: 'seeded' | 'cleared'): void {
@@ -230,6 +229,16 @@ export async function deleteTrainingSamplesBatch(ids: string[]): Promise<void> {
       reject(tx.error || new Error('サンプルの一括削除に失敗しました'));
     };
   });
+}
+
+export async function purgeSyntheticSamples(): Promise<{ deletedCount: number; deletedIds: string[] }> {
+  const all = await loadAllTrainingSamples();
+  const syntheticIds = all.filter(s => s.source === 'synthetic').map(s => s.id);
+  if (syntheticIds.length === 0) {
+    return { deletedCount: 0, deletedIds: [] };
+  }
+  await deleteTrainingSamplesBatch(syntheticIds);
+  return { deletedCount: syntheticIds.length, deletedIds: syntheticIds };
 }
 
 export async function loadCompiledModel(): Promise<CompiledHandwritingModel | null> {
@@ -486,7 +495,9 @@ export async function compileAndActivateModel(
   onProgress?: (p: TrainingProgress) => void,
   enableAfter = true
 ): Promise<CompiledHandwritingModel> {
-  const samples = providedSamples ?? (await loadAllTrainingSamples());
+  const rawSamples = providedSamples ?? (await loadAllTrainingSamples());
+  // Strictly compile ONLY user-created / imported real data (exclude synthetic font samples)
+  const samples = rawSamples.filter(s => s.source !== 'synthetic');
   const byChar = new Map<string, TrainingSample[]>();
 
   for (const s of samples) {
@@ -806,10 +817,10 @@ function sanitizeBundledSamples(rawSamples: unknown[]): TrainingSample[] {
 }
 
 /**
- * Loads the attached handwriting dataset (/assets/aistudio/leapest-handwriting-data-2026-12-21_9a5afe84.json),
- * persists its samples into IndexedDB, and compiles/activates the handwriting recognition model.
+ * Bundled dataset seeding has been removed by design so recognition runs strictly
+ * on user-created handwriting data only.
  */
-export async function seedBundledDatasetIfNeeded(options?: {
+export async function seedBundledDatasetIfNeeded(_options?: {
   force?: boolean;
   recompile?: boolean;
   onProgress?: (p: TrainingProgress) => void;
@@ -818,123 +829,11 @@ export async function seedBundledDatasetIfNeeded(options?: {
   sampleCount: number;
   model: CompiledHandwritingModel | null;
 }> {
-  const force = Boolean(options?.force);
-  const recompile = Boolean(options?.recompile);
-
-  if (!force && activeBundledSeedPromise) {
-    return activeBundledSeedPromise;
-  }
-
-  const run = async (): Promise<{
-    seeded: boolean;
-    sampleCount: number;
-    model: CompiledHandwritingModel | null;
-  }> => {
-    if (!force) {
-      if (isBundledSeedCleared()) {
-        return { seeded: false, sampleCount: 0, model: await loadCompiledModel() };
-      }
-      const [existingSamples, existingModel] = await Promise.all([
-        loadAllTrainingSamples(),
-        loadCompiledModel(),
-      ]);
-      if (existingSamples.length > 0 || existingModel) {
-        setBundledSeedStatus('seeded');
-        return {
-          seeded: false,
-          sampleCount: existingSamples.length,
-          model: existingModel,
-        };
-      }
-    }
-
-    options?.onProgress?.({
-      phase: '添付手書きデータセットを取得中...',
-      current: 0,
-      total: 100,
-      percent: 10,
-    });
-
-    const resp = await fetch(BUNDLED_HANDWRITING_DATASET_URL);
-    if (!resp.ok) {
-      throw new Error(`添付データセットの取得に失敗しました (HTTP ${resp.status})`);
-    }
-    const parsed = (await resp.json()) as Partial<ExportedTrainerBundle>;
-    const rawSamples = Array.isArray(parsed.samples) ? parsed.samples : [];
-    const valid = sanitizeBundledSamples(rawSamples);
-    if (valid.length === 0) {
-      throw new Error('添付データセット内に有効な手書きサンプルが見つかりませんでした');
-    }
-
-    options?.onProgress?.({
-      phase: `手書きサンプル (${valid.length.toLocaleString()}件) を保存中...`,
-      current: 45,
-      total: 100,
-      percent: 45,
-    });
-    await yieldToUI();
-
-    const CHUNK = 1500;
-    for (let i = 0; i < valid.length; i += CHUNK) {
-      await saveTrainingSamplesBatch(valid.slice(i, i + CHUNK));
-      const pct = 45 + Math.round(((i + CHUNK) / valid.length) * 25);
-      options?.onProgress?.({
-        phase: `手書きサンプル (${Math.min(i + CHUNK, valid.length).toLocaleString()} / ${valid.length.toLocaleString()}件) を保存中...`,
-        current: Math.min(i + CHUNK, valid.length),
-        total: valid.length,
-        percent: Math.min(70, pct),
-      });
-      await yieldToUI();
-    }
-
-    const allSamples = force ? await loadAllTrainingSamples() : valid;
-    let model: CompiledHandwritingModel;
-
-    const bundledModel =
-      !recompile &&
-      !force &&
-      parsed.model &&
-      parsed.model.prototypesByChar &&
-      Object.keys(parsed.model.prototypesByChar).length > 0
-        ? { ...parsed.model, enabled: true }
-        : null;
-
-    if (bundledModel) {
-      model = bundledModel;
-      await saveCompiledModel(model);
-      options?.onProgress?.({
-        phase: '学習済みモデルを適用しました',
-        current: 100,
-        total: 100,
-        percent: 100,
-      });
-    } else {
-      model = await compileAndActivateModel(
-        allSamples,
-        p => {
-          options?.onProgress?.({
-            phase: p.phase,
-            current: p.current,
-            total: p.total,
-            percent: 70 + Math.round(p.percent * 0.3),
-          });
-        },
-        true
-      );
-    }
-
-    setBundledSeedStatus('seeded');
-    return { seeded: true, sampleCount: valid.length, model };
+  return {
+    seeded: false,
+    sampleCount: 0,
+    model: await loadCompiledModel(),
   };
-
-  if (force) {
-    return run();
-  }
-
-  activeBundledSeedPromise = run().finally(() => {
-    activeBundledSeedPromise = null;
-  });
-  return activeBundledSeedPromise;
 }
 
 /**

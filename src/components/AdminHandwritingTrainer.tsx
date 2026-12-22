@@ -3,19 +3,18 @@ import {
   PenTool,
   Upload,
   Download,
-  Play,
   RotateCcw,
   Trash2,
   ChevronLeft,
   ChevronRight,
   Check,
-  Sparkles,
   BarChart3,
   Power,
   Layers,
   AlertCircle,
   Loader2,
   Save,
+  ShieldCheck,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import {
@@ -42,12 +41,16 @@ import {
   importDatasetFile,
   loadAllTrainingSamples,
   loadCompiledModel,
-  runSyntheticBulkTraining,
-  seedBundledDatasetIfNeeded,
+  purgeSyntheticSamples,
   summarizeTrainerData,
   toggleCustomModelEnabled,
 } from '../utils/handwritingTrainer';
-import { CompiledHandwritingModel } from '../utils/handwritingRecognizer';
+import {
+  ActiveModelDiagnostics,
+  CompiledHandwritingModel,
+  getActiveModelDiagnostics,
+  RESAMPLE_N,
+} from '../utils/handwritingRecognizer';
 import { HandwritingSampleTable } from './HandwritingSampleTable';
 import {
   HandwritingSampleDetailModal,
@@ -67,7 +70,6 @@ import {
   pushSampleToFirestore,
 } from '../utils/handwritingFirestore';
 import { auth } from '../firebase';
-import { RESAMPLE_N } from '../utils/handwritingRecognizer';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
 
@@ -101,8 +103,8 @@ export const AdminHandwritingTrainer: React.FC = () => {
   const [pendingManualDirty, setPendingManualDirty] = useState(false);
   const [sheetDirty, setSheetDirty] = useState(false);
 
-  // Bulk synthetic training state
-  const [syntheticVariants, setSyntheticVariants] = useState<number>(20); // 20*52=1040
+  // Active runtime model diagnostics (transparent source & counts)
+  const [diag, setDiag] = useState<ActiveModelDiagnostics>(() => getActiveModelDiagnostics());
 
   // CSV/JSON import options
   const [transposeEmnist, setTransposeEmnist] = useState(true);
@@ -134,33 +136,17 @@ export const AdminHandwritingTrainer: React.FC = () => {
   }, [flash]);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await seedBundledDatasetIfNeeded({
-          onProgress: p => {
-            if (active) setProgress(p);
-          },
-        });
-        if (active && res.seeded) {
-          flash(
-            'ok',
-            `添付データセット（${res.sampleCount.toLocaleString()}件）を読み込み、認識モデルを学習・反映しました`
-          );
-        }
-      } catch {
-        // Ignore auto-seed error and still display local DB contents
-      } finally {
-        if (active) {
-          setProgress(null);
-          await refreshData();
-        }
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [refreshData, flash]);
+    void refreshData();
+  }, [refreshData]);
+
+  useEffect(() => {
+    const syncDiag = () => setDiag(getActiveModelDiagnostics());
+    syncDiag();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('leapest-hw-model-updated', syncDiag);
+      return () => window.removeEventListener('leapest-hw-model-updated', syncDiag);
+    }
+  }, [model]);
 
   const summary: TrainerDatasetSummary = useMemo(
     () => summarizeTrainerData(samples, model),
@@ -285,30 +271,36 @@ export const AdminHandwritingTrainer: React.FC = () => {
     [flash]
   );
 
-  const handleTrainFromBundledDataset = useCallback(async () => {
-    setBusyTask('bundled');
-    setProgress({ phase: '添付データセットを読み込み中...', current: 0, total: 100, percent: 5 });
+  const handlePurgeSynthetic = useCallback(async () => {
+    setBusyTask('purge');
     try {
-      const res = await seedBundledDatasetIfNeeded({
-        force: true,
-        recompile: true,
-        onProgress: setProgress,
-      });
-      await refreshData();
-      setModel(res.model);
-      setPendingManualDirty(false);
+      const { deletedCount, deletedIds } = await purgeSyntheticSamples();
+      if (deletedCount === 0) {
+        flash('ok', '削除対象の合成データは見つかりませんでした');
+        return;
+      }
+      const nextSamples = samples.filter(s => !deletedIds.includes(s.id));
+      setSamples(nextSamples);
+      setPendingManualDirty(true);
       setSheetDirty(true);
+      if (auth.currentUser?.emailVerified) {
+        void deleteSamplesFromFirestore(deletedIds).catch(err =>
+          console.warn('Firestore synthetic delete failed:', err)
+        );
+      }
+      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
+        void syncSamplesDeletedToGas(deletedIds);
+      }
       flash(
         'ok',
-        `添付データ（${res.sampleCount.toLocaleString()}件）をもとに手書き文字データを学習・反映しました`
+        `合成データ ${deletedCount.toLocaleString()}件 を削除しました。「変更をモデルへ反映」で自作データのみのモデルを再作成できます`
       );
     } catch (err) {
-      flash('err', err instanceof Error ? err.message : '添付データの学習に失敗しました');
+      flash('err', err instanceof Error ? err.message : '合成データの削除に失敗しました');
     } finally {
       setBusyTask(null);
-      setProgress(null);
     }
-  }, [refreshData, flash]);
+  }, [samples, flash]);
 
   const handleCompileModel = useCallback(async () => {
     if (samples.length === 0) {
@@ -355,34 +347,13 @@ export const AdminHandwritingTrainer: React.FC = () => {
       flash(
         'ok',
         updated?.enabled
-          ? '学習済みカスタムモデルを有効にしました'
-          : '学習済みモデルを一時停止し、標準テンプレートのみ使用中です'
+          ? '自作カスタムモデルを有効にしました'
+          : '判定モデルを一時停止しました（自作データのみで判定するため、停止中は候補なしになります）'
       );
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '切り替えに失敗しました');
     }
   }, [model, samples.length, flash]);
-
-  const handleRunSyntheticBulk = useCallback(async () => {
-    setBusyTask('synthetic');
-    setProgress({ phase: '大量データ生成を準備中...', current: 0, total: 1, percent: 0 });
-    try {
-      const res = await runSyntheticBulkTraining(syntheticVariants, setProgress);
-      await refreshData();
-      setModel(res.model);
-      setPendingManualDirty(false);
-      setSheetDirty(true);
-      flash(
-        'ok',
-        `合成データ ${res.generatedCount.toLocaleString()}件 を生成・学習し、モデルに反映しました`
-      );
-    } catch (err) {
-      flash('err', err instanceof Error ? err.message : '大量学習に失敗しました');
-    } finally {
-      setBusyTask(null);
-      setProgress(null);
-    }
-  }, [syntheticVariants, refreshData, flash]);
 
   const handleFileImport = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -552,29 +523,68 @@ export const AdminHandwritingTrainer: React.FC = () => {
           </div>
         </div>
 
+        {/* Active Engine Diagnostics Banner (transparent source of truth) */}
+        <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <span>
+              自作データ100%判定モード（内蔵フォント・添付データ完全除外）
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#5D4B7A] dark:text-purple-200/85 tabular-nums">
+            <span>
+              読込元:{' '}
+              <strong className="text-[#241738] dark:text-white">
+                {diag.source === 'firestore'
+                  ? 'Firebase'
+                  : diag.source === 'sheets'
+                  ? 'スプレッドシート'
+                  : diag.source === 'local'
+                  ? '端末キャッシュ'
+                  : '未読み込み'}
+              </strong>
+            </span>
+            <span>文字種: {diag.charCount}種</span>
+            <span>プロトタイプ: {diag.prototypeCount.toLocaleString()}個</span>
+            <span>筆順手本: {diag.strokeExemplarCount.toLocaleString()}件</span>
+            <span>
+              最終更新:{' '}
+              {diag.lastTrainedAt
+                ? new Date(diag.lastTrainedAt).toLocaleString('ja-JP', {
+                    month: 'numeric',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : '未作成'}
+            </span>
+          </div>
+        </div>
+
         {/* Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
             <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">累計学習データ</div>
-            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5 tabular-nums">
               {summary.totalSamples.toLocaleString()} <span className="text-xs font-bold">件</span>
             </div>
             <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
-              手書 {summary.manualSamples} / 合成 {summary.syntheticSamples} / 取込 {summary.importedSamples}
+              手書 {summary.manualSamples} / 取込 {summary.importedSamples}
+              {summary.syntheticSamples > 0 ? ` / 旧合成 ${summary.syntheticSamples}` : ''}
             </div>
           </div>
           <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
             <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">形状プロトタイプ</div>
-            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5 tabular-nums">
               {summary.prototypeCount.toLocaleString()} <span className="text-xs font-bold">個</span>
             </div>
             <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
-              全52文字へ圧縮統合済み
+              {diag.charCount}文字へ圧縮統合済み
             </div>
           </div>
           <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
             <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">書き順・方向モデル</div>
-            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5 tabular-nums">
               {summary.strokeExemplarCount.toLocaleString()} <span className="text-xs font-bold">件</span>
             </div>
             <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
@@ -583,7 +593,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
           </div>
           <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
             <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/75">最新テスト認識率</div>
-            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5">
+            <div className="text-lg font-extrabold text-[#241738] dark:text-purple-50 mt-0.5 tabular-nums">
               {report ? `${(report.overallAccuracy * 100).toFixed(1)}%` : '未計測'}
             </div>
             <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 mt-0.5">
@@ -832,63 +842,22 @@ export const AdminHandwritingTrainer: React.FC = () => {
         )}
       </section>
 
-      {/* Section 2: Bulk Data Training */}
+      {/* Section 2: Import Custom Data & Cleanup */}
       <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
         <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
-          <span>② 大量データ一括学習（自動生成＆外部CSV/JSON取込）</span>
+          <Upload className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+          <span>② 学習データ管理（自作バックアップ取込・旧合成データ削除）</span>
         </h4>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Synthetic bulk generator */}
-          <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 space-y-3">
-            <div>
-              <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
-                内蔵アルファベット大量生成＆学習
-              </div>
-              <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-1">
-                複数フォント・傾き・太さ・筆跡ゆらぎを加えた全52文字データを自動生成し、そのままプロトタイプモデルへ統合します。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { v: 20, label: '標準 (1,040件)' },
-                { v: 40, label: '大量 (2,080件)' },
-                { v: 60, label: '超大量 (3,120件)' },
-              ].map(opt => (
-                <button
-                  key={opt.v}
-                  type="button"
-                  onClick={() => setSyntheticVariants(opt.v)}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                    syntheticVariants === opt.v
-                      ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-700 text-[#4B3A69] dark:text-purple-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={handleRunSyntheticBulk}
-              className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>生成して一気に学習する</span>
-            </button>
-          </div>
-
           {/* CSV / JSON Import */}
           <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 space-y-3">
             <div>
               <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
-                外部データセット取込（CSV / JSON）
+                自作データ取込（JSON / CSV）
               </div>
               <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-1">
-                EMNIST-Letters / Kaggle A-Z Handwritten（28×28 CSV）や本アプリのJSONバックアップを取り込めます。
+                本アプリのJSONバックアップ、または28×28ピクセル形式CSVを読み込んで学習できます。
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4B3A69] dark:text-purple-200">
@@ -936,27 +905,30 @@ export const AdminHandwritingTrainer: React.FC = () => {
               <span>CSV / JSONファイルを選択して学習</span>
             </button>
           </div>
-        </div>
 
-        {/* Bundled attached dataset training action */}
-        <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
-              標準同梱データセットから学習（全52文字・手書き実データ499件＋取込6,240件）
+          {/* Cleanup old synthetic data */}
+          <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#261B3E] p-3.5 flex flex-col justify-between gap-3">
+            <div>
+              <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+                合成・添付由来データの削除
+              </div>
+              <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-1">
+                過去に生成・保存された合成フォントデータを一括削除します。手書き実データと取込データは保持されます。
+              </p>
+              <p className="text-[11px] font-bold text-[#4B3A69] dark:text-purple-200 mt-2 tabular-nums">
+                現在の旧合成データ: {summary.syntheticSamples.toLocaleString()} 件
+              </p>
             </div>
-            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-              添付データをもとに全サンプルを読み込み、形状プロトタイプと書き順・方向モデルを再学習します。
-            </p>
+            <button
+              type="button"
+              disabled={isBusy || summary.syntheticSamples === 0}
+              onClick={handlePurgeSynthetic}
+              className="w-full py-2.5 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-600 dark:text-rose-300 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>旧合成データを一括削除</span>
+            </button>
           </div>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={handleTrainFromBundledDataset}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>添付データから再学習</span>
-          </button>
         </div>
       </section>
 
@@ -1057,7 +1029,6 @@ export const AdminHandwritingTrainer: React.FC = () => {
         onDeleteSample={handleDeleteSample}
         onDeleteSamplesBatch={handleDeleteSamplesBatch}
         onRecompileModel={handleCompileModel}
-        onLoadBundledDataset={handleTrainFromBundledDataset}
       />
 
       {/* Quick preview modal from Section 1 strip */}

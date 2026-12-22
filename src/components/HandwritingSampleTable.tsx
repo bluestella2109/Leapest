@@ -37,7 +37,6 @@ interface HandwritingSampleTableProps {
   onDeleteSample: (id: string) => Promise<void>;
   onDeleteSamplesBatch: (ids: string[]) => Promise<void>;
   onRecompileModel: () => Promise<void>;
-  onLoadBundledDataset: () => Promise<void>;
 }
 
 export const HandwritingSampleTable: React.FC<HandwritingSampleTableProps> = ({
@@ -49,7 +48,6 @@ export const HandwritingSampleTable: React.FC<HandwritingSampleTableProps> = ({
   onDeleteSample,
   onDeleteSamplesBatch,
   onRecompileModel,
-  onLoadBundledDataset,
 }) => {
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [charFilter, setCharFilter] = useState<string>('all');
@@ -403,16 +401,8 @@ export const HandwritingSampleTable: React.FC<HandwritingSampleTableProps> = ({
             登録・学習されたサンプルデータはまだありません
           </div>
           <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 max-w-md mx-auto">
-            上のパッドで手書き登録するか、添付データセットから手書き文字データを読み込んで学習できます。
+            上のパッドで手書き登録するか、自作バックアップ（JSON / CSV）を取り込むと、自作データのみで判定できるようになります。
           </p>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={onLoadBundledDataset}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer disabled:opacity-40"
-          >
-            添付データから学習する
-          </button>
         </div>
       ) : filteredAndSorted.length === 0 ? (
         <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/40 dark:bg-[#23193A]/40 p-8 text-center space-y-3">

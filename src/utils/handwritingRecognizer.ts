@@ -562,11 +562,27 @@ interface RuntimeCustomPrototype {
   weight: number;
 }
 
+export type ActiveHandwritingModelSource = 'firestore' | 'sheets' | 'local' | 'none';
+
+export interface ActiveModelDiagnostics {
+  source: ActiveHandwritingModelSource;
+  enabled: boolean;
+  hasModel: boolean;
+  charCount: number;
+  prototypeCount: number;
+  strokeExemplarCharCount: number;
+  strokeExemplarCount: number;
+  strokeCountStatCharCount: number;
+  totalSamplesTrained: number;
+  lastTrainedAt: number;
+}
+
 let cachedTemplates: CharTemplate[] | null = null;
 let cachedStrokeModels: Map<string, StrokeSignature[][]> | null = null;
 
-// Hot-reloadable custom trained multi-prototype model (loaded lazily from IndexedDB)
+// Hot-reloadable custom trained multi-prototype model (loaded lazily from IndexedDB / Firestore / Sheets)
 let customModelRaw: CompiledHandwritingModel | null = null;
+let customModelSource: ActiveHandwritingModelSource = 'none';
 let customPrototypes: RuntimeCustomPrototype[] = [];
 let customStrokeModels: Map<string, StrokeSignature[][]> = new Map();
 let customLoadAttempted = false;
@@ -617,20 +633,66 @@ function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void
   }
 }
 
-export function setCustomHandwritingModel(model: CompiledHandwritingModel | null): void {
+export function setCustomHandwritingModel(
+  model: CompiledHandwritingModel | null,
+  source: ActiveHandwritingModelSource = model ? 'local' : 'none'
+): void {
   customLoadAttempted = true;
+  customModelSource = model ? source : 'none';
   compileRuntimeCustomModel(model);
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent('leapest-hw-model-updated', {
         detail: {
           hasModel: Boolean(model),
+          source: customModelSource,
           lastTrainedAt: model?.lastTrainedAt ?? 0,
           totalSamplesTrained: model?.totalSamplesTrained ?? 0,
         },
       })
     );
   }
+}
+
+export function getActiveModelDiagnostics(): ActiveModelDiagnostics {
+  let prototypeCount = 0;
+  let charCount = 0;
+  let strokeExemplarCharCount = 0;
+  let strokeExemplarCount = 0;
+  let strokeCountStatCharCount = 0;
+
+  if (customModelRaw) {
+    for (const arr of Object.values(customModelRaw.prototypesByChar || {})) {
+      if (arr.length > 0) {
+        charCount++;
+        prototypeCount += arr.length;
+      }
+    }
+    for (const arr of Object.values(customModelRaw.strokeModelsByChar || {})) {
+      if (arr.length > 0) {
+        strokeExemplarCharCount++;
+        strokeExemplarCount += arr.length;
+      }
+    }
+    for (const stats of Object.values(customModelRaw.strokeCountStatsByChar || {})) {
+      if (stats && Object.keys(stats).length > 0) {
+        strokeCountStatCharCount++;
+      }
+    }
+  }
+
+  return {
+    source: customModelRaw && prototypeCount > 0 ? customModelSource : 'none',
+    enabled: Boolean(customModelRaw?.enabled),
+    hasModel: Boolean(customModelRaw && prototypeCount > 0),
+    charCount,
+    prototypeCount,
+    strokeExemplarCharCount,
+    strokeExemplarCount,
+    strokeCountStatCharCount,
+    totalSamplesTrained: customModelRaw?.totalSamplesTrained ?? 0,
+    lastTrainedAt: customModelRaw?.lastTrainedAt ?? 0,
+  };
 }
 
 export function getCustomHandwritingModel(): CompiledHandwritingModel | null {
@@ -689,33 +751,17 @@ export function ensureCustomModelLoaded(): void {
         const getReq = store.get(HW_TRAINER_MODEL_KEY);
         getReq.onsuccess = () => {
           if (getReq.result) {
+            customModelSource = 'local';
             compileRuntimeCustomModel(getReq.result as CompiledHandwritingModel);
             db.close();
           } else {
             db.close();
-            let cleared = false;
-            try {
-              cleared =
-                typeof localStorage !== 'undefined' &&
-                localStorage.getItem('leapest_hw_bundled_seed_v1') === 'cleared';
-            } catch {
-              cleared = false;
-            }
-            if (!cleared) {
-              import('./handwritingSheets')
-                .then(m => m.syncHandwritingModelFromGas(false))
-                .then(res => {
-                  if (res?.updated) return null;
-                  return import('./handwritingTrainer').then(t => t.seedBundledDatasetIfNeeded());
-                })
-                .catch(() => {
-                  import('./handwritingTrainer')
-                    .then(t => t.seedBundledDatasetIfNeeded())
-                    .catch(() => {
-                      // Ignore background seed failures — built-in templates remain active
-                    });
-                });
-            }
+            // No attached/bundled fallback: only pull user-created model from Google Sheets if available
+            import('./handwritingSheets')
+              .then(m => m.syncHandwritingModelFromGas(false))
+              .catch(() => {
+                // Keep empty custom model until user publishes or syncs their own data
+              });
           }
         };
         getReq.onerror = () => db.close();
@@ -724,7 +770,7 @@ export function ensureCustomModelLoaded(): void {
       }
     };
     req.onerror = () => {
-      // Ignore silently — built-in templates remain active
+      // Ignore silently — no bundled fallback
     };
   } catch {
     // IndexedDB unavailable
@@ -833,41 +879,66 @@ function compareStrokeSignatures(u: StrokeSignature, t: StrokeSignature): number
   }
   if (u.isDot !== t.isDot) return 0.15;
 
-  // 1. Directional tangent correlation (STRICTLY penalizes reversed drawing direction!)
-  let tangentDotSum = 0;
-  const len = Math.min(u.tangents.length, t.tangents.length);
-  for (let i = 0; i < len; i++) {
-    tangentDotSum += u.tangents[i][0] * t.tangents[i][0] + u.tangents[i][1] * t.tangents[i][1];
-  }
-  const tangentSim = len > 0 ? Math.max(0, (tangentDotSum / len + 1) / 2) : 0.5;
-  // Sharpen penalty when direction is opposite!
-  const rawAvgDot = len > 0 ? tangentDotSum / len : 0;
-  const dirPenalty = rawAvgDot < 0.05 ? Math.min(0.42, (0.05 - rawAvgDot) * 0.45) : 0;
+  // 1. Shift-tolerant directional tangent & spatial trajectory matching (handles slightly fast/slow starts)
+  const tLen = Math.min(u.tangents.length, t.tangents.length);
+  const pLen = Math.min(u.pts.length, t.pts.length);
+  let bestTangentSim = 0;
+  let bestRawAvgDot = -1;
+  let bestPosSim = 0;
 
-  // 2. Point-by-point spatial trajectory agreement (checks start->middle->end path!)
-  let posDistSum = 0;
-  const plen = Math.min(u.pts.length, t.pts.length);
-  for (let i = 0; i < plen; i++) {
-    posDistSum += Math.hypot(u.pts[i][0] - t.pts[i][0], u.pts[i][1] - t.pts[i][1]);
-  }
-  const posSim = plen > 0 ? Math.max(0, 1 - (posDistSum / plen) * 1.35) : 0.5;
+  for (const delta of [-2, -1, 0, 1, 2]) {
+    let tangentDotSum = 0;
+    let tCount = 0;
+    for (let i = 0; i < tLen; i++) {
+      const j = i + delta;
+      if (j < 0 || j >= t.tangents.length) continue;
+      tangentDotSum += u.tangents[i][0] * t.tangents[j][0] + u.tangents[i][1] * t.tangents[j][1];
+      tCount++;
+    }
+    if (tCount > 0) {
+      const rawAvg = tangentDotSum / tCount;
+      const tSim = Math.max(0, (rawAvg + 1) / 2);
+      if (tSim > bestTangentSim) {
+        bestTangentSim = tSim;
+        bestRawAvgDot = rawAvg;
+      }
+    }
 
-  // 3. Start & end anchor agreement
+    let posDistSum = 0;
+    let pCount = 0;
+    for (let i = 0; i < pLen; i++) {
+      const j = i + delta;
+      if (j < 0 || j >= t.pts.length) continue;
+      posDistSum += Math.hypot(u.pts[i][0] - t.pts[j][0], u.pts[i][1] - t.pts[j][1]);
+      pCount++;
+    }
+    if (pCount > 0) {
+      const pSim = Math.max(0, 1 - (posDistSum / pCount) * 1.32);
+      if (pSim > bestPosSim) bestPosSim = pSim;
+    }
+  }
+
+  const tangentSim = tLen > 0 ? bestTangentSim : 0.5;
+  const posSim = pLen > 0 ? bestPosSim : 0.5;
+  // Sharpen penalty when direction is truly reversed!
+  const dirPenalty =
+    tLen > 0 && bestRawAvgDot < 0.05 ? Math.min(0.44, (0.05 - bestRawAvgDot) * 0.46) : 0;
+
+  // 2. Start & end anchor agreement
   const startDist = Math.hypot(u.start[0] - t.start[0], u.start[1] - t.start[1]);
   const endDist = Math.hypot(u.end[0] - t.end[0], u.end[1] - t.end[1]);
-  const anchorSim = Math.max(0, 1 - (startDist + endDist) * 0.65);
+  const anchorSim = Math.max(0, 1 - (startDist + endDist) * 0.62);
 
-  // 4. Overall vector agreement + CW/CCW turning sign check
+  // 3. Overall vector agreement + CW/CCW turning sign check
   const netDot = u.netVec[0] * t.netVec[0] + u.netVec[1] * t.netVec[1];
   const netSim = Math.max(0, (netDot + 1) / 2);
 
   let turnBonus = 0;
   if (Math.abs(t.turning) > 2.2) {
-    // Template has a distinct loop/curve — reward matching rotation sign (CW vs CCW)!
     if (Math.sign(u.turning) === Math.sign(t.turning) && Math.abs(u.turning) > 1.2) {
-      turnBonus = 0.08;
+      turnBonus = 0.09;
     } else if (Math.sign(u.turning) !== Math.sign(t.turning) && Math.abs(u.turning) > 2.0) {
-      turnBonus = -0.18;
+      turnBonus = -0.19;
     }
   }
 
@@ -878,42 +949,45 @@ function compareStrokeSignatures(u: StrokeSignature, t: StrokeSignature): number
 }
 
 /**
- * Scores STROKE ORDER + STROKE DIRECTION + STROKE COUNT simultaneously
- * against all canonical ordered stroke models for a candidate character.
+ * Scores STROKE ORDER + STROKE DIRECTION + STROKE COUNT strictly against
+ * USER-CREATED custom stroke exemplars and learned stroke-count statistics.
+ * No built-in font/canonical stroke templates are mixed in.
  */
 function scoreOrderDirectionAndCount(
   char: string,
   userSigs: StrokeSignature[],
   userCount: number
-): { directionScore: number; orderScore: number; countScore: number } {
-  // 1. Stroke Count Score (画数) — includes learned user stroke counts if backed by real samples
-  const expectedCounts = new Set(STANDARD_STROKE_COUNTS[char] ?? [1, 2]);
-  if (customModelRaw?.enabled) {
-    const stats = customModelRaw.strokeCountStatsByChar?.[char];
-    if (stats) {
-      let total = 0;
-      for (const c of Object.values(stats)) total += c;
-      if (total >= 3) {
-        for (const [k, v] of Object.entries(stats)) {
-          if (v / total >= 0.2) expectedCounts.add(Number(k));
+): { directionScore: number; orderScore: number; countScore: number; hasExemplars: boolean } {
+  // 1. Learned Stroke Count Score (画数) — soft probability distribution from user data ONLY
+  let countScore = 0.65;
+  const stats = customModelRaw?.enabled ? customModelRaw.strokeCountStatsByChar?.[char] : undefined;
+  if (stats) {
+    let total = 0;
+    let maxFreq = 0;
+    for (const c of Object.values(stats)) {
+      total += c;
+      if (c > maxFreq) maxFreq = c;
+    }
+    if (total > 0 && maxFreq > 0) {
+      const exactFreq = stats[userCount] ?? 0;
+      if (exactFreq > 0) {
+        const ratio = exactFreq / maxFreq;
+        countScore = Math.max(0.58, Math.min(1.0, 0.58 + 0.42 * ratio));
+      } else {
+        let minDiff = Infinity;
+        for (const k of Object.keys(stats)) {
+          const diff = Math.abs(userCount - Number(k));
+          if (diff < minDiff) minDiff = diff;
         }
+        countScore = minDiff === 1 ? 0.42 : minDiff === 2 ? 0.18 : 0.06;
       }
     }
   }
-  let minDiff = Infinity;
-  for (const ec of expectedCounts) {
-    const diff = Math.abs(userCount - ec);
-    if (diff < minDiff) minDiff = diff;
-  }
-  const countScore =
-    minDiff === 0 ? 1.0 : minDiff === 1 ? 0.56 : minDiff === 2 ? 0.22 : 0.05;
 
-  // 2. Stroke Order & Direction Score (書き順 & 書く方向)
-  const builtInModels = getStrokeModels().get(char) ?? [];
-  const learnedModels = customModelRaw?.enabled ? customStrokeModels.get(char) ?? [] : [];
-  const models = learnedModels.length > 0 ? [...builtInModels, ...learnedModels] : builtInModels;
+  // 2. Learned Stroke Order & Direction Score (書き順 & 書く方向) — custom data ONLY
+  const models = customModelRaw?.enabled ? customStrokeModels.get(char) ?? [] : [];
   if (models.length === 0) {
-    return { directionScore: 0.52, orderScore: 0.52, countScore };
+    return { directionScore: 0.5, orderScore: 0.5, countScore, hasExemplars: false };
   }
 
   let bestDir = 0;
@@ -924,23 +998,18 @@ function scoreOrderDirectionAndCount(
     const uLen = userSigs.length;
 
     if (uLen === mLen) {
-      // Exact stroke count match: compare strictly IN ORDER (1st->1st, 2nd->2nd, ...)!
       let sum = 0;
       for (let i = 0; i < mLen; i++) {
         sum += compareStrokeSignatures(userSigs[i], model[i]);
       }
       const inOrderAvg = sum / mLen;
 
-      // Also check if reversed/permuted order matches much better -> explicit order penalty!
       let outOfOrderBonus = 0;
       if (mLen >= 2) {
-        let bestOutOrder = 0;
         const revSum =
           userSigs.reduce((acc, s, i) => acc + compareStrokeSignatures(s, model[mLen - 1 - i]), 0) /
           mLen;
-        bestOutOrder = revSum;
-        if (bestOutOrder > inOrderAvg + 0.14) {
-          // Clearly wrote strokes in the WRONG order!
+        if (revSum > inOrderAvg + 0.14) {
           outOfOrderBonus = -0.26;
         }
       }
@@ -949,7 +1018,6 @@ function scoreOrderDirectionAndCount(
       if (ordScore > bestOrder) bestOrder = ordScore;
       if (inOrderAvg > bestDir) bestDir = inOrderAvg;
     } else {
-      // Stroke count differs: align direction/order on overlapping prefix & penalize mismatch
       const minLen = Math.min(uLen, mLen);
       const maxLen = Math.max(uLen, mLen);
       let sum = 0;
@@ -963,7 +1031,7 @@ function scoreOrderDirectionAndCount(
     }
   }
 
-  return { directionScore: bestDir, orderScore: bestOrder, countScore };
+  return { directionScore: bestDir, orderScore: bestOrder, countScore, hasExemplars: true };
 }
 
 export function blurGrid(src: Float32Array): Float32Array {
@@ -1538,7 +1606,8 @@ function rasterizeCluster(cluster: CharCluster): {
   const rawStretch = new Float32Array(GRID_LEN);
   const bw = Math.max(1, cluster.maxX - cluster.minX);
   const bh = Math.max(1, cluster.maxY - cluster.minY);
-  const aspectRatio = bw / bh;
+  // Clamp extreme aspect ratios for ultra-thin strokes (e.g. 'l', 'I', 'i')
+  const aspectRatio = Math.max(0.08, Math.min(8.0, bw / bh));
 
   const pad = 2;
   const drawSize = GRID - pad * 2;
@@ -1628,7 +1697,7 @@ function rasterizeCluster(cluster: CharCluster): {
 function classifyCluster(
   cluster: CharCluster,
   row: RulingRowGeometry,
-  templates: CharTemplate[]
+  _templates: CharTemplate[]
 ): CharacterCandidate[] {
   const xHeight = Math.max(12, row.base - row.mid);
   const cw = Math.max(1, cluster.maxX - cluster.minX);
@@ -1647,114 +1716,79 @@ function classifyCluster(
     ];
   }
 
+  // STRICT CUSTOM-ONLY ENGINE: Never score built-in font templates!
+  if (!customModelRaw?.enabled || customPrototypes.length === 0) {
+    return [];
+  }
+
   const hasAscender = cluster.minY < row.mid - xHeight * 0.22;
   const hasDescender = cluster.maxY > row.base + xHeight * 0.24;
 
   const features = rasterizeCluster(cluster);
-  const bestShapeByChar = new Map<string, number>();
+  const topScoresByChar = new Map<string, [number, number]>();
 
-  // 1. Compute SHAPE score (形) per character
-  for (const tpl of templates) {
-    const simAspect = cosineSim(features.aspectVec, features.aspectNorm, tpl.aspectVec, tpl.aspectNorm);
-    const simStretch = cosineSim(features.stretchVec, features.stretchNorm, tpl.stretchVec, tpl.stretchNorm);
-    const simHog = cosineSim(features.hogVec, features.hogNorm, tpl.hogVec, tpl.hogNorm);
+  // 1. Score ONLY user-created custom prototypes with top-K pooling (best * 0.78 + second * 0.22)
+  for (const proto of customPrototypes) {
+    const simAspect = cosineSim(features.aspectVec, features.aspectNorm, proto.aspectVec, proto.aspectNorm);
+    const simStretch = cosineSim(features.stretchVec, features.stretchNorm, proto.stretchVec, proto.stretchNorm);
+    const simHog = cosineSim(features.hogVec, features.hogNorm, proto.hogVec, proto.hogNorm);
 
     let shape = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
 
-    const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (tpl.aspectRatio + 0.1)));
+    const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (proto.aspectRatio + 0.1)));
     shape -= Math.min(0.22, arDiff * 0.12);
 
-    if (tpl.char !== '-' && tpl.char !== "'") {
-      if (hasAscender === tpl.hasAscender) shape += 0.06;
-      else shape -= hasAscender ? 0.075 : 0.085;
+    if (hasAscender === proto.hasAscender) shape += 0.06;
+    else shape -= hasAscender ? 0.075 : 0.085;
 
-      if (hasDescender === tpl.hasDescender) shape += 0.07;
-      else shape -= hasDescender ? 0.09 : 0.1;
-    }
+    if (hasDescender === proto.hasDescender) shape += 0.07;
+    else shape -= hasDescender ? 0.09 : 0.1;
 
-    if (features.holes >= 1 && LOOP_CHARS.has(tpl.char)) shape += 0.05;
-    else if (features.holes >= 1 && !LOOP_CHARS.has(tpl.char)) shape -= 0.055;
+    if (features.holes >= 1 && LOOP_CHARS.has(proto.char)) shape += 0.05;
+    else if (features.holes >= 1 && !LOOP_CHARS.has(proto.char)) shape -= 0.055;
 
     if (cluster.hasUpperDot) {
-      if (DOT_CHARS.has(tpl.char)) shape += 0.16;
-      else if (tpl.char === 'l' || tpl.char === 'I' || tpl.char === 't') shape -= 0.07;
-    } else if (DOT_CHARS.has(tpl.char)) {
+      if (DOT_CHARS.has(proto.char)) shape += 0.16;
+      else if (proto.char === 'l' || proto.char === 'I' || proto.char === 't') shape -= 0.07;
+    } else if (DOT_CHARS.has(proto.char)) {
       shape -= 0.07;
     }
 
-    if (cluster.hasCrossbar && CROSS_CHARS.has(tpl.char)) shape += 0.07;
+    if (cluster.hasCrossbar && CROSS_CHARS.has(proto.char)) shape += 0.07;
 
-    if (WIDE_CHARS.has(tpl.char) && features.aspectRatio < 0.65) shape -= 0.12;
-    if (NARROW_CHARS.has(tpl.char) && features.aspectRatio > 1.05) shape -= 0.14;
+    if (WIDE_CHARS.has(proto.char) && features.aspectRatio < 0.65) shape -= 0.12;
+    if (NARROW_CHARS.has(proto.char) && features.aspectRatio > 1.05) shape -= 0.14;
 
-    if (tpl.isLower) shape += 0.02;
+    if (proto.isLower) shape += 0.015;
 
-    shape = Math.max(0, Math.min(1, shape));
-    const prev = bestShapeByChar.get(tpl.char);
-    if (prev === undefined || shape > prev) {
-      bestShapeByChar.set(tpl.char, shape);
+    // Gentle weight boost for prototypes supported by more user samples
+    shape = Math.max(0, Math.min(1, shape * (1 + Math.min(0.04, (proto.weight ?? 1) * 0.02))));
+
+    const pair = topScoresByChar.get(proto.char);
+    if (!pair) {
+      topScoresByChar.set(proto.char, [shape, -1]);
+    } else if (shape > pair[0]) {
+      pair[1] = pair[0];
+      pair[0] = shape;
+    } else if (shape > pair[1]) {
+      pair[1] = shape;
     }
   }
 
-  // 1b. Blend custom trained multi-prototype models (if enabled in Admin Trainer)
-  if (customModelRaw?.enabled && customPrototypes.length > 0) {
-    for (const proto of customPrototypes) {
-      const simAspect = cosineSim(features.aspectVec, features.aspectNorm, proto.aspectVec, proto.aspectNorm);
-      const simStretch = cosineSim(features.stretchVec, features.stretchNorm, proto.stretchVec, proto.stretchNorm);
-      const simHog = cosineSim(features.hogVec, features.hogNorm, proto.hogVec, proto.hogNorm);
-
-      let shape = simAspect * 0.42 + simHog * 0.36 + simStretch * 0.22;
-
-      const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (proto.aspectRatio + 0.1)));
-      shape -= Math.min(0.22, arDiff * 0.12);
-
-      if (hasAscender === proto.hasAscender) shape += 0.06;
-      else shape -= hasAscender ? 0.075 : 0.085;
-
-      if (hasDescender === proto.hasDescender) shape += 0.07;
-      else shape -= hasDescender ? 0.09 : 0.1;
-
-      if (features.holes >= 1 && LOOP_CHARS.has(proto.char)) shape += 0.05;
-      else if (features.holes >= 1 && !LOOP_CHARS.has(proto.char)) shape -= 0.055;
-
-      if (cluster.hasUpperDot) {
-        if (DOT_CHARS.has(proto.char)) shape += 0.16;
-        else if (proto.char === 'l' || proto.char === 'I' || proto.char === 't') shape -= 0.07;
-      } else if (DOT_CHARS.has(proto.char)) {
-        shape -= 0.07;
-      }
-
-      if (cluster.hasCrossbar && CROSS_CHARS.has(proto.char)) shape += 0.07;
-
-      if (WIDE_CHARS.has(proto.char) && features.aspectRatio < 0.65) shape -= 0.12;
-      if (NARROW_CHARS.has(proto.char) && features.aspectRatio > 1.05) shape -= 0.14;
-
-      if (proto.isLower) shape += 0.02;
-
-      // Mild bonus so verified user/bulk-trained prototypes meaningfully sharpen recognition
-      shape = Math.max(0, Math.min(1, shape * (1 + Math.min(0.05, proto.weight * 0.03))));
-
-      const prev = bestShapeByChar.get(proto.char);
-      if (prev === undefined || shape > prev) {
-        bestShapeByChar.set(proto.char, shape);
-      }
-    }
-  }
-
-  // 2. Combine holistically:
-  //    Shape (42%) + Stroke Direction (26%) + Stroke Order (18%) + Stroke Count (14%)
+  // 2. Adaptive holistic scoring strictly from custom model data:
+  //    With stroke exemplars: Shape 48% + Direction 24% + Order 16% + Count 12%
+  //    Without stroke exemplars: Shape 80% + Count 20%
   const candidates: CharacterCandidate[] = [];
-  for (const [char, shapeScore] of bestShapeByChar.entries()) {
-    const { directionScore, orderScore, countScore } = scoreOrderDirectionAndCount(
+  for (const [char, [best, second]] of topScoresByChar.entries()) {
+    const shapeScore = second >= 0 ? best * 0.78 + second * 0.22 : best;
+    const { directionScore, orderScore, countScore, hasExemplars } = scoreOrderDirectionAndCount(
       char,
       features.strokeSignatures,
       strokeCount
     );
-    const total =
-      shapeScore * 0.42 +
-      directionScore * 0.26 +
-      orderScore * 0.18 +
-      countScore * 0.14;
+    const total = hasExemplars
+      ? shapeScore * 0.48 + directionScore * 0.24 + orderScore * 0.16 + countScore * 0.12
+      : shapeScore * 0.8 + countScore * 0.2;
 
     candidates.push({
       char,

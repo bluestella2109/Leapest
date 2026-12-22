@@ -544,7 +544,7 @@ export async function pullHandwritingModelFromFirestore(options?: {
 
   onProgress?.({ phase: '端末キャッシュへ反映中...', current: 85, total: 100, percent: 85 });
   await saveCompiledModel(model);
-  setCustomHandwritingModel(model);
+  setCustomHandwritingModel(model, 'firestore');
   if (meta.updatedAtMs > 0) {
     setLastFirestorePulledAt(meta.updatedAtMs);
   }

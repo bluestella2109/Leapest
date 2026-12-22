@@ -433,6 +433,89 @@
         "pointsPerStroke",
         "createdAt"
       ]
+    },
+    "PublishedWordTip": {
+      "title": "PublishedWordTip",
+      "description": "Administrator-published English word cards with memorization tips (覚え方) visible to all verified learners in real time.",
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string",
+          "description": "English word, idiom, or syntax expression.",
+          "maxLength": 120
+        },
+        "meaning": {
+          "type": "string",
+          "description": "Japanese meaning.",
+          "maxLength": 240
+        },
+        "tip": {
+          "type": "string",
+          "description": "Memorization tip, etymology, nuance, or study advice.",
+          "maxLength": 1200
+        },
+        "exampleEn": {
+          "type": "string",
+          "description": "Optional English example sentence.",
+          "maxLength": 400
+        },
+        "exampleJp": {
+          "type": "string",
+          "description": "Optional Japanese translation of the example sentence.",
+          "maxLength": 400
+        },
+        "category": {
+          "type": "string",
+          "enum": ["word", "idiom", "syntax", "grammar", "other"],
+          "description": "Content category."
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether the tip is pinned to the top for learners."
+        },
+        "publishedAtMs": {
+          "type": "integer",
+          "description": "Client epoch ms used for ordering newest first."
+        },
+        "updatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch ms of last edit."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "UID of the administrator who created the tip."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display label of the administrator.",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "word",
+        "meaning",
+        "tip",
+        "exampleEn",
+        "exampleJp",
+        "category",
+        "pinned",
+        "publishedAtMs",
+        "updatedAtMs",
+        "authorUid",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -463,6 +546,10 @@
     "/handwritingSamples/{sampleId}": {
       "schema": { "$ref": "#/entities/HandwritingSampleDoc" },
       "description": "Collected handwriting training samples scoped by ownerUid for submission and readable/manageable by administrators."
+    },
+    "/publishedWordTips/{tipId}": {
+      "schema": { "$ref": "#/entities/PublishedWordTip" },
+      "description": "Admin-published English word and memorization tips readable by all verified learners."
     }
   }
 }

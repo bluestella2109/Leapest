@@ -19,10 +19,12 @@ import {
   savePenSettings,
 } from '../utils/handwritingStorage';
 import {
+  ActiveModelDiagnostics,
   HandwritingRecognitionResult,
   RESAMPLE_N,
   buildRulingRows,
   extractLabeledCharSamplesFromWord,
+  getActiveModelDiagnostics,
 } from '../utils/handwritingRecognizer';
 import { ALPHABET_ALL, ALPHABET_LOWER, ALPHABET_UPPER } from '../utils/handwritingTrainer';
 import {
@@ -472,6 +474,17 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
+  const [modelDiag, setModelDiag] = useState<ActiveModelDiagnostics>(() =>
+    getActiveModelDiagnostics()
+  );
+
+  useEffect(() => {
+    const syncDiag = () => setModelDiag(getActiveModelDiagnostics());
+    if (isOpen) syncDiag();
+    window.addEventListener('leapest-hw-model-updated', syncDiag);
+    return () => window.removeEventListener('leapest-hw-model-updated', syncDiag);
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const inkStrokeCount = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0).length;
@@ -489,15 +502,33 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     normalizedTargetLetters.length > 0 &&
     normalizedRecLetters === normalizedTargetLetters;
 
-  const modeTabs: Array<{ id: CollectMode; label: string; count?: number }> = [
-    { id: 'lower', label: '小文字 (a–z)' },
-    { id: 'upper', label: '大文字 (A–Z)' },
+  const singleTabs: Array<{ id: CollectMode; label: string; count?: number }> = [
+    { id: 'lower', label: 'a–z' },
+    { id: 'upper', label: 'A–Z' },
     { id: 'confusable', label: '誤認しやすい文字' },
     { id: 'random', label: 'ランダム' },
+  ];
+  const multiTabs: Array<{ id: CollectMode; label: string; count?: number }> = [
     { id: 'leap_words', label: 'Leap単語', count: wordEntries.length },
-    { id: 'idioms_syntax', label: '英熟語・構文', count: idiomSyntaxEntries.length },
+    { id: 'idioms_syntax', label: '熟語・構文', count: idiomSyntaxEntries.length },
     { id: 'examples', label: '暗記例文', count: exampleEntries.length },
   ];
+  const selectMode = (next: CollectMode) => {
+    setMode(next);
+    setTargetIdx(0);
+    if (next === 'random') setRandomChar(pickNextRandomChar());
+    setStrokes([]);
+    setRecognition(null);
+    setNotice(null);
+  };
+  const sourceLabel =
+    modelDiag.source === 'firestore'
+      ? 'Firebase'
+      : modelDiag.source === 'sheets'
+      ? 'スプレッドシート'
+      : modelDiag.source === 'local'
+      ? '端末キャッシュ'
+      : '未読み込み';
 
   return (
     <div
@@ -506,28 +537,24 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
       aria-modal="true"
       aria-labelledby="learner-hw-collect-title"
     >
-      <div className="w-full max-w-4xl rounded-3xl bg-[#FAF7FF] dark:bg-[#19122B] border border-[#C9A45C]/60 dark:border-purple-800/70 shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-4xl rounded-3xl bg-[#FAF8FE] dark:bg-[#161024] border border-[#DFD2F2] dark:border-purple-800/70 shadow-2xl overflow-hidden my-auto">
         {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-800/60 bg-white/90 dark:bg-[#211738] flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[#EAE0F6] dark:border-purple-800/60 bg-white dark:bg-[#1D1531] flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2
               id="learner-hw-collect-title"
-              className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-purple-50 truncate"
+              className="text-sm sm:text-base font-extrabold text-[#1F1432] dark:text-purple-50 truncate"
             >
-              手書きデータ収集（1文字・Leap単語・熟語・構文・暗記例文）
+              手書きデータ収集
             </h2>
-            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 truncate">
-              1画{RESAMPLE_N}点の高精度データで
-              {useFirestore
-                ? `Firebase Firestoreへ保存${dualWriteSheets ? '（スプレッドシート併用）' : ''}`
-                : '専用スプレッドシートへ送信'}
-              し、認識精度を継続的に改善します
+            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 truncate tabular-nums">
+              判定モデル: {sourceLabel}（{modelDiag.charCount}種 / {modelDiag.prototypeCount}個）・1画{RESAMPLE_N}点
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 text-[#4B3A69] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer shrink-0"
+            className="p-2 rounded-xl border border-[#DFD2F2] dark:border-purple-700 text-[#4B3A69] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer shrink-0"
             aria-label="閉じる"
           >
             <X className="w-4 h-4" />
@@ -535,36 +562,60 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         </div>
 
         <div className="p-4 sm:p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
-          {/* Stats & Mode Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {modeTabs.map(tab => (
+          {/* Consolidated 2-Level Mode Selector & Stats */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex p-0.5 rounded-xl bg-[#EFE8F8] dark:bg-[#24193D] border border-[#E2D6F2] dark:border-purple-800/60">
                 <button
-                  key={tab.id}
                   type="button"
                   onClick={() => {
-                    setMode(tab.id);
-                    setTargetIdx(0);
-                    if (tab.id === 'random') setRandomChar(pickNextRandomChar());
-                    setStrokes([]);
-                    setRecognition(null);
-                    setNotice(null);
+                    if (isMultiCharMode) selectMode('lower');
                   }}
-                  className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
-                    mode === tab.id
-                      ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#4B3A69] dark:text-purple-200 hover:border-purple-400'
+                  className={`px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer transition whitespace-nowrap ${
+                    !isMultiCharMode
+                      ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
+                      : 'text-[#5D4B7A] dark:text-purple-200/75'
                   }`}
                 >
-                  {tab.label}
-                  {tab.count !== undefined && tab.count > 0 ? ` (${tab.count})` : ''}
+                  1文字練習
                 </button>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isMultiCharMode) selectMode('leap_words');
+                  }}
+                  className={`px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer transition whitespace-nowrap ${
+                    isMultiCharMode
+                      ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
+                      : 'text-[#5D4B7A] dark:text-purple-200/75'
+                  }`}
+                >
+                  単語・熟語・例文
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {(!isMultiCharMode ? singleTabs : multiTabs).map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => selectMode(tab.id)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition whitespace-nowrap ${
+                      mode === tab.id
+                        ? 'bg-[#2A1B47] dark:bg-purple-500 text-white'
+                        : 'text-[#554272] dark:text-purple-200/80 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                    }`}
+                  >
+                    {tab.label}
+                    {'count' in tab && tab.count > 0 ? ` (${tab.count})` : ''}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 text-[11px] font-bold tabular-nums text-[#4B3A69] dark:text-purple-200">
               <span>今回 {sessionCount}文字</span>
-              <span className="opacity-40">|</span>
+              <span className="opacity-35">|</span>
               <span className="text-emerald-700 dark:text-emerald-300">累計 {totalCount}文字</span>
               {pendingCount > 0 && (
                 <button

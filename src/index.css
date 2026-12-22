@@ -2,10 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
 }
 
-/* Unified Font Family: English = Inter, Japanese = Noto Sans JP */
+/* Unified Font Family: English = Plus Jakarta Sans, Japanese = Noto Sans JP */
 html,
 body,
 .font-editorial,
@@ -18,7 +18,7 @@ html[data-font='rounded'] .font-editorial,
 html[data-font='serif'],
 html[data-font='serif'] body,
 html[data-font='serif'] .font-editorial {
-  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
 }
 
 /* Global Accent Color Overrides mapped onto Tailwind purple/violet tokens */
@@ -96,15 +96,15 @@ html[data-accent='amber'] {
 
 @layer base {
   body {
-    font-family: 'Inter', 'Noto Sans JP', sans-serif;
-    background-color: #FAF7FF;
-    color: #241738;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
+    background-color: #FAF8FE;
+    color: #1F1432;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   .dark body {
-    background-color: #120D1D;
-    color: #F7F3FF;
+    background-color: #100B1B;
+    color: #F6F2FF;
   }
 }
 

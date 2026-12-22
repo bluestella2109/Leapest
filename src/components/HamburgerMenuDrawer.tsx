@@ -32,6 +32,7 @@ import {
   NotebookPen,
   Send,
   LogOut,
+  BookMarked,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -64,6 +65,7 @@ interface HamburgerMenuDrawerProps {
   onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenAdmin: () => void;
   onOpenHandwritingCollect?: () => void;
+  onOpenWordTips?: () => void;
   onOpenGuide?: () => void;
   onSyncSheet?: () => void;
   isSyncingSheet?: boolean;
@@ -107,6 +109,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenSettings,
   onOpenAdmin,
   onOpenHandwritingCollect,
+  onOpenWordTips,
   onOpenGuide,
   onSyncSheet,
   isSyncingSheet = false,
@@ -219,6 +222,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             label: '10問復習',
             icon: Zap,
             onClick: () => navigate(onOpenSpeedReview),
+          },
+        ]
+      : []),
+    ...(onOpenWordTips
+      ? [
+          {
+            label: '配信メモ',
+            icon: BookMarked,
+            onClick: () => navigate(onOpenWordTips),
           },
         ]
       : []),

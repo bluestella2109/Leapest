@@ -51,6 +51,8 @@ import {
   User,
 } from './firebase';
 import type { ExamScopeInitial } from './components/ExamModeScreen';
+import { PublishedWordTip, subscribePublishedWordTips } from './utils/wordTipsService';
+import { WordTipsModal } from './components/WordTipsModal';
 
 const ONBOARDING_SEEN_KEY = 'leapest_onboarding_seen_v1';
 
@@ -293,7 +295,15 @@ export default function App() {
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
   const [isHwCollectOpen, setIsHwCollectOpen] = useState(false);
+  const [isWordTipsOpen, setIsWordTipsOpen] = useState(false);
+  const [publishedTips, setPublishedTips] = useState<PublishedWordTip[]>([]);
   const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authReady || !authUser || !emailVerified) return;
+    const unsub = subscribePublishedWordTips(setPublishedTips);
+    return () => unsub();
+  }, [authReady, authUser, emailVerified]);
   const [registeredUsername, setRegisteredUsername] = useState<string>(() => getStoredUsername());
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
     try {
@@ -910,6 +920,8 @@ export default function App() {
               setIncomingTransferCode(null);
               setIsTransferModalOpen(true);
             }}
+            publishedTips={publishedTips}
+            onOpenWordTips={() => setIsWordTipsOpen(true)}
             examGoal={examGoal}
             onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
             onQuickIntervalChange={handleQuickIntervalChange}
@@ -1435,6 +1447,10 @@ export default function App() {
           setIsMenuOpen(false);
           setIsHwCollectOpen(true);
         }}
+        onOpenWordTips={() => {
+          setIsMenuOpen(false);
+          setIsWordTipsOpen(true);
+        }}
         onOpenGuide={() => {
           setIsMenuOpen(false);
           setIsGuideOpen(true);
@@ -1517,6 +1533,13 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Admin-Published Word & Memorization Tips Modal */}
+      <WordTipsModal
+        isOpen={isWordTipsOpen}
+        onClose={() => setIsWordTipsOpen(false)}
+        tips={publishedTips}
+      />
     </div>
   );
 }

@@ -1025,7 +1025,7 @@ export async function pullHandwritingDataFromGas(options?: {
     let finalModel: CompiledHandwritingModel | null = model;
     if (prototypeCount > 0) {
       await saveCompiledModel(model);
-      setCustomHandwritingModel(model);
+      setCustomHandwritingModel(model, 'sheets');
     } else if (includeSamples) {
       const localSamples = await loadAllTrainingSamples();
       if (localSamples.length > 0) {
@@ -1204,7 +1204,7 @@ export async function pullHandwritingDataFromPublishedCsv(options?: {
   let finalModel: CompiledHandwritingModel | null = model;
   if (prototypeCount > 0) {
     await saveCompiledModel(model);
-    setCustomHandwritingModel(model);
+    setCustomHandwritingModel(model, 'sheets');
   } else if (includeSamples) {
     const localSamples = await loadAllTrainingSamples();
     if (localSamples.length > 0) {

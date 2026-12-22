@@ -276,6 +276,52 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPublishedWordTip(data) {
+      return data.keys().hasAll([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'publishedAtMs',
+          'updatedAtMs',
+          'authorUid',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'publishedAtMs',
+          'updatedAtMs',
+          'authorUid',
+          'authorName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.word is string && data.word.size() >= 1 && data.word.size() <= 120
+        && data.meaning is string && data.meaning.size() >= 1 && data.meaning.size() <= 240
+        && data.tip is string && data.tip.size() >= 1 && data.tip.size() <= 1200
+        && data.exampleEn is string && data.exampleEn.size() <= 400
+        && data.exampleJp is string && data.exampleJp.size() <= 400
+        && data.category in ['word', 'idiom', 'syntax', 'grammar', 'other']
+        && data.pinned is bool
+        && data.publishedAtMs is int && data.publishedAtMs >= 0 && data.publishedAtMs <= 9999999999999
+        && data.updatedAtMs is int && data.updatedAtMs >= 0 && data.updatedAtMs <= 9999999999999
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /leaderboard/{entryId} {
       allow get: if isValidId(entryId)
@@ -528,6 +574,43 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(sampleId)
         && (isAdmin() || existing().ownerUid == request.auth.uid);
+    }
+
+    match /publishedWordTips/{tipId} {
+      allow get: if isVerifiedUser()
+        && isValidId(tipId)
+        && (resource == null || existing().word is string);
+
+      allow list: if isVerifiedUser()
+        && existing().word is string;
+
+      allow create: if isAdmin()
+        && isValidId(tipId)
+        && isValidPublishedWordTip(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(tipId)
+        && isValidPublishedWordTip(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'word',
+          'meaning',
+          'tip',
+          'exampleEn',
+          'exampleJp',
+          'category',
+          'pinned',
+          'updatedAtMs',
+          'authorName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(tipId);
     }
   }
 }
