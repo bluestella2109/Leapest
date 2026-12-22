@@ -19,6 +19,7 @@ import {
   Save,
 } from 'lucide-react';
 import {
+  DEFAULT_HW_CSV_PUB_URL,
   GasSheetInfo,
   buildLearnerShareLink,
   fetchGasSheetInfo,
@@ -443,6 +444,21 @@ export const HandwritingSheetSyncPanel: React.FC<HandwritingSheetSyncPanelProps>
             {isCheckingMeta ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             <span>保存・接続確認</span>
           </button>
+        </div>
+      </div>
+
+      {/* Learner Published CSV Source (read-only) */}
+      <div className="rounded-xl border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/30 dark:bg-[#231938] p-3 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-extrabold text-[#241738] dark:text-purple-100">
+            学習者端末の読み込み元（公開CSV・GAS実行枠消費ゼロ）
+          </span>
+          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+            Meta確認 → 更新時のみ ModelPrototypes / ModelStrokes 取得
+          </span>
+        </div>
+        <div className="px-2.5 py-1.5 rounded-lg border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#1B142B] text-[10px] font-mono text-[#4B3A69] dark:text-purple-200/85 break-all select-all">
+          {DEFAULT_HW_CSV_PUB_URL}
         </div>
       </div>
 

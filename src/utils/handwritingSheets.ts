@@ -22,6 +22,23 @@ import {
 export const DEFAULT_HW_GAS_URL =
   'https://script.google.com/macros/s/AKfycbxzC2TA8ng1_nqhArAcZOCabOOFH5hD3Fva_qE9Qmu2GzklZJNOYkAF-9ZNhoukqufM/exec';
 
+/**
+ * Published Google Sheets CSV URL used by learner devices for ultra-lightweight reads
+ * (checks the ~260-byte Meta tab first, then fetches only ModelPrototypes & ModelStrokes).
+ */
+export const DEFAULT_HW_CSV_PUB_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQwSzEjbI_eFhKk7K8ysn0cLyZAbosjYw54b1ueB3JWl4HmgUwmbL9O4k_dd6uIEf832FT2ds60hWQx/pub?output=csv';
+
+const DEFAULT_HW_CSV_PUB_BASE =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vQwSzEjbI_eFhKk7K8ysn0cLyZAbosjYw54b1ueB3JWl4HmgUwmbL9O4k_dd6uIEf832FT2ds60hWQx';
+
+export const DEFAULT_HW_CSV_GIDS = {
+  meta: '965141997',
+  prototypes: '977892903',
+  strokes: '758982361',
+  samples: '2086946467',
+} as const;
+
 export const HW_SHEET_TABS = {
   meta: 'Meta',
   prototypes: 'ModelPrototypes',
@@ -1030,18 +1047,191 @@ export async function pullHandwritingDataFromGas(options?: {
   return activePullPromise;
 }
 
+/** RFC-4180 CSV parser supporting quoted JSON cells and escaped double quotes (""). */
+function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function buildPublishedTabCsvUrl(gid: string): string {
+  return `${DEFAULT_HW_CSV_PUB_BASE}/pub?gid=${encodeURIComponent(gid)}&single=true&output=csv&_ts=${Date.now()}`;
+}
+
+async function fetchCsvText(url: string): Promise<string> {
+  const sep = url.includes('?') ? '&' : '?';
+  const res = await fetch(`${url}${url.includes('_ts=') ? '' : `${sep}_ts=${Date.now()}`}`, {
+    method: 'GET',
+    cache: 'no-cache',
+    headers: { Accept: 'text/csv, text/plain, */*' },
+  });
+  if (!res.ok) {
+    throw new Error(`公開CSV取得エラー: HTTP ${res.status}`);
+  }
+  return res.text();
+}
+
+function parseMetaFromCsv(csvText: string): SheetRemoteMeta {
+  const rows = parseCsvRows(csvText);
+  const raw: Record<string, string> = {};
+  for (const r of rows) {
+    const k = String(r[0] ?? '').trim();
+    if (!k || k === 'key') continue;
+    raw[k] = String(r[1] ?? '');
+  }
+  return normalizeMeta(raw);
+}
+
 /**
- * Convenience learner-device sync helper (returns null silently when no GAS URL is configured).
+ * Fetches lightweight Meta + compiled model (ModelPrototypes + ModelStrokes) directly
+ * from the published Google Sheets CSV URL (zero GAS execution quota on learner devices!).
+ */
+export async function pullHandwritingDataFromPublishedCsv(options?: {
+  force?: boolean;
+  includeSamples?: boolean;
+  onProgress?: (p: TrainingProgress) => void;
+}): Promise<PullSyncResult> {
+  const force = Boolean(options?.force);
+  const includeSamples = Boolean(options?.includeSamples);
+  const onProgress = options?.onProgress;
+
+  onProgress?.({ phase: '公開CSVで更新状況を確認中...', current: 10, total: 100, percent: 10 });
+  const metaCsv = await fetchCsvText(DEFAULT_HW_CSV_PUB_URL);
+  const remoteMeta = parseMetaFromCsv(metaCsv);
+  const localPulledAt = getLastPulledSheetTimestamp();
+
+  if (!force && !includeSamples && remoteMeta.updatedAt > 0 && remoteMeta.updatedAt <= localPulledAt) {
+    return {
+      updated: false,
+      skippedReason: 'すでに最新のデータです',
+      remoteUpdatedAt: remoteMeta.updatedAt,
+      sampleCount: remoteMeta.sampleCount,
+      prototypeCount: remoteMeta.prototypeCount,
+      strokeExemplarCount: remoteMeta.strokeExemplarCount,
+      model: await loadCompiledModel(),
+    };
+  }
+
+  onProgress?.({ phase: '公開CSVから学習済みモデルを取得中...', current: 30, total: 100, percent: 30 });
+  const [protoCsv, strokeCsv] = await Promise.all([
+    fetchCsvText(buildPublishedTabCsvUrl(DEFAULT_HW_CSV_GIDS.prototypes)),
+    fetchCsvText(buildPublishedTabCsvUrl(DEFAULT_HW_CSV_GIDS.strokes)),
+  ]);
+
+  const protoRows = parseCsvRows(protoCsv).slice(1);
+  const strokeRows = parseCsvRows(strokeCsv).slice(1);
+  const { model, prototypeCount, strokeExemplarCount } = parseModelFromGasResponse(
+    remoteMeta,
+    protoRows,
+    strokeRows
+  );
+
+  let pulledSampleCount = remoteMeta.sampleCount;
+  if (includeSamples) {
+    onProgress?.({ phase: '公開CSVから手書きサンプルを取得中...', current: 60, total: 100, percent: 60 });
+    const samplesCsv = await fetchCsvText(buildPublishedTabCsvUrl(DEFAULT_HW_CSV_GIDS.samples));
+    const parsedSamples = parseSamplesFromGasRows(parseCsvRows(samplesCsv).slice(1));
+    pulledSampleCount = parsedSamples.length;
+    if (parsedSamples.length > 0) {
+      onProgress?.({
+        phase: `サンプル（${parsedSamples.length.toLocaleString()}件）を保存中...`,
+        current: 85,
+        total: 100,
+        percent: 85,
+      });
+      const CHUNK = 1500;
+      for (let i = 0; i < parsedSamples.length; i += CHUNK) {
+        await saveTrainingSamplesBatch(parsedSamples.slice(i, i + CHUNK));
+      }
+    }
+  }
+
+  let finalModel: CompiledHandwritingModel | null = model;
+  if (prototypeCount > 0) {
+    await saveCompiledModel(model);
+    setCustomHandwritingModel(model);
+  } else if (includeSamples) {
+    const localSamples = await loadAllTrainingSamples();
+    if (localSamples.length > 0) {
+      finalModel = await compileAndActivateModel(localSamples, onProgress, true);
+    }
+  } else {
+    throw new Error('公開CSVに学習済みモデルデータ（ModelPrototypes）が見つかりません。');
+  }
+
+  if (remoteMeta.updatedAt > 0) {
+    setLastPulledSheetTimestamp(remoteMeta.updatedAt);
+  }
+
+  onProgress?.({ phase: '受信・反映完了', current: 100, total: 100, percent: 100 });
+  return {
+    updated: true,
+    remoteUpdatedAt: remoteMeta.updatedAt || Date.now(),
+    sampleCount: pulledSampleCount,
+    prototypeCount,
+    strokeExemplarCount,
+    model: finalModel,
+  };
+}
+
+/**
+ * Convenience learner-device sync helper.
+ * Reads from the published Google Sheets CSV URL first (minimal bandwidth & zero GAS quota),
+ * falling back to GAS doGet only if published CSV fails.
  */
 export async function syncHandwritingModelFromGas(force = false): Promise<PullSyncResult | null> {
-  const url = getStoredHwGasUrl();
-  if (!url) return null;
-  return pullHandwritingDataFromGas({ gasUrl: url, force, includeSamples: false });
+  try {
+    return await pullHandwritingDataFromPublishedCsv({ force, includeSamples: false });
+  } catch (csvErr) {
+    const url = getStoredHwGasUrl();
+    if (!url) throw csvErr;
+    return pullHandwritingDataFromGas({ gasUrl: url, force, includeSamples: false });
+  }
 }
 
 /**
  * Starts real-time polling + visibility-change sync on learner devices.
- * Checks GAS Meta on startup, when returning to the tab, and every 60 seconds while visible.
+ * Checks published CSV Meta (falling back to GAS Meta) on startup, tab return, and every 60 seconds while visible.
  */
 export function startHandwritingGasAutoSync(
   onUpdated?: (res: PullSyncResult) => void
@@ -1051,7 +1241,7 @@ export function startHandwritingGasAutoSync(
 
   const checkNow = () => {
     if (!isAutoPullFromSheetEnabled()) return;
-    if (!getStoredHwGasUrl()) return;
+    if (!DEFAULT_HW_CSV_PUB_URL && !getStoredHwGasUrl()) return;
     syncHandwritingModelFromGas(false)
       .then(res => {
         if (res?.updated) onUpdated?.(res);
