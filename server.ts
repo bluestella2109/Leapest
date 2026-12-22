@@ -73,6 +73,8 @@ async function startServer() {
       const rawBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
       const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/png';
       const mode = req.body?.mode === 'single_char' ? 'single_char' : 'text';
+      const rulingHint =
+        typeof req.body?.rulingHint === 'string' ? req.body.rulingHint.trim().slice(0, 280) : '';
 
       if (!rawBase64 || rawBase64.length > MAX_BASE64_LENGTH) {
         res.status(400).json({ error: '有効な手書き画像データがありません。' });
@@ -87,23 +89,28 @@ async function startServer() {
         mode === 'single_char'
           ? [
               'You are a high-precision English handwriting OCR engine.',
-              'The image shows exactly ONE handwritten English alphabet letter (a-z or A-Z) on a white background.',
-              'Very light dashed horizontal lines (if present) indicate x-height midline (upper) and baseline (lower) to help distinguish uppercase vs lowercase (e.g., c/C, s/S, o/O, v/V, w/W, z/Z, p/P, k/K).',
+              'The image shows exactly ONE handwritten English alphabet letter (a-z or A-Z) written on standard 4-line English notebook ruling.',
+              'The 4 horizontal lines are: 1st gray solid = ascender top line, 2nd blue dashed = x-height midline, 3rd red/pink solid = baseline, 4th gray dashed = descender bottom line.',
+              'Strictly use the letter position relative to all 4 lines to decide uppercase vs lowercase and confusable letters:',
+              'uppercase (A-Z) and lowercase ascenders (b,d,f,h,k,l,t) span Line 1 to Line 3;',
+              'x-height lowercase (a,c,e,m,n,o,r,s,u,v,w,x,z) sit between Line 2 and Line 3;',
+              'descender lowercase (g,j,p,q,y) drop below Line 3 toward Line 4.',
+              'Be especially accurate on c/C, k/K, o/O, p/P, s/S, u/U, v/V, w/W, x/X, z/Z, a/o, b/d, p/q, i/l/I.',
               'Return the single most likely character in `text`, confidence (0..1), and up to 3 alternative candidates.',
-              'Never invent extra characters. Be careful with confusable pairs (a/o, b/d, p/q, i/l/I, n/h, u/v, e/c).',
             ].join(' ')
           : [
               'You are a high-precision English handwriting OCR engine.',
-              'The image shows handwritten English word(s), idiom(s), or sentence(s) on a white background.',
-              'Very light dashed horizontal lines (if present) indicate x-height midline and baseline.',
+              'The image shows handwritten English word(s), idiom(s), or sentence(s) written on standard 4-line English notebook ruling.',
+              'The 4 horizontal lines are: 1st gray solid = top/ascender line, 2nd blue dashed = x-height midline, 3rd red/pink solid = baseline, 4th gray dashed = descender bottom line.',
+              'Use each letter position relative to all 4 lines to distinguish uppercase vs lowercase (c/C, o/O, p/P, s/S, v/V, w/W, x/X, z/Z) and descenders (g,j,p,q,y).',
               'Transcribe the exact letters written—do NOT auto-correct spelling mistakes the learner actually made, because this is used for vocabulary study feedback.',
               'Return exact reading in `text`, confidence (0..1), and up to 3 plausible alternative readings.',
             ].join(' ');
 
       const promptText =
         mode === 'single_char'
-          ? 'Identify the single handwritten English letter in this image.'
-          : 'Transcribe the exact handwritten English text in this image without autocorrecting spelling.';
+          ? `Identify the single handwritten English letter in this image using the 4 ruling lines.${rulingHint ? ` Additional measured geometry: ${rulingHint}` : ''}`
+          : 'Transcribe the exact handwritten English text in this image using the 4 ruling lines without autocorrecting spelling.';
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

@@ -63,6 +63,31 @@ export interface CharacterCandidate {
   deepScore?: number;
 }
 
+export type RulingZoneId =
+  | 'upper_base'
+  | 'mid_base'
+  | 'mid_desc'
+  | 'full_desc'
+  | 'upper_only'
+  | 'lower_only';
+
+export interface FourLineMetrics {
+  /** Top Y mapped onto standard 4-line landmarks (top=0.0, mid=0.35, base=0.75, bottom=1.0) */
+  normTop: number;
+  /** Bottom Y mapped onto standard 4-line landmarks */
+  normBot: number;
+  normCenterY: number;
+  normHeight: number;
+  hasAscender: boolean;
+  hasDescender: boolean;
+  /** Fraction of ink points in upper (above mid), middle (mid..base), and descender (below base) zones */
+  upperInkRatio: number;
+  midInkRatio: number;
+  descInkRatio: number;
+  zone: RulingZoneId;
+  zoneLabel: string;
+}
+
 export interface RecognizedCharBox {
   char: string;
   confidence: number;
@@ -77,6 +102,10 @@ export interface RecognizedCharBox {
   strokeTopChar?: string;
   deepTopChar?: string;
   deepConfidence?: number;
+  rulingZone?: RulingZoneId;
+  rulingLabel?: string;
+  normTop?: number;
+  normBot?: number;
 }
 
 export interface RecognitionEngineSummary {
@@ -1619,22 +1648,248 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
 }
 
 function estimateAdaptiveRow(row: RulingRowGeometry, clusters: CharCluster[]): RulingRowGeometry {
-  if (clusters.length < 2) return row;
+  if (clusters.length < 3) return row;
   const xHeight = Math.max(12, row.base - row.mid);
   const bottoms = clusters
-    .filter(c => c.maxY - c.minY > xHeight * 0.45 && c.maxY < row.bottom + xHeight * 0.25)
+    .filter(c => c.maxY - c.minY > xHeight * 0.48 && c.maxY < row.bottom + xHeight * 0.2)
     .map(c => c.maxY)
     .sort((a, b) => a - b);
 
-  if (bottoms.length < 2) return row;
+  if (bottoms.length < 3) return row;
   const estBase = bottoms[Math.min(bottoms.length - 1, Math.floor(bottoms.length * 0.52))];
   const drift = estBase - row.base;
-  const clampedDrift = Math.max(-xHeight * 0.2, Math.min(xHeight * 0.2, drift * 0.45));
+  // Gentle clamp so intentional 4-line placement (upper / mid / descender) is always preserved
+  const clampedDrift = Math.max(-xHeight * 0.14, Math.min(xHeight * 0.14, drift * 0.35));
   return {
     ...row,
+    top: row.top + clampedDrift * 0.4,
     mid: row.mid + clampedDrift,
     base: row.base + clampedDrift,
+    bottom: row.bottom + clampedDrift * 0.4,
   };
+}
+
+/** Map a Y coordinate linearly onto canonical 4-line landmarks: top=0.0, mid=0.35, base=0.75, bottom=1.0 */
+function mapYToFourLine(y: number, row: RulingRowGeometry): number {
+  const topSpan = Math.max(4, row.mid - row.top);
+  const midSpan = Math.max(6, row.base - row.mid);
+  const botSpan = Math.max(4, row.bottom - row.base);
+
+  if (y < row.top) return ((y - row.top) / topSpan) * 0.35;
+  if (y <= row.mid) return ((y - row.top) / topSpan) * 0.35;
+  if (y <= row.base) return 0.35 + ((y - row.mid) / midSpan) * 0.4;
+  if (y <= row.bottom) return 0.75 + ((y - row.base) / botSpan) * 0.25;
+  return 1.0 + ((y - row.bottom) / botSpan) * 0.25;
+}
+
+const SAME_SHAPE_CASE_LOWER = new Set('ckopsuvwxz'.split(''));
+const SAME_SHAPE_CASE_UPPER = new Set('CKOPSUVWXZ'.split(''));
+const X_HEIGHT_ONLY_LOWER = new Set('acemnorsuvwxz'.split(''));
+const PURE_ASCENDER_LOWER = new Set('bdhkl'.split(''));
+
+/** Analyze exact ink placement relative to all 4 English ruling lines. */
+export function computeFourLineRulingMetrics(
+  cluster: { minY: number; maxY: number; boxes: Array<{ stroke: HandwritingStroke }> },
+  row: RulingRowGeometry
+): FourLineMetrics {
+  const normTop = mapYToFourLine(cluster.minY, row);
+  const normBot = mapYToFourLine(cluster.maxY, row);
+  const normHeight = Math.max(0.02, normBot - normTop);
+  const normCenterY = (normTop + normBot) * 0.5;
+
+  let upperCount = 0;
+  let midCount = 0;
+  let descCount = 0;
+  let totalPts = 0;
+  for (const b of cluster.boxes) {
+    const pts = b.stroke.points;
+    for (let i = 0; i < pts.length; i++) {
+      const y = pts[i].y;
+      totalPts++;
+      if (y < row.mid) upperCount++;
+      else if (y <= row.base) midCount++;
+      else descCount++;
+    }
+  }
+  const denom = Math.max(1, totalPts);
+  const upperInkRatio = upperCount / denom;
+  const midInkRatio = midCount / denom;
+  const descInkRatio = descCount / denom;
+
+  // Slightly stricter than raw pixel touch so tiny line overshoot doesn't misclassify
+  const hasAscender = normTop < 0.24 || (normTop < 0.28 && upperInkRatio >= 0.14);
+  const hasDescender = normBot > 0.85 || (normBot > 0.81 && descInkRatio >= 0.08);
+
+  let zone: RulingZoneId;
+  let zoneLabel: string;
+  if (normBot <= 0.42) {
+    zone = 'upper_only';
+    zoneLabel = '上線付近';
+  } else if (normTop >= 0.72) {
+    zone = 'lower_only';
+    zoneLabel = '下線付近';
+  } else if (hasAscender && hasDescender) {
+    zone = 'full_desc';
+    zoneLabel = '上線〜下線';
+  } else if (hasAscender) {
+    zone = 'upper_base';
+    zoneLabel = '上線〜基準線';
+  } else if (hasDescender) {
+    zone = 'mid_desc';
+    zoneLabel = '中線〜下線';
+  } else {
+    zone = 'mid_base';
+    zoneLabel = '中線〜基準線';
+  }
+
+  return {
+    normTop,
+    normBot,
+    normCenterY,
+    normHeight,
+    hasAscender,
+    hasDescender,
+    upperInkRatio,
+    midInkRatio,
+    descInkRatio,
+    zone,
+    zoneLabel,
+  };
+}
+
+/**
+ * Expected 4-line landmark adjustment (returns delta in roughly [-0.22, +0.16]).
+ * Used both in Engine ① scoring and as a calibrated ruling gate after fusing Engine ① + ②a.
+ */
+function scoreFourLinePlacement(
+  char: string,
+  m: FourLineMetrics,
+  hasUpperDot: boolean
+): number {
+  let adj = 0;
+
+  const isUpper = char >= 'A' && char <= 'Z';
+  const isDescLower = DESCENDER_CHARS.has(char); // g, j, p, q, y
+  const isXHeight = X_HEIGHT_ONLY_LOWER.has(char);
+  const isPureAscLower = PURE_ASCENDER_LOWER.has(char);
+
+  // Determine canonical top & bottom landmarks for this letter
+  let expTop = 0.35;
+  let expBot = 0.75;
+  if (isUpper) {
+    expTop = 0.02;
+    expBot = 0.75;
+  } else if (isPureAscLower) {
+    expTop = 0.03;
+    expBot = 0.75;
+  } else if (char === 't') {
+    expTop = 0.14;
+    expBot = 0.75;
+  } else if (char === 'f') {
+    expTop = 0.03;
+    expBot = 0.80; // f can sit on baseline or dip slightly below
+  } else if (char === 'i') {
+    expTop = hasUpperDot ? 0.14 : 0.35;
+    expBot = 0.75;
+  } else if (char === 'j') {
+    expTop = hasUpperDot ? 0.14 : 0.35;
+    expBot = 0.98;
+  } else if (isDescLower) {
+    expTop = 0.35;
+    expBot = 0.98;
+  }
+
+  // Smooth continuous alignment bonuses/penalties vs 1st/2nd/3rd/4th lines
+  const topErr = Math.abs(m.normTop - expTop);
+  const botErr = Math.abs(m.normBot - expBot);
+
+  if (topErr <= 0.11) adj += 0.035;
+  else if (topErr >= 0.21) adj -= Math.min(0.11, (topErr - 0.18) * 0.42);
+
+  // Allow f/J/Q/Y slight baseline tolerance; keep baseline tight for others
+  const botTol = char === 'f' ? 0.20 : char === 'J' || char === 'Q' ? 0.16 : 0.11;
+  if (botErr <= botTol) adj += 0.04;
+  else if (botErr >= botTol + 0.08) adj -= Math.min(0.13, (botErr - (botTol + 0.05)) * 0.5);
+
+  // Decisive same-shape uppercase vs lowercase disambiguation (C/c, K/k, O/o, P/p, S/s, U/u, V/v, W/w, X/x, Z/z)
+  const clearlyUpperBand = m.normTop < 0.20 && m.normBot <= 0.84;
+  const clearlyMidBand = m.normTop >= 0.25 && m.normBot <= 0.84;
+  const clearlyDescBand = m.normBot > 0.85;
+
+  if (clearlyUpperBand) {
+    if (SAME_SHAPE_CASE_UPPER.has(char)) adj += 0.085;
+    if (SAME_SHAPE_CASE_LOWER.has(char) && char !== 'p') adj -= 0.095;
+    if (isXHeight) adj -= 0.05;
+  } else if (clearlyMidBand) {
+    if (SAME_SHAPE_CASE_LOWER.has(char) && char !== 'p') adj += 0.085;
+    if (SAME_SHAPE_CASE_UPPER.has(char)) adj -= 0.095;
+    if (isUpper && m.upperInkRatio < 0.08) adj -= 0.06;
+    if (isPureAscLower && m.upperInkRatio < 0.08) adj -= 0.075;
+  }
+
+  // Descender zone gate (g, j, p, q, y vs non-descenders including P/Y/J/a/d/o/q)
+  if (clearlyDescBand) {
+    if (isDescLower) adj += 0.095;
+    else if (char === 'f' || char === 'J' || char === 'Q') adj -= 0.01;
+    else if (char === 'P') adj -= 0.13;
+    else adj -= 0.09;
+  } else if (m.normBot <= 0.80) {
+    if (char === 'p') adj -= 0.10;
+    else if (isDescLower) adj -= 0.09;
+  }
+
+  // Ink-in-upper-zone check for lowercase x-height letters vs tall letters
+  if (isXHeight && m.upperInkRatio >= 0.22 && m.normBot <= 0.84) {
+    adj -= 0.06;
+  }
+  if ((isUpper || isPureAscLower) && m.upperInkRatio <= 0.04 && m.normTop >= 0.26) {
+    adj -= 0.055;
+  }
+
+  return Math.max(-0.24, Math.min(0.16, adj));
+}
+
+/** Produce a compact plain-text 4-line placement hint for server-side AI-OCR. */
+export function describeFourLinePlacementForOcr(
+  strokes: HandwritingStroke[],
+  rows: RulingRowGeometry[]
+): string | undefined {
+  const ink = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
+  if (ink.length === 0 || rows.length === 0) return undefined;
+
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let sumY = 0;
+  let cnt = 0;
+  for (const s of ink) {
+    for (const p of s.points) {
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+      sumY += p.y;
+      cnt++;
+    }
+  }
+  if (!Number.isFinite(minY) || cnt === 0) return undefined;
+  const avgY = sumY / cnt;
+
+  let bestRow = rows[0];
+  let bestDist = Infinity;
+  for (const r of rows) {
+    const center = (r.top + r.bottom) * 0.5;
+    const d = Math.abs(avgY - center);
+    if (d < bestDist) {
+      bestDist = d;
+      bestRow = r;
+    }
+  }
+
+  const m = computeFourLineRulingMetrics(
+    { minY, maxY, boxes: ink.map(stroke => ({ stroke })) },
+    bestRow
+  );
+  const topPct = Math.round(m.normTop * 100);
+  const botPct = Math.round(m.normBot * 100);
+  return `4-line ruling coordinates (Line1_top=0%, Line2_mid=35%, Line3_base=75%, Line4_bottom=100%): ink spans ${topPct}%..${botPct}% (zone=${m.zone}, upper=${Math.round(m.upperInkRatio * 100)}%, mid=${Math.round(m.midInkRatio * 100)}%, desc=${Math.round(m.descInkRatio * 100)}%).`;
 }
 
 function rasterizeCluster(cluster: CharCluster): {
@@ -1767,8 +2022,8 @@ function classifyCluster(
     return [];
   }
 
-  const hasAscender = cluster.minY < row.mid - xHeight * 0.22;
-  const hasDescender = cluster.maxY > row.base + xHeight * 0.24;
+  const rulingMetrics = computeFourLineRulingMetrics(cluster, row);
+  const { hasAscender, hasDescender } = rulingMetrics;
 
   const features = rasterizeCluster(cluster);
   const topScoresByChar = new Map<string, [number, number]>();
@@ -1784,11 +2039,14 @@ function classifyCluster(
     const arDiff = Math.abs(Math.log((features.aspectRatio + 0.1) / (proto.aspectRatio + 0.1)));
     shape -= Math.min(0.22, arDiff * 0.12);
 
-    if (hasAscender === proto.hasAscender) shape += 0.06;
-    else shape -= hasAscender ? 0.075 : 0.085;
+    // Classic boolean match + continuous 4-line English ruling placement scoring
+    if (hasAscender === proto.hasAscender) shape += 0.05;
+    else shape -= hasAscender ? 0.065 : 0.075;
 
-    if (hasDescender === proto.hasDescender) shape += 0.07;
-    else shape -= hasDescender ? 0.09 : 0.1;
+    if (hasDescender === proto.hasDescender) shape += 0.06;
+    else shape -= hasDescender ? 0.08 : 0.09;
+
+    shape += scoreFourLinePlacement(proto.char, rulingMetrics, cluster.hasUpperDot) * 0.65;
 
     if (features.holes >= 1 && LOOP_CHARS.has(proto.char)) shape += 0.05;
     else if (features.holes >= 1 && !LOOP_CHARS.has(proto.char)) shape -= 0.055;
@@ -1805,7 +2063,7 @@ function classifyCluster(
     if (WIDE_CHARS.has(proto.char) && features.aspectRatio < 0.65) shape -= 0.12;
     if (NARROW_CHARS.has(proto.char) && features.aspectRatio > 1.05) shape -= 0.14;
 
-    if (proto.isLower) shape += 0.015;
+    if (proto.isLower) shape += 0.01;
 
     // Gentle weight boost for prototypes supported by more user samples
     shape = Math.max(0, Math.min(1, shape * (1 + Math.min(0.04, (proto.weight ?? 1) * 0.02))));
@@ -1832,9 +2090,8 @@ function classifyCluster(
   );
   const hasDeep = deepProbs.size > 0;
 
-  // 3. Adaptive holistic scoring strictly from custom model data, fused with Deep Learning MLP:
-  //    Engine ① (Custom Stroke/Shape): With stroke exemplars: Shape 48% + Direction 24% + Order 16% + Count 12%
-  //    Ensemble (① + ②a): Custom 62% + Deep Learning MLP 38% (boosts disambiguation on subtle curves)
+  // 3. Adaptive holistic scoring strictly from custom model data, fused with Deep Learning MLP,
+  //    then calibrated by the continuous 4-line English ruling gate (top/mid/base/bottom):
   const candidates: CharacterCandidate[] = [];
   for (const [char, [best, second]] of topScoresByChar.entries()) {
     const shapeScore = second >= 0 ? best * 0.78 + second * 0.22 : best;
@@ -1849,10 +2106,11 @@ function classifyCluster(
     const deepProb = hasDeep ? (deepProbs.get(char) ?? 0) : undefined;
     // Compress sharp softmax extremes gently so ensemble stays calibrated with cosine scores
     const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
+    const rulingGate = scoreFourLinePlacement(char, rulingMetrics, cluster.hasUpperDot) * 0.55;
     const fused =
-      deepCalibrated !== undefined
+      (deepCalibrated !== undefined
         ? strokeTotal * 0.62 + deepCalibrated * 0.38
-        : strokeTotal;
+        : strokeTotal) + rulingGate;
 
     candidates.push({
       char,
@@ -2372,6 +2630,8 @@ export function recognizeHandwriting(
         }
       }
 
+      const clusterRuling = computeFourLineRulingMetrics(cluster, adaptiveRow);
+
       recognizedChars.push({
         char: top.char,
         confidence: top.score,
@@ -2386,6 +2646,10 @@ export function recognizeHandwriting(
         strokeTopChar: strokeBestChar,
         deepTopChar: deepBestVal >= 0 ? deepBestChar : undefined,
         deepConfidence: deepBestVal >= 0 ? deepBestVal : undefined,
+        rulingZone: clusterRuling.zone,
+        rulingLabel: clusterRuling.zoneLabel,
+        normTop: Math.round(clusterRuling.normTop * 100) / 100,
+        normBot: Math.round(clusterRuling.normBot * 100) / 100,
       });
       textParts.push(top.char);
       strokeParts.push(strokeBestChar);

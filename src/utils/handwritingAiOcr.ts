@@ -4,7 +4,11 @@
  * so AI-OCR reads the handwriting with maximum accuracy.
  */
 import { HandwritingStroke } from './handwritingStorage';
-import { RulingRowGeometry, HandwritingRecognitionResult } from './handwritingRecognizer';
+import {
+  RulingRowGeometry,
+  HandwritingRecognitionResult,
+  describeFourLinePlacementForOcr,
+} from './handwritingRecognizer';
 
 export interface AiOcrCandidate {
   text: string;
@@ -55,15 +59,26 @@ export function renderStrokesToCleanPngBase64(
   }
   if (!Number.isFinite(minX) || !Number.isFinite(maxX)) return null;
 
-  const rawW = Math.max(24, maxX - minX);
-  const rawH = Math.max(24, maxY - minY);
-  const pad = Math.max(28, Math.round(Math.max(rawW, rawH) * 0.14));
+  // Expand vertical framing to include the full active 4-line row(s) so AI-OCR clearly sees all 4 lines!
+  const touchedRows =
+    rows && rows.length > 0
+      ? rows.filter(r => r.bottom >= minY - 12 && r.top <= maxY + 12)
+      : [];
+  const frameMinY =
+    touchedRows.length > 0 ? Math.min(minY, ...touchedRows.map(r => r.top)) : minY;
+  const frameMaxY =
+    touchedRows.length > 0 ? Math.max(maxY, ...touchedRows.map(r => r.bottom)) : maxY;
 
-  // Scale so largest side is nicely readable (~640px) without excessive payload size
+  const rawW = Math.max(24, maxX - minX);
+  const rawH = Math.max(24, frameMaxY - frameMinY);
+  const padX = Math.max(28, Math.round(rawW * 0.14));
+  const padY = Math.max(18, Math.round(rawH * 0.12));
+
+  // Scale so largest side is nicely readable (~640-768px) without excessive payload size
   const maxSide = 768;
-  const scale = Math.min(2.2, maxSide / Math.max(rawW + pad * 2, rawH + pad * 2));
-  const canvasW = Math.max(120, Math.round((rawW + pad * 2) * scale));
-  const canvasH = Math.max(120, Math.round((rawH + pad * 2) * scale));
+  const scale = Math.min(2.2, maxSide / Math.max(rawW + padX * 2, rawH + padY * 2));
+  const canvasW = Math.max(140, Math.round((rawW + padX * 2) * scale));
+  const canvasH = Math.max(120, Math.round((rawH + padY * 2) * scale));
 
   const canvas = document.createElement('canvas');
   canvas.width = canvasW;
@@ -75,32 +90,37 @@ export function renderStrokesToCleanPngBase64(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, canvasW, canvasH);
 
-  // Subtle dashed x-height baseline reference (very light blue-gray) so OCR distinguishes uppercase/lowercase height!
-  if (rows && rows.length > 0) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-    ctx.lineWidth = Math.max(1, scale * 0.8);
-    ctx.setLineDash([4, 4]);
-    for (const row of rows) {
-      const midY = (row.mid - minY + pad) * scale;
-      const baseY = (row.base - minY + pad) * scale;
-      if (midY > 0 && midY < canvasH) {
-        ctx.beginPath();
-        ctx.moveTo(0, midY);
-        ctx.lineTo(canvasW, midY);
-        ctx.stroke();
-      }
-      if (baseY > 0 && baseY < canvasH) {
-        ctx.beginPath();
-        ctx.moveTo(0, baseY);
-        ctx.lineTo(canvasW, baseY);
-        ctx.stroke();
-      }
+  // Draw ALL 4 English notebook ruling lines clearly so AI-OCR sees exact letter zone & case!
+  const rowsToDraw = touchedRows.length > 0 ? touchedRows : rows || [];
+  if (rowsToDraw.length > 0) {
+    const drawHLine = (yLogical: number, color: string, dashed: boolean, lw: number) => {
+      const y = (yLogical - frameMinY + padY) * scale;
+      if (y < 0 || y > canvasH) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      if (dashed) ctx.setLineDash([Math.max(4, scale * 3.2), Math.max(4, scale * 3.2)]);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvasW, y);
+      ctx.stroke();
+      ctx.restore();
+    };
+    const thinLw = Math.max(1.0, scale * 0.75);
+    const baseLw = Math.max(1.4, scale * 1.0);
+    for (const row of rowsToDraw) {
+      // 1st line: Ascender top line (subtle slate solid)
+      drawHLine(row.top, 'rgba(100, 116, 139, 0.42)', false, thinLw);
+      // 2nd line: x-height midline (subtle blue dashed)
+      drawHLine(row.mid, 'rgba(59, 130, 246, 0.48)', true, thinLw);
+      // 3rd line: Baseline (subtle rose solid)
+      drawHLine(row.base, 'rgba(244, 63, 94, 0.52)', false, baseLw);
+      // 4th line: Descender bottom line (subtle slate dashed)
+      drawHLine(row.bottom, 'rgba(100, 116, 139, 0.36)', true, thinLw);
     }
-    ctx.restore();
   }
 
-  // Draw pure crisp black ink strokes
+  // Draw pure crisp black ink strokes aligned to the 4-line frame
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#0F172A';
@@ -110,22 +130,22 @@ export function renderStrokesToCleanPngBase64(
       const p = s.points[0];
       ctx.beginPath();
       ctx.fillStyle = '#0F172A';
-      ctx.arc((p.x - minX + pad) * scale, (p.y - minY + pad) * scale, baseWidth * 0.65, 0, Math.PI * 2);
+      ctx.arc((p.x - minX + padX) * scale, (p.y - frameMinY + padY) * scale, baseWidth * 0.65, 0, Math.PI * 2);
       ctx.fill();
       continue;
     }
     ctx.lineWidth = baseWidth;
     ctx.beginPath();
-    ctx.moveTo((s.points[0].x - minX + pad) * scale, (s.points[0].y - minY + pad) * scale);
+    ctx.moveTo((s.points[0].x - minX + padX) * scale, (s.points[0].y - frameMinY + padY) * scale);
     for (let i = 1; i < s.points.length - 1; i++) {
-      const cx = (s.points[i].x - minX + pad) * scale;
-      const cy = (s.points[i].y - minY + pad) * scale;
-      const nx = (s.points[i + 1].x - minX + pad) * scale;
-      const ny = (s.points[i + 1].y - minY + pad) * scale;
+      const cx = (s.points[i].x - minX + padX) * scale;
+      const cy = (s.points[i].y - frameMinY + padY) * scale;
+      const nx = (s.points[i + 1].x - minX + padX) * scale;
+      const ny = (s.points[i + 1].y - frameMinY + padY) * scale;
       ctx.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
     }
     const last = s.points[s.points.length - 1];
-    ctx.lineTo((last.x - minX + pad) * scale, (last.y - minY + pad) * scale);
+    ctx.lineTo((last.x - minX + padX) * scale, (last.y - frameMinY + padY) * scale);
     ctx.stroke();
   }
 
@@ -147,6 +167,11 @@ export async function recognizeWithAiOcr(
     throw new Error('手書きストロークが見つかりません');
   }
 
+  const rulingHint =
+    options.mode === 'single_char' && options.rows && options.rows.length > 0
+      ? describeFourLinePlacementForOcr(strokes, options.rows)
+      : undefined;
+
   const res = await fetch('/api/ocr-handwriting', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -154,6 +179,7 @@ export async function recognizeWithAiOcr(
       imageBase64: base64,
       mimeType: 'image/png',
       mode: options.mode,
+      rulingHint,
     }),
     signal: options.signal,
   });

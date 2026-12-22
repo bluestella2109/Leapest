@@ -793,6 +793,11 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                         ②DL: {recognition.engineSummary?.deepTrained ? hybrid.deepText || '?' : '学習待ち'}
                       </span>
                     </span>
+                    {!isMultiCharMode && recognition.chars[0]?.rulingLabel && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/45 text-rose-800 dark:text-rose-200 font-bold">
+                        <span>罫線: {recognition.chars[0].rulingLabel}</span>
+                      </span>
+                    )}
                     {aiOcrResult && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold">
                         <Sparkles className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
