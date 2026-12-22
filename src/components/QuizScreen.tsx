@@ -3515,14 +3515,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           <span
                             className="px-2 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300/80 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200 font-semibold"
                             title={
-                              hwRecognition.wholeShape.source === 'user_sample'
-                                ? '収集済みの全体手書きデータと一致'
-                                : hwRecognition.wholeShape.source === 'lexicon_envelope'
-                                ? '単語・熟語・例文の全体シルエット（4本線）と照合'
-                                : '4本線の全体シルエット'
+                              hwRecognition.wholeShape.source === 'whole_image_scan'
+                                ? '書いた文字全体の画像・線・4本線位置をスキャンして文字起こし'
+                                : '4本線の全体スキャン'
                             }
                           >
-                            ③全体像:{' '}
+                            ③全体スキャン:{' '}
                             <strong className="font-mono">
                               {hwRecognition.wholeShape.matchedText || hwRecognition.wholeShape.envelopeCode}
                             </strong>

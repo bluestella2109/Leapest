@@ -102,15 +102,15 @@ async function startServer() {
               'You are a high-precision English handwriting OCR engine.',
               'The image shows handwritten English word(s), idiom(s), or sentence(s) written on standard 4-line English notebook ruling.',
               'The 4 horizontal lines are: 1st gray solid = top/ascender line, 2nd blue dashed = x-height midline, 3rd red/pink solid = baseline, 4th gray dashed = descender bottom line.',
-              'Use each letter position relative to all 4 lines to distinguish uppercase vs lowercase (c/C, o/O, p/P, s/S, v/V, w/W, x/X, z/Z) and descenders (g,j,p,q,y).',
-              'Transcribe the exact letters written—do NOT auto-correct spelling mistakes the learner actually made, because this is used for vocabulary study feedback.',
-              'Return exact reading in `text`, confidence (0..1), and up to 3 plausible alternative readings.',
+              'Scan the full image and all strokes carefully across the 4 lines to distinguish uppercase vs lowercase (c/C, o/O, p/P, s/S, v/V, w/W, x/X, z/Z) and descenders (g,j,p,q,y).',
+              'CRITICAL: Transcribe ONLY the exact characters literally drawn in the image. NEVER replace, guess, or autocorrect what was written into an existing English dictionary word or vocabulary entry, even if it looks misspelled or nonsensical.',
+              'Return the literal visual transcription in `text`, confidence (0..1), and up to 3 plausible visual alternatives.',
             ].join(' ');
 
       const promptText =
         mode === 'single_char'
           ? `Identify the single handwritten English letter in this image using the 4 ruling lines.${rulingHint ? ` Additional measured geometry: ${rulingHint}` : ''}`
-          : `Transcribe the exact handwritten English text in this image using the 4 ruling lines and whole-word silhouette without autocorrecting spelling.${rulingHint ? ` Measured silhouette: ${rulingHint}` : ''}`;
+          : `Visually scan the entire handwritten image and strokes across the 4 ruling lines and transcribe the exact letters literally drawn without replacing with any dictionary word.${rulingHint ? ` Measured scan: ${rulingHint}` : ''}`;
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

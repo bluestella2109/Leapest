@@ -1254,9 +1254,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           {focusRecognition.wholeShape && (
                             <span
                               className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200"
-                              title="単語・熟語・例文の全体シルエット（4本線）"
+                              title="書いた文字全体の画像・線・4本線をスキャンして文字起こし"
                             >
-                              ③全体像:{' '}
+                              ③全体スキャン:{' '}
                               {focusRecognition.wholeShape.matchedText || focusRecognition.wholeShape.envelopeCode}
                               {focusRecognition.wholeShape.matchedText &&
                                 ` (${Math.round(focusRecognition.wholeShape.score * 100)}%)`}

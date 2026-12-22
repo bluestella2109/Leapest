@@ -164,18 +164,24 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
     setBusyAction('push_full');
     setNotice(null);
     try {
-      const uploaded = await pushSamplesBatchToFirestore(samples, setProgressBoth);
+      const batchRes = await pushSamplesBatchToFirestore(samples, setProgressBoth);
       let modelMsg = '';
       if (model) {
         const mRes = await pushModelToFirestore({
           model,
-          sampleCount: uploaded,
+          sampleCount: Math.max(samples.length, batchRes.total),
           onProgress: setProgressBoth,
         });
-        modelMsg = `・モデル ${mRes.shardCount}文字分（${mRes.pointsPerStroke}点/画）を公開`;
+        modelMsg =
+          mRes.writtenShards === 0 && mRes.metaSkipped
+            ? '・モデルは変更なしのため書込0件'
+            : `・モデル変更${mRes.writtenShards}文字分のみ書込（${mRes.skippedShards}文字省略）`;
       }
       await refreshStatus(true);
-      const msg = `Firestoreへ全${uploaded.toLocaleString()}件のサンプルを保存しました${modelMsg}`;
+      const msg =
+        batchRes.uploaded === 0
+          ? `サンプル${batchRes.skipped.toLocaleString()}件は同期済みのため書込0件で完了${modelMsg}`
+          : `Firestoreへ未同期${batchRes.uploaded.toLocaleString()}件を送信（既同期${batchRes.skipped.toLocaleString()}件省略）${modelMsg}`;
       setNotice({ type: 'ok', text: msg });
       await onSyncComplete({ message: msg });
     } catch (err) {
@@ -204,7 +210,10 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         onProgress: setProgressBoth,
       });
       await refreshStatus(true);
-      const msg = `Firestoreへモデル（${res.prototypeCount.toLocaleString()}個 / ${res.pointsPerStroke}点/画）を即時公開しました`;
+      const msg =
+        res.writtenShards === 0 && res.metaSkipped
+          ? 'モデルは最新状態のためFirestoreへの書き込み0件で完了しました'
+          : `Firestoreへモデル公開完了（変更${res.writtenShards}文字書込 / ${res.skippedShards}文字省略・${res.prototypeCount.toLocaleString()}個）`;
       setNotice({ type: 'ok', text: msg });
       await onSyncComplete({ message: msg });
     } catch (err) {
@@ -484,7 +493,7 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
             className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer whitespace-nowrap"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span>全件をFirestoreへ移行</span>
+            <span>未同期分をFirestoreへ送信</span>
           </button>
 
           <button
@@ -516,9 +525,9 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-bold text-amber-900 dark:text-amber-100">
             {confirmAction === 'push_full' &&
-              `端末のサンプル ${samples.length.toLocaleString()}件 とモデルをFirestoreへ書き込みますか？`}
+              `端末のサンプル ${samples.length.toLocaleString()}件 のうち未同期分のみ（既同期は自動スキップ）と変更モデルをFirestoreへ送信しますか？`}
             {confirmAction === 'push_model' &&
-              '現在の統合済みモデルをFirestoreに公開し、全学習者へ配信しますか？'}
+              '変更のあった文字モデルのみをFirestoreに公開し、全学習者へ配信しますか？'}
             {confirmAction === 'pull_samples' &&
               'Firestoreのサンプル（最大5,000件）を端末にダウンロードして統合しますか？'}
             {confirmAction === 'reset_model' &&

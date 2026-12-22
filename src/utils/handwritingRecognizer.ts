@@ -21,6 +21,7 @@ import {
 } from './handwritingDeepModel';
 import {
   WholeShapeEvaluation,
+  WholeShapeScannedChar,
   evaluateWholeShape,
 } from './handwritingWholeWord';
 
@@ -120,7 +121,7 @@ export interface RecognitionEngineSummary {
   deepTrainAccuracy: number;
   wholeShapeText?: string;
   wholeShapeScore?: number;
-  wholeShapeSource?: 'user_sample' | 'lexicon_envelope' | 'silhouette_only';
+  wholeShapeSource?: 'whole_image_scan' | 'silhouette_only';
   wholeShapeEnvelope?: string;
 }
 
@@ -2586,12 +2587,15 @@ export function recognizeHandwriting(
   const strokeParts: string[] = [];
   const deepParts: string[] = [];
 
+  const adaptiveRowMap = new Map<number, RulingRowGeometry>();
+
   for (let rIdx = 0; rIdx < sortedRowIds.length; rIdx++) {
     const rowId = sortedRowIds[rIdx];
     const baseRow = rows[rowId] || rows[0];
     const xHeight = Math.max(12, baseRow.base - baseRow.mid);
     const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow);
     const adaptiveRow = estimateAdaptiveRow(baseRow, clusters);
+    adaptiveRowMap.set(rowId, adaptiveRow);
 
     if (rIdx > 0 && clusters.length > 0 && textParts.length > 0) {
       textParts.push(' ');
@@ -2668,6 +2672,63 @@ export function recognizeHandwriting(
   }
 
   const rawText = textParts.join('').trim();
+  const classifySlice = (
+    sliceStrokes: HandwritingStroke[],
+    row: { index: number; top: number; mid: number; base: number; bottom: number; height: number }
+  ): WholeShapeScannedChar | null => {
+    if (sliceStrokes.length === 0) return null;
+    const effectiveRow = adaptiveRowMap.get(row.index) || row;
+    const boxes = sliceStrokes.map((st, idx) => computeStrokeBox(st, idx, [effectiveRow]));
+    const cluster = makeCluster(boxes, row.index);
+    const candidates = classifyCluster(cluster, effectiveRow, templates);
+    const top = candidates[0] || {
+      char: '?',
+      score: 0,
+      shapeScore: 0,
+      directionScore: 0,
+      orderScore: 0,
+      countScore: 0,
+    };
+    let strokeBestChar = top.char;
+    let strokeBestVal = -1;
+    let deepBestChar = '';
+    let deepBestVal = -1;
+    for (const c of candidates) {
+      const sVal =
+        c.directionScore > 0 || c.orderScore > 0
+          ? c.shapeScore * 0.48 + c.directionScore * 0.24 + c.orderScore * 0.16 + c.countScore * 0.12
+          : c.shapeScore * 0.8 + c.countScore * 0.2;
+      if (sVal > strokeBestVal) {
+        strokeBestVal = sVal;
+        strokeBestChar = c.char;
+      }
+      if (c.deepScore !== undefined && c.deepScore > deepBestVal) {
+        deepBestVal = c.deepScore;
+        deepBestChar = c.char;
+      }
+    }
+    const clusterRuling = computeFourLineRulingMetrics(cluster, effectiveRow);
+    return {
+      char: top.char,
+      confidence: top.score,
+      candidates,
+      strokeCount: cluster.boxes.length,
+      minX: cluster.minX,
+      minY: cluster.minY,
+      maxX: cluster.maxX,
+      maxY: cluster.maxY,
+      rowIndex: row.index,
+      isSpaceBefore: false,
+      strokeTopChar: strokeBestChar,
+      deepTopChar: deepBestVal >= 0 ? deepBestChar : undefined,
+      deepConfidence: deepBestVal >= 0 ? deepBestVal : undefined,
+      rulingZone: clusterRuling.zone,
+      rulingLabel: clusterRuling.zoneLabel,
+      normTop: Math.round(clusterRuling.normTop * 100) / 100,
+      normBot: Math.round(clusterRuling.normBot * 100) / 100,
+    };
+  };
+
   const wholeShape =
     recognizedChars.length >= 2
       ? evaluateWholeShape({
@@ -2675,8 +2736,40 @@ export function recognizeHandwriting(
           rows,
           chars: recognizedChars,
           baseText: rawText,
+          classifySlice,
         }) ?? undefined
       : undefined;
+
+  const finalChars: RecognizedCharBox[] =
+    wholeShape?.shouldOverrideText && wholeShape.refinedChars && wholeShape.refinedChars.length > 0
+      ? wholeShape.refinedChars.map(sc => ({
+          char: sc.char,
+          confidence: sc.confidence,
+          candidates: sc.candidates.map(c => ({
+            char: c.char,
+            score: c.score,
+            shapeScore: c.shapeScore ?? c.score,
+            directionScore: c.directionScore ?? 0,
+            orderScore: c.orderScore ?? 0,
+            countScore: c.countScore ?? 0,
+            deepScore: c.deepScore,
+          })),
+          strokeCount: sc.strokeCount,
+          minX: sc.minX,
+          minY: sc.minY,
+          maxX: sc.maxX,
+          maxY: sc.maxY,
+          rowIndex: sc.rowIndex,
+          isSpaceBefore: sc.isSpaceBefore,
+          strokeTopChar: sc.strokeTopChar,
+          deepTopChar: sc.deepTopChar,
+          deepConfidence: sc.deepConfidence,
+          rulingZone: (sc.rulingZone as RulingZoneId) || 'mid_base',
+          rulingLabel: sc.rulingLabel,
+          normTop: sc.normTop,
+          normBot: sc.normBot,
+        }))
+      : recognizedChars;
 
   const finalText =
     wholeShape && wholeShape.shouldOverrideText && wholeShape.matchedText
@@ -2687,7 +2780,7 @@ export function recognizeHandwriting(
   const deepStatus = getDeepModelStatus();
   return {
     text: finalText,
-    chars: recognizedChars,
+    chars: finalChars,
     durationMs: Math.round((end - start) * 10) / 10,
     hasStrokes: true,
     wholeShape,

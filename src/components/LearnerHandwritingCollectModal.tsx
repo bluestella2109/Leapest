@@ -799,9 +799,12 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                       </span>
                     )}
                     {isMultiCharMode && recognition.wholeShape && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold">
+                      <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold"
+                        title="書いた文字全体の画像・線・4本線をスキャンして文字起こし"
+                      >
                         <span>
-                          ③全体像:{' '}
+                          ③全体スキャン:{' '}
                           {recognition.wholeShape.matchedText || recognition.wholeShape.envelopeCode}
                           {recognition.wholeShape.matchedText
                             ? ` (${Math.round(recognition.wholeShape.score * 100)}%)`

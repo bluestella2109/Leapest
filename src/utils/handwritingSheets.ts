@@ -25,7 +25,6 @@ import {
   getFirestoreSyncPrefs,
 } from './handwritingFirestore';
 import { auth } from '../firebase';
-import { saveWholeWordSample } from './handwritingWholeWord';
 
 /**
  * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
@@ -1489,13 +1488,6 @@ export async function submitLearnerWordSamples(
   rows: RulingRowGeometry[],
   expectedWord: string
 ): Promise<SubmitLearnerWordResult> {
-  // Also persist compact whole-word/idiom/sentence 4-line silhouette for Engine ③
-  try {
-    saveWholeWordSample(expectedWord, strokes, rows);
-  } catch {
-    // Non-fatal
-  }
-
   const extracted = extractLabeledCharSamplesFromWord(strokes, rows, expectedWord);
   if (!extracted.matched || extracted.items.length === 0) {
     return {
