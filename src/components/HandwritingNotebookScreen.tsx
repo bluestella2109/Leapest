@@ -1246,17 +1246,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                           <span className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-[#19122B]">
-                            ①学習: {focusRecognition.engineSummary?.strokeText || focusRecognition.text || '?'}
+                            ①学習60%: {focusRecognition.engineSummary?.strokeText || focusRecognition.text || '?'}
                           </span>
                           <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200">
-                            ②DL: {focusRecognition.engineSummary?.deepTrained ? (focusRecognition.engineSummary.deepText || '?') : '待機'}
+                            ②DL20%: {focusRecognition.engineSummary?.deepTrained ? (focusRecognition.engineSummary.deepText || '?') : '待機'}
                           </span>
                           {focusRecognition.wholeShape && (
                             <span
                               className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200"
-                              title="書いた文字全体の画像・線・4本線をスキャンして文字起こし"
+                              title="書いた文字全体の画像・線・4本線をスキャンして文字起こし（重み20%）"
                             >
-                              ③全体スキャン:{' '}
+                              ③スキャン20%:{' '}
                               {focusRecognition.wholeShape.matchedText || focusRecognition.wholeShape.envelopeCode}
                               {focusRecognition.wholeShape.matchedText &&
                                 ` (${Math.round(focusRecognition.wholeShape.score * 100)}%)`}

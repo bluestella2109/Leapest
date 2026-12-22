@@ -66,6 +66,8 @@ export interface CharacterCandidate {
   orderScore: number;
   countScore: number;
   deepScore?: number;
+  scanScore?: number;
+  strokeComponent?: number;
 }
 
 export type RulingZoneId =
@@ -2100,8 +2102,27 @@ function classifyCluster(
   );
   const hasDeep = deepProbs.size > 0;
 
-  // 3. Adaptive holistic scoring strictly from custom model data, fused with Deep Learning MLP,
-  //    then calibrated by the continuous 4-line English ruling gate (top/mid/base/bottom):
+  // 3. Engine ③ per-character 2D scan score (4-line placement + loop/dot/crossbar/aspect geometry in [0, 1])
+  const computeCharScanScore = (char: string): number => {
+    let scan = 0.65;
+    scan += scoreFourLinePlacement(char, rulingMetrics, cluster.hasUpperDot) * 1.45;
+    if (features.holes >= 1) {
+      scan += LOOP_CHARS.has(char) ? 0.08 : -0.12;
+    }
+    if (cluster.hasUpperDot) {
+      if (DOT_CHARS.has(char)) scan += 0.14;
+      else if (char === 'l' || char === 'I' || char === 't') scan -= 0.1;
+    } else if (DOT_CHARS.has(char)) {
+      scan -= 0.1;
+    }
+    if (cluster.hasCrossbar && CROSS_CHARS.has(char)) scan += 0.08;
+    if (WIDE_CHARS.has(char) && features.aspectRatio < 0.65) scan -= 0.14;
+    else if (NARROW_CHARS.has(char) && features.aspectRatio > 1.05) scan -= 0.14;
+    else scan += 0.03;
+    return Math.max(0, Math.min(1, scan));
+  };
+
+  // 4. Exact 60% Learned Data + 20% Deep Learning + 20% 2D/4-line Scan fusion
   const candidates: CharacterCandidate[] = [];
   for (const [char, [best, second]] of topScoresByChar.entries()) {
     const shapeScore = second >= 0 ? best * 0.78 + second * 0.22 : best;
@@ -2116,11 +2137,12 @@ function classifyCluster(
     const deepProb = hasDeep ? (deepProbs.get(char) ?? 0) : undefined;
     // Compress sharp softmax extremes gently so ensemble stays calibrated with cosine scores
     const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
-    const rulingGate = scoreFourLinePlacement(char, rulingMetrics, cluster.hasUpperDot) * 0.55;
+    const scanScore = computeCharScanScore(char);
+
     const fused =
-      (deepCalibrated !== undefined
-        ? strokeTotal * 0.62 + deepCalibrated * 0.38
-        : strokeTotal) + rulingGate;
+      deepCalibrated !== undefined
+        ? strokeTotal * 0.6 + deepCalibrated * 0.2 + scanScore * 0.2
+        : strokeTotal * 0.75 + scanScore * 0.25;
 
     candidates.push({
       char,
@@ -2130,6 +2152,8 @@ function classifyCluster(
       orderScore,
       countScore,
       deepScore: deepProb,
+      scanScore,
+      strokeComponent: strokeTotal,
     });
   }
 
@@ -2753,6 +2777,8 @@ export function recognizeHandwriting(
             orderScore: c.orderScore ?? 0,
             countScore: c.countScore ?? 0,
             deepScore: c.deepScore,
+            scanScore: c.scanScore,
+            strokeComponent: c.strokeComponent,
           })),
           strokeCount: sc.strokeCount,
           minX: sc.minX,

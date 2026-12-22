@@ -1131,7 +1131,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
                   特徴量: 10×10インク密度(100) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線位置(4)
                 </span>
                 <span>
-                  判定統合: ①学習データ + ②DL + ③全体画像・線スキャン（AI-OCR押下時はさらに精密照合）
+                  判定統合: ①学習データ 60% + ②DL 20% + ③全体スキャン 20%（AI-OCR押下時はさらに精密照合）
                 </span>
               </div>
               {deepStatus.trained && deepStatus.lastTrainedAt > 0 && (

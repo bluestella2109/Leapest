@@ -785,12 +785,12 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-purple-100 dark:border-purple-900/50">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-[#3D2B5A] dark:text-purple-200 font-bold">
                       <Cpu className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                      <span>①学習データ: {hybrid.strokeText || '?'}</span>
+                      <span>①学習60%: {hybrid.strokeText || '?'}</span>
                     </span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200 font-bold">
                       <Brain className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                       <span>
-                        ②DL: {recognition.engineSummary?.deepTrained ? hybrid.deepText || '?' : '学習待ち'}
+                        ②DL20%: {recognition.engineSummary?.deepTrained ? hybrid.deepText || '?' : '学習待ち'}
                       </span>
                     </span>
                     {!isMultiCharMode && recognition.chars[0]?.rulingLabel && (
@@ -801,10 +801,10 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                     {isMultiCharMode && recognition.wholeShape && (
                       <span
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold"
-                        title="書いた文字全体の画像・線・4本線をスキャンして文字起こし"
+                        title="書いた文字全体の画像・線・4本線をスキャンして文字起こし（重み20%）"
                       >
                         <span>
-                          ③全体スキャン:{' '}
+                          ③スキャン20%:{' '}
                           {recognition.wholeShape.matchedText || recognition.wholeShape.envelopeCode}
                           {recognition.wholeShape.matchedText
                             ? ` (${Math.round(recognition.wholeShape.score * 100)}%)`

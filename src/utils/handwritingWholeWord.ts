@@ -31,6 +31,8 @@ export interface WholeShapeCharCandidateLike {
   orderScore?: number;
   countScore?: number;
   deepScore?: number;
+  scanScore?: number;
+  strokeComponent?: number;
 }
 
 export interface WholeShapeCharLike {
@@ -538,30 +540,54 @@ function scanSingleRowViaDp(
       const classified = classifySlice(chronoStrokes, row);
       if (!classified) continue;
 
-      let segUtility = classified.confidence;
+      // Combine using exact 60% Learned Data + 20% DL + 20% Whole-Row 2D Image Scan
+      const topCand = classified.candidates[0];
+      const charScanBase = topCand?.scanScore ?? classified.confidence;
+      let rowScanQuality = charScanBase;
 
-      // Penalize orphan specks/tiny helper strokes left alone when score isn't solid
+      // Incorporate row-wide 2D pixel image scan evidence into the 20% scan slot
       if (k === 1 && (hasDot || (slice[0].width < xHeight * 0.24 && slice[0].height < xHeight * 0.34)) && classified.confidence < 0.78) {
-        segUtility -= 0.22;
+        rowScanQuality -= 0.45;
       }
-      // Reward legitimate multi-stroke merges supported by touching/crossing 2D ink or dot/crossbar anatomy
       if (k > 1 && (anyInkBridge || hasHBar || hasDot) && classified.confidence >= 0.52) {
-        segUtility += 0.085;
+        rowScanQuality += 0.22;
       }
-      // Penalize merging across a visible whitespace valley
       if (k > 1 && maxInternalGap > xHeight * 0.14 && maxEmptyRatio >= 0.65) {
-        segUtility -= 0.18;
+        rowScanQuality -= 0.45;
       }
-      // Mild bonus if Engine ① and ②a agree cleanly or strokeCount matches expectations
       if (classified.char === '?' || classified.confidence < 0.3) {
-        segUtility -= 0.2;
+        rowScanQuality -= 0.4;
       }
+      rowScanQuality = Math.max(0, Math.min(1, rowScanQuality));
+
+      const learnedComp =
+        topCand?.strokeComponent ??
+        (topCand
+          ? (topCand.directionScore ?? 0) > 0 || (topCand.orderScore ?? 0) > 0
+            ? (topCand.shapeScore ?? topCand.score) * 0.48 +
+              (topCand.directionScore ?? 0) * 0.24 +
+              (topCand.orderScore ?? 0) * 0.16 +
+              (topCand.countScore ?? 0) * 0.12
+            : (topCand.shapeScore ?? topCand.score) * 0.8 + (topCand.countScore ?? 0) * 0.2
+          : classified.confidence);
+      const deepProb = topCand?.deepScore;
+      const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
+
+      const segUtility =
+        deepCalibrated !== undefined
+          ? learnedComp * 0.6 + deepCalibrated * 0.2 + rowScanQuality * 0.2
+          : learnedComp * 0.75 + rowScanQuality * 0.25;
 
       const candidateTotal = dp[i] + segUtility * k;
       if (candidateTotal > dp[i + k]) {
         dp[i + k] = candidateTotal;
         backIdx[i + k] = i;
-        backChar[i + k] = { ...classified, minX, maxX };
+        backChar[i + k] = {
+          ...classified,
+          confidence: Math.max(0, Math.min(1, segUtility)),
+          minX,
+          maxX,
+        };
       }
     }
   }

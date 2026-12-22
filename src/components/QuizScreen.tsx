@@ -3503,12 +3503,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         {hwRecognition?.engineSummary?.strokeText !== undefined && (
                           <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-purple-200/80 dark:border-purple-800/70 text-[#4B3869] dark:text-purple-200 font-semibold">
-                            ①学習: <strong className="font-mono">{hwRecognition.engineSummary.strokeText || '—'}</strong>
+                            ①学習60%: <strong className="font-mono">{hwRecognition.engineSummary.strokeText || '—'}</strong>
                           </span>
                         )}
                         {hwRecognition?.engineSummary?.deepTrained && (
                           <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-200 font-semibold">
-                            ②DL: <strong className="font-mono">{hwRecognition.engineSummary.deepText || '—'}</strong>
+                            ②DL20%: <strong className="font-mono">{hwRecognition.engineSummary.deepText || '—'}</strong>
                           </span>
                         )}
                         {hwRecognition?.wholeShape && (
@@ -3516,11 +3516,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             className="px-2 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300/80 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200 font-semibold"
                             title={
                               hwRecognition.wholeShape.source === 'whole_image_scan'
-                                ? '書いた文字全体の画像・線・4本線位置をスキャンして文字起こし'
-                                : '4本線の全体スキャン'
+                                ? '書いた文字全体の画像・線・4本線位置をスキャンして文字起こし（重み20%）'
+                                : '4本線の全体スキャン（重み20%）'
                             }
                           >
-                            ③全体スキャン:{' '}
+                            ③スキャン20%:{' '}
                             <strong className="font-mono">
                               {hwRecognition.wholeShape.matchedText || hwRecognition.wholeShape.envelopeCode}
                             </strong>
