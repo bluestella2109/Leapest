@@ -19,6 +19,11 @@ import {
   saveCompiledModel,
   saveTrainingSamplesBatch,
 } from './handwritingTrainer';
+import {
+  enqueueAndFlushFirestoreSamples,
+  flushLearnerFirestoreQueue,
+  getFirestoreSyncPrefs,
+} from './handwritingFirestore';
 
 /**
  * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
@@ -1400,7 +1405,15 @@ export async function enqueueAndFlushLearnerSamples(
 export async function submitLearnerSingleCharSample(
   label: string,
   strokes: HandwritingStroke[]
-): Promise<{ ok: boolean; sent: number; remaining: number; totalContributed: number }> {
+): Promise<{
+  ok: boolean;
+  sent: number;
+  remaining: number;
+  totalContributed: number;
+  firestoreSent?: number;
+  firestoreRemaining?: number;
+  sheetsEnabled?: boolean;
+}> {
   const feats = extractFeaturesFromStrokes(strokes);
   if (!feats || !label || label.length !== 1) {
     return {
@@ -1411,8 +1424,30 @@ export async function submitLearnerSingleCharSample(
     };
   }
   const sample = buildLearnerSampleFromFeatures(label, feats);
-  const res = await enqueueAndFlushLearnerSamples([sample]);
-  return { ok: true, ...res };
+  const prefs = getFirestoreSyncPrefs();
+  const fsRes = await enqueueAndFlushFirestoreSamples([sample]);
+  if (prefs.dualWriteSheets) {
+    const sheetsRes = await enqueueAndFlushLearnerSamples([sample]);
+    return {
+      ok: true,
+      sent: sheetsRes.sent,
+      remaining: sheetsRes.remaining,
+      totalContributed: sheetsRes.totalContributed,
+      firestoreSent: fsRes.sent,
+      firestoreRemaining: fsRes.remaining,
+      sheetsEnabled: true,
+    };
+  }
+  if (fsRes.sent > 0) addLearnerContributedCount(fsRes.sent);
+  return {
+    ok: true,
+    sent: fsRes.sent,
+    remaining: fsRes.remaining,
+    totalContributed: getLearnerContributedCount(),
+    firestoreSent: fsRes.sent,
+    firestoreRemaining: fsRes.remaining,
+    sheetsEnabled: false,
+  };
 }
 
 export interface SubmitLearnerWordResult {
@@ -1423,6 +1458,9 @@ export interface SubmitLearnerWordResult {
   sent: number;
   remaining: number;
   totalContributed: number;
+  firestoreSent?: number;
+  firestoreRemaining?: number;
+  sheetsEnabled?: boolean;
 }
 
 export async function submitLearnerWordSamples(
@@ -1445,13 +1483,35 @@ export async function submitLearnerWordSamples(
   const samples = extracted.items.map(item =>
     buildLearnerSampleFromFeatures(item.label, item.features)
   );
-  const res = await enqueueAndFlushLearnerSamples(samples);
+  const prefs = getFirestoreSyncPrefs();
+  const fsRes = await enqueueAndFlushFirestoreSamples(samples);
+  if (prefs.dualWriteSheets) {
+    const sheetsRes = await enqueueAndFlushLearnerSamples(samples);
+    return {
+      matched: true,
+      expectedCount: extracted.expectedCount,
+      clusterCount: extracted.clusterCount,
+      extractedCount: samples.length,
+      sent: sheetsRes.sent,
+      remaining: sheetsRes.remaining,
+      totalContributed: sheetsRes.totalContributed,
+      firestoreSent: fsRes.sent,
+      firestoreRemaining: fsRes.remaining,
+      sheetsEnabled: true,
+    };
+  }
+  if (fsRes.sent > 0) addLearnerContributedCount(fsRes.sent);
   return {
     matched: true,
     expectedCount: extracted.expectedCount,
     clusterCount: extracted.clusterCount,
     extractedCount: samples.length,
-    ...res,
+    sent: fsRes.sent,
+    remaining: fsRes.remaining,
+    totalContributed: getLearnerContributedCount(),
+    firestoreSent: fsRes.sent,
+    firestoreRemaining: fsRes.remaining,
+    sheetsEnabled: false,
   };
 }
 
@@ -1467,9 +1527,12 @@ export function startHandwritingGasAutoSync(
   applyHwGasUrlFromLocation();
 
   const checkNow = () => {
-    if (getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
+    const prefs = getFirestoreSyncPrefs();
+    flushLearnerFirestoreQueue().catch(() => {});
+    if (prefs.dualWriteSheets && getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
       flushLearnerSampleQueue().catch(() => {});
     }
+    if (prefs.primaryPullSource === 'firestore') return;
     if (!isAutoPullFromSheetEnabled()) return;
     if (!DEFAULT_HW_CSV_PUB_URL && !getStoredHwGasUrl()) return;
     syncHandwritingModelFromGas(false)

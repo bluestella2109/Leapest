@@ -42,6 +42,8 @@ import { HomeScreen } from './components/HomeScreen';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
+import { AuthGateScreen } from './components/AuthGateScreen';
+import { auth, onAuthStateChanged, signOutGoogle, User } from './firebase';
 import type { ExamScopeInitial } from './components/ExamModeScreen';
 
 const ONBOARDING_SEEN_KEY = 'leapest_onboarding_seen_v1';
@@ -125,7 +127,7 @@ const LearnerHandwritingCollectModal = lazy(() =>
   }))
 );
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
-import { startHandwritingGasAutoSync } from './utils/handwritingSheets';
+import { startHandwritingDualAutoSync } from './utils/handwritingFirestore';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -166,6 +168,17 @@ const DEFAULT_SETTINGS: TimerSettings = {
 };
 
 export default function App() {
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      setAuthUser(user);
+      setAuthReady(true);
+    });
+    return () => unsubscribe();
+  }, []);
+
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -299,11 +312,9 @@ export default function App() {
     [masteryVersion, view, isPdfModalOpen]
   );
 
-  // Background auto-sync of stats to Google Sheets on start, check ?transfer= param,
-  // and subscribe to real-time shared handwriting spreadsheet updates for learner devices
+  // Background auto-sync of stats to Google Sheets on start and check ?transfer= param
   useEffect(() => {
     autoSyncLeaderboardToSheet();
-    const stopHwGasSync = startHandwritingGasAutoSync();
     try {
       const params = new URLSearchParams(window.location.search);
       const t = params.get('transfer');
@@ -312,10 +323,16 @@ export default function App() {
         setIsTransferModalOpen(true);
       }
     } catch {}
-    return () => {
-      stopHwGasSync();
-    };
   }, []);
+
+  // Start Firestore-first handwriting model & pending-queue sync only after Google Sign-In
+  useEffect(() => {
+    if (!authUser) return;
+    const stopHwSync = startHandwritingDualAutoSync();
+    return () => {
+      stopHwSync();
+    };
+  }, [authUser]);
 
   // Per-word overrides
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
@@ -656,6 +673,7 @@ export default function App() {
   // Keyboard shortcuts on home screen
   // Global Ctrl+K / Cmd+K Quick Dictionary Shortcut
   useEffect(() => {
+    if (!authUser) return;
     const onGlobalKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -664,9 +682,10 @@ export default function App() {
     };
     window.addEventListener('keydown', onGlobalKey);
     return () => window.removeEventListener('keydown', onGlobalKey);
-  }, []);
+  }, [authUser]);
 
   useEffect(() => {
+    if (!authUser) return;
     const isAnyModalOpen =
       !registeredUsername ||
       isSettingsOpen ||
@@ -720,6 +739,7 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    authUser,
     view,
     registeredUsername,
     isSettingsOpen,
@@ -762,6 +782,27 @@ export default function App() {
       : view === 'exam'
       ? 'exam'
       : 'home';
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen warm-canvas-bg flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3">
+          <img
+            src="/assets/aistudio/IMG_0088_76d3f81d.png"
+            alt="Leapest"
+            className="w-14 h-14 rounded-full object-cover border-2 border-[#C9A45C]/70 animate-pulse"
+          />
+          <p className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+            認証状態を確認中...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <AuthGateScreen theme={theme} onToggleTheme={handleToggleTheme} />;
+  }
 
   return (
     <div className="min-h-screen font-sans antialiased relative">
@@ -1336,6 +1377,12 @@ export default function App() {
         xp={userProfile.xp || 0}
         masteredCount={masteredCount}
         totalWordsCount={masterWords.length}
+        userEmail={authUser.email}
+        userDisplayName={authUser.displayName}
+        userPhotoUrl={authUser.photoURL}
+        onSignOut={() => {
+          void signOutGoogle();
+        }}
       />
 
       {/* Global Quick Dictionary Search Modal */}

@@ -352,9 +352,14 @@ export const HandwritingSampleDetailModal: React.FC<HandwritingSampleDetailModal
           {/* Metadata Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-purple-100 dark:border-purple-800/50 text-xs">
             <div className="rounded-lg border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/40 dark:bg-[#23193A]/60 px-3 py-2">
-              <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/75">画数</div>
+              <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/75">画数 / 点数</div>
               <div className="font-bold text-[#241738] dark:text-purple-50 tabular-nums mt-0.5">
                 {strokeCount !== null ? `${strokeCount} 画` : '—'}
+                {hasStrokes && (
+                  <span className="text-[10px] font-normal text-[#6E5B8C] dark:text-purple-300/80 ml-1">
+                    ({sample.orderedStrokes![0]?.pts?.length ?? 0}点/画)
+                  </span>
+                )}
               </div>
             </div>
             <div className="rounded-lg border border-purple-200/70 dark:border-purple-800/50 bg-purple-50/40 dark:bg-[#23193A]/60 px-3 py-2">

@@ -21,8 +21,13 @@ const firestoreDatabaseId =
 export const db = getFirestore(app, firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'uehara.h.y.s.k@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAILS = [
+  'uehara.h.y.s.k@gmail.com',
+  'bluestella2109@gmail.com',
+] as const;
 
 export enum OperationType {
   CREATE = 'create',

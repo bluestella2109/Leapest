@@ -31,6 +31,7 @@ import {
   Layers,
   NotebookPen,
   Send,
+  LogOut,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -71,6 +72,10 @@ interface HamburgerMenuDrawerProps {
   xp: number;
   masteredCount: number;
   totalWordsCount: number;
+  userEmail?: string | null;
+  userDisplayName?: string | null;
+  userPhotoUrl?: string | null;
+  onSignOut?: () => void;
 }
 
 export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
@@ -110,6 +115,10 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   xp,
   masteredCount,
   totalWordsCount,
+  userEmail,
+  userDisplayName,
+  userPhotoUrl,
+  onSignOut,
 }) => {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
@@ -529,13 +538,58 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   type="button"
                   onClick={() => navigate(onOpenHandwritingCollect)}
                   className="col-span-3 p-2.5 rounded-xl border border-emerald-400/70 bg-emerald-50/85 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/45 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 transition cursor-pointer"
-                  title="1文字ずつ書いて手書きデータをスプレッドシートへ送信"
+                  title="1文字ずつ書いて1画32点の手書きデータをFirebase（＋シート併用）へ送信"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>手書きデータ協力（シート送信）</span>
+                  <span>手書きデータ協力（32点・クラウド送信）</span>
                 </button>
               )}
             </div>
+
+            {(userEmail || onSignOut) && (
+              <div className="pt-2 border-t border-purple-200/70 dark:border-purple-900/50 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  {userPhotoUrl ? (
+                    <img
+                      src={userPhotoUrl}
+                      alt={userDisplayName || userEmail || 'ユーザー'}
+                      referrerPolicy="no-referrer"
+                      className="w-7 h-7 rounded-full object-cover border border-purple-300/70 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-7 h-7 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-purple-700 dark:text-purple-200 shrink-0">
+                      <UserCircle2 className="w-4 h-4" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    {userDisplayName && (
+                      <div className="text-[11px] font-extrabold text-[#241738] dark:text-white truncate">
+                        {userDisplayName}
+                      </div>
+                    )}
+                    {userEmail && (
+                      <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                        {userEmail}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {onSignOut && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onSignOut();
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1E1535] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-[10px] font-bold flex items-center gap-1 shrink-0 transition cursor-pointer"
+                    title="Googleアカウントからログアウト"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>ログアウト</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </aside>

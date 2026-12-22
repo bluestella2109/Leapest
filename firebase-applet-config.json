@@ -1,11 +1,12 @@
 {
-  "projectId": "smooth-nomad-8xctm",
-  "appId": "1:966213386039:web:abcb55a0cc6876d3e4e4b2",
-  "apiKey": "AIzaSyA4y703tCaoetFww6NpSGF5Ot3k42es-aE",
-  "authDomain": "smooth-nomad-8xctm.firebaseapp.com",
-  "storageBucket": "smooth-nomad-8xctm.firebasestorage.app",
-  "messagingSenderId": "966213386039",
+  "projectId": "gen-lang-client-0692604443",
+  "appId": "1:1035197102616:web:2f2f7c3388551f44a9216d",
+  "apiKey": "AIzaSyBKJrNM1jVgDAUGz5H2WfXtq1S2WPD5Fqw",
+  "authDomain": "gen-lang-client-0692604443.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-leapest-87d11d45-d18d-43fe-8ba5-9310352c4779",
+  "storageBucket": "gen-lang-client-0692604443.firebasestorage.app",
+  "messagingSenderId": "1035197102616",
   "measurementId": "",
-  "oAuthClientId": "966213386039-3e5o7j24plph0ep4nj5v76imm5k6nvrh.apps.googleusercontent.com",
+  "oAuthClientId": "1035197102616-khcfvud233c4je4hp5ggdm7ps9jp75rm.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }

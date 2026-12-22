@@ -54,11 +54,19 @@ import {
   HandwritingSampleThumbnail,
 } from './HandwritingSamplePreview';
 import { HandwritingSheetSyncPanel } from './HandwritingSheetSyncPanel';
+import { HandwritingFirestoreSyncPanel } from './HandwritingFirestoreSyncPanel';
 import {
   autoPushModelToGas,
   syncSampleAddedToGas,
   syncSamplesDeletedToGas,
 } from '../utils/handwritingSheets';
+import {
+  autoPushModelToFirestore,
+  deleteSamplesFromFirestore,
+  getFirestoreSyncPrefs,
+  pushSampleToFirestore,
+} from '../utils/handwritingFirestore';
+import { RESAMPLE_N } from '../utils/handwritingRecognizer';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
 
@@ -209,13 +217,18 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setPendingManualDirty(true);
       setSheetDirty(true);
       setStrokes([]);
-      void syncSampleAddedToGas(saved);
+      void pushSampleToFirestore(saved).catch(err =>
+        console.warn('Firestore sample sync failed:', err)
+      );
+      if (getFirestoreSyncPrefs().dualWriteSheets) {
+        void syncSampleAddedToGas(saved);
+      }
       if (collectMode !== 'single') {
         const idx = targetList.indexOf(targetChar);
         const nextIdx = idx < 0 ? 0 : (idx + 1) % targetList.length;
         setTargetChar(targetList[nextIdx]);
       }
-      flash('ok', `「${targetChar}」の手書きデータを保存しました（${ink.length}画）`);
+      flash('ok', `「${targetChar}」の手書きデータを保存しました（${ink.length}画 / 1画${RESAMPLE_N}点）`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '保存に失敗しました');
     }
@@ -228,7 +241,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        void syncSamplesDeletedToGas([id]);
+        void deleteSamplesFromFirestore([id]).catch(err =>
+          console.warn('Firestore sample delete failed:', err)
+        );
+        if (getFirestoreSyncPrefs().dualWriteSheets) {
+          void syncSamplesDeletedToGas([id]);
+        }
         flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '削除に失敗しました');
@@ -246,7 +264,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => !idSet.has(s.id)));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        void syncSamplesDeletedToGas(ids);
+        void deleteSamplesFromFirestore(ids).catch(err =>
+          console.warn('Firestore batch delete failed:', err)
+        );
+        if (getFirestoreSyncPrefs().dualWriteSheets) {
+          void syncSamplesDeletedToGas(ids);
+        }
         flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '一括削除に失敗しました');
@@ -292,9 +315,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setModel(compiled);
       setPendingManualDirty(false);
       setSheetDirty(true);
-      void autoPushModelToGas(compiled, samples.length).then(pushed => {
-        if (pushed) setSheetDirty(false);
-      });
+      void autoPushModelToFirestore(compiled, samples.length);
+      if (getFirestoreSyncPrefs().dualWriteSheets) {
+        void autoPushModelToGas(compiled, samples.length).then(pushed => {
+          if (pushed) setSheetDirty(false);
+        });
+      }
       flash('ok', `全${samples.length.toLocaleString()}件の学習データを認識モデルへ反映しました`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'モデルのコンパイルに失敗しました');
@@ -310,7 +336,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
       const updated = await toggleCustomModelEnabled(!model.enabled);
       setModel(updated);
       if (updated) {
-        void autoPushModelToGas(updated, samples.length);
+        void autoPushModelToFirestore(updated, samples.length);
+        if (getFirestoreSyncPrefs().dualWriteSheets) {
+          void autoPushModelToGas(updated, samples.length);
+        }
       }
       flash(
         'ok',
@@ -591,7 +620,22 @@ export const AdminHandwritingTrainer: React.FC = () => {
         )}
       </div>
 
-      {/* Dedicated Google Spreadsheet Real-Time Sharing Panel */}
+      {/* Primary Firebase Firestore Sync & Parallel Verification Panel */}
+      <HandwritingFirestoreSyncPanel
+        samples={samples}
+        model={model}
+        isBusyExternal={isBusy}
+        onSyncComplete={async info => {
+          if (info.pulled) {
+            setPendingManualDirty(false);
+            await refreshData();
+          }
+          flash('ok', info.message);
+        }}
+        onProgress={setProgress}
+      />
+
+      {/* Dedicated Google Spreadsheet Real-Time Sharing Panel (Parallel Verification) */}
       <HandwritingSheetSyncPanel
         samples={samples}
         model={model}
@@ -612,10 +656,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
-              ① 連続手書き学習（形・画数・書き順・方向をそのまま記憶）
+              ① 連続手書き学習（1画{RESAMPLE_N}点・形・画数・書き順・方向を高精度記憶）
             </h4>
             <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-              自分の癖やApple Pencilでの筆跡を登録すると、クエスト・ノートの判定精度が上がります。
+              自分の癖やApple Pencilでの筆跡を1画{RESAMPLE_N}点の滑らかな点列で登録すると、クエスト・ノートの判定精度が上がります。
             </p>
           </div>
           <button

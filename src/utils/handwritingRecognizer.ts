@@ -90,7 +90,7 @@ export const GRID = 20;
 export const GRID_LEN = GRID * GRID;
 const HOG_CELLS = 4;
 export const HOG_LEN = HOG_CELLS * HOG_CELLS * 4;
-const RESAMPLE_N = 12;
+export const RESAMPLE_N = 32;
 
 export const ASCENDER_CHARS = new Set('bdfhkltABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
 export const DESCENDER_CHARS = new Set('gjpqy'.split(''));

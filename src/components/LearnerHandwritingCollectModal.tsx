@@ -25,6 +25,12 @@ import {
   getLearnerPendingQueueCount,
   submitLearnerSingleCharSample,
 } from '../utils/handwritingSheets';
+import {
+  flushLearnerFirestoreQueue,
+  getFirestoreSyncPrefs,
+  getLearnerFirestoreQueueCount,
+} from '../utils/handwritingFirestore';
+import { RESAMPLE_N } from '../utils/handwritingRecognizer';
 
 type CollectMode = 'lower' | 'upper' | 'confusable' | 'random';
 
@@ -66,13 +72,23 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
   const [isFlushing, setIsFlushing] = useState(false);
   const [sessionCount, setSessionCount] = useState(0);
   const [totalCount, setTotalCount] = useState<number>(() => getLearnerContributedCount());
-  const [pendingCount, setPendingCount] = useState<number>(() => getLearnerPendingQueueCount());
+  const [pendingCount, setPendingCount] = useState<number>(
+    () => getLearnerFirestoreQueueCount() + getLearnerPendingQueueCount()
+  );
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const dualWriteSheets = getFirestoreSyncPrefs().dualWriteSheets;
+
+  const computePendingCount = useCallback(
+    () =>
+      getLearnerFirestoreQueueCount() +
+      (getFirestoreSyncPrefs().dualWriteSheets ? getLearnerPendingQueueCount() : 0),
+    []
+  );
 
   useEffect(() => {
     if (!isOpen) return;
     setTotalCount(getLearnerContributedCount());
-    setPendingCount(getLearnerPendingQueueCount());
+    setPendingCount(computePendingCount());
     setNotice(null);
     if (initialChar && initialChar.length === 1) {
       const lowerIdx = ALPHABET_LOWER.indexOf(initialChar);
@@ -85,7 +101,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         setTargetIdx(upperIdx);
       }
     }
-  }, [isOpen, initialChar]);
+  }, [isOpen, initialChar, computePendingCount]);
 
   const pool = useMemo(() => getPool(mode), [mode]);
   const targetChar = mode === 'random' ? randomChar : pool[targetIdx % pool.length] || 'a';
@@ -128,13 +144,25 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
       }
       setSessionCount(prev => prev + 1);
       setTotalCount(res.totalContributed);
-      setPendingCount(res.remaining);
+      const fsRemaining = res.firestoreRemaining ?? 0;
+      const sheetsRemaining = res.sheetsEnabled ? res.remaining : 0;
+      setPendingCount(fsRemaining + sheetsRemaining);
+      const fsOk = fsRemaining === 0;
+      const statusParts: string[] = [
+        fsOk
+          ? `Firestore保存済み（1画${RESAMPLE_N}点）`
+          : `Firestore待機 ${fsRemaining}件`,
+      ];
+      if (res.sheetsEnabled) {
+        statusParts.push(
+          sheetsRemaining === 0
+            ? 'シート併用送信済み'
+            : `シート待機 ${sheetsRemaining}件`
+        );
+      }
       setNotice({
-        type: 'ok',
-        text:
-          res.remaining === 0
-            ? `「${submittedChar}」をスプレッドシートへ送信しました`
-            : `「${submittedChar}」を送信待ちキューに追加しました（残り ${res.remaining}件）`,
+        type: fsOk ? 'ok' : 'err',
+        text: `「${submittedChar}」: ${statusParts.join(' / ')}`,
       });
       stepTarget(1);
     } catch (err) {
@@ -151,15 +179,23 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     if (isFlushing) return;
     setIsFlushing(true);
     try {
-      const res = await flushLearnerSampleQueue();
+      const fsRes = await flushLearnerFirestoreQueue();
+      const useSheets = getFirestoreSyncPrefs().dualWriteSheets;
+      const sheetsRes = useSheets
+        ? await flushLearnerSampleQueue()
+        : { sent: 0, remaining: 0 };
+      const totalRemaining = fsRes.remaining + sheetsRes.remaining;
+      const totalSent = fsRes.sent + (useSheets ? sheetsRes.sent : 0);
       setTotalCount(getLearnerContributedCount());
-      setPendingCount(res.remaining);
+      setPendingCount(totalRemaining);
       setNotice({
-        type: res.remaining === 0 ? 'ok' : 'err',
+        type: totalRemaining === 0 ? 'ok' : 'err',
         text:
-          res.remaining === 0
-            ? `待機データ ${res.sent}件をすべて送信しました`
-            : `${res.sent}件送信（残り ${res.remaining}件は次回再試行します）`,
+          totalRemaining === 0
+            ? `待機データ ${totalSent}件をすべて送信しました`
+            : `Firestore残り ${fsRes.remaining}件${
+                useSheets ? ` / シート残り ${sheetsRes.remaining}件` : ''
+              }（次回再試行します）`,
       });
     } finally {
       setIsFlushing(false);
@@ -199,10 +235,11 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
               id="learner-hw-collect-title"
               className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-purple-50 truncate"
             >
-              手書きデータ協力（スプレッドシートへ送信）
+              手書きデータ協力（1画{RESAMPLE_N}点・Firestore{dualWriteSheets ? '＋シート併用' : ''}）
             </h2>
             <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 truncate">
-              書いた1文字が専用スプレッドシートへ自動追加され、認識精度アップに反映されます
+              書いた1文字を1画{RESAMPLE_N}点の高精度データでFirebase Firestoreへ保存
+              {dualWriteSheets ? '（スプレッドシートにも併用送信）' : ''}し、認識精度向上に反映します
             </p>
           </div>
           <button
@@ -431,7 +468,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                 ) : (
                   <Send className="w-4 h-4" />
                 )}
-                <span>シートへ送信して次へ</span>
+                <span>{dualWriteSheets ? 'Firestore・シートへ送信して次へ' : 'Firestoreへ送信して次へ'}</span>
               </button>
             </div>
           </div>
