@@ -318,45 +318,35 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           </section>
 
           {/* Study Time & Quiz KPIs */}
-          <section className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
             <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
-              <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                <span>累計学習時間</span>
+              <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>合計学習時間</span>
               </div>
               <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {formatDurationHuman(profile.totalStudySeconds)}
+                {formatDurationHuman(Math.max(profile.totalStudySeconds, weeklyStats.weeklyStudySeconds))}
               </div>
             </div>
 
             <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
-              <div className="text-[11px] font-bold text-violet-700 dark:text-purple-300 flex items-center gap-1">
-                <Trophy className="w-3.5 h-3.5" />
-                <span>今週の学習時間</span>
+              <div className="text-[11px] font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1 whitespace-nowrap">
+                <Flame className="w-3.5 h-3.5 shrink-0" />
+                <span>連続学習日数</span>
               </div>
               <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {formatDurationHuman(weeklyStats.weeklyStudySeconds)}
+                {weeklyStats.streakDays}日
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
-              <div className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5" />
-                <span>本日の学習</span>
-              </div>
-              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {formatDurationHuman(weeklyStats.todayStudySeconds)}
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
-              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+            <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 whitespace-nowrap">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>テスト正答率</span>
               </div>
-              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
-                {answerStats.accuracyPct !== null ? `${answerStats.accuracyPct}%` : '—'}
-                <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75 ml-2">
+              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums flex items-baseline gap-2 flex-wrap">
+                <span>{answerStats.accuracyPct !== null ? `${answerStats.accuracyPct}%` : '—'}</span>
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75">
                   <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
                     <Circle className="w-3 h-3" />
                     <span>{answerStats.totalCorrect}</span>

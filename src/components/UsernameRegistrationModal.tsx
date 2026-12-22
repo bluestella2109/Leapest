@@ -127,7 +127,7 @@ export const UsernameRegistrationModal: React.FC<UsernameRegistrationModalProps>
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
           <p className="text-xs sm:text-sm leading-relaxed text-[#4E3F71] dark:text-purple-200/90">
-            学習記録と週間ランキングを管理するため、最初にご自身の<strong>固有ユーザー名</strong>を登録してください。
+            学習記録と学習ランキングを管理するため、最初にご自身の<strong>固有ユーザー名</strong>を登録してください。
           </p>
 
           <div className="rounded-2xl bg-purple-50/80 dark:bg-[#211738] border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-2 text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/85">

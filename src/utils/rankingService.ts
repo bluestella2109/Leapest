@@ -200,20 +200,24 @@ export function getCurrentWeekRange() {
   };
 }
 
-/** 自身の学習総合スタッツ（今週の累計秒数・習得語数・ストリーク・称号・本日学習時間など）を算出 */
+/** 自身の学習総合スタッツ（合計学習時間秒数・習得語数・連続学習日数・称号など）を算出 */
 export function calculateMyWeeklyStats(totalMasterWords = 2300) {
   const todaySec = getTodayStudySeconds();
-  const weeklySec = Math.max(getCurrentWeekStudySeconds(), todaySec);
+  const profile = getUserProfile();
+  const totalSec = Math.max(
+    profile.totalStudySeconds || 0,
+    getCurrentWeekStudySeconds(),
+    todaySec
+  );
 
   const masteredSet = getMasteredWords();
   const masteredCount = Math.min(totalMasterWords, masteredSet.size);
 
-  const profile = getUserProfile();
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
   const streakInfo = getLiveStreakInfo();
 
   return {
-    weeklyStudySeconds: weeklySec,
+    weeklyStudySeconds: totalSec,
     masteredCount,
     streakDays: Math.max(streakInfo.currentStreak, 0),
     todayStudySeconds: todaySec,
@@ -677,17 +681,17 @@ export async function resetAllLeaderboardData(targetGasUrl?: string): Promise<vo
   setCachedRankings([]);
 }
 
-/** スプレッドシート用 Google Apps Script (GAS) の完全なソースコード（A〜I 端末重複・仮名排除対応版） */
+/** スプレッドシート用 Google Apps Script (GAS) の完全なソースコード（A〜J 端末重複・仮名排除・連続学習日数対応版） */
 export function getGasScriptTemplate(): string {
-  return `// === Leapest 週間ランキング用 Google Apps Script (GAS 重複登録＆仮名自動排除対応版) ===
-// 列構成: A:ユーザー名 | B:レベル・称号 | C:週間学習秒数 | D:習得語数 | E:本日学習秒数 | F:クエスト最高点 | G:累計XP | H:更新日時 | I:端末ID
+  return `// === Leapest 学習ランキング用 Google Apps Script (GAS 重複登録＆仮名自動排除・連続学習日数対応版) ===
+// 列構成: A:ユーザー名 | B:レベル・称号 | C:合計学習秒数 | D:習得語数 | E:（予備・旧本日学習秒数） | F:クエスト最高点 | G:累計XP | H:更新日時 | I:端末ID | J:連続学習日数
 
 var HEADERS = [
   "ユーザー名",
   "レベル・称号",
-  "週間学習秒数",
+  "合計学習秒数",
   "習得語数",
-  "本日学習秒数",
+  "予備",
   "クエスト最高点",
   "累計XP",
   "更新日時",

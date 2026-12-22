@@ -649,6 +649,15 @@ html[data-style='stylish'] .rounded-3xl {
   background: rgba(196, 181, 253, 0.45);
 }
 
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 
 /* Printable Multi-Page A4 Wordbook Export (PDF Output) */
 #leapest-print-root {

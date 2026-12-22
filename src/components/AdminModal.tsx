@@ -584,7 +584,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     </div>
                   </div>
                   <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">今週の全学習時間</span>
+                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">全員の合計学習時間</span>
                     <div className="text-lg sm:text-xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
                       {formatDurationHuman(rankingEntries.reduce((a, b) => a + (b.weeklyStudySeconds || 0), 0))}
                     </div>
@@ -822,7 +822,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 block mb-1">
-                          週間学習時間 (分単位):
+                          合計学習時間 (分単位):
                         </label>
                         <input
                           type="number"
@@ -870,9 +870,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 uppercase tracking-wider">
                     <div className="col-span-1 text-center">順位</div>
                     <div className="col-span-3">ユーザー名 / 称号</div>
-                    <div className="col-span-2 text-right">週間学習</div>
+                    <div className="col-span-2 text-right">合計学習</div>
                     <div className="col-span-2 text-right">習得語数</div>
-                    <div className="col-span-1 text-right">本日</div>
+                    <div className="col-span-1 text-right">連続</div>
                     <div className="col-span-1 text-right">最高点</div>
                     <div className="col-span-1 text-right">XP</div>
                     <div className="col-span-1 text-right">操作</div>
@@ -906,8 +906,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <div className="col-span-2 text-right font-mono text-emerald-700 dark:text-emerald-400 font-bold tabular-nums truncate">
                               {r.masteredCount} 語
                             </div>
-                            <div className="col-span-1 text-right font-mono text-[#5D4B7A] dark:text-purple-300 font-semibold tabular-nums text-[11px] truncate">
-                              {r.todayStudySeconds ? formatDurationHuman(r.todayStudySeconds) : '-'}
+                            <div className="col-span-1 text-right font-mono text-orange-600 dark:text-orange-400 font-semibold tabular-nums text-[11px] truncate">
+                              {r.streakDays ? `${r.streakDays}日` : '-'}
                             </div>
                             <div className="col-span-1 text-right font-mono text-violet-700 dark:text-purple-300 font-bold tabular-nums text-[11px]">
                               {r.quizBestScore ? `${r.quizBestScore}点` : '-'}

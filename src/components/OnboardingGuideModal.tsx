@@ -69,10 +69,10 @@ const GUIDE_STEPS: GuideStep[] = [
     icon: <Swords className="w-6 h-6 text-amber-600 dark:text-amber-300" />,
   },
   {
-    title: 'リアルタイム週間ランキング',
-    subtitle: 'STEP 4 · WEEKLY LEADERBOARD',
+    title: 'リアルタイム学習ランキング',
+    subtitle: 'STEP 4 · LEADERBOARD',
     description:
-      '初回起動時に登録する専用ユーザー名（1端末1名・重複登録防止）で、学習秒数・習得語数・クエスト最高点・累計XP・レベルがスプレッドシートへ自動同期されます。',
+      '初回起動時に登録する専用ユーザー名（1端末1名・重複登録防止）で、合計学習時間・連続学習日数・習得語数・クエスト最高点・累計XP・レベルがスプレッドシートへ自動同期されます。',
     highlights: [
       { label: '1端末1IDで公平な集計', detail: '最初に登録した固有ユーザー名が端末に固定され、重複アカウントが増えません' },
       { label: '自動同期', detail: 'タイマー終了時・クエスト完了時・習得更新時に最新データを自動反映' },
