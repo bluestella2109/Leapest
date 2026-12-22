@@ -24,6 +24,7 @@ import {
   flushLearnerFirestoreQueue,
   getFirestoreSyncPrefs,
 } from './handwritingFirestore';
+import { auth } from '../firebase';
 
 /**
  * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
@@ -1425,8 +1426,11 @@ export async function submitLearnerSingleCharSample(
   }
   const sample = buildLearnerSampleFromFeatures(label, feats);
   const prefs = getFirestoreSyncPrefs();
-  const fsRes = await enqueueAndFlushFirestoreSamples([sample]);
-  if (prefs.dualWriteSheets) {
+  const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
+  const fsRes = hasVerifiedAuth
+    ? await enqueueAndFlushFirestoreSamples([sample])
+    : { sent: 0, remaining: 0 };
+  if (prefs.dualWriteSheets || !hasVerifiedAuth) {
     const sheetsRes = await enqueueAndFlushLearnerSamples([sample]);
     return {
       ok: true,
@@ -1484,8 +1488,11 @@ export async function submitLearnerWordSamples(
     buildLearnerSampleFromFeatures(item.label, item.features)
   );
   const prefs = getFirestoreSyncPrefs();
-  const fsRes = await enqueueAndFlushFirestoreSamples(samples);
-  if (prefs.dualWriteSheets) {
+  const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
+  const fsRes = hasVerifiedAuth
+    ? await enqueueAndFlushFirestoreSamples(samples)
+    : { sent: 0, remaining: 0 };
+  if (prefs.dualWriteSheets || !hasVerifiedAuth) {
     const sheetsRes = await enqueueAndFlushLearnerSamples(samples);
     return {
       matched: true,
@@ -1527,12 +1534,13 @@ export function startHandwritingGasAutoSync(
   applyHwGasUrlFromLocation();
 
   const checkNow = () => {
-    const prefs = getFirestoreSyncPrefs();
-    flushLearnerFirestoreQueue().catch(() => {});
-    if (prefs.dualWriteSheets && getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
+    const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
+    if (hasVerifiedAuth) {
+      flushLearnerFirestoreQueue().catch(() => {});
+    }
+    if (getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
       flushLearnerSampleQueue().catch(() => {});
     }
-    if (prefs.primaryPullSource === 'firestore') return;
     if (!isAutoPullFromSheetEnabled()) return;
     if (!DEFAULT_HW_CSV_PUB_URL && !getStoredHwGasUrl()) return;
     syncHandwritingModelFromGas(false)

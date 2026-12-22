@@ -1,59 +1,143 @@
 import React, { useState } from 'react';
-import { Loader2, LogIn, AlertCircle, ShieldCheck, Sun, Moon, PenTool } from 'lucide-react';
-import { signInWithGoogle } from '../firebase';
+import {
+  Loader2,
+  LogIn,
+  UserPlus,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  CheckCircle2,
+  Sun,
+  Moon,
+  KeyRound,
+  PenTool,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  signInWithGoogle,
+  signInWithEmail,
+  signUpWithEmail,
+  sendResetPasswordEmail,
+} from '../firebase';
 import { ThemeMode } from '../types';
+
+type AuthMode = 'login' | 'signup' | 'reset';
 
 interface AuthGateScreenProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
 }
 
-export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleTheme }) => {
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+function mapFirebaseAuthError(err: unknown): string {
+  const code = (err as { code?: string })?.code || '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'ログインがキャンセルされました。もう一度お試しください。';
+    case 'auth/popup-blocked':
+      return 'ポップアップがブロックされました。ブラウザのポップアップ許可を有効にして再度お試しください。';
+    case 'auth/unauthorized-domain':
+      return `このドメイン（${host || '現在のURL'}）がFirebase Authenticationの「承認済みドメイン」に登録されていません。（${code}）`;
+    case 'auth/invalid-email':
+      return 'メールアドレスの形式が正しくありません。';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'メールアドレスまたはパスワードが正しくありません。';
+    case 'auth/email-already-in-use':
+      return 'このメールアドレスは既に登録されています。「ログイン」からサインインしてください。';
+    case 'auth/weak-password':
+      return 'パスワードは6文字以上で入力してください。';
+    case 'auth/too-many-requests':
+      return '試行回数が多すぎます。しばらく時間をおいてから再度お試しください。';
+    case 'auth/operation-not-allowed':
+      return `Firebaseコンソールで対象のログインプロバイダが有効になっていません。（${code}）`;
+    case 'auth/invalid-api-key':
+    case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
+    case 'auth/configuration-not-found':
+      return `Firebase設定が無効、または正しく紐付けられていません。（${code}）`;
+    case 'auth/network-request-failed':
+      return 'ネットワーク接続を確認してもう一度お試しください。';
+    default:
+      return err instanceof Error
+        ? `認証に失敗しました${code ? `（${code}）` : ''}: ${err.message}`
+        : '認証に失敗しました。再度お試しください。';
+  }
+}
 
-  const handleSignIn = async () => {
-    if (isSigningIn) return;
-    setIsSigningIn(true);
+export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleTheme }) => {
+  const [mode, setMode] = useState<AuthMode>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [isEmailLoading, setIsEmailLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  const isBusy = isGoogleLoading || isEmailLoading;
+
+  const switchMode = (next: AuthMode) => {
+    setMode(next);
     setErrorMsg(null);
+    setInfoMsg(null);
+  };
+
+  const handleGoogleSignIn = async () => {
+    if (isBusy) return;
+    setIsGoogleLoading(true);
+    setErrorMsg(null);
+    setInfoMsg(null);
     try {
       await signInWithGoogle();
     } catch (err) {
-      const code = (err as { code?: string })?.code || '';
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setErrorMsg('ログインがキャンセルされました。もう一度ボタンを押してください。');
-      } else if (code === 'auth/popup-blocked') {
-        setErrorMsg(
-          'ポップアップがブロックされました。ブラウザのポップアップ許可を有効にしてから再度お試しください。'
-        );
-      } else if (code === 'auth/unauthorized-domain') {
-        setErrorMsg(
-          `このドメイン（${host || '現在のURL'}）がFirebase Authenticationの「承認済みドメイン」に登録されていないためログインできません。AI StudioでFirebaseをセットアップするか、Firebaseコンソールでドメインを追加してください。（${code}）`
-        );
-      } else if (code === 'auth/operation-not-allowed') {
-        setErrorMsg(
-          `Firebase AuthenticationでGoogleログインプロバイダが有効になっていません。（${code}）`
-        );
-      } else if (
-        code === 'auth/invalid-api-key' ||
-        code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.' ||
-        code === 'auth/configuration-not-found'
-      ) {
-        setErrorMsg(
-          `Firebase設定が無効、またはこのアプリに正しく紐付けられていません。AI StudioでFirebaseを再セットアップしてください。（${code}）`
-        );
-      } else if (code === 'auth/network-request-failed') {
-        setErrorMsg('ネットワーク接続を確認してもう一度お試しください。');
-      } else {
-        setErrorMsg(
-          err instanceof Error
-            ? `ログインに失敗しました${code ? `（${code}）` : ''}: ${err.message}`
-            : 'Googleログインに失敗しました。再度お試しください。'
-        );
-      }
+      setErrorMsg(mapFirebaseAuthError(err));
     } finally {
-      setIsSigningIn(false);
+      setIsGoogleLoading(false);
+    }
+  };
+
+  const handleEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isBusy) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setErrorMsg('有効なメールアドレスを入力してください。');
+      return;
+    }
+
+    if (mode !== 'reset' && password.length < 6) {
+      setErrorMsg('パスワードは6文字以上で入力してください。');
+      return;
+    }
+
+    if (mode === 'signup' && password !== confirmPassword) {
+      setErrorMsg('確認用パスワードが一致しません。');
+      return;
+    }
+
+    setIsEmailLoading(true);
+    try {
+      if (mode === 'login') {
+        await signInWithEmail(trimmedEmail, password);
+      } else if (mode === 'signup') {
+        await signUpWithEmail(trimmedEmail, password);
+        setInfoMsg('アカウントを作成しました。確認メールを送信しましたのでご確認ください。');
+      } else {
+        await sendResetPasswordEmail(trimmedEmail);
+        setInfoMsg('パスワード再設定用のメールを送信しました。受信箱をご確認ください。');
+      }
+    } catch (err) {
+      setErrorMsg(mapFirebaseAuthError(err));
+    } finally {
+      setIsEmailLoading(false);
     }
   };
 
@@ -70,16 +154,14 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </button>
 
-      <div className="w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#1B1330]/95 border border-[#C9A45C]/55 dark:border-purple-800/70 shadow-2xl p-6 sm:p-8 space-y-6 backdrop-blur-md">
+      <div className="w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#1B1330]/95 border border-[#C9A45C]/55 dark:border-purple-800/70 shadow-2xl p-6 sm:p-8 space-y-5 backdrop-blur-md">
         {/* Brand Header */}
-        <div className="flex flex-col items-center text-center space-y-3">
-          <div className="relative">
-            <img
-              src="/assets/aistudio/IMG_0088_76d3f81d.png"
-              alt="Leapest ロゴ"
-              className="w-20 h-20 rounded-full object-cover border-2 border-[#C9A45C]/80 shadow-lg"
-            />
-          </div>
+        <div className="flex flex-col items-center text-center space-y-2.5">
+          <img
+            src="/assets/aistudio/IMG_0088_76d3f81d.png"
+            alt="Leapest ロゴ"
+            className="w-18 h-18 rounded-full object-cover border-2 border-[#C9A45C]/80 shadow-lg"
+          />
           <div className="space-y-1">
             <h1 className="text-2xl font-extrabold tracking-tight text-[#241738] dark:text-white font-editorial">
               Leapest
@@ -90,23 +172,77 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
           </div>
         </div>
 
-        {/* Concise Feature Highlights */}
-        <div className="rounded-2xl bg-purple-50/75 dark:bg-[#23193A]/80 border border-purple-200/70 dark:border-purple-800/50 p-4 space-y-2.5 text-xs text-[#3D2B5A] dark:text-purple-100">
-          <div className="flex items-start gap-2.5">
-            <ShieldCheck className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              すべての機能をご利用いただくには、Googleアカウントでのログインが必要です。
-            </p>
-          </div>
-          <div className="flex items-start gap-2.5">
-            <PenTool className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              手書き学習データ（1画32点・高精度）と認識モデルはFirebase Firestoreで安全に同期されます。
-            </p>
-          </div>
+        {/* Google Sign-In Button */}
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={isBusy}
+          className="w-full py-3 px-4 rounded-2xl bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-[#2B1F47] border border-purple-200 dark:border-purple-700/80 text-[#241738] dark:text-purple-50 font-extrabold text-sm shadow-sm flex items-center justify-center gap-2.5 transition disabled:opacity-60 cursor-pointer"
+        >
+          {isGoogleLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin text-purple-600 dark:text-purple-300" />
+              <span>Googleで認証中...</span>
+            </>
+          ) : (
+            <>
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                />
+              </svg>
+              <span>Googleでログイン</span>
+            </>
+          )}
+        </button>
+
+        {/* Divider */}
+        <div className="flex items-center gap-3 text-[11px] font-bold text-[#8C79A8] dark:text-purple-400">
+          <div className="flex-1 h-px bg-purple-200/80 dark:bg-purple-800/60" />
+          <span>またはメールで認証</span>
+          <div className="flex-1 h-px bg-purple-200/80 dark:bg-purple-800/60" />
         </div>
 
-        {/* Error notice */}
+        {/* Email Mode Switcher */}
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-200/70 dark:border-purple-800/50">
+          <button
+            type="button"
+            onClick={() => switchMode('login')}
+            className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+              mode === 'login'
+                ? 'bg-white dark:bg-[#1B1330] text-purple-700 dark:text-purple-100 shadow-sm'
+                : 'text-[#6D5B8A] dark:text-purple-300/75 hover:text-purple-700'
+            }`}
+          >
+            ログイン
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('signup')}
+            className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+              mode === 'signup'
+                ? 'bg-white dark:bg-[#1B1330] text-purple-700 dark:text-purple-100 shadow-sm'
+                : 'text-[#6D5B8A] dark:text-purple-300/75 hover:text-purple-700'
+            }`}
+          >
+            新規登録
+          </button>
+        </div>
+
+        {/* Error / Success notices */}
         {errorMsg && (
           <div
             role="alert"
@@ -117,29 +253,160 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
           </div>
         )}
 
-        {/* Primary Google Sign-In Button */}
-        <button
-          type="button"
-          onClick={handleSignIn}
-          disabled={isSigningIn}
-          className="w-full py-3.5 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-purple-600/20 flex items-center justify-center gap-2.5 transition disabled:opacity-60 cursor-pointer"
-        >
-          {isSigningIn ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Googleで認証中...</span>
-            </>
-          ) : (
-            <>
-              <LogIn className="w-4 h-4" />
-              <span>Googleアカウントでログイン</span>
-            </>
-          )}
-        </button>
+        {infoMsg && (
+          <div
+            role="status"
+            className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-3.5 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-200 flex items-start gap-2"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{infoMsg}</span>
+          </div>
+        )}
 
-        <p className="text-[11px] text-center text-[#6D5B8A] dark:text-purple-300/70 leading-relaxed">
-          単語帳・学習履歴・ノートは引き続き端末内に保存され、手書きデータと認識モデルのみFirebaseと同期します。
-        </p>
+        {/* Email & Password Form */}
+        <form onSubmit={handleEmailSubmit} className="space-y-3" noValidate>
+          <div className="space-y-1">
+            <label
+              htmlFor="auth-email"
+              className="block text-[11px] font-extrabold text-[#4B3A69] dark:text-purple-200"
+            >
+              メールアドレス
+            </label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-[#8C79A8] dark:text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                placeholder="example@email.com"
+                disabled={isBusy}
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#140E22] text-sm text-[#241738] dark:text-purple-50 placeholder:text-purple-300 dark:placeholder:text-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+              />
+            </div>
+          </div>
+
+          {mode !== 'reset' && (
+            <div className="space-y-1">
+              <label
+                htmlFor="auth-password"
+                className="block text-[11px] font-extrabold text-[#4B3A69] dark:text-purple-200"
+              >
+                パスワード{mode === 'signup' ? '（6文字以上）' : ''}
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#8C79A8] dark:text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={isBusy}
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#140E22] text-sm text-[#241738] dark:text-purple-50 placeholder:text-purple-300 dark:placeholder:text-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  className="p-1.5 text-[#8C79A8] dark:text-purple-400 hover:text-purple-700 dark:hover:text-purple-200 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                  aria-label={showPassword ? 'パスワードを隠す' : 'パスワードを表示'}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {mode === 'signup' && (
+            <div className="space-y-1">
+              <label
+                htmlFor="auth-password-confirm"
+                className="block text-[11px] font-extrabold text-[#4B3A69] dark:text-purple-200"
+              >
+                パスワード（確認用）
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#8C79A8] dark:text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="auth-password-confirm"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={isBusy}
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#140E22] text-sm text-[#241738] dark:text-purple-50 placeholder:text-purple-300 dark:placeholder:text-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-500/50"
+                />
+              </div>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={isBusy}
+            className="w-full py-3 px-4 rounded-2xl bg-purple-600 hover:bg-purple-500 active:scale-[0.99] text-white font-extrabold text-sm shadow-lg shadow-purple-600/20 flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
+          >
+            {isEmailLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>処理中...</span>
+              </>
+            ) : mode === 'login' ? (
+              <>
+                <LogIn className="w-4 h-4" />
+                <span>メールでログイン</span>
+              </>
+            ) : mode === 'signup' ? (
+              <>
+                <UserPlus className="w-4 h-4" />
+                <span>アカウントを作成</span>
+              </>
+            ) : (
+              <>
+                <KeyRound className="w-4 h-4" />
+                <span>再設定メールを送信</span>
+              </>
+            )}
+          </button>
+        </form>
+
+        {/* Secondary mode links */}
+        <div className="flex items-center justify-center text-xs">
+          {mode === 'reset' ? (
+            <button
+              type="button"
+              onClick={() => switchMode('login')}
+              className="font-bold text-purple-700 dark:text-purple-300 hover:underline cursor-pointer"
+            >
+              ログイン画面に戻る
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => switchMode('reset')}
+              className="font-bold text-[#6D5B8A] dark:text-purple-300/80 hover:text-purple-700 dark:hover:text-purple-200 hover:underline cursor-pointer"
+            >
+              パスワードをお忘れの方はこちら
+            </button>
+          )}
+        </div>
+
+        <div className="rounded-2xl bg-purple-50/70 dark:bg-[#23193A]/70 border border-purple-200/70 dark:border-purple-800/50 p-3 space-y-1.5 text-[11px] text-[#5D4B7A] dark:text-purple-200/85">
+          <div className="flex items-start gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              Googleアカウントまたはメールアドレスのどちらでもログインできます。
+            </p>
+          </div>
+          <div className="flex items-start gap-2">
+            <PenTool className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              手書き学習データ（1画32点・高精度）と認識モデルをFirebase Firestoreで安全に同期します。
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

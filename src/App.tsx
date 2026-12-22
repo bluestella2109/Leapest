@@ -43,7 +43,13 @@ import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { AuthGateScreen } from './components/AuthGateScreen';
-import { auth, onAuthStateChanged, signOutGoogle, User } from './firebase';
+import {
+  auth,
+  onAuthStateChanged,
+  signOutAccount,
+  resendVerificationEmail,
+  User,
+} from './firebase';
 import type { ExamScopeInitial } from './components/ExamModeScreen';
 
 const ONBOARDING_SEEN_KEY = 'leapest_onboarding_seen_v1';
@@ -170,10 +176,15 @@ const DEFAULT_SETTINGS: TimerSettings = {
 export default function App() {
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState<boolean>(false);
+  const [emailVerified, setEmailVerified] = useState<boolean>(false);
+  const [verifyBusy, setVerifyBusy] = useState<boolean>(false);
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
       setAuthUser(user);
+      setEmailVerified(Boolean(user?.emailVerified));
+      setVerifyNotice(null);
       setAuthReady(true);
     });
     return () => unsubscribe();
@@ -325,14 +336,14 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Start Firestore-first handwriting model & pending-queue sync only after Google Sign-In
+  // Start Firestore-first handwriting model & pending-queue sync only after verified sign-in
   useEffect(() => {
-    if (!authUser) return;
+    if (!authUser || !emailVerified) return;
     const stopHwSync = startHandwritingDualAutoSync();
     return () => {
       stopHwSync();
     };
-  }, [authUser]);
+  }, [authUser, emailVerified]);
 
   // Per-word overrides
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
@@ -806,6 +817,62 @@ export default function App() {
 
   return (
     <div className="min-h-screen font-sans antialiased relative">
+      {!emailVerified && (
+        <div className="sticky top-0 z-40 px-3 py-2 bg-amber-50/95 dark:bg-amber-950/90 border-b border-amber-300/80 dark:border-amber-800/70 backdrop-blur-sm">
+          <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900 dark:text-amber-100">
+            <span className="font-bold leading-snug">
+              Firebase手書き同期を有効にするため、{authUser.email} 宛の確認メールリンクを開いてください。
+              {verifyNotice ? `（${verifyNotice}）` : ''}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={async () => {
+                  setVerifyBusy(true);
+                  setVerifyNotice(null);
+                  try {
+                    await resendVerificationEmail();
+                    setVerifyNotice('再送しました');
+                  } catch {
+                    setVerifyNotice('再送に失敗しました。少し待ってお試しください');
+                  } finally {
+                    setVerifyBusy(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-[#1E1535] font-bold hover:bg-amber-100/70 dark:hover:bg-amber-900/40 disabled:opacity-50 cursor-pointer"
+              >
+                確認メール再送
+              </button>
+              <button
+                type="button"
+                disabled={verifyBusy}
+                onClick={async () => {
+                  if (!auth.currentUser) return;
+                  setVerifyBusy(true);
+                  setVerifyNotice(null);
+                  try {
+                    await auth.currentUser.reload();
+                    await auth.currentUser.getIdToken(true);
+                    const verified = Boolean(auth.currentUser.emailVerified);
+                    setEmailVerified(verified);
+                    if (!verified) {
+                      setVerifyNotice('まだ確認が完了していません');
+                    }
+                  } catch {
+                    setVerifyNotice('更新に失敗しました');
+                  } finally {
+                    setVerifyBusy(false);
+                  }
+                }}
+                className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold disabled:opacity-50 cursor-pointer"
+              >
+                確認済みを反映
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <FallingAlphabetOverlay enabled={settings.fallingAlphabetEnabled !== false} />
       <div key={view} className="animate-view-slide-in">
         {view === 'home' && (
@@ -1381,7 +1448,7 @@ export default function App() {
         userDisplayName={authUser.displayName}
         userPhotoUrl={authUser.photoURL}
         onSignOut={() => {
-          void signOutGoogle();
+          void signOutAccount();
         }}
       />
 

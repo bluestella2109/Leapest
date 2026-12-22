@@ -66,6 +66,7 @@ import {
   getFirestoreSyncPrefs,
   pushSampleToFirestore,
 } from '../utils/handwritingFirestore';
+import { auth } from '../firebase';
 import { RESAMPLE_N } from '../utils/handwritingRecognizer';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
@@ -217,10 +218,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setPendingManualDirty(true);
       setSheetDirty(true);
       setStrokes([]);
-      void pushSampleToFirestore(saved).catch(err =>
-        console.warn('Firestore sample sync failed:', err)
-      );
-      if (getFirestoreSyncPrefs().dualWriteSheets) {
+      if (auth.currentUser?.emailVerified) {
+        void pushSampleToFirestore(saved).catch(err =>
+          console.warn('Firestore sample sync failed:', err)
+        );
+      }
+      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
         void syncSampleAddedToGas(saved);
       }
       if (collectMode !== 'single') {
@@ -241,10 +244,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        void deleteSamplesFromFirestore([id]).catch(err =>
-          console.warn('Firestore sample delete failed:', err)
-        );
-        if (getFirestoreSyncPrefs().dualWriteSheets) {
+        if (auth.currentUser?.emailVerified) {
+          void deleteSamplesFromFirestore([id]).catch(err =>
+            console.warn('Firestore sample delete failed:', err)
+          );
+        }
+        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
           void syncSamplesDeletedToGas([id]);
         }
         flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
@@ -264,10 +269,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => !idSet.has(s.id)));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        void deleteSamplesFromFirestore(ids).catch(err =>
-          console.warn('Firestore batch delete failed:', err)
-        );
-        if (getFirestoreSyncPrefs().dualWriteSheets) {
+        if (auth.currentUser?.emailVerified) {
+          void deleteSamplesFromFirestore(ids).catch(err =>
+            console.warn('Firestore batch delete failed:', err)
+          );
+        }
+        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
           void syncSamplesDeletedToGas(ids);
         }
         flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
@@ -315,8 +322,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setModel(compiled);
       setPendingManualDirty(false);
       setSheetDirty(true);
-      void autoPushModelToFirestore(compiled, samples.length);
-      if (getFirestoreSyncPrefs().dualWriteSheets) {
+      if (auth.currentUser?.emailVerified) {
+        void autoPushModelToFirestore(compiled, samples.length);
+      }
+      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
         void autoPushModelToGas(compiled, samples.length).then(pushed => {
           if (pushed) setSheetDirty(false);
         });
@@ -336,8 +345,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
       const updated = await toggleCustomModelEnabled(!model.enabled);
       setModel(updated);
       if (updated) {
-        void autoPushModelToFirestore(updated, samples.length);
-        if (getFirestoreSyncPrefs().dualWriteSheets) {
+        if (auth.currentUser?.emailVerified) {
+          void autoPushModelToFirestore(updated, samples.length);
+        }
+        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
           void autoPushModelToGas(updated, samples.length);
         }
       }
@@ -621,19 +632,21 @@ export const AdminHandwritingTrainer: React.FC = () => {
       </div>
 
       {/* Primary Firebase Firestore Sync & Parallel Verification Panel */}
-      <HandwritingFirestoreSyncPanel
-        samples={samples}
-        model={model}
-        isBusyExternal={isBusy}
-        onSyncComplete={async info => {
-          if (info.pulled) {
-            setPendingManualDirty(false);
-            await refreshData();
-          }
-          flash('ok', info.message);
-        }}
-        onProgress={setProgress}
-      />
+      {Boolean(auth.currentUser?.emailVerified) && (
+        <HandwritingFirestoreSyncPanel
+          samples={samples}
+          model={model}
+          isBusyExternal={isBusy}
+          onSyncComplete={async info => {
+            if (info.pulled) {
+              setPendingManualDirty(false);
+              await refreshData();
+            }
+            flash('ok', info.message);
+          }}
+          onProgress={setProgress}
+        />
+      )}
 
       {/* Dedicated Google Spreadsheet Real-Time Sharing Panel (Parallel Verification) */}
       <HandwritingSheetSyncPanel

@@ -3,6 +3,10 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
   User,
@@ -98,7 +102,33 @@ export async function signInWithGoogle(): Promise<User> {
   return result.user;
 }
 
-export async function signOutGoogle(): Promise<void> {
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+  const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return result.user;
+}
+
+export async function signUpWithEmail(email: string, password: string): Promise<User> {
+  const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  try {
+    await sendEmailVerification(result.user);
+  } catch (err) {
+    console.warn('Verification email could not be sent immediately:', err);
+  }
+  return result.user;
+}
+
+export async function sendResetPasswordEmail(email: string): Promise<void> {
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendVerificationEmail(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('ログインが必要です');
+  }
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function signOutAccount(): Promise<void> {
   await signOut(auth);
 }
 

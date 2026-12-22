@@ -432,7 +432,7 @@ export async function pullHandwritingModelFromFirestore(options?: {
   onProgress?: (p: TrainingProgress) => void;
 }): Promise<FirestorePullResult> {
   if (!auth.currentUser) {
-    throw new Error('Firebaseから読み込むにはGoogleログインが必要です');
+    throw new Error('Firebaseから読み込むにはログインが必要です');
   }
   const force = Boolean(options?.force);
   const onProgress = options?.onProgress;
@@ -571,7 +571,7 @@ export async function pushModelToFirestore(params: {
 }): Promise<FirestorePushResult> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Firestoreへ保存するにはGoogleログインが必要です');
+    throw new Error('Firestoreへ保存するにはログインが必要です');
   }
   const { model, sampleCount, onProgress } = params;
   const now = Date.now();
@@ -726,7 +726,7 @@ export async function pushSamplesBatchToFirestore(
 ): Promise<number> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Firestoreへ保存するにはGoogleログインが必要です');
+    throw new Error('Firestoreへ保存するにはログインが必要です');
   }
   const valid = samples.filter(s => ASCII_LETTER_RE.test(s.label));
   if (valid.length === 0) return 0;
@@ -790,7 +790,7 @@ export async function pullSamplesFromFirestore(options?: {
 }): Promise<{ samples: TrainingSample[]; count: number }> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
-    throw new Error('Firestoreから取得するにはGoogleログインが必要です');
+    throw new Error('Firestoreから取得するにはログインが必要です');
   }
   const maxDocs = Math.max(1, Math.min(10000, options?.maxDocs ?? 2000));
   const isAdminView = Boolean(options?.isAdminView);
@@ -944,7 +944,7 @@ export async function enqueueAndFlushFirestoreSamples(
  */
 export async function resetHandwritingModelInFirestore(): Promise<void> {
   if (!auth.currentUser) {
-    throw new Error('Googleログインが必要です');
+    throw new Error('ログインが必要です');
   }
   try {
     const shardSnap = await getDocs(query(collection(db, HW_MODEL_CHARS_COLLECTION), limit(64)));

@@ -582,7 +582,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                       onSignOut();
                     }}
                     className="px-2.5 py-1.5 rounded-xl border border-rose-300/80 dark:border-rose-800/60 bg-white dark:bg-[#1E1535] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-300 text-[10px] font-bold flex items-center gap-1 shrink-0 transition cursor-pointer"
-                    title="Googleアカウントからログアウト"
+                    title="ログアウト"
                   >
                     <LogOut className="w-3 h-3" />
                     <span>ログアウト</span>

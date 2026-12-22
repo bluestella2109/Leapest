@@ -30,6 +30,7 @@ import {
 import { CompiledHandwritingModel, RESAMPLE_N } from '../utils/handwritingRecognizer';
 import { TrainingProgress, TrainingSample } from '../utils/handwritingTrainer';
 import { getCachedGasSheetInfo } from '../utils/handwritingSheets';
+import { auth } from '../firebase';
 
 type FsConfirmAction = 'push_full' | 'push_model' | 'pull_samples' | 'reset_model' | null;
 
@@ -105,6 +106,12 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
   );
 
   const refreshStatus = useCallback(async (quiet = false) => {
+    if (!auth.currentUser?.emailVerified) {
+      setIsAdminUser(false);
+      setRemoteMeta(null);
+      setRemoteSampleCount(null);
+      return;
+    }
     setIsChecking(true);
     try {
       const admin = await isCurrentUserFirestoreAdmin();
@@ -456,7 +463,7 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
           disabled={isBusy || !model || !isAdminUser}
           onClick={() => setConfirmAction('push_model')}
           className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
-          title={!isAdminUser ? '管理者Googleアカウントでのログインが必要です' : undefined}
+          title={!isAdminUser ? '管理者アカウントでのログインが必要です' : undefined}
         >
           <Layers className="w-3.5 h-3.5" />
           <span>モデルのみFirestore公開</span>
