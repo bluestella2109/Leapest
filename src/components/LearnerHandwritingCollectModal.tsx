@@ -798,6 +798,17 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                         <span>罫線: {recognition.chars[0].rulingLabel}</span>
                       </span>
                     )}
+                    {isMultiCharMode && recognition.wholeShape && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold">
+                        <span>
+                          ③全体像:{' '}
+                          {recognition.wholeShape.matchedText || recognition.wholeShape.envelopeCode}
+                          {recognition.wholeShape.matchedText
+                            ? ` (${Math.round(recognition.wholeShape.score * 100)}%)`
+                            : ''}
+                        </span>
+                      </span>
+                    )}
                     {aiOcrResult && (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold">
                         <Sparkles className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />

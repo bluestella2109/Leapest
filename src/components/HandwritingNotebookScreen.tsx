@@ -1251,6 +1251,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200">
                             ②DL: {focusRecognition.engineSummary?.deepTrained ? (focusRecognition.engineSummary.deepText || '?') : '待機'}
                           </span>
+                          {focusRecognition.wholeShape && (
+                            <span
+                              className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200"
+                              title="単語・熟語・例文の全体シルエット（4本線）"
+                            >
+                              ③全体像:{' '}
+                              {focusRecognition.wholeShape.matchedText || focusRecognition.wholeShape.envelopeCode}
+                              {focusRecognition.wholeShape.matchedText &&
+                                ` (${Math.round(focusRecognition.wholeShape.score * 100)}%)`}
+                            </span>
+                          )}
                           {focusAiOcr && (
                             <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200">
                               ②AI-OCR: {focusAiOcr.text || '?'} ({Math.round(focusAiOcr.confidence * 100)}%)

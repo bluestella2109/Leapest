@@ -19,6 +19,10 @@ import {
   predictWithDeepModel,
   resetDeepModelCache,
 } from './handwritingDeepModel';
+import {
+  WholeShapeEvaluation,
+  evaluateWholeShape,
+} from './handwritingWholeWord';
 
 export interface RulingRowGeometry {
   index: number;
@@ -114,6 +118,10 @@ export interface RecognitionEngineSummary {
   deepTrained: boolean;
   deepClassCount: number;
   deepTrainAccuracy: number;
+  wholeShapeText?: string;
+  wholeShapeScore?: number;
+  wholeShapeSource?: 'user_sample' | 'lexicon_envelope' | 'silhouette_only';
+  wholeShapeEnvelope?: string;
 }
 
 export interface HandwritingRecognitionResult {
@@ -122,6 +130,7 @@ export interface HandwritingRecognitionResult {
   durationMs: number;
   hasStrokes: boolean;
   engineSummary?: RecognitionEngineSummary;
+  wholeShape?: WholeShapeEvaluation;
 }
 
 export interface TargetMatchEvaluation {
@@ -2658,19 +2667,40 @@ export function recognizeHandwriting(
     }
   }
 
+  const rawText = textParts.join('').trim();
+  const wholeShape =
+    recognizedChars.length >= 2
+      ? evaluateWholeShape({
+          strokes: inkStrokes,
+          rows,
+          chars: recognizedChars,
+          baseText: rawText,
+        }) ?? undefined
+      : undefined;
+
+  const finalText =
+    wholeShape && wholeShape.shouldOverrideText && wholeShape.matchedText
+      ? wholeShape.matchedText
+      : rawText;
+
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const deepStatus = getDeepModelStatus();
   return {
-    text: textParts.join('').trim(),
+    text: finalText,
     chars: recognizedChars,
     durationMs: Math.round((end - start) * 10) / 10,
     hasStrokes: true,
+    wholeShape,
     engineSummary: {
       strokeText: strokeParts.join('').trim(),
       deepText: deepParts.join('').trim(),
       deepTrained: deepStatus.trained,
       deepClassCount: deepStatus.classCount,
       deepTrainAccuracy: deepStatus.trainAccuracy,
+      wholeShapeText: wholeShape?.matchedText ?? undefined,
+      wholeShapeScore: wholeShape?.score,
+      wholeShapeSource: wholeShape?.source,
+      wholeShapeEnvelope: wholeShape?.envelopeCode,
     },
   };
 }

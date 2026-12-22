@@ -110,7 +110,7 @@ async function startServer() {
       const promptText =
         mode === 'single_char'
           ? `Identify the single handwritten English letter in this image using the 4 ruling lines.${rulingHint ? ` Additional measured geometry: ${rulingHint}` : ''}`
-          : 'Transcribe the exact handwritten English text in this image using the 4 ruling lines without autocorrecting spelling.';
+          : `Transcribe the exact handwritten English text in this image using the 4 ruling lines and whole-word silhouette without autocorrecting spelling.${rulingHint ? ` Measured silhouette: ${rulingHint}` : ''}`;
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

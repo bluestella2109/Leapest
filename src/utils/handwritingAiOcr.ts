@@ -9,6 +9,7 @@ import {
   HandwritingRecognitionResult,
   describeFourLinePlacementForOcr,
 } from './handwritingRecognizer';
+import { describeWholeShapeForOcr } from './handwritingWholeWord';
 
 export interface AiOcrCandidate {
   text: string;
@@ -168,8 +169,10 @@ export async function recognizeWithAiOcr(
   }
 
   const rulingHint =
-    options.mode === 'single_char' && options.rows && options.rows.length > 0
-      ? describeFourLinePlacementForOcr(strokes, options.rows)
+    options.rows && options.rows.length > 0
+      ? options.mode === 'single_char'
+        ? describeFourLinePlacementForOcr(strokes, options.rows)
+        : describeWholeShapeForOcr(strokes, options.rows)
       : undefined;
 
   const res = await fetch('/api/ocr-handwriting', {

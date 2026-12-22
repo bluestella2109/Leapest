@@ -3511,6 +3511,28 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             ②DL: <strong className="font-mono">{hwRecognition.engineSummary.deepText || '—'}</strong>
                           </span>
                         )}
+                        {hwRecognition?.wholeShape && (
+                          <span
+                            className="px-2 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300/80 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200 font-semibold"
+                            title={
+                              hwRecognition.wholeShape.source === 'user_sample'
+                                ? '収集済みの全体手書きデータと一致'
+                                : hwRecognition.wholeShape.source === 'lexicon_envelope'
+                                ? '単語・熟語・例文の全体シルエット（4本線）と照合'
+                                : '4本線の全体シルエット'
+                            }
+                          >
+                            ③全体像:{' '}
+                            <strong className="font-mono">
+                              {hwRecognition.wholeShape.matchedText || hwRecognition.wholeShape.envelopeCode}
+                            </strong>
+                            {hwRecognition.wholeShape.matchedText && (
+                              <span className="ml-1 opacity-75">
+                                {Math.round(hwRecognition.wholeShape.score * 100)}%
+                              </span>
+                            )}
+                          </span>
+                        )}
                         {hwAiOcr && (
                           <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-300/80 dark:border-indigo-700/70 text-indigo-800 dark:text-indigo-200 font-semibold">
                             ②AI-OCR: <strong className="font-mono">{hwAiOcr.text || '—'}</strong>

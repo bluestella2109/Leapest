@@ -40,6 +40,7 @@ import {
 } from './utils/syntaxSheets';
 import { HomeScreen } from './components/HomeScreen';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
+import { registerHandwritingLexicon } from './utils/handwritingWholeWord';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { AuthGateScreen } from './components/AuthGateScreen';
@@ -566,6 +567,17 @@ export default function App() {
       }));
     }
   }, [masterWords.length, settings.rangeEnd]);
+
+  useEffect(() => {
+    const phrases: string[] = [];
+    for (const w of masterWords) if (w.word) phrases.push(w.word);
+    for (const w of idiomWords) if (w.word) phrases.push(w.word);
+    for (const w of syntaxWords) if (w.word) phrases.push(w.word);
+    for (const g of grammarItems) if (g.exampleEn) phrases.push(g.exampleEn);
+    if (phrases.length > 0) {
+      registerHandwritingLexicon(phrases);
+    }
+  }, [masterWords, idiomWords, syntaxWords, grammarItems]);
 
   const sessionWords: WordItem[] = useMemo(() => {
     const activeDs: StudyDataset =
