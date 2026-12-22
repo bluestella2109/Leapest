@@ -121,6 +121,10 @@ export interface RecognitionEngineSummary {
   deepTrained: boolean;
   deepClassCount: number;
   deepTrainAccuracy: number;
+  strokeScore?: number;
+  deepScore?: number;
+  scanScore?: number;
+  finalScore?: number;
   wholeShapeText?: string;
   wholeShapeScore?: number;
   wholeShapeSource?: 'whole_image_scan' | 'silhouette_only';
@@ -2804,6 +2808,47 @@ export function recognizeHandwriting(
 
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const deepStatus = getDeepModelStatus();
+
+  let strokeScoreSum = 0;
+  let deepScoreSum = 0;
+  let deepScoredCount = 0;
+  let scanScoreSum = 0;
+  let finalScoreSum = 0;
+  const finalStrokeParts: string[] = [];
+  const finalDeepParts: string[] = [];
+
+  for (let i = 0; i < finalChars.length; i++) {
+    const rc = finalChars[i];
+    if (i > 0 && rc.isSpaceBefore) {
+      finalStrokeParts.push(' ');
+      finalDeepParts.push(' ');
+    }
+    const topCand = rc.candidates[0];
+    const stVal = topCand?.strokeComponent ?? rc.confidence;
+    const scVal = topCand?.scanScore ?? rc.confidence;
+    const dlProb =
+      topCand?.deepScore !== undefined
+        ? topCand.deepScore
+        : rc.deepConfidence;
+    const dlCal = dlProb !== undefined ? Math.pow(dlProb, 0.42) : undefined;
+
+    strokeScoreSum += stVal;
+    scanScoreSum += scVal;
+    finalScoreSum += rc.confidence;
+    if (dlCal !== undefined) {
+      deepScoreSum += dlCal;
+      deepScoredCount++;
+    }
+    finalStrokeParts.push(rc.strokeTopChar || rc.char);
+    finalDeepParts.push(rc.deepTopChar || rc.strokeTopChar || rc.char);
+  }
+
+  const charCount = Math.max(1, finalChars.length);
+  const avgStrokeScore = strokeScoreSum / charCount;
+  const avgDeepScore = deepScoredCount > 0 ? deepScoreSum / deepScoredCount : undefined;
+  const avgScanScore = scanScoreSum / charCount;
+  const avgFinalScore = finalScoreSum / charCount;
+
   return {
     text: finalText,
     chars: finalChars,
@@ -2811,11 +2856,15 @@ export function recognizeHandwriting(
     hasStrokes: true,
     wholeShape,
     engineSummary: {
-      strokeText: strokeParts.join('').trim(),
-      deepText: deepParts.join('').trim(),
+      strokeText: (wholeShape?.shouldOverrideText ? finalStrokeParts : strokeParts).join('').trim(),
+      deepText: (wholeShape?.shouldOverrideText ? finalDeepParts : deepParts).join('').trim(),
       deepTrained: deepStatus.trained,
       deepClassCount: deepStatus.classCount,
       deepTrainAccuracy: deepStatus.trainAccuracy,
+      strokeScore: Math.round(avgStrokeScore * 1000) / 1000,
+      deepScore: avgDeepScore !== undefined ? Math.round(avgDeepScore * 1000) / 1000 : undefined,
+      scanScore: Math.round(avgScanScore * 1000) / 1000,
+      finalScore: Math.round(avgFinalScore * 1000) / 1000,
       wholeShapeText: wholeShape?.matchedText ?? undefined,
       wholeShapeScore: wholeShape?.score,
       wholeShapeSource: wholeShape?.source,

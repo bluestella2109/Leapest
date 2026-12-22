@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { HandwritingPad } from './HandwritingPad';
+import { HandwritingEngineBreakdown } from './HandwritingEngineBreakdown';
 import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
 import {
   PenSettings,
@@ -3499,50 +3500,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       )}
                     </div>
 
-                    {(hwStrokes.length > 0 || hwAiOcrError) && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        {hwRecognition?.engineSummary?.strokeText !== undefined && (
-                          <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-purple-200/80 dark:border-purple-800/70 text-[#4B3869] dark:text-purple-200 font-semibold">
-                            ①学習60%: <strong className="font-mono">{hwRecognition.engineSummary.strokeText || '—'}</strong>
-                          </span>
-                        )}
-                        {hwRecognition?.engineSummary?.deepTrained && (
-                          <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-200 font-semibold">
-                            ②DL20%: <strong className="font-mono">{hwRecognition.engineSummary.deepText || '—'}</strong>
-                          </span>
-                        )}
-                        {hwRecognition?.wholeShape && (
-                          <span
-                            className="px-2 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-300/80 dark:border-emerald-700/70 text-emerald-800 dark:text-emerald-200 font-semibold"
-                            title={
-                              hwRecognition.wholeShape.source === 'whole_image_scan'
-                                ? '書いた文字全体の画像・線・4本線位置をスキャンして文字起こし（重み20%）'
-                                : '4本線の全体スキャン（重み20%）'
-                            }
-                          >
-                            ③スキャン20%:{' '}
-                            <strong className="font-mono">
-                              {hwRecognition.wholeShape.matchedText || hwRecognition.wholeShape.envelopeCode}
-                            </strong>
-                            {hwRecognition.wholeShape.matchedText && (
-                              <span className="ml-1 opacity-75">
-                                {Math.round(hwRecognition.wholeShape.score * 100)}%
-                              </span>
-                            )}
-                          </span>
-                        )}
-                        {hwAiOcr && (
-                          <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-300/80 dark:border-indigo-700/70 text-indigo-800 dark:text-indigo-200 font-semibold">
-                            ②AI-OCR: <strong className="font-mono">{hwAiOcr.text || '—'}</strong>
-                          </span>
-                        )}
-                        {hwAiOcrError && (
-                          <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 font-semibold">
-                            {hwAiOcrError}
-                          </span>
-                        )}
+                    {hwRecognition?.hasStrokes ? (
+                      <HandwritingEngineBreakdown
+                        recognition={hwRecognition}
+                        aiOcr={hwAiOcr}
+                        aiOcrError={hwAiOcrError}
+                        compact
+                      />
+                    ) : hwAiOcrError ? (
+                      <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                        {hwAiOcrError}
                       </div>
-                    )}
+                    ) : null}
 
                     {/* Learner data collection bar (manual only — auto-send disabled) */}
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-800/50 text-[11px]">

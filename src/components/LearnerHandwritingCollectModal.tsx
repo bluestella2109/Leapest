@@ -10,10 +10,9 @@ import {
   Shuffle,
   Upload,
   Sparkles,
-  Brain,
-  Cpu,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
+import { HandwritingEngineBreakdown } from './HandwritingEngineBreakdown';
 import {
   HandwritingStroke,
   PenSettings,
@@ -780,55 +779,17 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                   </button>
                 </div>
 
-                {/* Engine Breakdown Chips */}
+                {/* Engine Score Breakdown Graph & Percentages */}
                 {recognition?.hasStrokes && (
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-purple-100 dark:border-purple-900/50">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-[#3D2B5A] dark:text-purple-200 font-bold">
-                      <Cpu className="w-3 h-3 text-purple-600 dark:text-purple-400" />
-                      <span>①学習60%: {hybrid.strokeText || '?'}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200 font-bold">
-                      <Brain className="w-3 h-3 text-sky-600 dark:text-sky-400" />
-                      <span>
-                        ②DL20%: {recognition.engineSummary?.deepTrained ? hybrid.deepText || '?' : '学習待ち'}
-                      </span>
-                    </span>
-                    {!isMultiCharMode && recognition.chars[0]?.rulingLabel && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/45 text-rose-800 dark:text-rose-200 font-bold">
-                        <span>罫線: {recognition.chars[0].rulingLabel}</span>
-                      </span>
-                    )}
-                    {isMultiCharMode && recognition.wholeShape && (
-                      <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 font-bold"
-                        title="書いた文字全体の画像・線・4本線をスキャンして文字起こし（重み20%）"
-                      >
-                        <span>
-                          ③スキャン20%:{' '}
-                          {recognition.wholeShape.matchedText || recognition.wholeShape.envelopeCode}
-                          {recognition.wholeShape.matchedText
-                            ? ` (${Math.round(recognition.wholeShape.score * 100)}%)`
-                            : ''}
-                        </span>
-                      </span>
-                    )}
-                    {aiOcrResult && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold">
-                        <Sparkles className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                        <span>
-                          ②AI-OCR: {aiOcrResult.text || '?'} ({Math.round(aiOcrResult.confidence * 100)}%)
-                        </span>
-                      </span>
-                    )}
-                    {!deepStatus.trained && modelDiag.charCount < 2 && (
-                      <span className="text-[10px] text-[#7A6699] dark:text-purple-300/75">
-                        ※2文字以上の学習データでDL判定が自動起動します
-                      </span>
-                    )}
-                  </div>
+                  <HandwritingEngineBreakdown
+                    recognition={recognition}
+                    aiOcr={aiOcrResult}
+                    aiOcrError={aiOcrError}
+                    strokeTextOverride={hybrid.strokeText}
+                    deepTextOverride={hybrid.deepText}
+                  />
                 )}
-
-                {aiOcrError && (
+                {!recognition?.hasStrokes && aiOcrError && (
                   <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>{aiOcrError}</span>
