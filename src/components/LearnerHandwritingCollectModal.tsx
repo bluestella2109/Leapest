@@ -9,6 +9,9 @@ import {
   Loader2,
   Shuffle,
   Upload,
+  Sparkles,
+  Brain,
+  Cpu,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import {
@@ -19,13 +22,17 @@ import {
   savePenSettings,
 } from '../utils/handwritingStorage';
 import {
-  ActiveModelDiagnostics,
   HandwritingRecognitionResult,
-  RESAMPLE_N,
   buildRulingRows,
   extractLabeledCharSamplesFromWord,
   getActiveModelDiagnostics,
+  getHandwritingDeepModelStatus,
 } from '../utils/handwritingRecognizer';
+import {
+  AiOcrResult,
+  buildHybridVerdict,
+  recognizeWithAiOcr,
+} from '../utils/handwritingAiOcr';
 import { ALPHABET_ALL, ALPHABET_LOWER, ALPHABET_UPPER } from '../utils/handwritingTrainer';
 import {
   flushLearnerSampleQueue,
@@ -141,6 +148,10 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
   );
   const [strokes, setStrokes] = useState<HandwritingStroke[]>([]);
   const [recognition, setRecognition] = useState<HandwritingRecognitionResult | null>(null);
+  const [aiOcrResult, setAiOcrResult] = useState<AiOcrResult | null>(null);
+  const [isAiOcrLoading, setIsAiOcrLoading] = useState(false);
+  const [aiOcrError, setAiOcrError] = useState<string | null>(null);
+
   const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
   const [isSending, setIsSending] = useState(false);
   const [isFlushing, setIsFlushing] = useState(false);
@@ -150,9 +161,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     (auth.currentUser?.emailVerified ? getLearnerFirestoreQueueCount() : 0) +
     getLearnerPendingQueueCount()
   );
-  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const useFirestore = Boolean(auth.currentUser?.emailVerified);
-  const dualWriteSheets = getFirestoreSyncPrefs().dualWriteSheets || !useFirestore;
+  const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const computePendingCount = useCallback(() => {
     const fsActive = Boolean(auth.currentUser?.emailVerified);
@@ -161,6 +170,16 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
       (getFirestoreSyncPrefs().dualWriteSheets || !fsActive ? getLearnerPendingQueueCount() : 0)
     );
   }, []);
+
+  const showToast = useCallback((type: 'ok' | 'err', text: string) => {
+    setToast({ type, text });
+  }, []);
+
+  useEffect(() => {
+    if (!toast || toast.type === 'err') return;
+    const t = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [toast]);
 
   const wordEntries = useMemo<CollectTextEntry[]>(() => {
     const out: CollectTextEntry[] = [];
@@ -245,7 +264,9 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     if (!isOpen) return;
     setTotalCount(getLearnerContributedCount());
     setPendingCount(computePendingCount());
-    setNotice(null);
+    setToast(null);
+    setAiOcrResult(null);
+    setAiOcrError(null);
     if (initialMode) {
       setMode(initialMode);
       setTargetIdx(0);
@@ -283,6 +304,13 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     [rowCount, penSettings.rulingSpacing]
   );
 
+  const resetCanvasState = useCallback(() => {
+    setStrokes([]);
+    setRecognition(null);
+    setAiOcrResult(null);
+    setAiOcrError(null);
+  }, []);
+
   const wordSegPreview = useMemo(() => {
     if (!isMultiCharMode || !targetText) return null;
     const expectedCount = countAsciiLetters(targetText);
@@ -319,10 +347,9 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
       } else {
         setTargetIdx(prev => (prev + delta + singlePool.length) % singlePool.length);
       }
-      setStrokes([]);
-      setRecognition(null);
+      resetCanvasState();
     },
-    [mode, isMultiCharMode, textPool.length, singlePool.length, pickNextRandomChar]
+    [mode, isMultiCharMode, textPool.length, singlePool.length, pickNextRandomChar, resetCanvasState]
   );
 
   const handleShuffleTarget = useCallback(() => {
@@ -333,22 +360,38 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     } else if (singlePool.length > 0) {
       setTargetIdx(prev => pickRandomIndex(singlePool.length, prev));
     }
-    setStrokes([]);
-    setRecognition(null);
-  }, [mode, isMultiCharMode, textPool.length, singlePool.length, pickNextRandomChar]);
+    resetCanvasState();
+  }, [mode, isMultiCharMode, textPool.length, singlePool.length, pickNextRandomChar, resetCanvasState]);
+
+  const handleRunAiOcr = useCallback(async () => {
+    const inkCount = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0).length;
+    if (inkCount === 0 || isAiOcrLoading) return;
+    setIsAiOcrLoading(true);
+    setAiOcrError(null);
+    try {
+      const res = await recognizeWithAiOcr(strokes, {
+        mode: isMultiCharMode ? 'text' : 'single_char',
+        rows: rulingRows,
+      });
+      setAiOcrResult(res);
+    } catch (err) {
+      setAiOcrError(err instanceof Error ? err.message : 'AI-OCR判定に失敗しました');
+    } finally {
+      setIsAiOcrLoading(false);
+    }
+  }, [strokes, isAiOcrLoading, isMultiCharMode, rulingRows]);
 
   const handleSubmitAndNext = useCallback(async () => {
     const inkCount = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0).length;
     if (inkCount === 0 || isSending || !targetText) return;
     setIsSending(true);
-    setNotice(null);
     const submittedText = targetText;
     const strokesSnapshot = strokes;
     try {
       if (!isMultiCharMode) {
         const res = await submitLearnerSingleCharSample(submittedText, strokesSnapshot);
         if (!res.ok) {
-          setNotice({ type: 'err', text: '手書きデータの特徴抽出に失敗しました。もう一度書いてください。' });
+          showToast('err', 'うまく読み取れませんでした。もう一度書いてみてください。');
           return;
         }
         setSessionCount(prev => prev + 1);
@@ -357,37 +400,20 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         const fsRemaining = fsActive ? (res.firestoreRemaining ?? 0) : 0;
         const sheetsRemaining = res.sheetsEnabled !== false ? res.remaining : 0;
         setPendingCount(fsRemaining + sheetsRemaining);
-        if (!fsActive) {
-          setNotice({
-            type: 'ok',
-            text:
-              sheetsRemaining === 0
-                ? `「${submittedText}」をスプレッドシートへ送信しました（1画${RESAMPLE_N}点）`
-                : `「${submittedText}」を送信待ちキューに追加しました（残り ${sheetsRemaining}件）`,
-          });
-        } else {
-          const fsOk = fsRemaining === 0;
-          const statusParts: string[] = [
-            fsOk ? `Firestore保存済み（1画${RESAMPLE_N}点）` : `Firestore待機 ${fsRemaining}件`,
-          ];
-          if (res.sheetsEnabled) {
-            statusParts.push(
-              sheetsRemaining === 0 ? 'シート併用送信済み' : `シート待機 ${sheetsRemaining}件`
-            );
-          }
-          setNotice({
-            type: fsOk ? 'ok' : 'err',
-            text: `「${submittedText}」: ${statusParts.join(' / ')}`,
-          });
-        }
+        showToast(
+          fsRemaining === 0 && (!fsActive ? sheetsRemaining === 0 : true) ? 'ok' : 'err',
+          fsRemaining === 0
+            ? `「${submittedText}」を送信しました！ご協力ありがとうございます`
+            : `「${submittedText}」を待機キューに保存しました`
+        );
         stepTarget(1);
       } else {
         const res = await submitLearnerWordSamples(strokesSnapshot, rulingRows, submittedText);
         if (!res.matched) {
-          setNotice({
-            type: 'err',
-            text: `文字区切りが一致しないため未送信（認識 ${res.clusterCount}文字 / 想定 ${res.expectedCount}文字）。文字どうしの間隔を少し空けて書き直すか、スキップしてください。`,
-          });
+          showToast(
+            'err',
+            `区切りが合いません（${res.clusterCount} / ${res.expectedCount}文字）。文字を少し離して書いてください。`
+          );
           return;
         }
         setSessionCount(prev => prev + res.extractedCount);
@@ -396,74 +422,38 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         const fsRemaining = fsActive ? (res.firestoreRemaining ?? 0) : 0;
         const sheetsRemaining = res.sheetsEnabled !== false ? res.remaining : 0;
         setPendingCount(fsRemaining + sheetsRemaining);
-        if (!fsActive) {
-          setNotice({
-            type: 'ok',
-            text:
-              sheetsRemaining === 0
-                ? `「${submittedText}」から ${res.extractedCount}文字をスプレッドシートへ送信しました`
-                : `「${submittedText}」から ${res.extractedCount}文字を送信待ちに追加しました（残り ${sheetsRemaining}件）`,
-          });
-        } else {
-          const fsOk = fsRemaining === 0;
-          const statusParts: string[] = [
-            fsOk
-              ? `Firestoreへ ${res.extractedCount}文字保存済み`
-              : `Firestore待機 ${fsRemaining}件`,
-          ];
-          if (res.sheetsEnabled) {
-            statusParts.push(
-              sheetsRemaining === 0 ? 'シート併用送信済み' : `シート待機 ${sheetsRemaining}件`
-            );
-          }
-          setNotice({
-            type: fsOk ? 'ok' : 'err',
-            text: `「${submittedText}」: ${statusParts.join(' / ')}`,
-          });
-        }
+        showToast('ok', `「${submittedText}」から ${res.extractedCount}文字を送信しました！`);
         stepTarget(1);
       }
     } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : '送信に失敗しました',
-      });
+      showToast('err', err instanceof Error ? err.message : '送信に失敗しました');
     } finally {
       setIsSending(false);
     }
-  }, [strokes, isSending, targetText, isMultiCharMode, rulingRows, stepTarget]);
+  }, [strokes, isSending, targetText, isMultiCharMode, rulingRows, stepTarget, showToast]);
 
   const handleManualFlush = useCallback(async () => {
     if (isFlushing) return;
     setIsFlushing(true);
     try {
       const fsActive = Boolean(auth.currentUser?.emailVerified);
-      const fsRes = fsActive
-        ? await flushLearnerFirestoreQueue()
-        : { sent: 0, remaining: 0 };
+      const fsRes = fsActive ? await flushLearnerFirestoreQueue() : { sent: 0, remaining: 0 };
       const useSheets = getFirestoreSyncPrefs().dualWriteSheets || !fsActive;
-      const sheetsRes = useSheets
-        ? await flushLearnerSampleQueue()
-        : { sent: 0, remaining: 0 };
+      const sheetsRes = useSheets ? await flushLearnerSampleQueue() : { sent: 0, remaining: 0 };
       const totalRemaining = fsRes.remaining + sheetsRes.remaining;
       const totalSent = fsRes.sent + (useSheets ? sheetsRes.sent : 0);
       setTotalCount(getLearnerContributedCount());
       setPendingCount(totalRemaining);
-      setNotice({
-        type: totalRemaining === 0 ? 'ok' : 'err',
-        text:
-          totalRemaining === 0
-            ? `待機データ ${totalSent}件をすべて送信しました`
-            : fsActive
-            ? `Firestore残り ${fsRes.remaining}件${
-                useSheets ? ` / シート残り ${sheetsRes.remaining}件` : ''
-              }（次回再試行します）`
-            : `${sheetsRes.sent}件送信（残り ${sheetsRes.remaining}件は次回再試行します）`,
-      });
+      showToast(
+        totalRemaining === 0 ? 'ok' : 'err',
+        totalRemaining === 0
+          ? `未送信 ${totalSent}件をすべて送信しました`
+          : `残り ${totalRemaining}件は次回再試行します`
+      );
     } finally {
       setIsFlushing(false);
     }
-  }, [isFlushing]);
+  }, [isFlushing, showToast]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -474,246 +464,247 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  const [modelDiag, setModelDiag] = useState<ActiveModelDiagnostics>(() =>
-    getActiveModelDiagnostics()
-  );
-
+  // Keep engine status fresh when model updates
+  const [, setDiagTick] = useState(0);
   useEffect(() => {
-    const syncDiag = () => setModelDiag(getActiveModelDiagnostics());
-    if (isOpen) syncDiag();
-    window.addEventListener('leapest-hw-model-updated', syncDiag);
-    return () => window.removeEventListener('leapest-hw-model-updated', syncDiag);
-  }, [isOpen]);
+    const bump = () => setDiagTick(v => v + 1);
+    window.addEventListener('leapest-hw-model-updated', bump);
+    return () => window.removeEventListener('leapest-hw-model-updated', bump);
+  }, []);
 
   if (!isOpen) return null;
 
+  const modelDiag = getActiveModelDiagnostics();
+  const deepStatus = getHandwritingDeepModelStatus();
   const inkStrokeCount = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0).length;
-  const firstChar = recognition?.chars?.[0] || null;
-  const recMatchesTarget = !isMultiCharMode && firstChar && firstChar.char === targetText;
-  const recCaseInsensitiveMatch =
-    !isMultiCharMode &&
-    firstChar &&
-    firstChar.char.toLowerCase() === targetText.toLowerCase();
 
-  const normalizedTargetLetters = targetText.replace(/[^a-zA-Z]/g, '').toLowerCase();
-  const normalizedRecLetters = (recognition?.text || '').replace(/[^a-zA-Z]/g, '').toLowerCase();
-  const wordRecExactMatch =
-    isMultiCharMode &&
-    normalizedTargetLetters.length > 0 &&
-    normalizedRecLetters === normalizedTargetLetters;
+  // Clear AI-OCR result whenever strokes are erased
+  const handleStrokesChange = (next: HandwritingStroke[]) => {
+    setStrokes(next);
+    if (next.length === 0) {
+      setAiOcrResult(null);
+      setAiOcrError(null);
+    }
+  };
 
-  const singleTabs: Array<{ id: CollectMode; label: string; count?: number }> = [
+  const hybrid = buildHybridVerdict(recognition, aiOcrResult);
+  const verdictText = hybrid.finalText;
+  const verdictMatchesTarget = !isMultiCharMode
+    ? verdictText === targetText
+    : verdictText.replace(/[^a-zA-Z]/g, '').toLowerCase() ===
+        targetText.replace(/[^a-zA-Z]/g, '').toLowerCase() && targetText.length > 0;
+
+  const totalPoolLength = isMultiCharMode ? textPool.length : singlePool.length;
+  const currentPos = mode === 'random' ? 0 : (targetIdx % Math.max(1, totalPoolLength)) + 1;
+  const progressPct =
+    mode === 'random' || totalPoolLength === 0
+      ? 0
+      : Math.min(100, Math.round((currentPos / totalPoolLength) * 100));
+
+  const singleTabs: Array<{ id: CollectMode; label: string }> = [
     { id: 'lower', label: 'a–z' },
     { id: 'upper', label: 'A–Z' },
-    { id: 'confusable', label: '誤認しやすい文字' },
+    { id: 'confusable', label: '紛らわしい文字' },
     { id: 'random', label: 'ランダム' },
   ];
-  const multiTabs: Array<{ id: CollectMode; label: string; count?: number }> = [
-    { id: 'leap_words', label: 'Leap単語', count: wordEntries.length },
-    { id: 'idioms_syntax', label: '熟語・構文', count: idiomSyntaxEntries.length },
-    { id: 'examples', label: '暗記例文', count: exampleEntries.length },
+  const multiTabs: Array<{ id: CollectMode; label: string }> = [
+    { id: 'leap_words', label: 'Leap単語' },
+    { id: 'idioms_syntax', label: '熟語・構文' },
+    { id: 'examples', label: '暗記例文' },
   ];
   const selectMode = (next: CollectMode) => {
     setMode(next);
     setTargetIdx(0);
     if (next === 'random') setRandomChar(pickNextRandomChar());
-    setStrokes([]);
-    setRecognition(null);
-    setNotice(null);
+    resetCanvasState();
+    setToast(null);
   };
-  const sourceLabel =
-    modelDiag.source === 'firestore'
-      ? 'Firebase'
-      : modelDiag.source === 'sheets'
-      ? 'スプレッドシート'
-      : modelDiag.source === 'local'
-      ? '端末キャッシュ'
-      : '未読み込み';
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="learner-hw-collect-title"
     >
-      <div className="w-full max-w-4xl rounded-3xl bg-[#FAF8FE] dark:bg-[#161024] border border-[#DFD2F2] dark:border-purple-800/70 shadow-2xl overflow-hidden my-auto">
-        {/* Header */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-[#EAE0F6] dark:border-purple-800/60 bg-white dark:bg-[#1D1531] flex items-center justify-between gap-3">
-          <div className="min-w-0">
+      <div className="w-full max-w-2xl max-h-[96vh] sm:max-h-[92vh] rounded-t-3xl sm:rounded-3xl bg-[#FAF8FE] dark:bg-[#161024] border border-[#DFD2F2] dark:border-purple-800/70 shadow-2xl flex flex-col overflow-hidden">
+        {/* Clean Friendly Header */}
+        <div className="px-4 sm:px-5 py-3 border-b border-[#EAE0F6] dark:border-purple-800/60 bg-white dark:bg-[#1D1531] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <h2
               id="learner-hw-collect-title"
-              className="text-sm sm:text-base font-extrabold text-[#1F1432] dark:text-purple-50 truncate"
+              className="text-sm sm:text-base font-black text-[#1F1432] dark:text-purple-50 whitespace-nowrap"
             >
-              手書きデータ収集
+              手書きデータ協力
             </h2>
-            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 truncate tabular-nums">
-              判定モデル: {sourceLabel}（{modelDiag.charCount}種 / {modelDiag.prototypeCount}個）・1画{RESAMPLE_N}点
-            </p>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+              今回 +{sessionCount} / 累計 {totalCount}
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl border border-[#DFD2F2] dark:border-purple-700 text-[#4B3A69] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer shrink-0"
-            aria-label="閉じる"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {pendingCount > 0 && (
+              <button
+                type="button"
+                disabled={isFlushing}
+                onClick={handleManualFlush}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>再送 {pendingCount}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl border border-[#DFD2F2] dark:border-purple-700 text-[#4B3A69] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+              aria-label="閉じる"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
-          {/* Consolidated 2-Level Mode Selector & Stats */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex p-0.5 rounded-xl bg-[#EFE8F8] dark:bg-[#24193D] border border-[#E2D6F2] dark:border-purple-800/60">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isMultiCharMode) selectMode('lower');
-                  }}
-                  className={`px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer transition whitespace-nowrap ${
-                    !isMultiCharMode
-                      ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
-                      : 'text-[#5D4B7A] dark:text-purple-200/75'
-                  }`}
-                >
-                  1文字練習
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isMultiCharMode) selectMode('leap_words');
-                  }}
-                  className={`px-3 py-1.5 rounded-[10px] text-xs font-bold cursor-pointer transition whitespace-nowrap ${
-                    isMultiCharMode
-                      ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
-                      : 'text-[#5D4B7A] dark:text-purple-200/75'
-                  }`}
-                >
-                  単語・熟語・例文
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1">
-                {(!isMultiCharMode ? singleTabs : multiTabs).map(tab => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => selectMode(tab.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition whitespace-nowrap ${
-                      mode === tab.id
-                        ? 'bg-[#2A1B47] dark:bg-purple-500 text-white'
-                        : 'text-[#554272] dark:text-purple-200/80 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
-                    }`}
-                  >
-                    {tab.label}
-                    {'count' in tab && tab.count > 0 ? ` (${tab.count})` : ''}
-                  </button>
-                ))}
-              </div>
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 space-y-3">
+          {/* Simple 2-Step Category Switcher */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#EFE8F8] dark:bg-[#24193D]">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMultiCharMode) selectMode('lower');
+                }}
+                className={`py-2 rounded-xl text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${
+                  !isMultiCharMode
+                    ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
+                    : 'text-[#5D4B7A] dark:text-purple-200/75'
+                }`}
+              >
+                1文字ずつ書く
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isMultiCharMode) selectMode('leap_words');
+                }}
+                className={`py-2 rounded-xl text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${
+                  isMultiCharMode
+                    ? 'bg-white dark:bg-purple-600 text-[#1F1432] dark:text-white shadow-xs'
+                    : 'text-[#5D4B7A] dark:text-purple-200/75'
+                }`}
+              >
+                単語・熟語・例文
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 text-[11px] font-bold tabular-nums text-[#4B3A69] dark:text-purple-200">
-              <span>今回 {sessionCount}文字</span>
-              <span className="opacity-35">|</span>
-              <span className="text-emerald-700 dark:text-emerald-300">累計 {totalCount}文字</span>
-              {pendingCount > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {(!isMultiCharMode ? singleTabs : multiTabs).map(tab => (
                 <button
+                  key={tab.id}
                   type="button"
-                  disabled={isFlushing}
-                  onClick={handleManualFlush}
-                  className="px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  onClick={() => selectMode(tab.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition whitespace-nowrap shrink-0 ${
+                    mode === tab.id
+                      ? 'bg-[#2A1B47] dark:bg-purple-500 text-white'
+                      : 'bg-white dark:bg-[#23193A] border border-purple-200/70 dark:border-purple-800/60 text-[#554272] dark:text-purple-200/80'
+                  }`}
                 >
-                  <Upload className="w-3 h-3" />
-                  <span>未送信 {pendingCount}件</span>
+                  {tab.label}
                 </button>
-              )}
+              ))}
             </div>
           </div>
 
           {isMultiCharMode && textPool.length === 0 ? (
-            <div className="rounded-2xl border border-amber-300/70 bg-amber-50 dark:bg-amber-950/35 px-4 py-6 text-center text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-200">
-              このカテゴリのデータがまだ読み込まれていません。ホームで同期してからお試しください。
+            <div className="rounded-2xl border border-amber-300/70 bg-amber-50 dark:bg-amber-950/35 px-4 py-8 text-center text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-200">
+              このカテゴリのデータがまだ読み込まれていません。ホーム画面で同期してからお試しください。
             </div>
           ) : (
             <>
-              {/* Target Display Bar */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/60 px-4 py-3">
-                {!isMultiCharMode ? (
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-[#19122B] border-2 border-purple-300 dark:border-purple-700 flex items-center justify-center text-4xl font-extrabold text-[#241738] dark:text-purple-50 font-sans shrink-0">
-                      {targetText}
-                    </div>
-                    <div>
-                      <div className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
-                        「{targetText}」を書いてください
+              {/* Big Focused Target Card with Progress Bar */}
+              <div className="rounded-2xl bg-white dark:bg-[#23193A] border border-purple-200/90 dark:border-purple-800/60 p-3.5 sm:p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  {!isMultiCharMode ? (
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-[#19122B] border-2 border-purple-300 dark:border-purple-700 flex items-center justify-center text-4xl font-black text-[#241738] dark:text-purple-50 shrink-0">
+                        {targetText}
                       </div>
-                      <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80">
-                        {mode === 'random'
-                          ? 'ランダム出題中'
-                          : `${(targetIdx % singlePool.length) + 1} / ${singlePool.length} 文字目`}
-                        ・{targetText === targetText.toUpperCase() ? '大文字' : '小文字'}
+                      <div className="min-w-0">
+                        <div className="text-sm sm:text-base font-black text-[#241738] dark:text-purple-50">
+                          「{targetText}」を書く
+                        </div>
+                        <div className="text-xs font-semibold text-[#6E5B8C] dark:text-purple-300/80 mt-0.5 tabular-nums">
+                          {targetText === targetText.toUpperCase() ? '大文字' : '小文字'}
+                          {mode !== 'random' ? ` · ${currentPos} / ${totalPoolLength}` : ' · ランダム'}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/85">
-                      <span>{currentEntry?.tag}</span>
-                      <span>
-                        ({(targetIdx % textPool.length) + 1} / {textPool.length})
-                      </span>
-                      <span>・想定英字 {countAsciiLetters(targetText)}文字</span>
-                    </div>
-                    <div className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-purple-50 font-sans break-words leading-snug">
-                      {targetText}
-                    </div>
-                    {currentEntry?.meaning && (
-                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/85 line-clamp-2">
-                        {currentEntry.meaning}
+                  ) : (
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/85 tabular-nums">
+                        {currentEntry?.tag} · {currentPos} / {totalPoolLength}
                       </div>
-                    )}
-                  </div>
-                )}
+                      <div className="text-xl sm:text-2xl font-black text-[#241738] dark:text-purple-50 break-words leading-snug">
+                        {targetText}
+                      </div>
+                      {currentEntry?.meaning && (
+                        <div className="text-xs text-[#5D4B7A] dark:text-purple-200/85 line-clamp-1">
+                          {currentEntry.meaning}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleShuffleTarget}
-                    className="px-2.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/60 dark:bg-[#19122B] text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 cursor-pointer"
-                    title="ランダムに出題"
-                  >
-                    <Shuffle className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">ランダム</span>
-                  </button>
-                  {mode !== 'random' && (
-                    <>
+                  {/* Simple Icon Navigation */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    {mode !== 'random' && (
                       <button
                         type="button"
                         onClick={() => stepTarget(-1)}
-                        className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/60 dark:bg-[#19122B] text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
+                        className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-purple-50/70 dark:bg-[#19122B] text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
                         aria-label="前へ"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleShuffleTarget}
+                      className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-purple-50/70 dark:bg-[#19122B] text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
+                      aria-label="ランダムに切替"
+                      title="ランダムに切替"
+                    >
+                      <Shuffle className="w-4 h-4" />
+                    </button>
+                    {mode !== 'random' && (
                       <button
                         type="button"
                         onClick={() => stepTarget(1)}
-                        className="p-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-purple-50/60 dark:bg-[#19122B] text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
-                        aria-label="次へ"
+                        className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-purple-50/70 dark:bg-[#19122B] text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
+                        aria-label="スキップして次へ"
+                        title="スキップ"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
-                    </>
-                  )}
+                    )}
+                  </div>
                 </div>
+
+                {mode !== 'random' && totalPoolLength > 0 && (
+                  <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-purple-600 to-emerald-500 transition-all duration-300"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                )}
               </div>
 
-              {/* Large 4-Line Handwriting Pad */}
+              {/* Spacious 4-Line Canvas */}
               <HandwritingPad
                 key={`collect-${mode}-${currentEntry?.id ?? targetText}`}
                 strokes={strokes}
-                onStrokesChange={setStrokes}
+                onStrokesChange={handleStrokesChange}
                 penSettings={penSettings}
                 onPenSettingsChange={handlePenSettingsChange}
                 isDark={isDark}
@@ -726,158 +717,159 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                 onRecognized={setRecognition}
                 placeholder={
                   isMultiCharMode
-                    ? '4本線の上に1文字ずつ少し間隔を空けて書いてください（活字体推奨）'
-                    : `4本線の上に「${targetText}」を1文字だけ書いてください`
+                    ? '1文字ずつ少し離して書いてください'
+                    : `ここに「${targetText}」を書く`
                 }
               />
 
-              {/* Live Recognition & Segmentation Readout */}
-              <div
-                className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs ${
-                  !recognition || !recognition.hasStrokes
-                    ? 'border-purple-200/70 dark:border-purple-800/50 bg-white/70 dark:bg-[#23193A]/70 text-[#6E5B8C] dark:text-purple-300/80'
-                    : (!isMultiCharMode ? recMatchesTarget : wordRecExactMatch)
-                    ? 'border-emerald-400/80 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
-                    : (!isMultiCharMode ? recCaseInsensitiveMatch : wordSegPreview?.matched)
-                    ? 'border-amber-400/80 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200'
-                    : 'border-rose-300/80 bg-rose-50 dark:bg-rose-950/35 text-rose-800 dark:text-rose-200'
-                }`}
-              >
-                {!recognition || !recognition.hasStrokes ? (
-                  <span>
-                    現在の判定: 文字を書くとリアルタイムで判定結果
-                    {isMultiCharMode ? 'と区切り文字数' : ''}が表示されます
-                  </span>
-                ) : !isMultiCharMode ? (
-                  <>
-                    <div className="font-bold flex items-center gap-2">
-                      <span>
-                        現在の判定:{' '}
-                        <strong className="font-mono text-sm">
-                          「{recognition.text || '?'}」
-                        </strong>
+              {/* Compact Dual-Engine Recognition Card */}
+              <div className="rounded-2xl bg-white dark:bg-[#211738] border border-purple-200/80 dark:border-purple-800/60 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {!recognition?.hasStrokes ? (
+                      <span className="text-xs font-semibold text-[#6E5B8C] dark:text-purple-300/80">
+                        書くと ①学習データ・②ディープラーニング で自動判定します
                       </span>
-                      {firstChar && (
-                        <span className="text-[11px] font-mono opacity-85">
-                          ({Math.round(firstChar.confidence * 100)}%)
+                    ) : (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-[#6E5B8C] dark:text-purple-300">
+                          判定
                         </span>
-                      )}
-                      <span className="text-[10px] font-bold">
-                        {recMatchesTarget
-                          ? '完全一致'
-                          : recCaseInsensitiveMatch
-                          ? '大/小文字違い'
-                          : '誤判定（送信して学習に活用できます）'}
-                      </span>
-                    </div>
-                    {firstChar && firstChar.candidates.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-[10px] font-mono opacity-90">
-                        {firstChar.candidates.slice(0, 3).map((c, idx) => (
-                          <span
-                            key={`${c.char}-${idx}`}
-                            className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10"
-                          >
-                            {c.char}:{Math.round(c.score * 100)}%
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="font-bold flex flex-wrap items-center gap-2">
-                      <span>
-                        現在の判定:{' '}
-                        <strong className="font-mono text-sm">
-                          「{recognition.text || '?'}」
-                        </strong>
-                      </span>
-                      {wordSegPreview && (
                         <span
-                          className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg ${
-                            wordSegPreview.matched
-                              ? 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-200'
-                              : 'bg-rose-600/15 text-rose-800 dark:text-rose-200'
+                          className={`px-2 py-0.5 rounded-lg font-mono text-sm font-black ${
+                            verdictMatchesTarget
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+                              : 'bg-purple-100 dark:bg-purple-900/50 text-[#241738] dark:text-white'
                           }`}
                         >
-                          区切り: {wordSegPreview.clusterCount} / {wordSegPreview.expectedCount}文字
-                          {wordSegPreview.matched ? ' (送信OK)' : ' (不一致)'}
+                          「{verdictText || '?'}」
                         </span>
-                      )}
-                    </div>
-                    {isMultiCharMode && wordSegPreview && !wordSegPreview.matched && (
-                      <span className="text-[11px] font-bold">
-                        1文字ずつ少し離して書くと送信できます
+                        {hybrid.finalConfidence > 0 && (
+                          <span className="text-[11px] font-mono font-bold text-[#6E5B8C] dark:text-purple-300">
+                            {Math.round(hybrid.finalConfidence * 100)}%
+                          </span>
+                        )}
+                        {isMultiCharMode && wordSegPreview && (
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-lg ${
+                              wordSegPreview.matched
+                                ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+                                : 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-200'
+                            }`}
+                          >
+                            区切り {wordSegPreview.clusterCount}/{wordSegPreview.expectedCount}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* One-Tap AI-OCR Precision Button */}
+                  <button
+                    type="button"
+                    disabled={inkStrokeCount === 0 || isAiOcrLoading}
+                    onClick={handleRunAiOcr}
+                    className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs disabled:opacity-35 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {isAiOcrLoading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isAiOcrLoading ? 'AI判定中...' : 'AI-OCR判定'}</span>
+                  </button>
+                </div>
+
+                {/* Engine Breakdown Chips */}
+                {recognition?.hasStrokes && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] pt-1 border-t border-purple-100 dark:border-purple-900/50">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 dark:bg-purple-950/60 text-[#3D2B5A] dark:text-purple-200 font-bold">
+                      <Cpu className="w-3 h-3 text-purple-600 dark:text-purple-400" />
+                      <span>①学習データ: {hybrid.strokeText || '?'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-200 font-bold">
+                      <Brain className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                      <span>
+                        ②DL: {recognition.engineSummary?.deepTrained ? hybrid.deepText || '?' : '学習待ち'}
+                      </span>
+                    </span>
+                    {aiOcrResult && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-900 dark:text-indigo-200 font-bold">
+                        <Sparkles className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                        <span>
+                          ②AI-OCR: {aiOcrResult.text || '?'} ({Math.round(aiOcrResult.confidence * 100)}%)
+                        </span>
                       </span>
                     )}
-                  </>
+                    {!deepStatus.trained && modelDiag.charCount < 2 && (
+                      <span className="text-[10px] text-[#7A6699] dark:text-purple-300/75">
+                        ※2文字以上の学習データでDL判定が自動起動します
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {aiOcrError && (
+                  <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{aiOcrError}</span>
+                  </div>
                 )}
               </div>
 
-              {/* Inline Upload Notice */}
-              {notice && (
+              {/* Toast Feedback */}
+              {toast && (
                 <div
-                  className={`rounded-xl px-3 py-2 text-xs font-bold flex items-center gap-2 border ${
-                    notice.type === 'ok'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-200'
-                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-200'
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold flex items-center gap-2 border ${
+                    toast.type === 'ok'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+                      : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
                   }`}
                 >
-                  {notice.type === 'ok' ? (
+                  {toast.type === 'ok' ? (
                     <Check className="w-4 h-4 shrink-0" />
                   ) : (
                     <AlertCircle className="w-4 h-4 shrink-0" />
                   )}
-                  <span>{notice.text}</span>
+                  <span>{toast.text}</span>
                 </div>
               )}
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
-                  {inkStrokeCount}画
-                  {isMultiCharMode ? ` · ${rowCount}行表示` : ''}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStrokes([]);
-                      setRecognition(null);
-                      setNotice(null);
-                    }}
-                    className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#23193A] text-xs font-bold text-[#4B3A69] dark:text-purple-200 cursor-pointer"
-                  >
-                    書き直す
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      isSending ||
-                      inkStrokeCount === 0 ||
-                      (isMultiCharMode && !wordSegPreview?.matched)
-                    }
-                    onClick={handleSubmitAndNext}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
-                  >
-                    {isSending ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
-                    <span>
-                      {useFirestore
-                        ? dualWriteSheets
-                          ? 'Firestore・シートへ送信して次へ'
-                          : 'Firestoreへ送信して次へ'
-                        : 'シートへ送信して次へ'}
-                    </span>
-                  </button>
-                </div>
-              </div>
             </>
           )}
         </div>
+
+        {/* Sticky Thumb-Friendly Action Footer */}
+        {!(isMultiCharMode && textPool.length === 0) && (
+          <div className="px-4 sm:px-5 py-3 border-t border-[#EAE0F6] dark:border-purple-800/60 bg-white dark:bg-[#1D1531] grid grid-cols-3 gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                resetCanvasState();
+                setToast(null);
+              }}
+              className="py-3 rounded-2xl border border-purple-300 dark:border-purple-700 bg-purple-50/60 dark:bg-[#23193A] text-xs sm:text-sm font-extrabold text-[#3D2B5A] dark:text-purple-100 cursor-pointer"
+            >
+              書き直す
+            </button>
+            <button
+              type="button"
+              disabled={
+                isSending ||
+                inkStrokeCount === 0 ||
+                (isMultiCharMode && !wordSegPreview?.matched)
+              }
+              onClick={handleSubmitAndNext}
+              className="col-span-2 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black flex items-center justify-center gap-2 shadow-sm disabled:opacity-40 cursor-pointer"
+            >
+              {isSending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              <span>送信して次へ</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

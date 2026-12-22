@@ -9,7 +9,7 @@ import {
 import { getMasteredWords } from './wordbook';
 
 export const DEFAULT_GAS_URL =
-  'https://script.google.com/macros/s/AKfycbw5sGtpEOHEYSnIAGBYiuGOmCKVCoFTN6gXB-EbSidRUiliritGbQjSMjGP-kArCQqJQg/exec';
+  'https://script.google.com/macros/s/AKfycby48Gk21LvkX3tpgBzU5OZXwDHFsFGl_kl4G2mGnZddrUEuT2VffKSEQFVLH6JBsunDlg/exec';
 
 export const DEFAULT_SHEET_PUB_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vRe1P2PW7RcxLQtXWV6P0xwbZM9wtoOie9aofIUTCcxQPwZExCWhGzEoKkndUtfvVlveSU6B1bKRfdS/pubhtml';

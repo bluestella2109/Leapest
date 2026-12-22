@@ -61,6 +61,11 @@ import {
   buildRulingRows,
   evaluateHandwritingAgainstTarget,
 } from '../utils/handwritingRecognizer';
+import {
+  AiOcrResult,
+  buildHybridVerdict,
+  recognizeWithAiOcr,
+} from '../utils/handwritingAiOcr';
 import { submitLearnerWordSamples } from '../utils/handwritingSheets';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
 import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
@@ -535,6 +540,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     rowCount?: number;
   }>({});
   const [focusRecognition, setFocusRecognition] = useState<HandwritingRecognitionResult | null>(null);
+  const [focusAiOcr, setFocusAiOcr] = useState<AiOcrResult | null>(null);
+  const [focusAiOcrLoading, setFocusAiOcrLoading] = useState(false);
+  const [focusAiOcrError, setFocusAiOcrError] = useState<string | null>(null);
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
   const focusSaveTimerRef = useRef<number | null>(null);
 
@@ -556,6 +564,8 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       rowCount: saved?.rowCount,
     });
     setFocusRecognition(null);
+    setFocusAiOcr(null);
+    setFocusAiOcrError(null);
   }, [dataset, focusItem, layout]);
 
   const handleFocusStrokesChange = useCallback(
@@ -699,6 +709,28 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       setFocusIsSending(false);
     }
   }, [focusItem, focusStrokes, focusIsSending, focusSavedMeta.rowHeight, focusRowCount, penSettings.rulingSpacing]);
+
+  const handleRunFocusAiOcr = useCallback(async () => {
+    if (focusStrokes.length === 0 || focusAiOcrLoading) return;
+    setFocusAiOcrLoading(true);
+    setFocusAiOcrError(null);
+    try {
+      const effectiveRows = buildRulingRows(
+        focusRowCount,
+        focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
+        4
+      );
+      const res = await recognizeWithAiOcr(focusStrokes, {
+        mode: 'text',
+        rows: effectiveRows,
+      });
+      setFocusAiOcr(res);
+    } catch (err) {
+      setFocusAiOcrError(err instanceof Error ? err.message : 'AI-OCR判定に失敗しました');
+    } finally {
+      setFocusAiOcrLoading(false);
+    }
+  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1177,7 +1209,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-300/80 dark:border-purple-700 text-[#241738] dark:text-purple-100'
                         }`}
                       >
-                        <div className="font-bold flex items-center justify-between gap-2">
+                        <div className="font-bold flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
                             {matched ? (
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -1185,22 +1217,51 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                               <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
                             )}
                             <span className="truncate">
-                              判定文字:{' '}
+                              判定:{' '}
                               <strong className="font-mono text-sm">
-                                「{focusRecognition.text || '…'}」
+                                「{buildHybridVerdict(focusRecognition, focusAiOcr).finalText || '…'}」
                               </strong>
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            disabled={focusIsSending || focusStrokes.length === 0}
-                            onClick={handleSendFocusWordToSheet}
-                            className="px-2.5 py-1 rounded-lg border border-emerald-400/80 bg-white dark:bg-[#1B142B] text-emerald-800 dark:text-emerald-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-40"
-                          >
-                            <Send className="w-3 h-3" />
-                            <span>シート送信</span>
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={focusAiOcrLoading || focusStrokes.length === 0}
+                              onClick={handleRunFocusAiOcr}
+                              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>{focusAiOcrLoading ? 'AI中...' : 'AI-OCR'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={focusIsSending || focusStrokes.length === 0}
+                              onClick={handleSendFocusWordToSheet}
+                              className="px-2.5 py-1 rounded-lg border border-emerald-400/80 bg-white dark:bg-[#1B142B] text-emerald-800 dark:text-emerald-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>送信</span>
+                            </button>
+                          </div>
                         </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-[#19122B]">
+                            ①学習: {focusRecognition.engineSummary?.strokeText || focusRecognition.text || '?'}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200">
+                            ②DL: {focusRecognition.engineSummary?.deepTrained ? (focusRecognition.engineSummary.deepText || '?') : '待機'}
+                          </span>
+                          {focusAiOcr && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200">
+                              ②AI-OCR: {focusAiOcr.text || '?'} ({Math.round(focusAiOcr.confidence * 100)}%)
+                            </span>
+                          )}
+                        </div>
+                        {focusAiOcrError && (
+                          <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                            {focusAiOcrError}
+                          </div>
+                        )}
 
                         {focusRecognition.chars.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1">

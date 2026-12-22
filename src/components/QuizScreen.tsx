@@ -56,6 +56,11 @@ import {
   evaluateHandwritingAgainstTarget,
 } from '../utils/handwritingRecognizer';
 import {
+  AiOcrResult,
+  buildHybridVerdict,
+  recognizeWithAiOcr,
+} from '../utils/handwritingAiOcr';
+import {
   submitLearnerWordSamples,
 } from '../utils/handwritingSheets';
 import {
@@ -732,6 +737,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
   const [hwStrokes, setHwStrokes] = useState<HandwritingStroke[]>([]);
   const [hwRecognition, setHwRecognition] = useState<HandwritingRecognitionResult | null>(null);
+  const [hwAiOcr, setHwAiOcr] = useState<AiOcrResult | null>(null);
+  const [hwAiOcrLoading, setHwAiOcrLoading] = useState<boolean>(false);
+  const [hwAiOcrError, setHwAiOcrError] = useState<string | null>(null);
   const [hwEvaluation, setHwEvaluation] = useState<TargetMatchEvaluation | null>(null);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
   const [hwContributeStatus, setHwContributeStatus] = useState<string | null>(null);
@@ -1192,6 +1200,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwRecognition(null);
+    setHwAiOcr(null);
+    setHwAiOcrError(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
     setHwContributeStatus(null);
@@ -1302,6 +1312,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwRecognition(null);
+    setHwAiOcr(null);
+    setHwAiOcrError(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
     setHwContributeStatus(null);
@@ -1495,7 +1507,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       durationMs: 0,
       hasStrokes: hwStrokes.length > 0,
     };
-    const evaluation = evaluateHandwritingAgainstTarget(rec, expected);
+    const hybrid = buildHybridVerdict(rec, hwAiOcr);
+    const effectiveRec: HandwritingRecognitionResult = hwAiOcr
+      ? { ...rec, text: hybrid.finalText }
+      : rec;
+    const evaluation = evaluateHandwritingAgainstTarget(effectiveRec, expected);
     setHwEvaluation(evaluation);
     setHwSubmitted(true);
 
@@ -1550,10 +1566,29 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (!currentQuestion || !hwSubmitted) return;
     setHwStrokes([]);
     setHwRecognition(null);
+    setHwAiOcr(null);
+    setHwAiOcrError(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
     setHwContributeStatus(null);
     setIsCorrectAnswer(null);
+  };
+
+  const handleRunQuizAiOcr = async (expectedWord: string) => {
+    if (hwStrokes.length === 0 || hwAiOcrLoading) return;
+    setHwAiOcrLoading(true);
+    setHwAiOcrError(null);
+    try {
+      const hwRowCount =
+        expectedWord.length >= 26 ? 3 : expectedWord.includes(' ') || expectedWord.length >= 13 ? 2 : 1;
+      const rows = buildRulingRows(hwRowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
+      const res = await recognizeWithAiOcr(hwStrokes, { mode: 'text', rows });
+      setHwAiOcr(res);
+    } catch (err) {
+      setHwAiOcrError(err instanceof Error ? err.message : 'AI-OCR判定に失敗しました');
+    } finally {
+      setHwAiOcrLoading(false);
+    }
   };
 
   // Scramble tile actions
@@ -1814,6 +1849,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwRecognition(null);
+    setHwAiOcr(null);
+    setHwAiOcrError(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
     setHwContributeStatus(null);
@@ -3390,20 +3427,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     placeholder="4本線に書いてください（活字体推奨）"
                   />
 
-                  {/* Action & Status Bar (shows live & submitted recognized text during development) */}
+                  {/* Action & Status Bar (shows dual-engine recognition + AI-OCR verification) */}
                   <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0 flex flex-wrap items-center gap-2">
                         <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
                           {hwStrokes.length > 0 ? (
                             <>
-                              現在の判定:{' '}
+                              判定:{' '}
                               <strong className="font-mono text-sm text-[#241738] dark:text-white">
-                                「{hwRecognition?.text || '…'}」
+                                「{buildHybridVerdict(hwRecognition, hwAiOcr).finalText || '…'}」
                               </strong>
                               <span className="ml-1.5 opacity-80">
-                                ({hwStrokes.length}画
-                                {hwRecognition?.durationMs ? ` / ${hwRecognition.durationMs}ms` : ''})
+                                ({hwStrokes.length}画)
                               </span>
                             </>
                           ) : (
@@ -3413,12 +3449,21 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </div>
 
                       {!hwSubmitted ? (
-                        <div className="flex items-center gap-2 ml-auto">
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <button
+                            type="button"
+                            onClick={() => handleRunQuizAiOcr(targetClean)}
+                            disabled={hwStrokes.length === 0 || hwAiOcrLoading}
+                            className="px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>{hwAiOcrLoading ? 'AI中...' : 'AI-OCR'}</span>
+                          </button>
                           <button
                             type="button"
                             onClick={e => handleHandwritingSubmit(e)}
                             disabled={hwStrokes.length === 0}
-                            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
+                            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
                           >
                             即座に判定
                           </button>
@@ -3453,6 +3498,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         </div>
                       )}
                     </div>
+
+                    {(hwStrokes.length > 0 || hwAiOcrError) && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        {hwRecognition?.engineSummary?.strokeText !== undefined && (
+                          <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-purple-200/80 dark:border-purple-800/70 text-[#4B3869] dark:text-purple-200 font-semibold">
+                            ①学習: <strong className="font-mono">{hwRecognition.engineSummary.strokeText || '—'}</strong>
+                          </span>
+                        )}
+                        {hwRecognition?.engineSummary?.deepTrained && (
+                          <span className="px-2 py-0.5 rounded-full bg-white/90 dark:bg-[#1A132A] border border-indigo-200/80 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-200 font-semibold">
+                            ②DL: <strong className="font-mono">{hwRecognition.engineSummary.deepText || '—'}</strong>
+                          </span>
+                        )}
+                        {hwAiOcr && (
+                          <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-950/60 dark:to-purple-950/60 border border-indigo-300/80 dark:border-indigo-700/70 text-indigo-800 dark:text-indigo-200 font-semibold">
+                            ②AI-OCR: <strong className="font-mono">{hwAiOcr.text || '—'}</strong>
+                          </span>
+                        )}
+                        {hwAiOcrError && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-200 font-semibold">
+                            {hwAiOcrError}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     {/* Learner data collection bar (manual only — auto-send disabled) */}
                     <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-800/50 text-[11px]">

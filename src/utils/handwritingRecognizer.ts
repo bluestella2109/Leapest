@@ -12,6 +12,13 @@
  */
 
 import { HandwritingStroke, HandwritingPoint } from './handwritingStorage';
+import {
+  DeepModelStatus,
+  ensureDeepModelTrained,
+  getDeepModelStatus,
+  predictWithDeepModel,
+  resetDeepModelCache,
+} from './handwritingDeepModel';
 
 export interface RulingRowGeometry {
   index: number;
@@ -53,6 +60,7 @@ export interface CharacterCandidate {
   directionScore: number;
   orderScore: number;
   countScore: number;
+  deepScore?: number;
 }
 
 export interface RecognizedCharBox {
@@ -66,6 +74,17 @@ export interface RecognizedCharBox {
   maxY: number;
   rowIndex: number;
   isSpaceBefore: boolean;
+  strokeTopChar?: string;
+  deepTopChar?: string;
+  deepConfidence?: number;
+}
+
+export interface RecognitionEngineSummary {
+  strokeText: string;
+  deepText: string;
+  deepTrained: boolean;
+  deepClassCount: number;
+  deepTrainAccuracy: number;
 }
 
 export interface HandwritingRecognitionResult {
@@ -73,6 +92,7 @@ export interface HandwritingRecognitionResult {
   chars: RecognizedCharBox[];
   durationMs: number;
   hasStrokes: boolean;
+  engineSummary?: RecognitionEngineSummary;
 }
 
 export interface TargetMatchEvaluation {
@@ -631,6 +651,23 @@ function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void
       customStrokeModels.set(char, sigLists);
     }
   }
+
+  // Retrain browser-side 2-layer MLP deep learning network strictly on the loaded custom prototypes
+  const deepSig = `${model.lastTrainedAt || 0}:${model.totalSamplesTrained || 0}:${customPrototypes.length}`;
+  if (customPrototypes.length >= 2) {
+    try {
+      ensureDeepModelTrained(customPrototypes, deepSig);
+    } catch (e) {
+      console.warn('Deep model training skipped:', e);
+      resetDeepModelCache();
+    }
+  } else {
+    resetDeepModelCache();
+  }
+}
+
+export function getHandwritingDeepModelStatus(): DeepModelStatus {
+  return getDeepModelStatus();
 }
 
 export function setCustomHandwritingModel(
@@ -1775,9 +1812,20 @@ function classifyCluster(
     }
   }
 
-  // 2. Adaptive holistic scoring strictly from custom model data:
-  //    With stroke exemplars: Shape 48% + Direction 24% + Order 16% + Count 12%
-  //    Without stroke exemplars: Shape 80% + Count 20%
+  // 2. Engine ②a: Local Deep Learning MLP probability distribution
+  const deepProbs = predictWithDeepModel(
+    features.aspectVec,
+    features.hogVec,
+    features.aspectRatio,
+    features.holes,
+    hasAscender,
+    hasDescender
+  );
+  const hasDeep = deepProbs.size > 0;
+
+  // 3. Adaptive holistic scoring strictly from custom model data, fused with Deep Learning MLP:
+  //    Engine ① (Custom Stroke/Shape): With stroke exemplars: Shape 48% + Direction 24% + Order 16% + Count 12%
+  //    Ensemble (① + ②a): Custom 62% + Deep Learning MLP 38% (boosts disambiguation on subtle curves)
   const candidates: CharacterCandidate[] = [];
   for (const [char, [best, second]] of topScoresByChar.entries()) {
     const shapeScore = second >= 0 ? best * 0.78 + second * 0.22 : best;
@@ -1786,17 +1834,25 @@ function classifyCluster(
       features.strokeSignatures,
       strokeCount
     );
-    const total = hasExemplars
+    const strokeTotal = hasExemplars
       ? shapeScore * 0.48 + directionScore * 0.24 + orderScore * 0.16 + countScore * 0.12
       : shapeScore * 0.8 + countScore * 0.2;
+    const deepProb = hasDeep ? (deepProbs.get(char) ?? 0) : undefined;
+    // Compress sharp softmax extremes gently so ensemble stays calibrated with cosine scores
+    const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
+    const fused =
+      deepCalibrated !== undefined
+        ? strokeTotal * 0.62 + deepCalibrated * 0.38
+        : strokeTotal;
 
     candidates.push({
       char,
-      score: Math.max(0, Math.min(1, total)),
+      score: Math.max(0, Math.min(1, fused)),
       shapeScore,
       directionScore,
       orderScore,
       countScore,
+      deepScore: deepProb,
     });
   }
 
@@ -2251,6 +2307,8 @@ export function recognizeHandwriting(
   const sortedRowIds = Array.from(byRow.keys()).sort((a, b) => a - b);
   const recognizedChars: RecognizedCharBox[] = [];
   const textParts: string[] = [];
+  const strokeParts: string[] = [];
+  const deepParts: string[] = [];
 
   for (let rIdx = 0; rIdx < sortedRowIds.length; rIdx++) {
     const rowId = sortedRowIds[rIdx];
@@ -2261,6 +2319,8 @@ export function recognizeHandwriting(
 
     if (rIdx > 0 && clusters.length > 0 && textParts.length > 0) {
       textParts.push(' ');
+      strokeParts.push(' ');
+      deepParts.push(' ');
     }
 
     let prevMaxX: number | null = null;
@@ -2270,6 +2330,8 @@ export function recognizeHandwriting(
       const isSpaceBefore = prevMaxX !== null && gap > xHeight * 0.68;
       if (isSpaceBefore) {
         textParts.push(' ');
+        strokeParts.push(' ');
+        deepParts.push(' ');
       }
 
       const candidates = classifyCluster(cluster, adaptiveRow, templates);
@@ -2281,6 +2343,26 @@ export function recognizeHandwriting(
         orderScore: 0,
         countScore: 0,
       };
+      // Track Engine ① (custom stroke/shape only) top char vs Engine ②a (deep MLP) top char
+      let strokeBestChar = top.char;
+      let strokeBestVal = -1;
+      let deepBestChar = '';
+      let deepBestVal = -1;
+      for (const c of candidates) {
+        const sVal =
+          c.directionScore > 0 || c.orderScore > 0
+            ? c.shapeScore * 0.48 + c.directionScore * 0.24 + c.orderScore * 0.16 + c.countScore * 0.12
+            : c.shapeScore * 0.8 + c.countScore * 0.2;
+        if (sVal > strokeBestVal) {
+          strokeBestVal = sVal;
+          strokeBestChar = c.char;
+        }
+        if (c.deepScore !== undefined && c.deepScore > deepBestVal) {
+          deepBestVal = c.deepScore;
+          deepBestChar = c.char;
+        }
+      }
+
       recognizedChars.push({
         char: top.char,
         confidence: top.score,
@@ -2292,18 +2374,31 @@ export function recognizeHandwriting(
         maxY: cluster.maxY,
         rowIndex: rowId,
         isSpaceBefore,
+        strokeTopChar: strokeBestChar,
+        deepTopChar: deepBestVal >= 0 ? deepBestChar : undefined,
+        deepConfidence: deepBestVal >= 0 ? deepBestVal : undefined,
       });
       textParts.push(top.char);
+      strokeParts.push(strokeBestChar);
+      deepParts.push(deepBestVal >= 0 ? deepBestChar : strokeBestChar);
       prevMaxX = cluster.maxX;
     }
   }
 
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const deepStatus = getDeepModelStatus();
   return {
     text: textParts.join('').trim(),
     chars: recognizedChars,
     durationMs: Math.round((end - start) * 10) / 10,
     hasStrokes: true,
+    engineSummary: {
+      strokeText: strokeParts.join('').trim(),
+      deepText: deepParts.join('').trim(),
+      deepTrained: deepStatus.trained,
+      deepClassCount: deepStatus.classCount,
+      deepTrainAccuracy: deepStatus.trainAccuracy,
+    },
   };
 }
 
