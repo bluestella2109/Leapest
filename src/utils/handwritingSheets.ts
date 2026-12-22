@@ -19,7 +19,8 @@ import {
  * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
  * Admins can configure it directly in the admin panel without Google OAuth login.
  */
-export const DEFAULT_HW_GAS_URL = '';
+export const DEFAULT_HW_GAS_URL =
+  'https://script.google.com/macros/s/AKfycbxzC2TA8ng1_nqhArAcZOCabOOFH5hD3Fva_qE9Qmu2GzklZJNOYkAF-9ZNhoukqufM/exec';
 
 export const HW_SHEET_TABS = {
   meta: 'Meta',
