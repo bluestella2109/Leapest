@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Cpu,
   RefreshCw,
+  Database,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import {
@@ -65,6 +67,8 @@ import { HandwritingSheetSyncPanel } from './HandwritingSheetSyncPanel';
 import { HandwritingFirestoreSyncPanel } from './HandwritingFirestoreSyncPanel';
 import {
   autoPushModelToGas,
+  getStoredHwGasUrl,
+  pullHandwritingDataFromGas,
   syncSampleAddedToGas,
   syncSamplesDeletedToGas,
 } from '../utils/handwritingSheets';
@@ -72,6 +76,8 @@ import {
   autoPushModelToFirestore,
   deleteSamplesFromFirestore,
   getFirestoreSyncPrefs,
+  isCurrentUserFirestoreAdmin,
+  pullSamplesFromFirestore,
   pushSampleToFirestore,
 } from '../utils/handwritingFirestore';
 import { auth } from '../firebase';
@@ -348,7 +354,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
           if (pushed) setSheetDirty(false);
         });
       }
-      flash('ok', `全${samples.length.toLocaleString()}件の学習データを認識モデルへ反映しました`);
+      flash(
+        'ok',
+        `全${samples.length.toLocaleString()}件の学習データから「①認識モデル・②ディープラーニング」を更新しました。続いて下の「ステップ3」で公開できます。`
+      );
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'モデルのコンパイルに失敗しました');
     } finally {
@@ -356,6 +365,65 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setProgress(null);
     }
   }, [samples, flash]);
+
+  const handleQuickPullFirestoreSamples = useCallback(async () => {
+    if (!auth.currentUser?.emailVerified) {
+      flash('err', 'Firestoreから取得するにはメール認証済みアカウントでログインしてください');
+      return;
+    }
+    setBusyTask('pull_fs_samples');
+    setProgress({ phase: 'Firestoreから学習者サンプルを受信中...', current: 0, total: 100, percent: 10 });
+    try {
+      const admin = await isCurrentUserFirestoreAdmin();
+      const res = await pullSamplesFromFirestore({
+        maxDocs: 5000,
+        isAdminView: admin,
+        onProgress: setProgress,
+      });
+      await refreshData();
+      setPendingManualDirty(true);
+      setSheetDirty(true);
+      flash(
+        'ok',
+        `Firestoreから ${res.count.toLocaleString()}件 のサンプルを取り込みました。下の「ステップ2：モデルに反映」を押して学習モデルを更新してください。`
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'Firestoreからのサンプル取得に失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [refreshData, flash]);
+
+  const handleQuickPullSheetSamples = useCallback(async () => {
+    const gasUrl = getStoredHwGasUrl();
+    if (!gasUrl) {
+      flash('err', '先に下の「ステップ3」で手書き専用スプレッドシートのGAS URLを設定してください');
+      return;
+    }
+    setBusyTask('pull_sheet_samples');
+    setProgress({ phase: 'スプレッドシートから学習者サンプルを受信中...', current: 0, total: 100, percent: 10 });
+    try {
+      const res = await pullHandwritingDataFromGas({
+        gasUrl,
+        force: true,
+        includeSamples: true,
+        onProgress: setProgress,
+      });
+      await refreshData();
+      setPendingManualDirty(true);
+      setSheetDirty(false);
+      flash(
+        'ok',
+        `スプレッドシートから ${res.sampleCount.toLocaleString()}件 のサンプルを取り込みました。下の「ステップ2：モデルに反映」を押して学習モデルを更新してください。`
+      );
+    } catch (err) {
+      flash('err', err instanceof Error ? err.message : 'スプレッドシートからのサンプル受信に失敗しました');
+    } finally {
+      setBusyTask(null);
+      setProgress(null);
+    }
+  }, [refreshData, flash]);
 
   const handleToggleModel = useCallback(async () => {
     if (!model) return;
@@ -587,167 +655,6 @@ export const AdminHandwritingTrainer: React.FC = () => {
           </div>
         </div>
 
-        {/* Deep Learning (In-Browser 2-Layer MLP) Detailed Monitor */}
-        <div className="rounded-xl bg-gradient-to-br from-indigo-50/90 via-white to-purple-50/80 dark:from-[#1B1734] dark:via-[#19122B] dark:to-[#22163A] border border-indigo-200/90 dark:border-indigo-800/70 p-3.5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-indigo-600/15 dark:bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center shrink-0">
-                <Cpu className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#241738] dark:text-indigo-100 flex flex-wrap items-center gap-1.5">
-                  <span>② ディープラーニング（2層MLP）詳細</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                      deepStatus.trained
-                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
-                        : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    {deepStatus.trained ? '学習済み・稼働中' : '未学習'}
-                  </span>
-                </div>
-                <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/70 font-mono truncate">
-                  Input({deepStatus.inputDim}) → Dense({deepStatus.hiddenDim}, ReLU) → Softmax({deepStatus.classCount || 'C'})
-                  {deepStatus.parameterCount > 0
-                    ? ` · ${deepStatus.parameterCount.toLocaleString()} params (${(deepStatus.memoryBytes / 1024).toFixed(1)} KB)`
-                    : ''}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleRetrainDeepModel}
-                disabled={isBusy || diag.prototypeCount < 2}
-                className="px-2.5 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>DL再学習</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeepExpanded(v => !v)}
-                className="px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[#5D4B7A] dark:text-purple-200 text-[10px] font-bold cursor-pointer"
-              >
-                {deepExpanded ? '閉じる' : '詳細'}
-              </button>
-            </div>
-          </div>
-
-          {deepExpanded && (
-            <div className="space-y-2.5">
-              {/* Hyperparameter & metric grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">訓練正解率</div>
-                  <div className="text-sm font-extrabold text-indigo-700 dark:text-indigo-200 tabular-nums mt-0.5">
-                    {deepStatus.trained ? `${(deepStatus.trainAccuracy * 100).toFixed(1)}%` : '—'}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">最終 Loss</div>
-                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained ? deepStatus.finalLoss.toFixed(3) : '—'}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習時間</div>
-                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained ? `${deepStatus.trainingMs}ms` : '—'}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">Epochs</div>
-                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained ? `${deepStatus.epochs}回` : '—'}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">拡張後データ</div>
-                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained
-                      ? `${deepStatus.augmentedSampleCount.toLocaleString()}件`
-                      : '—'}
-                  </div>
-                  {deepStatus.trained && (
-                    <div className="text-[9px] text-[#6E5B8C] dark:text-purple-300/60">
-                      元 {deepStatus.sampleCount}件
-                    </div>
-                  )}
-                </div>
-                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習率 / L2</div>
-                  <div className="text-xs font-extrabold font-mono text-[#241738] dark:text-white mt-0.5 leading-snug">
-                    {deepStatus.baseLr} / {deepStatus.weightDecay}
-                  </div>
-                </div>
-              </div>
-
-              {/* Per-character accuracy chips */}
-              {deepStatus.trained && deepStatus.classAccuracies.length > 0 && (() => {
-                const weakDeepChars = deepStatus.classAccuracies
-                  .filter(c => c.accuracy < 0.95)
-                  .sort((a, b) => a.accuracy - b.accuracy || b.count - a.count);
-                return (
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                      <span className="font-bold text-[#4B3869] dark:text-purple-200">
-                        文字別の訓練精度（クリックでその文字の追加収集へ移動）
-                      </span>
-                      {weakDeepChars.length > 0 ? (
-                        <span className="font-bold text-amber-700 dark:text-amber-300">
-                          要強化: {weakDeepChars.slice(0, 6).map(c => `${c.char}(${Math.round(c.accuracy * 100)}%)`).join(' / ')}
-                        </span>
-                      ) : (
-                        <span className="font-bold text-emerald-700 dark:text-emerald-300">
-                          全文字 95%以上
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-0.5">
-                      {deepStatus.classAccuracies.map(entry => {
-                        const pct = Math.round(entry.accuracy * 100);
-                        return (
-                          <button
-                            key={entry.char}
-                            type="button"
-                            onClick={() => {
-                              setTargetChar(entry.char);
-                              setCollectMode('single');
-                              setStrokes([]);
-                            }}
-                            title={`「${entry.char}」: ${entry.correct}/${entry.count} 正解 (${pct}%)`}
-                            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold font-mono inline-flex items-center gap-1 cursor-pointer transition hover:scale-105 ${accuracyColorClass(entry.accuracy)}`}
-                          >
-                            <span>{entry.char}</span>
-                            <span className="opacity-80">{pct}%</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Fusion explanation */}
-              <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/75 flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-indigo-100/80 dark:border-indigo-900/50">
-                <span>
-                  特徴量: 10×10インク密度(100) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線位置(4)
-                </span>
-                <span>
-                  判定統合: ①学習データ 62% + ②DL 38%（AI-OCR押下時はさらに精密照合）
-                </span>
-              </div>
-              {deepStatus.trained && deepStatus.lastTrainedAt > 0 && (
-                <div className="text-[9px] font-mono text-[#6E5B8C]/80 dark:text-purple-300/60 break-all">
-                  最終DL学習: {new Date(deepStatus.lastTrainedAt).toLocaleString('ja-JP')} · sig: {deepStatus.signature}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/50 p-3">
@@ -791,6 +698,40 @@ export const AdminHandwritingTrainer: React.FC = () => {
           </div>
         </div>
 
+        {/* Chronological Workflow Guide Card */}
+        <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-2">
+          <div className="text-xs font-extrabold text-[#241738] dark:text-purple-50">
+            データ収集・保存後の操作順番（上から順に進めるだけ）
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+            <div className="rounded-lg bg-purple-50/70 dark:bg-[#261B3E] border border-purple-200/60 dark:border-purple-800/50 p-2.5 space-y-1">
+              <div className="font-extrabold text-purple-700 dark:text-purple-300">
+                ステップ1：データを集める
+              </div>
+              <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
+                <strong>自分で書く場合:</strong> 文字を書いて「保存して次の文字へ」<br />
+                <strong>学習者が書いた場合:</strong> 「1-B」でFirebaseまたはシートからサンプル受信
+              </p>
+            </div>
+            <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 p-2.5 space-y-1">
+              <div className="font-extrabold text-amber-800 dark:text-amber-300">
+                ステップ2：モデル学習（必須）
+              </div>
+              <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
+                「モデルに反映（①形状＋②DLを一括学習）」を押します。形状モデルとディープラーニングが同時に最新化されます。
+              </p>
+            </div>
+            <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/50 p-2.5 space-y-1">
+              <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
+                ステップ3：全端末へ公開
+              </div>
+              <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
+                「モデルのみFirestore公開」または「モデルのみ即時反映」を押して全学習者へ配信（必要なら下で認識率テスト）。
+              </p>
+            </div>
+          </div>
+        </div>
+
         {/* Status / Progress */}
         {progress && (
           <div className="space-y-1.5">
@@ -828,63 +769,17 @@ export const AdminHandwritingTrainer: React.FC = () => {
         )}
       </div>
 
-      {/* Primary Firebase Firestore Sync & Parallel Verification Panel */}
-      {Boolean(auth.currentUser?.emailVerified) && (
-        <HandwritingFirestoreSyncPanel
-          samples={samples}
-          model={model}
-          isBusyExternal={isBusy}
-          onSyncComplete={async info => {
-            if (info.pulled) {
-              setPendingManualDirty(false);
-              await refreshData();
-            }
-            flash('ok', info.message);
-          }}
-          onProgress={setProgress}
-        />
-      )}
-
-      {/* Dedicated Google Spreadsheet Real-Time Sharing Panel (Parallel Verification) */}
-      <HandwritingSheetSyncPanel
-        samples={samples}
-        model={model}
-        isBusyExternal={isBusy}
-        localDirty={sheetDirty || pendingManualDirty}
-        onSyncComplete={async info => {
-          setSheetDirty(false);
-          if (info.pulled) {
-            setPendingManualDirty(false);
-            await refreshData();
-          }
-          flash('ok', info.message);
-        }}
-      />
-
-      {/* Section 1: Rapid Manual 4-line Collection */}
+      {/* STEP 1: Collect & Pull Samples */}
       <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
-              ① 連続手書き学習（1画{RESAMPLE_N}点・形・画数・書き順・方向を高精度記憶）
+              ステップ1-A：自分で手書きデータを書いて保存（1画{RESAMPLE_N}点）
             </h4>
             <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-              自分の癖やApple Pencilでの筆跡を1画{RESAMPLE_N}点の滑らかな点列で登録すると、クエスト・ノートの判定精度が上がります。
+              書いた文字を「保存して次の文字へ」で登録します。保存し終わったら下のステップ2へ進んでください。
             </p>
           </div>
-          <button
-            type="button"
-            disabled={isBusy || samples.length === 0}
-            onClick={handleCompileModel}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 ${
-              pendingManualDirty
-                ? 'bg-amber-500 hover:bg-amber-400 text-white shadow'
-                : 'bg-purple-600 hover:bg-purple-500 text-white'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>{pendingManualDirty ? '未反映あり・モデルに反映' : 'モデルを再統合'}</span>
-          </button>
         </div>
 
         {/* Mode selector */}
@@ -927,7 +822,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
               <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
                 現在の学習文字: 「{targetChar}」
               </div>
-              <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80">
+              <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 tabular-nums">
                 この文字の登録数: 手書き {manualSamplesForTarget.length}件 / 合計{' '}
                 {summary.countsByChar[targetChar] ?? 0}件
               </div>
@@ -969,7 +864,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         />
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75">
+          <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 tabular-nums">
             現在の入力: {strokes.filter(s => s.tool !== 'marker').length} 画
           </div>
           <div className="flex items-center gap-2">
@@ -1027,13 +922,369 @@ export const AdminHandwritingTrainer: React.FC = () => {
             </div>
           </div>
         )}
+
+        {/* Step 1-B: Pull learner-contributed samples from cloud */}
+        <div className="pt-3 border-t border-purple-100 dark:border-purple-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
+              ステップ1-B：学習者に書いてもらったデータをクラウドから受信
+            </div>
+            <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+              学習者端末から送られた最新の手書きデータを端末へ取り込みます（取り込んだ後、下のステップ2を押してください）。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {Boolean(auth.currentUser?.emailVerified) && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleQuickPullFirestoreSamples}
+                className="px-3.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/50 text-xs font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>Firebaseからサンプル取得</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isBusy || !getStoredHwGasUrl()}
+              onClick={handleQuickPullSheetSamples}
+              title={!getStoredHwGasUrl() ? '下のステップ3でGAS URLを設定すると有効になります' : undefined}
+              className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>スプレッドシートから受信</span>
+            </button>
+          </div>
+        </div>
       </section>
 
-      {/* Section 2: Import Custom Data & Cleanup */}
+      {/* STEP 2: Compile & Train Deep Learning Model */}
+      <section className="rounded-2xl border border-indigo-200/90 dark:border-indigo-800/70 bg-gradient-to-br from-indigo-50/80 via-white to-purple-50/70 dark:from-[#1B1734] dark:via-[#1B142C] dark:to-[#22163A] p-4 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+              <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
+              <span>ステップ2：モデルへ反映 ＆ ディープラーニング学習（必須）</span>
+            </h4>
+            <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 mt-0.5">
+              ステップ1で保存・取得したデータを統合し、<strong>①形状・筆順モデル</strong> と <strong>②ディープラーニング（2層MLP）</strong> をまとめて学習・更新します。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy || samples.length === 0}
+            onClick={handleCompileModel}
+            className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-40 shrink-0 whitespace-nowrap ${
+              pendingManualDirty
+                ? 'bg-amber-500 hover:bg-amber-400 text-white shadow-md'
+                : 'bg-purple-600 hover:bg-purple-500 text-white shadow-sm'
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            <span>
+              {pendingManualDirty
+                ? '未反映あり・モデルに反映（①形状＋②DL）'
+                : 'モデルに反映（①形状＋②DLを一括学習）'}
+            </span>
+          </button>
+        </div>
+
+        {/* Deep Learning (In-Browser 2-Layer MLP) Detailed Monitor */}
+        <div className="rounded-xl bg-white/90 dark:bg-[#161127] border border-indigo-200/80 dark:border-indigo-800/60 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-indigo-600/15 dark:bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center shrink-0">
+                <Cpu className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#241738] dark:text-indigo-100 flex flex-wrap items-center gap-1.5">
+                  <span>② ディープラーニング（2層MLP）詳細</span>
+                  <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80">
+                    · {deepStatus.trained ? '学習済み・稼働中' : '未学習'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/70 font-mono truncate">
+                  Input({deepStatus.inputDim}) → Dense({deepStatus.hiddenDim}, ReLU) → Softmax({deepStatus.classCount || 'C'})
+                  {deepStatus.parameterCount > 0
+                    ? ` · ${deepStatus.parameterCount.toLocaleString()} params (${(deepStatus.memoryBytes / 1024).toFixed(1)} KB)`
+                    : ''}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleRetrainDeepModel}
+                disabled={isBusy || diag.prototypeCount < 2}
+                title="上の「モデルに反映」で自動実行されます。DLだけ個別にやり直したい時に使います"
+                className="px-2.5 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>DLのみ再学習</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeepExpanded(v => !v)}
+                className="px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[#5D4B7A] dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+              >
+                {deepExpanded ? '閉じる' : '詳細'}
+              </button>
+            </div>
+          </div>
+
+          {deepExpanded && (
+            <div className="space-y-2.5">
+              {/* Hyperparameter & metric grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">訓練正解率</div>
+                  <div className="text-sm font-extrabold text-indigo-700 dark:text-indigo-200 tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${(deepStatus.trainAccuracy * 100).toFixed(1)}%` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">最終 Loss</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? deepStatus.finalLoss.toFixed(3) : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習時間</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${deepStatus.trainingMs}ms` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">Epochs</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${deepStatus.epochs}回` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">拡張後データ</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained
+                      ? `${deepStatus.augmentedSampleCount.toLocaleString()}件`
+                      : '—'}
+                  </div>
+                  {deepStatus.trained && (
+                    <div className="text-[9px] text-[#6E5B8C] dark:text-purple-300/60 tabular-nums">
+                      元 {deepStatus.sampleCount}件
+                    </div>
+                  )}
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習率 / L2</div>
+                  <div className="text-xs font-extrabold font-mono text-[#241738] dark:text-white mt-0.5 leading-snug">
+                    {deepStatus.baseLr} / {deepStatus.weightDecay}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-character accuracy chips */}
+              {deepStatus.trained && deepStatus.classAccuracies.length > 0 && (() => {
+                const weakDeepChars = deepStatus.classAccuracies
+                  .filter(c => c.accuracy < 0.95)
+                  .sort((a, b) => a.accuracy - b.accuracy || b.count - a.count);
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                      <span className="font-bold text-[#4B3869] dark:text-purple-200">
+                        文字別の訓練精度（クリックでステップ1のその文字へ移動）
+                      </span>
+                      {weakDeepChars.length > 0 ? (
+                        <span className="font-bold text-amber-700 dark:text-amber-300">
+                          要強化: {weakDeepChars.slice(0, 6).map(c => `${c.char}(${Math.round(c.accuracy * 100)}%)`).join(' / ')}
+                        </span>
+                      ) : (
+                        <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                          全文字 95%以上
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-0.5">
+                      {deepStatus.classAccuracies.map(entry => {
+                        const pct = Math.round(entry.accuracy * 100);
+                        return (
+                          <button
+                            key={entry.char}
+                            type="button"
+                            onClick={() => {
+                              setTargetChar(entry.char);
+                              setCollectMode('single');
+                              setStrokes([]);
+                            }}
+                            title={`「${entry.char}」: ${entry.correct}/${entry.count} 正解 (${pct}%)`}
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold font-mono inline-flex items-center gap-1 cursor-pointer transition hover:scale-105 ${accuracyColorClass(entry.accuracy)}`}
+                          >
+                            <span>{entry.char}</span>
+                            <span className="opacity-80 tabular-nums">{pct}%</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Fusion explanation */}
+              <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/75 flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-indigo-100/80 dark:border-indigo-900/50">
+                <span>
+                  特徴量: 10×10インク密度(100) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線位置(4)
+                </span>
+                <span>
+                  判定統合: ①学習データ + ②DL + ③単語全体像（AI-OCR押下時はさらに精密照合）
+                </span>
+              </div>
+              {deepStatus.trained && deepStatus.lastTrainedAt > 0 && (
+                <div className="text-[9px] font-mono text-[#6E5B8C]/80 dark:text-purple-300/60 break-all">
+                  最終DL学習: {new Date(deepStatus.lastTrainedAt).toLocaleString('ja-JP')} · sig: {deepStatus.signature}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* STEP 3: Publish & Cloud Sync (Firebase + Google Sheets) */}
+      <div className="space-y-3">
+        <div className="px-1">
+          <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
+            ステップ3：更新したモデルを全学習者へ公開・同期
+          </h4>
+          <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+            ステップ2でモデルを更新したあと、「③ モデルのみFirestore公開」または「③ モデルのみ即時反映」を押すと他の端末・学習者にも反映されます。
+          </p>
+        </div>
+
+        {/* Primary Firebase Firestore Sync & Parallel Verification Panel */}
+        {Boolean(auth.currentUser?.emailVerified) && (
+          <HandwritingFirestoreSyncPanel
+            samples={samples}
+            model={model}
+            isBusyExternal={isBusy}
+            onSyncComplete={async info => {
+              if (info.pulled) {
+                setPendingManualDirty(Boolean(info.pulledSamples));
+                await refreshData();
+              }
+              flash('ok', info.message);
+            }}
+            onProgress={setProgress}
+          />
+        )}
+
+        {/* Dedicated Google Spreadsheet Real-Time Sharing Panel (Parallel Verification) */}
+        <HandwritingSheetSyncPanel
+          samples={samples}
+          model={model}
+          isBusyExternal={isBusy}
+          localDirty={sheetDirty || pendingManualDirty}
+          onSyncComplete={async info => {
+            setSheetDirty(false);
+            if (info.pulled) {
+              setPendingManualDirty(Boolean(info.pulledSamples));
+              await refreshData();
+            }
+            flash('ok', info.message);
+          }}
+        />
+      </div>
+
+      {/* STEP 4: Accuracy Benchmark, Import/Cleanup & Sample Table */}
+      {/* Section 4A: Accuracy Benchmark & 52-Letter Heatmap */}
+      <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+              <span>ステップ4：認識率テスト＆文字別ヒートマップ</span>
+            </h4>
+            <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
+              モデル更新後の認識率を全52文字で計測します。文字を押すとステップ1のその文字へ移動します。
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleRunBenchmark}
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>認識率を測定</span>
+          </button>
+        </div>
+
+        {report && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 tabular-nums">
+            <span>全体: {(report.overallAccuracy * 100).toFixed(1)}%</span>
+            <span className="opacity-60">|</span>
+            <span>標準モデル: {(report.baselineAccuracy * 100).toFixed(1)}%</span>
+            <span className="opacity-60">|</span>
+            <span>
+              検証 {report.usedValidationSamples}件 + 実データ {report.usedRealSamples}件
+            </span>
+            <span className="opacity-60">|</span>
+            <span className="text-rose-600 dark:text-rose-300">
+              苦手文字: {report.weakChars.length}文字
+            </span>
+          </div>
+        )}
+
+        {/* 52-letter heatmap */}
+        <div className="space-y-3">
+          {[
+            { title: '小文字 (a–z)', chars: ALPHABET_LOWER },
+            { title: '大文字 (A–Z)', chars: ALPHABET_UPPER },
+          ].map(group => (
+            <div key={group.title} className="space-y-1.5">
+              <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
+                {group.title}
+              </div>
+              <div className="grid grid-cols-7 sm:grid-cols-13 gap-1.5">
+                {group.chars.map(ch => {
+                  const st = report?.byChar[ch];
+                  const cnt = summary.countsByChar[ch] ?? 0;
+                  const isActive = targetChar === ch;
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      onClick={() => {
+                        setTargetChar(ch);
+                        setCollectMode('single');
+                        setStrokes([]);
+                      }}
+                      className={`rounded-lg border py-1.5 px-1 flex flex-col items-center justify-center transition cursor-pointer ${
+                        st
+                          ? accuracyColorClass(st.accuracy)
+                          : 'bg-purple-50/60 dark:bg-[#271B42] border-purple-200/70 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
+                      } ${isActive ? 'ring-2 ring-purple-500 ring-offset-1 dark:ring-offset-[#1E1533]' : ''}`}
+                      title={
+                        st
+                          ? `${ch}: ${(st.accuracy * 100).toFixed(0)}% (データ${cnt}件)`
+                          : `${ch}: データ${cnt}件`
+                      }
+                    >
+                      <span className="text-sm font-extrabold leading-none">{ch}</span>
+                      <span className="text-[9px] font-bold opacity-80 mt-0.5 leading-none tabular-nums">
+                        {st ? `${Math.round(st.accuracy * 100)}%` : `${cnt}件`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Section 4B: Import Custom Data & Cleanup */}
       <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
         <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
           <Upload className="w-4 h-4 text-purple-600 dark:text-purple-300" />
-          <span>② 学習データ管理（自作バックアップ取込・旧合成データ削除）</span>
+          <span>補助管理（バックアップ取込・旧合成データ削除）</span>
         </h4>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1119,94 +1370,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         </div>
       </section>
 
-      {/* Section 3: Accuracy Benchmark & 52-Letter Heatmap */}
-      <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-300" />
-              <span>③ 認識率テスト＆文字別ヒートマップ</span>
-            </h4>
-            <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-              学習未使用の検証データ＋手書き実データで全52文字を計測します。文字を押すとその文字の学習へ移動できます。
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={handleRunBenchmark}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow disabled:opacity-40 cursor-pointer"
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>認識率を測定</span>
-          </button>
-        </div>
-
-        {report && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5 text-xs font-bold text-[#3D2B5A] dark:text-purple-100">
-            <span>全体: {(report.overallAccuracy * 100).toFixed(1)}%</span>
-            <span className="opacity-60">|</span>
-            <span>標準モデル: {(report.baselineAccuracy * 100).toFixed(1)}%</span>
-            <span className="opacity-60">|</span>
-            <span>
-              検証 {report.usedValidationSamples}件 + 実データ {report.usedRealSamples}件
-            </span>
-            <span className="opacity-60">|</span>
-            <span className="text-rose-600 dark:text-rose-300">
-              苦手文字: {report.weakChars.length}文字
-            </span>
-          </div>
-        )}
-
-        {/* 52-letter heatmap */}
-        <div className="space-y-3">
-          {[
-            { title: '小文字 (a–z)', chars: ALPHABET_LOWER },
-            { title: '大文字 (A–Z)', chars: ALPHABET_UPPER },
-          ].map(group => (
-            <div key={group.title} className="space-y-1.5">
-              <div className="text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300/80">
-                {group.title}
-              </div>
-              <div className="grid grid-cols-7 sm:grid-cols-13 gap-1.5">
-                {group.chars.map(ch => {
-                  const st = report?.byChar[ch];
-                  const cnt = summary.countsByChar[ch] ?? 0;
-                  const isActive = targetChar === ch;
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => {
-                        setTargetChar(ch);
-                        setCollectMode('single');
-                        setStrokes([]);
-                      }}
-                      className={`rounded-lg border py-1.5 px-1 flex flex-col items-center justify-center transition cursor-pointer ${
-                        st
-                          ? accuracyColorClass(st.accuracy)
-                          : 'bg-purple-50/60 dark:bg-[#271B42] border-purple-200/70 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200'
-                      } ${isActive ? 'ring-2 ring-purple-500 ring-offset-1 dark:ring-offset-[#1E1533]' : ''}`}
-                      title={
-                        st
-                          ? `${ch}: ${(st.accuracy * 100).toFixed(0)}% (データ${cnt}件)`
-                          : `${ch}: データ${cnt}件`
-                      }
-                    >
-                      <span className="text-sm font-extrabold leading-none">{ch}</span>
-                      <span className="text-[9px] font-bold opacity-80 mt-0.5 leading-none">
-                        {st ? `${Math.round(st.accuracy * 100)}%` : `${cnt}件`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Section 4: Sample Management Table (Preview & Individual Delete) */}
+      {/* Section 4C: Sample Management Table (Preview & Individual Delete) */}
       <HandwritingSampleTable
         samples={samples}
         selectedChar={targetChar}

@@ -38,7 +38,11 @@ interface HandwritingFirestoreSyncPanelProps {
   samples: TrainingSample[];
   model: CompiledHandwritingModel | null;
   isBusyExternal: boolean;
-  onSyncComplete: (info: { pulled?: boolean; message: string }) => Promise<void> | void;
+  onSyncComplete: (info: {
+    pulled?: boolean;
+    pulledSamples?: boolean;
+    message: string;
+  }) => Promise<void> | void;
   onProgress?: (p: TrainingProgress | null) => void;
 }
 
@@ -252,9 +256,9 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         onProgress: setProgressBoth,
       });
       await refreshStatus(true);
-      const msg = `Firestoreからサンプル ${res.count.toLocaleString()}件 を端末に取り込みました`;
+      const msg = `Firestoreからサンプル ${res.count.toLocaleString()}件 を端末に取り込みました（続けて「ステップ2：モデルに反映」を実行してください）`;
       setNotice({ type: 'ok', text: msg });
-      await onSyncComplete({ pulled: true, message: msg });
+      await onSyncComplete({ pulled: true, pulledSamples: true, message: msg });
     } catch (err) {
       setNotice({
         type: 'err',
@@ -446,60 +450,65 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         </div>
       )}
 
-      {/* Action Buttons */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={isBusy || samples.length === 0}
-          onClick={() => setConfirmAction('push_full')}
-          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>全件をFirestoreへ移行</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isBusy || !model || !isAdminUser}
-          onClick={() => setConfirmAction('push_model')}
-          className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer"
-          title={!isAdminUser ? '管理者アカウントでのログインが必要です' : undefined}
-        >
-          <Layers className="w-3.5 h-3.5" />
-          <span>モデルのみFirestore公開</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={handlePullModel}
-          className="px-3.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Firestoreからモデル取得</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={() => setConfirmAction('pull_samples')}
-          className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>サンプルも取得</span>
-        </button>
-
-        {isAdminUser && remoteMeta && (
+      {/* Action Buttons (ordered chronologically: Pull samples -> Publish model -> Backup/Pull model -> Delete) */}
+      <div className="space-y-2">
+        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80">
+          操作順: 学習者データを取り込む時は「① サンプルも取得」→ 上のステップ2でモデル更新 →「③ モデルのみFirestore公開」
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={isBusy}
-            onClick={() => setConfirmAction('reset_model')}
-            className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold text-rose-600 dark:text-rose-300 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer ml-auto"
+            onClick={() => setConfirmAction('pull_samples')}
+            className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>公開モデル削除</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>① サンプルも取得</span>
           </button>
-        )}
+
+          <button
+            type="button"
+            disabled={isBusy || !model || !isAdminUser}
+            onClick={() => setConfirmAction('push_model')}
+            className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            title={!isAdminUser ? '管理者アカウントでのログインが必要です' : undefined}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>③ モデルのみFirestore公開</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy || samples.length === 0}
+            onClick={() => setConfirmAction('push_full')}
+            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer whitespace-nowrap"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>全件をFirestoreへ移行</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handlePullModel}
+            className="px-3.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-xs font-bold text-indigo-800 dark:text-indigo-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>公開モデルを取得</span>
+          </button>
+
+          {isAdminUser && remoteMeta && (
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setConfirmAction('reset_model')}
+              className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold text-rose-600 dark:text-rose-300 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer ml-auto whitespace-nowrap"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>公開モデル削除</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Inline Confirmation Banner */}

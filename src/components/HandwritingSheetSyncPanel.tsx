@@ -50,7 +50,11 @@ interface HandwritingSheetSyncPanelProps {
   model: CompiledHandwritingModel | null;
   isBusyExternal: boolean;
   localDirty: boolean;
-  onSyncComplete: (info: { pulled?: boolean; message: string }) => Promise<void> | void;
+  onSyncComplete: (info: {
+    pulled?: boolean;
+    pulledSamples?: boolean;
+    message: string;
+  }) => Promise<void> | void;
   onProgress?: (p: TrainingProgress | null) => void;
 }
 
@@ -278,9 +282,9 @@ export const HandwritingSheetSyncPanel: React.FC<HandwritingSheetSyncPanelProps>
         includeSamples: true,
         onProgress: setProgressBoth,
       });
-      const msg = `スプレッドシートから最新データ（サンプル${res.sampleCount.toLocaleString()}件 / プロトタイプ${res.prototypeCount.toLocaleString()}個）を受信・反映しました`;
+      const msg = `スプレッドシートから最新データ（サンプル${res.sampleCount.toLocaleString()}件 / プロトタイプ${res.prototypeCount.toLocaleString()}個）を受信しました（続けて「ステップ2：モデルに反映」を実行できます）`;
       setNotice({ type: 'ok', text: msg });
-      await onSyncComplete({ pulled: true, message: msg });
+      await onSyncComplete({ pulled: true, pulledSamples: true, message: msg });
     } catch (err) {
       setNotice({
         type: 'err',
@@ -544,47 +548,52 @@ export const HandwritingSheetSyncPanel: React.FC<HandwritingSheetSyncPanelProps>
             </div>
           )}
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={isBusy || samples.length === 0}
-              onClick={() => setConfirmAction('push_full')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>全データを書き起こし（{localCounts.sampleCount.toLocaleString()}件）</span>
-            </button>
+          {/* Action Buttons (ordered chronologically: Pull from sheet -> Publish model -> Full overwrite -> Reset) */}
+          <div className="space-y-2">
+            <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80">
+              操作順: 学習者データを取り込む時は「① シートから受信」→ 上のステップ2でモデル更新 →「③ モデルのみ即時反映」
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setConfirmAction('pull_full')}
+                className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-[#3D2B5A] dark:text-purple-100 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>① シートから受信</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={isBusy || !model}
-              onClick={() => setConfirmAction('push_model')}
-              className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>モデルのみ即時反映</span>
-            </button>
+              <button
+                type="button"
+                disabled={isBusy || !model}
+                onClick={() => setConfirmAction('push_model')}
+                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>③ モデルのみ即時反映</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => setConfirmAction('pull_full')}
-              className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 dark:hover:bg-purple-900/30 text-[#3D2B5A] dark:text-purple-100 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>シートから受信</span>
-            </button>
+              <button
+                type="button"
+                disabled={isBusy || samples.length === 0}
+                onClick={() => setConfirmAction('push_full')}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>全データを書き起こし（{localCounts.sampleCount.toLocaleString()}件）</span>
+              </button>
 
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={() => setConfirmAction('reset_sheet')}
-              className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-600 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer ml-auto"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>シート初期化</span>
-            </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setConfirmAction('reset_sheet')}
+                className="px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-white dark:bg-[#1B142B] hover:bg-rose-50 dark:hover:bg-rose-900/30 text-rose-600 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer ml-auto whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>シート初期化</span>
+              </button>
+            </div>
           </div>
 
           {/* Real-time toggles */}
