@@ -36,10 +36,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="モバイルナビゲーション"
-      className="fixed bottom-0 inset-x-0 z-40 md:hidden border-t border-purple-200/90 dark:border-purple-800/70 bg-[#FAF7FF]/95 dark:bg-[#140E22]/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(36,23,56,0.08)]"
+      className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-purple-200/90 dark:border-purple-800/70 bg-[#FAF7FF]/98 dark:bg-[#140E22]/98 backdrop-blur-sm shadow-[0_-4px_20px_rgba(36,23,56,0.1)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="grid grid-cols-5 h-15 max-w-lg mx-auto">
+      <div className="grid grid-cols-5 h-16 w-full max-w-lg mx-auto">
         {items.map(item => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -49,7 +49,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               type="button"
               onClick={item.onClick}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 transition-colors cursor-pointer select-none ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 transition-colors cursor-pointer select-none touch-manipulation active:scale-95 ${
                 isActive
                   ? 'text-purple-700 dark:text-purple-300'
                   : 'text-[#6D5B8A] dark:text-purple-200/65 hover:text-[#241738] dark:hover:text-white'
@@ -58,7 +58,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-purple-600 dark:bg-purple-400"
+                  className="absolute top-0 inset-x-3 h-0.5 rounded-full bg-purple-600 dark:bg-purple-400"
                 />
               )}
               <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'stroke-[2.4]' : 'stroke-[1.9]'}`} />

@@ -781,6 +781,12 @@ export default function App() {
     handleOpenSettings,
   ]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [view]);
+
   const showMobileBottomNav =
     view === 'home' ||
     view === 'timer_setup' ||
@@ -796,7 +802,12 @@ export default function App() {
   const mobileNavActiveTab: MobileNavTab =
     view === 'timer_setup'
       ? 'timer_setup'
-      : view === 'wordbook'
+      : view === 'wordbook' ||
+        view === 'etymology' ||
+        view === 'confusable' ||
+        view === 'irregular_verbs' ||
+        view === 'pronouns' ||
+        view === 'notebook'
       ? 'wordbook'
       : view === 'grammar'
       ? 'grammar'
@@ -826,9 +837,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen font-sans antialiased relative">
+    <div className="min-h-screen font-sans antialiased relative overflow-x-clip">
       {!emailVerified && (
-        <div className="sticky top-0 z-40 px-3 py-2 bg-amber-50/95 dark:bg-amber-950/90 border-b border-amber-300/80 dark:border-amber-800/70 backdrop-blur-sm">
+        <div className="sticky top-0 z-30 px-3 py-2 bg-amber-50/95 dark:bg-amber-950/90 border-b border-amber-300/80 dark:border-amber-800/70 backdrop-blur-sm">
           <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-900 dark:text-amber-100">
             <span className="font-bold leading-snug">
               Firebase手書き同期を有効にするため、{authUser.email} 宛の確認メールリンクを開いてください。
@@ -884,7 +895,12 @@ export default function App() {
         </div>
       )}
       <FallingAlphabetOverlay enabled={settings.fallingAlphabetEnabled !== false} />
-      <div key={view} className="animate-view-slide-in">
+      <div
+        key={view}
+        className={`animate-view-slide-in ${
+          showMobileBottomNav ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
+        }`}
+      >
         {view === 'home' && (
           <HomeScreen
             settings={settings}

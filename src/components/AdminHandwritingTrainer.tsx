@@ -15,6 +15,8 @@ import {
   Loader2,
   Save,
   ShieldCheck,
+  Cpu,
+  RefreshCw,
 } from 'lucide-react';
 import { HandwritingPad } from './HandwritingPad';
 import {
@@ -49,8 +51,11 @@ import {
   ActiveModelDiagnostics,
   CompiledHandwritingModel,
   getActiveModelDiagnostics,
+  getHandwritingDeepModelStatus,
+  retrainHandwritingDeepModel,
   RESAMPLE_N,
 } from '../utils/handwritingRecognizer';
+import { DeepModelStatus } from '../utils/handwritingDeepModel';
 import { HandwritingSampleTable } from './HandwritingSampleTable';
 import {
   HandwritingSampleDetailModal,
@@ -105,6 +110,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
 
   // Active runtime model diagnostics (transparent source & counts)
   const [diag, setDiag] = useState<ActiveModelDiagnostics>(() => getActiveModelDiagnostics());
+  const [deepStatus, setDeepStatus] = useState<DeepModelStatus>(() =>
+    getHandwritingDeepModelStatus()
+  );
+  const [deepExpanded, setDeepExpanded] = useState<boolean>(true);
 
   // CSV/JSON import options
   const [transposeEmnist, setTransposeEmnist] = useState(true);
@@ -140,13 +149,30 @@ export const AdminHandwritingTrainer: React.FC = () => {
   }, [refreshData]);
 
   useEffect(() => {
-    const syncDiag = () => setDiag(getActiveModelDiagnostics());
+    const syncDiag = () => {
+      setDiag(getActiveModelDiagnostics());
+      setDeepStatus(getHandwritingDeepModelStatus());
+    };
     syncDiag();
     if (typeof window !== 'undefined') {
       window.addEventListener('leapest-hw-model-updated', syncDiag);
       return () => window.removeEventListener('leapest-hw-model-updated', syncDiag);
     }
   }, [model]);
+
+  const handleRetrainDeepModel = useCallback(() => {
+    const next = retrainHandwritingDeepModel();
+    setDeepStatus(next);
+    setDiag(getActiveModelDiagnostics());
+    if (next.trained) {
+      flash(
+        'ok',
+        `ディープラーニング再学習完了: 訓練正解率 ${(next.trainAccuracy * 100).toFixed(1)}% / Loss ${next.finalLoss.toFixed(3)}（${next.trainingMs}ms）`
+      );
+    } else {
+      flash('err', '学習可能な文字種が2種類未満のため、ディープラーニングを実行できません');
+    }
+  }, [flash]);
 
   const summary: TrainerDatasetSummary = useMemo(
     () => summarizeTrainerData(samples, model),
@@ -559,6 +585,167 @@ export const AdminHandwritingTrainer: React.FC = () => {
                 : '未作成'}
             </span>
           </div>
+        </div>
+
+        {/* Deep Learning (In-Browser 2-Layer MLP) Detailed Monitor */}
+        <div className="rounded-xl bg-gradient-to-br from-indigo-50/90 via-white to-purple-50/80 dark:from-[#1B1734] dark:via-[#19122B] dark:to-[#22163A] border border-indigo-200/90 dark:border-indigo-800/70 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-indigo-600/15 dark:bg-indigo-500/25 border border-indigo-400/40 flex items-center justify-center shrink-0">
+                <Cpu className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#241738] dark:text-indigo-100 flex flex-wrap items-center gap-1.5">
+                  <span>② ディープラーニング（2層MLP）詳細</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                      deepStatus.trained
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {deepStatus.trained ? '学習済み・稼働中' : '未学習'}
+                  </span>
+                </div>
+                <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/70 font-mono truncate">
+                  Input({deepStatus.inputDim}) → Dense({deepStatus.hiddenDim}, ReLU) → Softmax({deepStatus.classCount || 'C'})
+                  {deepStatus.parameterCount > 0
+                    ? ` · ${deepStatus.parameterCount.toLocaleString()} params (${(deepStatus.memoryBytes / 1024).toFixed(1)} KB)`
+                    : ''}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={handleRetrainDeepModel}
+                disabled={isBusy || diag.prototypeCount < 2}
+                className="px-2.5 py-1 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-200 text-[11px] font-bold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>DL再学習</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeepExpanded(v => !v)}
+                className="px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[#5D4B7A] dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+              >
+                {deepExpanded ? '閉じる' : '詳細'}
+              </button>
+            </div>
+          </div>
+
+          {deepExpanded && (
+            <div className="space-y-2.5">
+              {/* Hyperparameter & metric grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">訓練正解率</div>
+                  <div className="text-sm font-extrabold text-indigo-700 dark:text-indigo-200 tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${(deepStatus.trainAccuracy * 100).toFixed(1)}%` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">最終 Loss</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? deepStatus.finalLoss.toFixed(3) : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習時間</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${deepStatus.trainingMs}ms` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">Epochs</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${deepStatus.epochs}回` : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">拡張後データ</div>
+                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained
+                      ? `${deepStatus.augmentedSampleCount.toLocaleString()}件`
+                      : '—'}
+                  </div>
+                  {deepStatus.trained && (
+                    <div className="text-[9px] text-[#6E5B8C] dark:text-purple-300/60">
+                      元 {deepStatus.sampleCount}件
+                    </div>
+                  )}
+                </div>
+                <div className="rounded-lg bg-white/90 dark:bg-[#161127] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習率 / L2</div>
+                  <div className="text-xs font-extrabold font-mono text-[#241738] dark:text-white mt-0.5 leading-snug">
+                    {deepStatus.baseLr} / {deepStatus.weightDecay}
+                  </div>
+                </div>
+              </div>
+
+              {/* Per-character accuracy chips */}
+              {deepStatus.trained && deepStatus.classAccuracies.length > 0 && (() => {
+                const weakDeepChars = deepStatus.classAccuracies
+                  .filter(c => c.accuracy < 0.95)
+                  .sort((a, b) => a.accuracy - b.accuracy || b.count - a.count);
+                return (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                      <span className="font-bold text-[#4B3869] dark:text-purple-200">
+                        文字別の訓練精度（クリックでその文字の追加収集へ移動）
+                      </span>
+                      {weakDeepChars.length > 0 ? (
+                        <span className="font-bold text-amber-700 dark:text-amber-300">
+                          要強化: {weakDeepChars.slice(0, 6).map(c => `${c.char}(${Math.round(c.accuracy * 100)}%)`).join(' / ')}
+                        </span>
+                      ) : (
+                        <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                          全文字 95%以上
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto pr-0.5">
+                      {deepStatus.classAccuracies.map(entry => {
+                        const pct = Math.round(entry.accuracy * 100);
+                        return (
+                          <button
+                            key={entry.char}
+                            type="button"
+                            onClick={() => {
+                              setTargetChar(entry.char);
+                              setCollectMode('single');
+                              setStrokes([]);
+                            }}
+                            title={`「${entry.char}」: ${entry.correct}/${entry.count} 正解 (${pct}%)`}
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-bold font-mono inline-flex items-center gap-1 cursor-pointer transition hover:scale-105 ${accuracyColorClass(entry.accuracy)}`}
+                          >
+                            <span>{entry.char}</span>
+                            <span className="opacity-80">{pct}%</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Fusion explanation */}
+              <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/75 flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-indigo-100/80 dark:border-indigo-900/50">
+                <span>
+                  特徴量: 10×10インク密度(100) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線位置(4)
+                </span>
+                <span>
+                  判定統合: ①学習データ 62% + ②DL 38%（AI-OCR押下時はさらに精密照合）
+                </span>
+              </div>
+              {deepStatus.trained && deepStatus.lastTrainedAt > 0 && (
+                <div className="text-[9px] font-mono text-[#6E5B8C]/80 dark:text-purple-300/60 break-all">
+                  最終DL学習: {new Date(deepStatus.lastTrainedAt).toLocaleString('ja-JP')} · sig: {deepStatus.signature}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Metrics Row */}

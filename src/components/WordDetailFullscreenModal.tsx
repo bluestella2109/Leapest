@@ -47,6 +47,7 @@ interface WordDetailFullscreenModalProps {
   onClose: () => void;
   onSelectWordId: (id: number) => void;
   onSelectStatus: (id: number, status: WordStatus) => void;
+  onResetUnmemorized?: (id: number) => void;
   onChangePriority?: (id: number, priority: WordPriority) => void;
   onToggleBookmark: (id: number) => void;
   onSaveNote: (id: number, note: string) => void;
@@ -66,6 +67,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
   onClose,
   onSelectWordId,
   onSelectStatus,
+  onResetUnmemorized,
   onChangePriority,
   onToggleBookmark,
   onSaveNote,
@@ -269,6 +271,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                 missCount={missCount}
                 correctCount={correctCount}
                 onSelectStatus={onSelectStatus}
+                onResetUnmemorized={onResetUnmemorized}
                 size="xs"
                 showLabels={false}
               />
@@ -390,6 +393,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
                   missCount={missCount}
                   correctCount={correctCount}
                   onSelectStatus={onSelectStatus}
+                  onResetUnmemorized={onResetUnmemorized}
                   size="md"
                   showLabels={true}
                 />

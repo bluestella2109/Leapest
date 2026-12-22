@@ -95,6 +95,11 @@ html[data-accent='amber'] {
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: 'Inter', 'Noto Sans JP', sans-serif;
     background-color: #FAF7FF;
@@ -293,7 +298,7 @@ html[data-style='stylish'] .rounded-3xl {
 @keyframes viewSlideIn {
   0% {
     opacity: 0;
-    transform: translate3d(56px, 12px, 0) scale(0.992);
+    transform: translate3d(0, 10px, 0);
   }
   100% {
     opacity: 1;
@@ -353,7 +358,7 @@ html[data-style='stylish'] .rounded-3xl {
 }
 
 .animate-view-slide-in {
-  animation: viewSlideIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: viewSlideIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-drawer-slide-in {

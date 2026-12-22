@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Triangle, Circle } from 'lucide-react';
+import { X, Triangle, Circle, RotateCcw } from 'lucide-react';
 import { WordStatus } from '../types';
 
 interface WordStatusButtonsProps {
@@ -8,6 +8,7 @@ interface WordStatusButtonsProps {
   missCount: number;
   correctCount?: number;
   onSelectStatus: (wordId: number, status: WordStatus) => void;
+  onResetUnmemorized?: (wordId: number) => void;
   size?: 'xs' | 'sm' | 'md';
   showLabels?: boolean;
   className?: string;
@@ -19,6 +20,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
   missCount,
   correctCount = 0,
   onSelectStatus,
+  onResetUnmemorized,
   size = 'sm',
   showLabels = true,
   className = '',
@@ -32,6 +34,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
 
   const iconClass = size === 'xs' ? 'w-3.5 h-3.5' : 'w-4 h-4';
   const isHighMiss = missCount >= 2;
+  const canReset = Boolean(onResetUnmemorized && (missCount > 0 || status !== 'unmemorized'));
 
   return (
     <div
@@ -112,6 +115,21 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
           </span>
         )}
       </button>
+
+      {/* 個別リセット */}
+      {canReset && (
+        <button
+          type="button"
+          onClick={() => onResetUnmemorized?.(wordId)}
+          title="この単語の未暗記回数・状態をリセット"
+          aria-label="未暗記回数・状態をリセット"
+          className={`inline-flex items-center justify-center rounded-md font-bold transition-all cursor-pointer text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-500/15 hover:text-[#241738] dark:hover:text-white border-l border-purple-200/70 dark:border-purple-700/60 ml-0.5 pl-1.5 ${
+            size === 'xs' ? 'h-8 sm:h-7 px-1.5' : size === 'sm' ? 'h-9 sm:h-8 px-2' : 'h-10 sm:h-9 px-2'
+          }`}
+        >
+          <RotateCcw className={size === 'xs' ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+        </button>
+      )}
     </div>
   );
 };

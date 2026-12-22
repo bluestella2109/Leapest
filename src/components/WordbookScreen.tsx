@@ -10,6 +10,7 @@ import {
   SkipBack,
   SkipForward,
   RotateCw,
+  RotateCcw,
   Sun,
   Moon,
   Sparkles,
@@ -72,6 +73,8 @@ import {
   isRepeatedlyMissed,
   setWordStatus,
   bulkSetWordsStatus,
+  resetWordUnmemorized,
+  resetAllUnmemorized,
   bulkAddWordBookmarks,
   isWeakWord,
   getCustomWordLists,
@@ -252,6 +255,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [displayLimit, setDisplayLimit] = useState(80);
   const [recentToggledId, setRecentToggledId] = useState<number | null>(null);
   const [actionToast, setActionToast] = useState<string | null>(null);
+  const [showResetAllConfirm, setShowResetAllConfirm] = useState<boolean>(false);
 
   // Continuous audio & shadowing player state
   const [isAudioPlayerActive, setIsAudioPlayerActive] = useState(false);
@@ -330,6 +334,38 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       }, 500);
     },
     [onMasteryChanged, dataset]
+  );
+
+  const handleResetWordUnmemorized = useCallback(
+    (id: number) => {
+      resetWordUnmemorized(id, dataset);
+      setMastered(new Set(getMasteredWords(dataset)));
+      setVague(new Set(getVagueWords(dataset)));
+      setMissCounts({ ...getWordMissCounts(dataset) });
+      onMasteryChanged();
+      showToast('未暗記回数・状態をリセットしました');
+    },
+    [onMasteryChanged, dataset]
+  );
+
+  const handleResetAllUnmemorized = useCallback(
+    (resetMastered: boolean) => {
+      const count = resetAllUnmemorized(dataset, { resetMastered });
+      setMastered(new Set(getMasteredWords(dataset)));
+      setVague(new Set(getVagueWords(dataset)));
+      setMissCounts({ ...getWordMissCounts(dataset) });
+      setShowResetAllConfirm(false);
+      onMasteryChanged();
+      if (!isIdiom && !isSyntax) autoSyncLeaderboardToSheet();
+      showToast(
+        resetMastered
+          ? `全${bookNoun}の習得・未暗記設定をリセットしました（${count}${unitLabel}）`
+          : count > 0
+          ? `${count}${unitLabel}の未暗記回数・微妙をリセットしました`
+          : 'リセット対象の未暗記記録はありませんでした'
+      );
+    },
+    [dataset, onMasteryChanged, isIdiom, isSyntax, bookNoun, unitLabel]
   );
 
   const handleChangePriority = useCallback((id: number, nextPriority: WordPriority) => {
@@ -1626,6 +1662,41 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     <X className="w-3 h-3" />
                     <span>一括未暗記</span>
                   </button>
+                  {!showResetAllConfirm ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowResetAllConfirm(true)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-purple-700 bg-white dark:bg-[#1E1533] hover:border-rose-400 text-[11px] font-bold text-[#4B386B] dark:text-purple-200 inline-flex items-center gap-1 cursor-pointer"
+                      title="未暗記回数や状態をすべてリセット"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>未暗記を全リセット</span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-rose-300 dark:border-rose-700 bg-rose-50/90 dark:bg-rose-950/50 px-2 py-1">
+                      <button
+                        type="button"
+                        onClick={() => handleResetAllUnmemorized(false)}
+                        className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        未暗記回数のみ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResetAllUnmemorized(true)}
+                        className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        全状態もリセット
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowResetAllConfirm(false)}
+                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={filteredWords.length === 0}
@@ -1743,11 +1814,48 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               )}
             </div>
 
-            <div className="w-24 sm:w-48 h-2 rounded-full bg-purple-100 dark:bg-purple-950/80 overflow-hidden shrink-0">
-              <div
-                className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-emerald-500 transition-all duration-500 rounded-full"
-                style={{ width: `${masteredRatio}%` }}
-              />
+            <div className="flex flex-wrap items-center gap-2 shrink-0 justify-end">
+              {!showResetAllConfirm ? (
+                <button
+                  type="button"
+                  onClick={() => setShowResetAllConfirm(true)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#1E1533] text-[10px] font-bold text-[#5D4B7A] dark:text-purple-300 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer whitespace-nowrap"
+                  title="未暗記回数・状態をすべてリセット"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>未暗記リセット</span>
+                </button>
+              ) : (
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-rose-300 dark:border-rose-700 bg-rose-50/95 dark:bg-rose-950/60 px-1.5 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => handleResetAllUnmemorized(false)}
+                    className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    未暗記回数のみ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleResetAllUnmemorized(true)}
+                    className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                  >
+                    全状態も
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowResetAllConfirm(false)}
+                    className="px-1 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                  >
+                    取消
+                  </button>
+                </div>
+              )}
+              <div className="w-20 sm:w-44 h-2 rounded-full bg-purple-100 dark:bg-purple-950/80 overflow-hidden shrink-0">
+                <div
+                  className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-emerald-500 transition-all duration-500 rounded-full"
+                  style={{ width: `${masteredRatio}%` }}
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -1936,6 +2044,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         missCount={missCount}
                         correctCount={wordCorrect}
                         onSelectStatus={handleSelectStatus}
+                        onResetUnmemorized={handleResetWordUnmemorized}
                         size="xs"
                         showLabels={false}
                       />
@@ -2078,6 +2187,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         missCount={missCount}
                         correctCount={wordCorrect}
                         onSelectStatus={handleSelectStatus}
+                        onResetUnmemorized={handleResetWordUnmemorized}
                         size="xs"
                         showLabels={false}
                       />
@@ -2355,6 +2465,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         missCount={missCount}
                         correctCount={wordCorrect}
                         onSelectStatus={handleSelectStatus}
+                        onResetUnmemorized={handleResetWordUnmemorized}
                         size="sm"
                         showLabels={true}
                       />
@@ -2670,6 +2781,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       missCount={missCount}
                       correctCount={wordCorrect}
                       onSelectStatus={handleSelectStatus}
+                      onResetUnmemorized={handleResetWordUnmemorized}
                       size="xs"
                       showLabels={true}
                       className="w-full justify-between"
@@ -2716,6 +2828,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             onClose={() => setSelectedDetailWordId(null)}
             onSelectWordId={id => setSelectedDetailWordId(id)}
             onSelectStatus={handleSelectStatus}
+            onResetUnmemorized={handleResetWordUnmemorized}
             onChangePriority={handleChangePriority}
             onToggleBookmark={handleToggleBookmark}
             onSaveNote={(id, note) => {

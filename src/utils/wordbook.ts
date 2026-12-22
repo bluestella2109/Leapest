@@ -403,6 +403,102 @@ export function bulkSetWordsStatus(
   return changed;
 }
 
+/** Reset a single word's unmemorized/miss count and clear its learning status without incrementing misses. */
+export function resetWordUnmemorized(
+  id: number,
+  dataset: StudyDataset = 'words',
+  opts?: { keepMastered?: boolean }
+): void {
+  const missCounts = getWordMissCounts(dataset);
+  if (id in missCounts) {
+    delete missCounts[id];
+    saveWordMissCounts(missCounts, dataset);
+  }
+  const vague = getVagueWords(dataset);
+  let vagueChanged = false;
+  if (vague.has(id)) {
+    vague.delete(id);
+    vagueChanged = true;
+  }
+  if (vagueChanged) saveVagueWords(vague, dataset);
+
+  if (!opts?.keepMastered) {
+    const mastered = getMasteredWords(dataset);
+    if (mastered.has(id)) {
+      mastered.delete(id);
+      saveMasteredWords(mastered, dataset);
+      recordMasteryProgressSnapshot(mastered.size, -1, dataset);
+    }
+  }
+}
+
+/** Reset unmemorized/miss counts (and optionally vague/mastered status) for all words or a given scope. */
+export function resetAllUnmemorized(
+  dataset: StudyDataset = 'words',
+  opts?: { resetMastered?: boolean; scopeIds?: number[] }
+): number {
+  const scopeSet = opts?.scopeIds ? new Set(opts.scopeIds) : null;
+  const missCounts = getWordMissCounts(dataset);
+  const vague = getVagueWords(dataset);
+  const mastered = getMasteredWords(dataset);
+  let resetCount = 0;
+
+  if (scopeSet) {
+    let missChanged = false;
+    let vagueChanged = false;
+    let masteredChanged = false;
+    let masteredDelta = 0;
+    for (const id of scopeSet) {
+      let touched = false;
+      if (id in missCounts) {
+        delete missCounts[id];
+        missChanged = true;
+        touched = true;
+      }
+      if (vague.has(id)) {
+        vague.delete(id);
+        vagueChanged = true;
+        touched = true;
+      }
+      if (opts?.resetMastered && mastered.has(id)) {
+        mastered.delete(id);
+        masteredChanged = true;
+        masteredDelta--;
+        touched = true;
+      }
+      if (touched) resetCount++;
+    }
+    if (missChanged) saveWordMissCounts(missCounts, dataset);
+    if (vagueChanged) saveVagueWords(vague, dataset);
+    if (masteredChanged) {
+      saveMasteredWords(mastered, dataset);
+      if (masteredDelta !== 0) {
+        recordMasteryProgressSnapshot(mastered.size, masteredDelta, dataset);
+      }
+    }
+    return resetCount;
+  }
+
+  const touchedIds = new Set<number>();
+  for (const key of Object.keys(missCounts)) {
+    const id = Number(key);
+    if (Number(missCounts[id]) > 0) touchedIds.add(id);
+  }
+  for (const id of vague) touchedIds.add(id);
+  if (opts?.resetMastered) {
+    for (const id of mastered) touchedIds.add(id);
+  }
+
+  saveWordMissCounts({}, dataset);
+  saveVagueWords(new Set(), dataset);
+  if (opts?.resetMastered && mastered.size > 0) {
+    const delta = -mastered.size;
+    saveMasteredWords(new Set(), dataset);
+    recordMasteryProgressSnapshot(0, delta, dataset);
+  }
+  return touchedIds.size;
+}
+
 export function isWeakWord(
   id: number,
   vagueSet?: Set<number>,

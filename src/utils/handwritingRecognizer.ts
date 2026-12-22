@@ -670,6 +670,15 @@ export function getHandwritingDeepModelStatus(): DeepModelStatus {
   return getDeepModelStatus();
 }
 
+export function retrainHandwritingDeepModel(): DeepModelStatus {
+  resetDeepModelCache();
+  if (customPrototypes.length >= 2) {
+    const deepSig = `${customModelRaw?.lastTrainedAt || 0}:${customModelRaw?.totalSamplesTrained || 0}:${customPrototypes.length}:manual-${Date.now()}`;
+    return ensureDeepModelTrained(customPrototypes, deepSig);
+  }
+  return getDeepModelStatus();
+}
+
 export function setCustomHandwritingModel(
   model: CompiledHandwritingModel | null,
   source: ActiveHandwritingModelSource = model ? 'local' : 'none'

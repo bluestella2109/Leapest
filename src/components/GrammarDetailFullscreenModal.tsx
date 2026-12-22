@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Target,
   ChevronDown,
+  RotateCcw,
 } from 'lucide-react';
 import { GrammarSentenceItem, GrammarStatus, WordItem } from '../types';
 import { RichBoldText, stripWordMarkup } from '../utils/wordFormat';
@@ -46,6 +47,7 @@ interface GrammarDetailFullscreenModalProps {
   onClose: () => void;
   onSelectItemId: (id: number) => void;
   onSelectStatus: (id: number, status: GrammarStatus) => void;
+  onResetUnmemorized?: (id: number) => void;
   onToggleBookmark: (id: number) => void;
   onSaveNote: (id: number, note: string) => void;
 }
@@ -64,6 +66,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
   onClose,
   onSelectItemId,
   onSelectStatus,
+  onResetUnmemorized,
   onToggleBookmark,
   onSaveNote,
 }) => {
@@ -396,6 +399,17 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>習得</span>
                   </button>
+                  {onResetUnmemorized && (missCount > 0 || status !== 'unmemorized') && (
+                    <button
+                      type="button"
+                      onClick={() => onResetUnmemorized(item.id)}
+                      title="この例文の未暗記回数・状態をリセット"
+                      aria-label="未暗記回数・状態をリセット"
+                      className="px-2.5 py-2 text-xs font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer whitespace-nowrap"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

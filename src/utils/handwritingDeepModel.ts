@@ -27,13 +27,31 @@ export interface DeepModelPrediction {
   probability: number;
 }
 
+export interface DeepModelClassAccuracy {
+  char: string;
+  count: number;
+  correct: number;
+  accuracy: number;
+}
+
 export interface DeepModelStatus {
   trained: boolean;
   classCount: number;
   sampleCount: number;
+  augmentedSampleCount: number;
   trainAccuracy: number;
+  finalLoss: number;
   lastTrainedAt: number;
   trainingMs: number;
+  inputDim: number;
+  hiddenDim: number;
+  parameterCount: number;
+  epochs: number;
+  baseLr: number;
+  weightDecay: number;
+  memoryBytes: number;
+  signature: string;
+  classAccuracies: DeepModelClassAccuracy[];
 }
 
 const GRID = 20;
@@ -43,6 +61,8 @@ const HOG_LEN = 64;
 const EXTRA_LEN = 4;
 const INPUT_DIM = GRID_FEAT_LEN + HOG_LEN + EXTRA_LEN; // 168
 const HIDDEN_DIM = 96;
+const DEFAULT_BASE_LR = 0.045;
+const DEFAULT_WEIGHT_DECAY = 0.0004;
 
 interface TrainedMlpState {
   signature: string;
@@ -53,9 +73,13 @@ interface TrainedMlpState {
   w2: Float32Array; // C x HIDDEN_DIM
   b2: Float32Array; // C
   sampleCount: number;
+  augmentedSampleCount: number;
   trainAccuracy: number;
+  finalLoss: number;
   trainedAt: number;
   trainingMs: number;
+  epochs: number;
+  classAccuracies: DeepModelClassAccuracy[];
 }
 
 let cachedState: TrainedMlpState | null = null;
@@ -138,31 +162,64 @@ export function resetDeepModelCache(): void {
   cachedState = null;
 }
 
+function emptyDeepStatus(classCount = 0, sampleCount = 0): DeepModelStatus {
+  return {
+    trained: false,
+    classCount,
+    sampleCount,
+    augmentedSampleCount: 0,
+    trainAccuracy: 0,
+    finalLoss: 0,
+    lastTrainedAt: 0,
+    trainingMs: 0,
+    inputDim: INPUT_DIM,
+    hiddenDim: HIDDEN_DIM,
+    parameterCount: 0,
+    epochs: 0,
+    baseLr: DEFAULT_BASE_LR,
+    weightDecay: DEFAULT_WEIGHT_DECAY,
+    memoryBytes: 0,
+    signature: '',
+    classAccuracies: [],
+  };
+}
+
+function buildStatusFromState(state: TrainedMlpState): DeepModelStatus {
+  const parameterCount =
+    state.w1.length + state.b1.length + state.w2.length + state.b2.length;
+  const memoryBytes = parameterCount * 4;
+  return {
+    trained: true,
+    classCount: state.classes.length,
+    sampleCount: state.sampleCount,
+    augmentedSampleCount: state.augmentedSampleCount,
+    trainAccuracy: state.trainAccuracy,
+    finalLoss: state.finalLoss,
+    lastTrainedAt: state.trainedAt,
+    trainingMs: state.trainingMs,
+    inputDim: INPUT_DIM,
+    hiddenDim: HIDDEN_DIM,
+    parameterCount,
+    epochs: state.epochs,
+    baseLr: DEFAULT_BASE_LR,
+    weightDecay: DEFAULT_WEIGHT_DECAY,
+    memoryBytes,
+    signature: state.signature,
+    classAccuracies: state.classAccuracies,
+  };
+}
+
 export function ensureDeepModelTrained(
   prototypes: DeepModelPrototypeInput[],
   modelSignature: string
 ): DeepModelStatus {
   if (cachedState && cachedState.signature === modelSignature) {
-    return {
-      trained: true,
-      classCount: cachedState.classes.length,
-      sampleCount: cachedState.sampleCount,
-      trainAccuracy: cachedState.trainAccuracy,
-      lastTrainedAt: cachedState.trainedAt,
-      trainingMs: cachedState.trainingMs,
-    };
+    return buildStatusFromState(cachedState);
   }
 
   if (prototypes.length === 0) {
     cachedState = null;
-    return {
-      trained: false,
-      classCount: 0,
-      sampleCount: 0,
-      trainAccuracy: 0,
-      lastTrainedAt: 0,
-      trainingMs: 0,
-    };
+    return emptyDeepStatus();
   }
 
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -173,14 +230,7 @@ export function ensureDeepModelTrained(
   const classes = Array.from(classSet).sort();
   if (classes.length < 2) {
     cachedState = null;
-    return {
-      trained: false,
-      classCount: classes.length,
-      sampleCount: prototypes.length,
-      trainAccuracy: 0,
-      lastTrainedAt: 0,
-      trainingMs: 0,
-    };
+    return emptyDeepStatus(classes.length, prototypes.length);
   }
 
   const classToIdx = new Map<string, number>();
@@ -257,8 +307,8 @@ export function ensureDeepModelTrained(
 
   // Dynamic epochs bounded for snappy browser experience
   const epochs = N <= 300 ? 28 : N <= 800 ? 18 : 11;
-  const baseLr = 0.045;
-  const weightDecay = 0.0004;
+  const baseLr = DEFAULT_BASE_LR;
+  const weightDecay = DEFAULT_WEIGHT_DECAY;
 
   for (let ep = 0; ep < epochs; ep++) {
     const lr = baseLr * (1 - (ep / epochs) * 0.7);
@@ -344,13 +394,18 @@ export function ensureDeepModelTrained(
     }
   }
 
-  // Evaluate accuracy on unaugmented original prototypes
+  // Evaluate accuracy, cross-entropy loss, and per-character stats on unaugmented original prototypes
   let correct = 0;
   let evalTotal = 0;
+  let lossSum = 0;
+  const classCounts = new Int32Array(numClasses);
+  const classCorrect = new Int32Array(numClasses);
+
   for (const p of prototypes) {
     const label = classToIdx.get(p.char);
     if (label === undefined) continue;
     evalTotal++;
+    classCounts[label]++;
     const x = buildFeatureVector(
       p.aspectVec,
       p.hogVec,
@@ -371,16 +426,35 @@ export function ensureDeepModelTrained(
       let sum = b2[c];
       const rowOff = c * HIDDEN_DIM;
       for (let h = 0; h < HIDDEN_DIM; h++) sum += w2[rowOff + h] * hidden[h];
+      logits[c] = sum;
       if (sum > bestL) {
         bestL = sum;
         bestC = c;
       }
     }
-    if (bestC === label) correct++;
+    let expSum = 0;
+    for (let c = 0; c < numClasses; c++) {
+      expSum += Math.exp(logits[c] - bestL);
+    }
+    const probTrue = Math.exp(logits[label] - bestL) / Math.max(1e-9, expSum);
+    lossSum += -Math.log(Math.max(1e-7, probTrue));
+
+    if (bestC === label) {
+      correct++;
+      classCorrect[label]++;
+    }
   }
+
+  const classAccuracies: DeepModelClassAccuracy[] = classes.map((ch, idx) => ({
+    char: ch,
+    count: classCounts[idx],
+    correct: classCorrect[idx],
+    accuracy: classCounts[idx] > 0 ? classCorrect[idx] / classCounts[idx] : 0,
+  }));
 
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const trainAccuracy = evalTotal > 0 ? correct / evalTotal : 0;
+  const finalLoss = evalTotal > 0 ? lossSum / evalTotal : 0;
   const trainingMs = Math.round(end - start);
 
   cachedState = {
@@ -392,19 +466,16 @@ export function ensureDeepModelTrained(
     w2,
     b2,
     sampleCount: evalTotal,
+    augmentedSampleCount: N,
     trainAccuracy,
+    finalLoss,
     trainedAt: Date.now(),
     trainingMs,
+    epochs,
+    classAccuracies,
   };
 
-  return {
-    trained: true,
-    classCount: classes.length,
-    sampleCount: evalTotal,
-    trainAccuracy,
-    lastTrainedAt: cachedState.trainedAt,
-    trainingMs,
-  };
+  return buildStatusFromState(cachedState);
 }
 
 export function predictWithDeepModel(
@@ -456,21 +527,7 @@ export function predictWithDeepModel(
 
 export function getDeepModelStatus(): DeepModelStatus {
   if (!cachedState) {
-    return {
-      trained: false,
-      classCount: 0,
-      sampleCount: 0,
-      trainAccuracy: 0,
-      lastTrainedAt: 0,
-      trainingMs: 0,
-    };
+    return emptyDeepStatus();
   }
-  return {
-    trained: true,
-    classCount: cachedState.classes.length,
-    sampleCount: cachedState.sampleCount,
-    trainAccuracy: cachedState.trainAccuracy,
-    lastTrainedAt: cachedState.trainedAt,
-    trainingMs: cachedState.trainingMs,
-  };
+  return buildStatusFromState(cachedState);
 }

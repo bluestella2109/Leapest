@@ -62,6 +62,8 @@ import {
   getGrammarVague,
   setGrammarStatus,
   bulkSetGrammarStatus,
+  resetGrammarUnmemorized,
+  resetAllGrammarUnmemorized,
   getGrammarMissCounts,
   getGrammarCorrectCounts,
   recordGrammarPracticeResult,
@@ -276,6 +278,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
   const [correctCounts, setCorrectCounts] = useState<Record<number, number>>(() =>
     getGrammarCorrectCounts()
   );
+  const [showResetAllConfirm, setShowResetAllConfirm] = useState(false);
 
   // Continuous audio & shadowing player
   const [isAudioPlayerActive, setIsAudioPlayerActive] = useState(false);
@@ -568,6 +571,37 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
     onMasteryChanged?.();
     showToast(`${filteredItems.length}件を「習得済み」に設定しました`);
   };
+
+  const handleResetGrammarItem = useCallback(
+    (id: number) => {
+      resetGrammarUnmemorized(id);
+      setMastered(new Set(getGrammarMastered()));
+      setVague(new Set(getGrammarVague()));
+      setMissCounts({ ...getGrammarMissCounts() });
+      onMasteryChanged?.();
+      showToast('この例文の未暗記回数・状態をリセットしました');
+    },
+    [onMasteryChanged]
+  );
+
+  const handleResetAllGrammar = useCallback(
+    (resetMastered: boolean) => {
+      const count = resetAllGrammarUnmemorized({ resetMastered });
+      setMastered(new Set(getGrammarMastered()));
+      setVague(new Set(getGrammarVague()));
+      setMissCounts({ ...getGrammarMissCounts() });
+      setShowResetAllConfirm(false);
+      onMasteryChanged?.();
+      showToast(
+        resetMastered
+          ? `全例文の習得・未暗記設定をリセットしました（${count}件）`
+          : count > 0
+          ? `${count}件の未暗記回数・あいまいをリセットしました`
+          : 'リセット対象の未暗記記録はありませんでした'
+      );
+    },
+    [onMasteryChanged]
+  );
 
   const handleExportCsv = () => {
     const csv = exportGrammarCsvString(filteredItems);
@@ -1338,7 +1372,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       ))}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={handleBulkMasterFiltered}
@@ -1346,6 +1380,40 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       >
                         表示範囲を習得済みにする
                       </button>
+                      {!showResetAllConfirm ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowResetAllConfirm(true)}
+                          className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#130D21] hover:border-rose-400 text-[#4B386B] dark:text-purple-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>未暗記を全リセット</span>
+                        </button>
+                      ) : (
+                        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-rose-300 dark:border-rose-700 bg-rose-50/90 dark:bg-rose-950/50 px-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() => handleResetAllGrammar(false)}
+                            className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            未暗記回数のみ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetAllGrammar(true)}
+                            className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            全状態もリセット
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowResetAllConfirm(false)}
+                            className="px-1.5 py-0.5 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={handleExportCsv}
@@ -1394,8 +1462,44 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   ))}
                 </div>
 
-                {/* Right Controls: Audio & Shadowing Player, PDF Print, Start Quiz */}
+                {/* Right Controls: Reset, Audio & Shadowing Player, PDF Print, Start Quiz */}
                 <div className="flex flex-wrap items-center gap-2 ml-auto">
+                  {!showResetAllConfirm ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowResetAllConfirm(true)}
+                      className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#130D21] hover:border-rose-400 text-[#4B386B] dark:text-purple-200 text-xs font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+                      title="未暗記回数や状態をすべてリセット"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>未暗記リセット</span>
+                    </button>
+                  ) : (
+                    <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-rose-300 dark:border-rose-700 bg-rose-50/95 dark:bg-rose-950/60 px-2 py-1">
+                      <button
+                        type="button"
+                        onClick={() => handleResetAllGrammar(false)}
+                        className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        未暗記回数のみ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResetAllGrammar(true)}
+                        className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        全状態も
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowResetAllConfirm(false)}
+                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setIsAudioPlayerActive(prev => !prev)}
@@ -1609,6 +1713,17 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               <CheckCircle2 className="w-3 h-3" />
                               <span className="hidden sm:inline">習得</span>
                             </button>
+                            {(missCount > 0 || isMastered || isVague) && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetGrammarItem(item.id)}
+                                className="px-2 py-1.5 text-[11px] font-bold flex items-center border-l border-purple-200 dark:border-purple-800 text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer shrink-0"
+                                title="この例文の未暗記回数・状態をリセット"
+                                aria-label="未暗記回数・状態をリセット"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
 
                           <button
@@ -2613,6 +2728,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
         onClose={() => setDetailItemId(null)}
         onSelectItemId={id => setDetailItemId(id)}
         onSelectStatus={handleSelectStatus}
+        onResetUnmemorized={handleResetGrammarItem}
         onToggleBookmark={handleToggleBookmark}
         onSaveNote={handleSaveDetailNote}
       />

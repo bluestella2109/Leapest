@@ -342,6 +342,88 @@ export function bulkSetGrammarStatus(ids: number[], status: GrammarStatus): void
   writeNumSet(GRAMMAR_VAGUE_KEY, vague);
 }
 
+/** Reset a single grammar sentence's unmemorized/miss count and status without incrementing misses. */
+export function resetGrammarUnmemorized(
+  id: number,
+  opts?: { keepMastered?: boolean }
+): void {
+  const misses = getGrammarMissCounts();
+  if (id in misses) {
+    delete misses[id];
+    writeNumMap(GRAMMAR_MISS_COUNTS_KEY, misses);
+  }
+  const vague = getGrammarVague();
+  if (vague.has(id)) {
+    vague.delete(id);
+    writeNumSet(GRAMMAR_VAGUE_KEY, vague);
+  }
+  if (!opts?.keepMastered) {
+    const mastered = getGrammarMastered();
+    if (mastered.has(id)) {
+      mastered.delete(id);
+      writeNumSet(GRAMMAR_MASTERED_KEY, mastered);
+    }
+  }
+}
+
+/** Reset unmemorized/miss counts (and optionally vague/mastered status) for all grammar sentences. */
+export function resetAllGrammarUnmemorized(opts?: {
+  resetMastered?: boolean;
+  scopeIds?: number[];
+}): number {
+  const scopeSet = opts?.scopeIds ? new Set(opts.scopeIds) : null;
+  const misses = getGrammarMissCounts();
+  const vague = getGrammarVague();
+  const mastered = getGrammarMastered();
+  let resetCount = 0;
+
+  if (scopeSet) {
+    let missChanged = false;
+    let vagueChanged = false;
+    let masteredChanged = false;
+    for (const id of scopeSet) {
+      let touched = false;
+      if (id in misses) {
+        delete misses[id];
+        missChanged = true;
+        touched = true;
+      }
+      if (vague.has(id)) {
+        vague.delete(id);
+        vagueChanged = true;
+        touched = true;
+      }
+      if (opts?.resetMastered && mastered.has(id)) {
+        mastered.delete(id);
+        masteredChanged = true;
+        touched = true;
+      }
+      if (touched) resetCount++;
+    }
+    if (missChanged) writeNumMap(GRAMMAR_MISS_COUNTS_KEY, misses);
+    if (vagueChanged) writeNumSet(GRAMMAR_VAGUE_KEY, vague);
+    if (masteredChanged) writeNumSet(GRAMMAR_MASTERED_KEY, mastered);
+    return resetCount;
+  }
+
+  const touchedIds = new Set<number>();
+  for (const key of Object.keys(misses)) {
+    const id = Number(key);
+    if (Number(misses[id]) > 0) touchedIds.add(id);
+  }
+  for (const id of vague) touchedIds.add(id);
+  if (opts?.resetMastered) {
+    for (const id of mastered) touchedIds.add(id);
+  }
+
+  writeNumMap(GRAMMAR_MISS_COUNTS_KEY, {});
+  writeNumSet(GRAMMAR_VAGUE_KEY, new Set());
+  if (opts?.resetMastered && mastered.size > 0) {
+    writeNumSet(GRAMMAR_MASTERED_KEY, new Set());
+  }
+  return touchedIds.size;
+}
+
 export const GRAMMAR_AUTO_MASTER_THRESHOLD = 3;
 
 export function recordGrammarPracticeResult(
