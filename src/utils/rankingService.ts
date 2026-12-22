@@ -4,6 +4,7 @@ import {
   getCurrentWeekStudySeconds,
   getTodayStudySeconds,
   getOrCreatePersistentDeviceId,
+  getLiveStreakInfo,
 } from './history';
 import { getMasteredWords } from './wordbook';
 
@@ -209,11 +210,12 @@ export function calculateMyWeeklyStats(totalMasterWords = 2300) {
 
   const profile = getUserProfile();
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
+  const streakInfo = getLiveStreakInfo();
 
   return {
     weeklyStudySeconds: weeklySec,
     masteredCount,
-    streakDays: profile.streakDays || 0,
+    streakDays: Math.max(streakInfo.currentStreak, 0),
     todayStudySeconds: todaySec,
     quizBestScore: profile.quizBestScore || 0,
     level: rankInfo.level,
@@ -245,7 +247,7 @@ function normalizeLeaderboardEntry(raw: Partial<LeaderboardEntry>): LeaderboardE
     todayStudySeconds,
     quizBestScore: Number(raw.quizBestScore) || 0,
     xp: Number(raw.xp) || 0,
-    streakDays: raw.streakDays !== undefined ? Number(raw.streakDays) || 0 : undefined,
+    streakDays: Math.max(0, Math.round(Number(raw.streakDays) || 0)),
     updatedAt: String(raw.updatedAt || ''),
     deviceId: raw.deviceId ? String(raw.deviceId).trim() : undefined,
   };
@@ -404,6 +406,7 @@ export async function postMyLeaderboardScore(
       todayStudySeconds: statsOrWeeklySec.todayStudySeconds ?? 0,
       quizBestScore: statsOrWeeklySec.quizBestScore ?? 0,
       xp: statsOrWeeklySec.xp ?? 0,
+      streakDays: Math.max(0, Math.round(statsOrWeeklySec.streakDays ?? 0)),
       updatedAt: nowStr,
     };
   } else {
@@ -419,6 +422,7 @@ export async function postMyLeaderboardScore(
       todayStudySeconds: myStats.todayStudySeconds,
       quizBestScore: myStats.quizBestScore,
       xp: myStats.xp,
+      streakDays: myStats.streakDays,
       updatedAt: nowStr,
     };
   }
@@ -687,7 +691,8 @@ var HEADERS = [
   "クエスト最高点",
   "累計XP",
   "更新日時",
-  "端末ID"
+  "端末ID",
+  "連続学習日数"
 ];
 
 function isPlaceholderName(name) {
@@ -719,7 +724,8 @@ function doGet(e) {
         quizBestScore: Number(r[5]) || 0,
         xp: Number(r[6]) || 0,
         updatedAt: String(r[7] || ""),
-        deviceId: String(r[8] || "")
+        deviceId: String(r[8] || ""),
+        streakDays: Number(r[9]) || 0
       });
     }
   }
@@ -791,6 +797,7 @@ function doPost(e) {
     var quizScore = Number(data.quizBestScore) || 0;
     var xp = Number(data.xp) || 0;
     var updatedAt = String(data.updatedAt || new Date().toLocaleString("ja-JP"));
+    var streakDays = Math.max(0, Number(data.streakDays) || 0);
 
     var rowValues = [
       username,
@@ -801,7 +808,8 @@ function doPost(e) {
       quizScore,
       xp,
       updatedAt,
-      deviceId
+      deviceId,
+      streakDays
     ];
 
     var prevUsername = String(data.previousUsername || "").trim();

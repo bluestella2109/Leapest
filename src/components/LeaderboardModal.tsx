@@ -40,6 +40,7 @@ interface LeaderboardModalProps {
 
 type SortField =
   | 'time_desc'
+  | 'streak_desc'
   | 'words_desc'
   | 'quiz_desc'
   | 'xp_desc'
@@ -48,6 +49,7 @@ type SortField =
 
 type FilterOption =
   | 'all'
+  | 'streak_3'
   | 'mastered_1000'
   | 'mastered_500'
   | 'active_this_week'
@@ -184,6 +186,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         username,
         weeklyStudySeconds: myStats.weeklyStudySeconds,
         masteredCount: myStats.masteredCount,
+        streakDays: myStats.streakDays,
         todayStudySeconds: myStats.todayStudySeconds,
         quizBestScore: myStats.quizBestScore,
         level: myStats.level,
@@ -202,7 +205,9 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
       );
     }
 
-    if (filterOpt === 'mastered_1000') {
+    if (filterOpt === 'streak_3') {
+      list = list.filter(r => (r.streakDays || 0) >= 3);
+    } else if (filterOpt === 'mastered_1000') {
       list = list.filter(r => r.masteredCount >= 1000);
     } else if (filterOpt === 'mastered_500') {
       list = list.filter(r => r.masteredCount >= 500);
@@ -213,6 +218,15 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     }
 
     list.sort((a, b) => {
+      if (sortField === 'streak_desc') {
+        const sA = a.streakDays || 0;
+        const sB = b.streakDays || 0;
+        if (sB !== sA) return sB - sA;
+        if (b.weeklyStudySeconds !== a.weeklyStudySeconds) {
+          return b.weeklyStudySeconds - a.weeklyStudySeconds;
+        }
+        return b.masteredCount - a.masteredCount;
+      }
       if (sortField === 'time_desc') {
         if (b.weeklyStudySeconds !== a.weeklyStudySeconds) {
           return b.weeklyStudySeconds - a.weeklyStudySeconds;
@@ -364,7 +378,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               </form>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-y-2 gap-x-3 pt-2.5 border-t border-purple-200/70 dark:border-purple-800/60 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-6 gap-y-2 gap-x-3 pt-2.5 border-t border-purple-200/70 dark:border-purple-800/60 text-xs">
+              <div>
+                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">連続学習</div>
+                <div className="font-mono font-bold text-orange-600 dark:text-orange-400 tabular-nums flex items-center gap-1">
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>{myStats.streakDays}日</span>
+                </div>
+              </div>
               <div>
                 <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">今週の学習</div>
                 <div className="font-mono font-bold text-[#241738] dark:text-white tabular-nums">
@@ -430,6 +451,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   className="px-3 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#241738] dark:text-white outline-none cursor-pointer"
                 >
                   <option value="time_desc">週間学習時間（多い順）</option>
+                  <option value="streak_desc">連続学習日数（長い順）</option>
                   <option value="words_desc">習得語数（多い順）</option>
                   <option value="quiz_desc">クエスト最高点（高い順）</option>
                   <option value="xp_desc">累計XP（多い順）</option>
@@ -443,6 +465,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                 {[
                   { id: 'all', label: `全員 (${rankings.length})` },
+                  { id: 'streak_3', label: '連続3日以上' },
                   { id: 'mastered_1000', label: '1000語以上' },
                   { id: 'mastered_500', label: '500語以上' },
                   { id: 'active_this_week', label: '今週学習あり' },
@@ -501,9 +524,9 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 border-b border-purple-200/60 dark:border-purple-900/50">
               <div className="col-span-1 text-center">順位</div>
               <div className="col-span-5 sm:col-span-4">プレイヤー (タップで詳細)</div>
-              <div className="col-span-3 text-right">週間学習</div>
-              <div className="col-span-3 sm:col-span-2 text-right">習得語数</div>
-              <div className="hidden sm:block sm:col-span-2 text-right">最高点 / XP</div>
+              <div className="col-span-3 sm:col-span-2 text-right">連続日数</div>
+              <div className="hidden sm:block sm:col-span-2 text-right">週間学習</div>
+              <div className="col-span-3 sm:col-span-3 text-right">習得 / XP</div>
             </div>
 
             <div className="divide-y divide-purple-100/80 dark:divide-purple-900/40 max-h-96 overflow-y-auto">
@@ -566,7 +589,17 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="col-span-3 text-right font-mono tabular-nums truncate">
+                      <div className="col-span-3 sm:col-span-2 text-right font-mono tabular-nums">
+                        <div className={`font-extrabold inline-flex items-center justify-end gap-0.5 ${(r.streakDays || 0) > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-[#8B78A8] dark:text-purple-400/60'}`}>
+                          <Flame className="w-3 h-3 shrink-0" />
+                          <span>{r.streakDays || 0}日</span>
+                        </div>
+                        <div className="sm:hidden text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
+                          {formatDurationHms(r.weeklyStudySeconds)}
+                        </div>
+                      </div>
+
+                      <div className="hidden sm:block sm:col-span-2 text-right font-mono tabular-nums truncate">
                         <div className="font-semibold text-[#241738] dark:text-purple-100">
                           {formatDurationHms(r.weeklyStudySeconds)}
                         </div>
@@ -577,21 +610,12 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                         )}
                       </div>
 
-                      <div className="col-span-3 sm:col-span-2 text-right font-mono tabular-nums">
+                      <div className="col-span-3 sm:col-span-3 text-right font-mono tabular-nums">
                         <div className="text-emerald-700 dark:text-emerald-400 font-bold">
-                          {r.masteredCount.toLocaleString()}語
+                          {r.masteredCount.toLocaleString()}語 ({wordPct}%)
                         </div>
                         <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                          {wordPct}%
-                        </div>
-                      </div>
-
-                      <div className="hidden sm:block sm:col-span-2 text-right font-mono tabular-nums text-[11px]">
-                        <div className="font-bold text-purple-700 dark:text-purple-300">
-                          {r.quizBestScore ? `${r.quizBestScore.toLocaleString()}点` : '-'}
-                        </div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
-                          {r.xp ? `${r.xp.toLocaleString()} XP` : ''}
+                          {r.xp ? `${r.xp.toLocaleString()} XP` : r.quizBestScore ? `${r.quizBestScore.toLocaleString()}点` : '-'}
                         </div>
                       </div>
                     </button>
@@ -693,7 +717,17 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
                   <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
                     <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
-                      <Flame className="w-3.5 h-3.5 text-amber-500" />
+                      <Flame className="w-3.5 h-3.5 text-orange-500" />
+                      <span>連続学習日数</span>
+                    </div>
+                    <div className="text-base font-black font-mono text-orange-600 dark:text-orange-400 tabular-nums">
+                      {selectedPlayer.entry.streakDays || 0}日
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
+                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-amber-500" />
                       <span>本日の学習</span>
                     </div>
                     <div className="text-base font-black font-mono text-[#241738] dark:text-white tabular-nums">

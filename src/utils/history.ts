@@ -4,6 +4,7 @@ import { getDailyNewMasteredMap, syncTodayMasterySnapshot } from './wordbook';
 const SESSIONS_STORAGE_KEY = 'vocatimer_sessions_history_v1';
 const PROFILE_STORAGE_KEY = 'vocatimer_user_profile_v1';
 const DAILY_STUDY_SECONDS_KEY = 'vocatimer_daily_study_seconds_v1';
+const DAILY_ACTIVITY_DATES_KEY = 'leapest_daily_activity_dates_v1';
 const EXAM_GOAL_STORAGE_KEY = 'leapest_exam_goal_v1';
 export const DEVICE_ID_STORAGE_KEY = 'leapest_device_client_id_v1';
 const DEVICE_ID_COOKIE_NAME = 'leapest_device_id';
@@ -167,11 +168,13 @@ export function getUserProfile(): UserLearningProfile {
     const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
     if (raw) {
       const p: UserLearningProfile = JSON.parse(raw);
+      const liveStreak = computeLiveStreakDays(p.streakDays || 0);
       if (p.lastStudyDate !== todayKey) {
         return {
           ...p,
           userId: deviceId,
           xp: p.xp ?? 0,
+          streakDays: liveStreak,
           dailyGoalWords: p.dailyGoalWords ?? 50,
           todayStudySeconds: 0,
         };
@@ -180,6 +183,7 @@ export function getUserProfile(): UserLearningProfile {
         ...p,
         userId: deviceId,
         xp: p.xp ?? 0,
+        streakDays: liveStreak,
         dailyGoalWords: p.dailyGoalWords ?? 50,
       };
     }
@@ -312,15 +316,79 @@ export function getCurrentWeekStudySeconds(): number {
   return Math.max(weekSum, todaySec);
 }
 
+/** 学習活動日リストの取得 */
+function getStoredActivityDates(): string[] {
+  try {
+    const raw = localStorage.getItem(DAILY_ACTIVITY_DATES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d));
+      }
+    }
+  } catch {}
+  return [];
+}
+
+/** 本日（または指定日）の学習活動日を記録し、最新の連続学習日数を返す */
+export function recordDailyActivity(dateKey = getTodayKey()): number {
+  const existing = new Set(getStoredActivityDates());
+  const added = !existing.has(dateKey);
+  existing.add(dateKey);
+  try {
+    const sorted = Array.from(existing).sort().slice(-730);
+    localStorage.setItem(DAILY_ACTIVITY_DATES_KEY, JSON.stringify(sorted));
+  } catch (e) {
+    console.warn('Failed to save daily activity dates:', e);
+  }
+
+  const streak = computeLiveStreakDays();
+  if (added) {
+    try {
+      const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+      if (raw) {
+        const p: UserLearningProfile = JSON.parse(raw);
+        saveUserProfile({
+          ...p,
+          streakDays: Math.max(1, streak),
+          lastActiveTimestamp: Date.now(),
+          lastStudyDate: dateKey,
+        });
+      }
+    } catch {}
+  }
+  return Math.max(1, streak);
+}
+
+/** 全学習アクティビティ（タイマー・クエスト・模試・暗記チェック・ノート等）の日付セット */
+function getAllActiveDateSet(
+  sessionsOverride?: LearningSessionRecord[],
+  dailyMapOverride?: Record<string, number>
+): Set<string> {
+  const dateSet = new Set<string>(getStoredActivityDates());
+  try {
+    const sessions = sessionsOverride ?? getStoredSessions();
+    for (const s of sessions) {
+      if (s.dateKey) dateSet.add(s.dateKey);
+    }
+  } catch {}
+  try {
+    const dailyMap = dailyMapOverride ?? getDailyStudySecondsMap();
+    for (const [k, sec] of Object.entries(dailyMap)) {
+      if (sec > 0) dateSet.add(k);
+    }
+  } catch {}
+  try {
+    const dailyNew = getDailyNewMasteredMap();
+    for (const [k, cnt] of Object.entries(dailyNew)) {
+      if (cnt > 0) dateSet.add(k);
+    }
+  } catch {}
+  return dateSet;
+}
+
 /** 連続日数を日付セットから計算 */
-function calculateStreakFromActivity(sessions: LearningSessionRecord[], dailyMap: Record<string, number>): number {
-  const dateSet = new Set<string>();
-  for (const s of sessions) {
-    if (s.dateKey) dateSet.add(s.dateKey);
-  }
-  for (const [k, sec] of Object.entries(dailyMap)) {
-    if (sec > 0) dateSet.add(k);
-  }
+function calculateStreakFromDateSet(dateSet: Set<string>): number {
   if (dateSet.size === 0) return 0;
 
   const today = getTodayKey();
@@ -334,7 +402,7 @@ function calculateStreakFromActivity(sessions: LearningSessionRecord[], dailyMap
   }
 
   let streak = 0;
-  for (let i = 0; i < 365; i++) {
+  for (let i = 0; i < 730; i++) {
     const cur = new Date();
     cur.setDate(cur.getDate() - (todayIncluded ? i : i + 1));
     if (dateSet.has(formatLocalDateKey(cur))) {
@@ -346,14 +414,81 @@ function calculateStreakFromActivity(sessions: LearningSessionRecord[], dailyMap
   return streak;
 }
 
+function calculateStreakFromActivity(
+  sessions: LearningSessionRecord[],
+  dailyMap: Record<string, number>
+): number {
+  return calculateStreakFromDateSet(getAllActiveDateSet(sessions, dailyMap));
+}
+
+function computeLiveStreakDays(fallbackStored = 0): number {
+  const dateSet = getAllActiveDateSet();
+  if (dateSet.size === 0) return fallbackStored > 0 ? 0 : 0;
+  return calculateStreakFromDateSet(dateSet);
+}
+
+export interface LiveStreakInfo {
+  currentStreak: number;
+  longestStreak: number;
+  totalActiveDays: number;
+  studiedToday: boolean;
+  last7Days: Array<{ dateKey: string; label: string; active: boolean; isToday: boolean }>;
+}
+
+/** 現在の連続学習記録・最長記録・直近7日間の達成スタンプを取得 */
+export function getLiveStreakInfo(): LiveStreakInfo {
+  const dateSet = getAllActiveDateSet();
+  const currentStreak = calculateStreakFromDateSet(dateSet);
+  const todayKey = getTodayKey();
+
+  const sorted = Array.from(dateSet).sort();
+  let longestStreak = 0;
+  let curRun = 0;
+  let prevTime: number | null = null;
+  for (const dKey of sorted) {
+    const [y, m, d] = dKey.split('-').map(Number);
+    const t = new Date(y, m - 1, d).getTime();
+    if (prevTime !== null && Math.round((t - prevTime) / 86400000) === 1) {
+      curRun++;
+    } else {
+      curRun = 1;
+    }
+    if (curRun > longestStreak) longestStreak = curRun;
+    prevTime = t;
+  }
+
+  const daysOfWeek = ['日', '月', '火', '水', '木', '金', '土'];
+  const last7Days: LiveStreakInfo['last7Days'] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = formatLocalDateKey(d);
+    last7Days.push({
+      dateKey: key,
+      label: daysOfWeek[d.getDay()],
+      active: dateSet.has(key),
+      isToday: key === todayKey,
+    });
+  }
+
+  return {
+    currentStreak,
+    longestStreak: Math.max(longestStreak, currentStreak),
+    totalActiveDays: dateSet.size,
+    studiedToday: dateSet.has(todayKey),
+    last7Days,
+  };
+}
+
 /** 経験値 XP 加算（暗記チェックやフラッシュカード用） */
 export function awardLearningXp(amount: number): UserLearningProfile {
-  const profile = getUserProfile();
   const todayKey = getTodayKey();
+  const streak = recordDailyActivity(todayKey);
+  const profile = getUserProfile();
   const updated: UserLearningProfile = {
     ...profile,
     xp: Math.max(0, (profile.xp || 0) + Math.round(amount)),
-    streakDays: Math.max(1, profile.streakDays),
+    streakDays: Math.max(1, streak),
     lastActiveTimestamp: Date.now(),
     lastStudyDate: todayKey,
   };
@@ -371,8 +506,8 @@ export function recordQuizResult(data: {
   const todayKey = getTodayKey();
   const dur = Math.max(1, Math.round(data.durationSeconds));
   const unifiedTodaySec = addDailyStudySeconds(todayKey, dur);
+  const streak = Math.max(1, recordDailyActivity(todayKey));
   const earnedXp = Math.max(10, Math.round(data.score / 15) + data.wordsPracticed * 5);
-  const streak = Math.max(1, calculateStreakFromActivity(getStoredSessions(), getDailyStudySecondsMap()));
 
   const updated: UserLearningProfile = {
     ...profile,
@@ -440,6 +575,7 @@ export function recordLearningSession(data: {
 
   const profile = getUserProfile();
   const unifiedTodaySec = addDailyStudySeconds(todayKey, duration);
+  recordDailyActivity(todayKey);
   const streak = calculateStreakFromActivity(updatedSessions, getDailyStudySecondsMap());
   const earnedXp = Math.max(5, data.wordsCount * 4 + (data.completed ? 30 : 5));
 
@@ -553,6 +689,7 @@ export function clearAllStoredSessions(): void {
   try {
     localStorage.removeItem(SESSIONS_STORAGE_KEY);
     localStorage.removeItem(DAILY_STUDY_SECONDS_KEY);
+    localStorage.removeItem(DAILY_ACTIVITY_DATES_KEY);
     const profile = getUserProfile();
     saveUserProfile({
       ...profile,
