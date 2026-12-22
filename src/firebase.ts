@@ -24,21 +24,6 @@ export const googleProvider = new GoogleAuthProvider();
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'uehara.h.y.s.k@gmail.com';
 
-export const WORKSPACE_SCOPES = [
-  'https://www.googleapis.com/auth/spreadsheets',
-  'https://www.googleapis.com/auth/drive.file',
-] as const;
-
-const workspaceProvider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  workspaceProvider.addScope(scope);
-}
-workspaceProvider.setCustomParameters({ prompt: 'select_account' });
-
-// In-memory-only OAuth access token cache (never persisted to localStorage/sessionStorage)
-let isWorkspaceSigningIn = false;
-let cachedWorkspaceAccessToken: string | null = null;
-
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -103,58 +88,12 @@ async function testConnection() {
 
 testConnection();
 
-export function initWorkspaceAuth(
-  onAuthSuccess?: (user: User, accessToken: string) => void,
-  onAuthFailure?: (user: User | null) => void
-): () => void {
-  return onAuthStateChanged(auth, user => {
-    if (user) {
-      if (cachedWorkspaceAccessToken) {
-        onAuthSuccess?.(user, cachedWorkspaceAccessToken);
-      } else if (!isWorkspaceSigningIn) {
-        cachedWorkspaceAccessToken = null;
-        onAuthFailure?.(user);
-      }
-    } else {
-      cachedWorkspaceAccessToken = null;
-      onAuthFailure?.(null);
-    }
-  });
-}
-
-export async function signInWithGoogleWorkspace(): Promise<{
-  user: User;
-  accessToken: string;
-}> {
-  isWorkspaceSigningIn = true;
-  try {
-    const result = await signInWithPopup(auth, workspaceProvider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (!credential?.accessToken) {
-      throw new Error('Google スプレッドシート連携用の認証情報を取得できませんでした。もう一度お試しください。');
-    }
-    cachedWorkspaceAccessToken = credential.accessToken;
-    return { user: result.user, accessToken: cachedWorkspaceAccessToken };
-  } finally {
-    isWorkspaceSigningIn = false;
-  }
-}
-
-export function getWorkspaceAccessToken(): string | null {
-  return cachedWorkspaceAccessToken;
-}
-
-export function clearWorkspaceAccessToken(): void {
-  cachedWorkspaceAccessToken = null;
-}
-
 export async function signInWithGoogle(): Promise<User> {
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 }
 
 export async function signOutGoogle(): Promise<void> {
-  cachedWorkspaceAccessToken = null;
   await signOut(auth);
 }
 

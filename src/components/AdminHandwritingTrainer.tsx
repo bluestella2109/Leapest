@@ -54,6 +54,11 @@ import {
   HandwritingSampleThumbnail,
 } from './HandwritingSamplePreview';
 import { HandwritingSheetSyncPanel } from './HandwritingSheetSyncPanel';
+import {
+  autoPushModelToGas,
+  syncSampleAddedToGas,
+  syncSamplesDeletedToGas,
+} from '../utils/handwritingSheets';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
 
@@ -204,6 +209,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setPendingManualDirty(true);
       setSheetDirty(true);
       setStrokes([]);
+      void syncSampleAddedToGas(saved);
       if (collectMode !== 'single') {
         const idx = targetList.indexOf(targetChar);
         const nextIdx = idx < 0 ? 0 : (idx + 1) % targetList.length;
@@ -222,6 +228,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
         setSheetDirty(true);
+        void syncSamplesDeletedToGas([id]);
         flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '削除に失敗しました');
@@ -239,6 +246,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => !idSet.has(s.id)));
         setPendingManualDirty(true);
         setSheetDirty(true);
+        void syncSamplesDeletedToGas(ids);
         flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '一括削除に失敗しました');
@@ -284,6 +292,9 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setModel(compiled);
       setPendingManualDirty(false);
       setSheetDirty(true);
+      void autoPushModelToGas(compiled, samples.length).then(pushed => {
+        if (pushed) setSheetDirty(false);
+      });
       flash('ok', `全${samples.length.toLocaleString()}件の学習データを認識モデルへ反映しました`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'モデルのコンパイルに失敗しました');
@@ -298,6 +309,9 @@ export const AdminHandwritingTrainer: React.FC = () => {
     try {
       const updated = await toggleCustomModelEnabled(!model.enabled);
       setModel(updated);
+      if (updated) {
+        void autoPushModelToGas(updated, samples.length);
+      }
       flash(
         'ok',
         updated?.enabled
@@ -307,7 +321,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '切り替えに失敗しました');
     }
-  }, [model, flash]);
+  }, [model, samples.length, flash]);
 
   const handleRunSyntheticBulk = useCallback(async () => {
     setBusyTask('synthetic');

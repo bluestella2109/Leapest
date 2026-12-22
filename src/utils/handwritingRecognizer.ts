@@ -692,7 +692,7 @@ export function ensureCustomModelLoaded(): void {
             }
             if (!cleared) {
               import('./handwritingSheets')
-                .then(m => m.syncHandwritingModelFromSharedSheet(false))
+                .then(m => m.syncHandwritingModelFromGas(false))
                 .then(res => {
                   if (res?.updated) return null;
                   return import('./handwritingTrainer').then(t => t.seedBundledDatasetIfNeeded());

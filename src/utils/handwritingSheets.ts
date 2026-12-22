@@ -1,19 +1,4 @@
 import {
-  doc,
-  getDoc,
-  setDoc,
-  deleteDoc,
-  onSnapshot,
-  serverTimestamp,
-} from 'firebase/firestore';
-import {
-  db,
-  auth,
-  OperationType,
-  handleFirestoreError,
-  clearWorkspaceAccessToken,
-} from '../firebase';
-import {
   CompiledHandwritingModel,
   CompiledShapePrototype,
   OrderedNormStroke,
@@ -23,51 +8,39 @@ import {
   SampleSource,
   TrainingProgress,
   TrainingSample,
+  compileAndActivateModel,
   loadAllTrainingSamples,
   loadCompiledModel,
   saveCompiledModel,
   saveTrainingSamplesBatch,
-  compileAndActivateModel,
 } from './handwritingTrainer';
 
-export const DEFAULT_HANDWRITING_SHEET_TITLE = 'Leapest 手書きアルファベット学習データ';
-export const HANDWRITING_CONFIG_COLLECTION = 'handwritingConfig';
-export const HANDWRITING_CONFIG_DOC_ID = 'active';
+/**
+ * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
+ * Admins can configure it directly in the admin panel without Google OAuth login.
+ */
+export const DEFAULT_HW_GAS_URL = '';
 
 export const HW_SHEET_TABS = {
   meta: 'Meta',
-  samples: 'Samples',
   prototypes: 'ModelPrototypes',
   strokes: 'ModelStrokes',
+  samples: 'Samples',
 } as const;
 
-const LOCAL_CONFIG_CACHE_KEY = 'leapest_hw_sheet_config_v1';
-const LOCAL_LAST_PULL_KEY = 'leapest_hw_sheet_last_pull_v1';
-const LOCAL_AUTO_PULL_KEY = 'leapest_hw_sheet_auto_pull_v1';
+const HW_GAS_URL_STORAGE_KEY = 'leapest_hw_gas_webapp_url_v1';
+const HW_SHEET_INFO_STORAGE_KEY = 'leapest_hw_gas_sheet_info_v1';
+const HW_LAST_PULL_KEY = 'leapest_hw_sheet_last_pull_v1';
+const HW_LAST_PUSH_KEY = 'leapest_hw_sheet_last_push_v1';
+const HW_AUTO_PULL_KEY = 'leapest_hw_sheet_auto_pull_v1';
+const HW_AUTO_PUSH_KEY = 'leapest_hw_gas_auto_push_v1';
 
-const SHEETS_API_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
-const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3/files';
 const MAX_CELL_CHARS = 48500; // Safe margin below Google Sheets 50,000-char cell limit
-const SAMPLE_WRITE_CHUNK_ROWS = 300;
-const PROTO_WRITE_CHUNK_ROWS = 200;
-
-export interface HandwritingSheetConfig {
-  spreadsheetId: string;
-  spreadsheetTitle: string;
-  isPublicReadable: boolean;
-  sampleCount: number;
-  prototypeCount: number;
-  strokeExemplarCount: number;
-  syncRevision: number;
-  lastSyncedAt: number;
-  updatedBy?: string;
-}
-
-export interface SheetMetadataInfo {
-  spreadsheetId: string;
-  title: string;
-  sheets: Array<{ sheetId: number; title: string; rowCount: number; columnCount: number }>;
-}
+const PROTO_CHUNK_SIZE = 120;
+const STROKE_CHUNK_SIZE = 25;
+const SAMPLE_CHUNK_SIZE = 150;
+const SAMPLE_PULL_PAGE_SIZE = 400;
+const CHUNK_DELAY_MS = 280;
 
 export interface SheetRemoteMeta {
   version: number;
@@ -84,10 +57,18 @@ export interface SheetRemoteMeta {
   strokeExemplarCount: number;
 }
 
+export interface GasSheetInfo {
+  spreadsheetId: string;
+  spreadsheetTitle: string;
+  sheetUrl: string;
+  meta: SheetRemoteMeta;
+}
+
 export interface PullSyncResult {
   updated: boolean;
   skippedReason?: string;
-  spreadsheetId: string;
+  spreadsheetTitle?: string;
+  sheetUrl?: string;
   remoteUpdatedAt: number;
   sampleCount: number;
   prototypeCount: number;
@@ -95,58 +76,75 @@ export interface PullSyncResult {
   model: CompiledHandwritingModel | null;
 }
 
-export class WorkspaceAuthError extends Error {
-  status: number;
-  constructor(message: string, status = 401) {
-    super(message);
-    this.name = 'WorkspaceAuthError';
-    this.status = status;
+export interface PushFullResult {
+  sentAt: number;
+  verified: boolean;
+  sampleCount: number;
+  prototypeCount: number;
+  strokeExemplarCount: number;
+  remoteInfo: GasSheetInfo | null;
+}
+
+export function isValidGasWebAppUrl(url: string): boolean {
+  const trimmed = url.trim();
+  return /^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec(?:\?.*)?$/.test(trimmed);
+}
+
+export function normalizeGasUrl(url: string): string {
+  const trimmed = url.trim();
+  const idx = trimmed.indexOf('?');
+  return idx >= 0 ? trimmed.slice(0, idx) : trimmed;
+}
+
+export function getStoredHwGasUrl(): string {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const saved = (localStorage.getItem(HW_GAS_URL_STORAGE_KEY) || '').trim();
+      if (saved && isValidGasWebAppUrl(saved)) {
+        return normalizeGasUrl(saved);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_HW_GAS_URL;
+}
+
+export function setStoredHwGasUrl(url: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const cleaned = normalizeGasUrl(url);
+    if (!cleaned) {
+      localStorage.removeItem(HW_GAS_URL_STORAGE_KEY);
+      localStorage.removeItem(HW_SHEET_INFO_STORAGE_KEY);
+    } else if (isValidGasWebAppUrl(cleaned)) {
+      localStorage.setItem(HW_GAS_URL_STORAGE_KEY, cleaned);
+    }
+  } catch {
+    // Ignore storage errors
   }
 }
 
-export function buildSpreadsheetUrl(spreadsheetId: string): string {
-  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`;
-}
-
-export function parseSpreadsheetId(input: string): string | null {
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-  const urlMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{10,128})/);
-  if (urlMatch?.[1]) return urlMatch[1];
-  if (/^[a-zA-Z0-9_-]{10,128}$/.test(trimmed)) return trimmed;
-  return null;
-}
-
-export function getCachedHandwritingSheetConfig(): HandwritingSheetConfig | null {
+export function getCachedGasSheetInfo(): GasSheetInfo | null {
   try {
     if (typeof localStorage === 'undefined') return null;
-    const raw = localStorage.getItem(LOCAL_CONFIG_CACHE_KEY);
+    const raw = localStorage.getItem(HW_SHEET_INFO_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<HandwritingSheetConfig>;
-    if (!parsed.spreadsheetId || typeof parsed.spreadsheetId !== 'string') return null;
-    return {
-      spreadsheetId: parsed.spreadsheetId,
-      spreadsheetTitle: parsed.spreadsheetTitle || DEFAULT_HANDWRITING_SHEET_TITLE,
-      isPublicReadable: Boolean(parsed.isPublicReadable),
-      sampleCount: Number(parsed.sampleCount) || 0,
-      prototypeCount: Number(parsed.prototypeCount) || 0,
-      strokeExemplarCount: Number(parsed.strokeExemplarCount) || 0,
-      syncRevision: Number(parsed.syncRevision) || 0,
-      lastSyncedAt: Number(parsed.lastSyncedAt) || 0,
-      updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : undefined,
-    };
+    const parsed = JSON.parse(raw) as GasSheetInfo;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
   } catch {
     return null;
   }
 }
 
-function setCachedHandwritingSheetConfig(config: HandwritingSheetConfig | null): void {
+function setCachedGasSheetInfo(info: GasSheetInfo | null): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    if (config) {
-      localStorage.setItem(LOCAL_CONFIG_CACHE_KEY, JSON.stringify(config));
+    if (info) {
+      localStorage.setItem(HW_SHEET_INFO_STORAGE_KEY, JSON.stringify(info));
     } else {
-      localStorage.removeItem(LOCAL_CONFIG_CACHE_KEY);
+      localStorage.removeItem(HW_SHEET_INFO_STORAGE_KEY);
     }
   } catch {
     // Ignore storage errors
@@ -156,8 +154,7 @@ function setCachedHandwritingSheetConfig(config: HandwritingSheetConfig | null):
 export function getLastPulledSheetTimestamp(): number {
   try {
     if (typeof localStorage === 'undefined') return 0;
-    const raw = localStorage.getItem(LOCAL_LAST_PULL_KEY);
-    return raw ? Number(raw) || 0 : 0;
+    return Number(localStorage.getItem(HW_LAST_PULL_KEY) || 0) || 0;
   } catch {
     return 0;
   }
@@ -166,7 +163,25 @@ export function getLastPulledSheetTimestamp(): number {
 function setLastPulledSheetTimestamp(ts: number): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCAL_LAST_PULL_KEY, String(ts));
+    localStorage.setItem(HW_LAST_PULL_KEY, String(ts));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getLastPushedSheetTimestamp(): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    return Number(localStorage.getItem(HW_LAST_PUSH_KEY) || 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function setLastPushedSheetTimestamp(ts: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(HW_LAST_PUSH_KEY, String(ts));
   } catch {
     // Ignore storage errors
   }
@@ -175,8 +190,7 @@ function setLastPulledSheetTimestamp(ts: number): void {
 export function isAutoPullFromSheetEnabled(): boolean {
   try {
     if (typeof localStorage === 'undefined') return true;
-    const raw = localStorage.getItem(LOCAL_AUTO_PULL_KEY);
-    return raw !== 'false';
+    return localStorage.getItem(HW_AUTO_PULL_KEY) !== 'false';
   } catch {
     return true;
   }
@@ -185,10 +199,63 @@ export function isAutoPullFromSheetEnabled(): boolean {
 export function setAutoPullFromSheetEnabled(enabled: boolean): void {
   try {
     if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(LOCAL_AUTO_PULL_KEY, enabled ? 'true' : 'false');
+    localStorage.setItem(HW_AUTO_PULL_KEY, enabled ? 'true' : 'false');
   } catch {
     // Ignore storage errors
   }
+}
+
+export function isAutoPushToGasEnabled(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    return localStorage.getItem(HW_AUTO_PUSH_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoPushToGasEnabled(enabled: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(HW_AUTO_PUSH_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function buildLearnerShareLink(gasUrl: string): string {
+  const clean = normalizeGasUrl(gasUrl);
+  if (typeof window === 'undefined' || !clean) return '';
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('hwGas', clean);
+  return url.toString();
+}
+
+export function applyHwGasUrlFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramUrl = params.get('hwGas');
+    if (paramUrl && isValidGasWebAppUrl(paramUrl)) {
+      const clean = normalizeGasUrl(paramUrl);
+      setStoredHwGasUrl(clean);
+      // Remove query param cleanly so URL stays tidy
+      params.delete('hwGas');
+      const nextSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+      return clean;
+    }
+  } catch {
+    // Ignore URL errors
+  }
+  return null;
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function encodeVec(vec: number[] | undefined): string {
@@ -208,7 +275,7 @@ function encodeVec(vec: number[] | undefined): string {
 
 function decodeVec(raw: string | undefined): number[] {
   if (!raw) return [];
-  const trimmed = raw.trim();
+  const trimmed = String(raw).trim();
   if (!trimmed) return [];
   if (trimmed.startsWith('[')) {
     try {
@@ -218,8 +285,8 @@ function decodeVec(raw: string | undefined): number[] {
       return [];
     }
   }
-  return trimmed.split(',').map(token => {
-    const n = Number(token);
+  return trimmed.split(',').map(tok => {
+    const n = Number(tok);
     return Number.isFinite(n) ? n : 0;
   });
 }
@@ -237,643 +304,465 @@ function roundStrokes(strokes: OrderedNormStroke[]): OrderedNormStroke[] {
 function safeCell(value: string): string {
   if (value.length <= MAX_CELL_CHARS) return value;
   throw new Error(
-    `セルの文字数がGoogle スプレッドシートの上限（50,000文字）を超えました（${value.length.toLocaleString()}文字）`
+    `セルの文字数が上限（50,000文字）を超えました（${value.length.toLocaleString()}文字）`
   );
 }
 
-function escapeSheetTitleForRange(title: string): string {
-  return `'${title.replace(/'/g, "''")}'`;
-}
-
-async function googleApiFetch(
-  url: string,
-  accessToken: string,
-  init?: RequestInit
-): Promise<Response> {
-  const headers = new Headers(init?.headers);
-  headers.set('Authorization', `Bearer ${accessToken}`);
-  if (init?.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json');
-  }
-
-  const res = await fetch(url, { ...init, headers });
-  if (res.status === 401) {
-    clearWorkspaceAccessToken();
-    throw new WorkspaceAuthError(
-      'Googleアカウントの認証期限が切れました。もう一度「Googleでログイン」してください。',
-      401
-    );
-  }
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const errBody = await res.json();
-      const apiMsg = errBody?.error?.message;
-      if (apiMsg) detail = `${apiMsg} (HTTP ${res.status})`;
-    } catch {
-      // Ignore parse error
+function buildPrototypeRows(model: CompiledHandwritingModel | null): string[][] {
+  const rows: string[][] = [];
+  if (!model?.prototypesByChar) return rows;
+  const chars = Object.keys(model.prototypesByChar).sort();
+  for (const ch of chars) {
+    const list = model.prototypesByChar[ch] || [];
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      rows.push([
+        ch,
+        String(i),
+        String(p.weight ?? 1),
+        String(p.aspectRatio ?? 1),
+        String(p.holes ?? 0),
+        p.hasAscender ? '1' : '0',
+        p.hasDescender ? '1' : '0',
+        p.isLower ? '1' : '0',
+        safeCell(encodeVec(p.aspectVec)),
+        safeCell(encodeVec(p.stretchVec)),
+        safeCell(encodeVec(p.hogVec)),
+      ]);
     }
-    throw new Error(`Google API エラー: ${detail}`);
   }
-  return res;
+  return rows;
 }
 
-/**
- * Fetches actual spreadsheet metadata & tab titles (never hardcodes "Sheet1").
- */
-export async function fetchSpreadsheetMetadata(
-  spreadsheetId: string,
-  accessToken: string
-): Promise<SheetMetadataInfo> {
-  const fields = encodeURIComponent(
-    'spreadsheetId,properties.title,sheets(properties(sheetId,title,gridProperties(rowCount,columnCount)))'
-  );
-  const res = await googleApiFetch(
-    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}?fields=${fields}`,
-    accessToken
-  );
-  const data = await res.json();
-  return {
-    spreadsheetId: data.spreadsheetId,
-    title: data.properties?.title || DEFAULT_HANDWRITING_SHEET_TITLE,
-    sheets: Array.isArray(data.sheets)
-      ? data.sheets.map((s: any) => ({
-          sheetId: Number(s.properties?.sheetId) || 0,
-          title: String(s.properties?.title || ''),
-          rowCount: Number(s.properties?.gridProperties?.rowCount) || 1000,
-          columnCount: Number(s.properties?.gridProperties?.columnCount) || 26,
-        }))
-      : [],
-  };
-}
-
-/**
- * Creates a brand-new dedicated Google Spreadsheet separate from Leap words,
- * pre-configured with Meta, Samples, ModelPrototypes, and ModelStrokes tabs.
- */
-export async function createHandwritingSpreadsheet(
-  accessToken: string,
-  title = DEFAULT_HANDWRITING_SHEET_TITLE
-): Promise<SheetMetadataInfo> {
-  const trimmedTitle = title.trim().slice(0, 120) || DEFAULT_HANDWRITING_SHEET_TITLE;
-  const body = {
-    properties: {
-      title: trimmedTitle,
-      locale: 'ja_JP',
-    },
-    sheets: [
-      {
-        properties: {
-          title: HW_SHEET_TABS.meta,
-          index: 0,
-          gridProperties: { rowCount: 40, columnCount: 4, frozenRowCount: 1 },
-        },
-      },
-      {
-        properties: {
-          title: HW_SHEET_TABS.prototypes,
-          index: 1,
-          gridProperties: { rowCount: 800, columnCount: 12, frozenRowCount: 1 },
-        },
-      },
-      {
-        properties: {
-          title: HW_SHEET_TABS.strokes,
-          index: 2,
-          gridProperties: { rowCount: 100, columnCount: 6, frozenRowCount: 1 },
-        },
-      },
-      {
-        properties: {
-          title: HW_SHEET_TABS.samples,
-          index: 3,
-          gridProperties: { rowCount: 7500, columnCount: 14, frozenRowCount: 1 },
-        },
-      },
-    ],
-  };
-
-  const res = await googleApiFetch(SHEETS_API_BASE, accessToken, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-
-  const meta: SheetMetadataInfo = {
-    spreadsheetId: data.spreadsheetId,
-    title: data.properties?.title || trimmedTitle,
-    sheets: Array.isArray(data.sheets)
-      ? data.sheets.map((s: any) => ({
-          sheetId: Number(s.properties?.sheetId) || 0,
-          title: String(s.properties?.title || ''),
-          rowCount: Number(s.properties?.gridProperties?.rowCount) || 1000,
-          columnCount: Number(s.properties?.gridProperties?.columnCount) || 26,
-        }))
-      : [],
-  };
-
-  // Style header rows cleanly (non-fatal if formatting fails)
-  try {
-    const requests = meta.sheets.map(sh => ({
-      repeatCell: {
-        range: {
-          sheetId: sh.sheetId,
-          startRowIndex: 0,
-          endRowIndex: 1,
-        },
-        cell: {
-          userEnteredFormat: {
-            backgroundColor: { red: 0.36, green: 0.24, blue: 0.65 },
-            textFormat: {
-              bold: true,
-              foregroundColor: { red: 1, green: 1, blue: 1 },
-            },
-          },
-        },
-        fields: 'userEnteredFormat(backgroundColor,textFormat)',
-      },
-    }));
-    await googleApiFetch(
-      `${SHEETS_API_BASE}/${encodeURIComponent(meta.spreadsheetId)}:batchUpdate`,
-      accessToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({ requests }),
-      }
-    );
-  } catch {
-    // Header formatting is cosmetic
+function buildStrokeRows(model: CompiledHandwritingModel | null): {
+  rows: string[][];
+  exemplarCount: number;
+} {
+  const rows: string[][] = [];
+  let exemplarCount = 0;
+  if (!model) return { rows, exemplarCount };
+  const chars = Array.from(
+    new Set([
+      ...Object.keys(model.strokeModelsByChar || {}),
+      ...Object.keys(model.strokeCountStatsByChar || {}),
+    ])
+  ).sort();
+  for (const ch of chars) {
+    const rawExemplars = model.strokeModelsByChar?.[ch] || [];
+    const stats = model.strokeCountStatsByChar?.[ch] || {};
+    const rounded = rawExemplars.map(ex => roundStrokes(ex));
+    let packed = JSON.stringify(rounded);
+    while (packed.length > MAX_CELL_CHARS && rounded.length > 0) {
+      rounded.pop();
+      packed = JSON.stringify(rounded);
+    }
+    exemplarCount += rounded.length;
+    rows.push([ch, JSON.stringify(stats), String(rounded.length), safeCell(packed)]);
   }
-
-  return meta;
+  return { rows, exemplarCount };
 }
 
-/**
- * Ensures required tabs exist on an existing spreadsheet without assuming "Sheet1".
- */
-async function ensureRequiredTabs(
-  spreadsheetId: string,
-  accessToken: string,
-  requiredRows: { samples: number; prototypes: number; strokes: number }
-): Promise<SheetMetadataInfo> {
-  const meta = await fetchSpreadsheetMetadata(spreadsheetId, accessToken);
-  const existingTitles = new Set(meta.sheets.map(s => s.title));
-  const requests: any[] = [];
-
-  const specs = [
-    { title: HW_SHEET_TABS.meta, rows: 40, cols: 4 },
-    { title: HW_SHEET_TABS.prototypes, rows: Math.max(800, requiredRows.prototypes + 100), cols: 12 },
-    { title: HW_SHEET_TABS.strokes, rows: Math.max(100, requiredRows.strokes + 40), cols: 6 },
-    { title: HW_SHEET_TABS.samples, rows: Math.max(1000, requiredRows.samples + 200), cols: 14 },
+function buildSampleRow(s: TrainingSample): string[] {
+  const strokesStr =
+    s.orderedStrokes && s.orderedStrokes.length > 0
+      ? safeCell(JSON.stringify(roundStrokes(s.orderedStrokes)))
+      : '';
+  return [
+    s.id,
+    s.label,
+    s.source,
+    String(s.createdAt || Date.now()),
+    String(s.aspectRatio ?? 1),
+    String(s.holes ?? 0),
+    s.strokeCount != null ? String(s.strokeCount) : '',
+    s.hasUpperDot ? '1' : '0',
+    s.hasCrossbar ? '1' : '0',
+    safeCell(encodeVec(s.aspectVec)),
+    safeCell(encodeVec(s.stretchVec)),
+    safeCell(encodeVec(s.hogVec)),
+    strokesStr,
   ];
+}
 
-  for (const spec of specs) {
-    if (!existingTitles.has(spec.title)) {
-      requests.push({
-        addSheet: {
-          properties: {
-            title: spec.title,
-            gridProperties: {
-              rowCount: spec.rows,
-              columnCount: spec.cols,
-              frozenRowCount: 1,
-            },
-          },
-        },
-      });
-    } else {
-      const found = meta.sheets.find(s => s.title === spec.title);
-      if (found && (found.rowCount < spec.rows || found.columnCount < spec.cols)) {
-        requests.push({
-          updateSheetProperties: {
-            properties: {
-              sheetId: found.sheetId,
-              gridProperties: {
-                rowCount: Math.max(found.rowCount, spec.rows),
-                columnCount: Math.max(found.columnCount, spec.cols),
-              },
-            },
-            fields: 'gridProperties(rowCount,columnCount)',
-          },
-        });
-      }
+function buildMetaPayload(params: {
+  updatedAt: number;
+  samples?: TrainingSample[];
+  sampleCountOverride?: number;
+  model: CompiledHandwritingModel | null;
+  prototypeCount: number;
+  strokeExemplarCount: number;
+}): SheetRemoteMeta {
+  let manualCount = 0;
+  let syntheticCount = 0;
+  let importedCount = 0;
+  if (params.samples) {
+    for (const s of params.samples) {
+      if (s.source === 'manual') manualCount++;
+      else if (s.source === 'synthetic') syntheticCount++;
+      else importedCount++;
     }
   }
+  const sampleCount = params.samples ? params.samples.length : params.sampleCountOverride ?? 0;
+  return {
+    version: 1,
+    updatedAt: params.updatedAt,
+    updatedAtIso: new Date(params.updatedAt).toISOString(),
+    sampleCount,
+    manualCount,
+    syntheticCount,
+    importedCount,
+    modelEnabled: params.model?.enabled ?? false,
+    modelLastTrainedAt: params.model?.lastTrainedAt ?? params.updatedAt,
+    totalSamplesTrained: params.model?.totalSamplesTrained ?? sampleCount,
+    prototypeCount: params.prototypeCount,
+    strokeExemplarCount: params.strokeExemplarCount,
+  };
+}
 
-  if (requests.length > 0) {
-    await googleApiFetch(
-      `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}:batchUpdate`,
-      accessToken,
-      {
-        method: 'POST',
-        body: JSON.stringify({ requests }),
-      }
-    );
-    return fetchSpreadsheetMetadata(spreadsheetId, accessToken);
-  }
-
-  return meta;
+function normalizeMeta(raw: any): SheetRemoteMeta {
+  return {
+    version: Number(raw?.version) || 1,
+    updatedAt: Number(raw?.updatedAt) || 0,
+    updatedAtIso: String(raw?.updatedAtIso || ''),
+    sampleCount: Number(raw?.sampleCount) || 0,
+    manualCount: Number(raw?.manualCount) || 0,
+    syntheticCount: Number(raw?.syntheticCount) || 0,
+    importedCount: Number(raw?.importedCount) || 0,
+    modelEnabled: raw?.modelEnabled !== false && raw?.modelEnabled !== '0' && raw?.modelEnabled !== 0,
+    modelLastTrainedAt: Number(raw?.modelLastTrainedAt) || 0,
+    totalSamplesTrained: Number(raw?.totalSamplesTrained) || 0,
+    prototypeCount: Number(raw?.prototypeCount) || 0,
+    strokeExemplarCount: Number(raw?.strokeExemplarCount) || 0,
+  };
 }
 
 /**
- * Checks whether the spreadsheet already has "anyone with link can view" permission.
+ * Posts JSON to the GAS Web App using text/plain + no-cors (matches rankingService.ts)
+ * so browser CORS preflight never blocks writes.
  */
-export async function checkSpreadsheetPublicReader(
-  spreadsheetId: string,
-  accessToken: string
-): Promise<boolean> {
+async function postToGas(gasUrl: string, payload: Record<string, unknown>): Promise<void> {
+  const cleanUrl = normalizeGasUrl(gasUrl);
+  if (!isValidGasWebAppUrl(cleanUrl)) {
+    throw new Error('有効なGASウェブアプリURL（https://script.google.com/macros/s/.../exec）を設定してください');
+  }
+  await fetch(cleanUrl, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  });
+}
+
+async function getFromGas(gasUrl: string, query: Record<string, string | number>): Promise<any> {
+  const cleanUrl = normalizeGasUrl(gasUrl);
+  if (!isValidGasWebAppUrl(cleanUrl)) {
+    throw new Error('有効なGASウェブアプリURLを設定してください');
+  }
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) {
+    params.set(k, String(v));
+  }
+  params.set('_ts', String(Date.now()));
+  const res = await fetch(`${cleanUrl}?${params.toString()}`, {
+    method: 'GET',
+    cache: 'no-cache',
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`GAS読み取りエラー: HTTP ${res.status}`);
+  }
+  const text = await res.text();
   try {
-    const res = await googleApiFetch(
-      `${DRIVE_API_BASE}/${encodeURIComponent(spreadsheetId)}/permissions?fields=permissions(id,type,role)`,
-      accessToken
+    return JSON.parse(text);
+  } catch {
+    throw new Error(
+      'GASの応答がJSON形式ではありません。「デプロイ > ウェブアプリ（アクセスできるユーザー: 全員）」で公開されているか確認してください。'
     );
-    const data = await res.json();
-    if (!Array.isArray(data.permissions)) return false;
-    return data.permissions.some(
-      (p: any) => p.type === 'anyone' && (p.role === 'reader' || p.role === 'commenter' || p.role === 'writer')
-    );
+  }
+}
+
+/**
+ * Reads live metadata and spreadsheet link from GAS Web App.
+ */
+export async function fetchGasSheetInfo(gasUrl?: string): Promise<GasSheetInfo> {
+  const url = gasUrl ? normalizeGasUrl(gasUrl) : getStoredHwGasUrl();
+  if (!url) throw new Error('GASウェブアプリURLが未設定です');
+  const data = await getFromGas(url, { action: 'meta' });
+  if (data?.error) {
+    throw new Error(`GASエラー: ${data.error}`);
+  }
+  const info: GasSheetInfo = {
+    spreadsheetId: String(data?.spreadsheetId || ''),
+    spreadsheetTitle: String(data?.spreadsheetTitle || 'Leapest 手書きアルファベット学習データ'),
+    sheetUrl: String(data?.sheetUrl || ''),
+    meta: normalizeMeta(data?.meta || data),
+  };
+  setCachedGasSheetInfo(info);
+  return info;
+}
+
+/**
+ * Writes the full handwriting dataset (Samples + ModelPrototypes + ModelStrokes + Meta)
+ * to the dedicated Google Spreadsheet via GAS Web App in safe sequential batches,
+ * then verifies receipt via GET ?action=meta.
+ */
+export async function pushFullDatasetToGas(params: {
+  gasUrl?: string;
+  samples: TrainingSample[];
+  model: CompiledHandwritingModel | null;
+  onProgress?: (p: TrainingProgress) => void;
+}): Promise<PushFullResult> {
+  const url = params.gasUrl ? normalizeGasUrl(params.gasUrl) : getStoredHwGasUrl();
+  if (!url || !isValidGasWebAppUrl(url)) {
+    throw new Error('有効なGASウェブアプリURLを設定してください');
+  }
+  const { samples, model, onProgress } = params;
+  const now = Date.now();
+
+  const protoRows = buildPrototypeRows(model);
+  const { rows: strokeRows, exemplarCount: strokeExemplarCount } = buildStrokeRows(model);
+  const sampleRows = samples.map(buildSampleRow);
+
+  onProgress?.({ phase: 'スプレッドシートのシートを初期化中...', current: 2, total: 100, percent: 2 });
+  await postToGas(url, { action: 'begin_sync' });
+  await delay(650);
+
+  // 1. Prototypes
+  const protoTotal = Math.max(1, protoRows.length);
+  for (let i = 0; i < protoRows.length; i += PROTO_CHUNK_SIZE) {
+    const chunk = protoRows.slice(i, i + PROTO_CHUNK_SIZE);
+    await postToGas(url, { action: 'append_prototypes', rows: chunk });
+    const done = Math.min(protoRows.length, i + chunk.length);
+    onProgress?.({
+      phase: `形状プロトタイプ送信中 (${done.toLocaleString()} / ${protoRows.length.toLocaleString()}行)`,
+      current: done,
+      total: protoRows.length,
+      percent: 5 + Math.round((done / protoTotal) * 20),
+    });
+    await delay(CHUNK_DELAY_MS);
+  }
+
+  // 2. Stroke models
+  const strokeTotal = Math.max(1, strokeRows.length);
+  for (let i = 0; i < strokeRows.length; i += STROKE_CHUNK_SIZE) {
+    const chunk = strokeRows.slice(i, i + STROKE_CHUNK_SIZE);
+    await postToGas(url, { action: 'append_strokes', rows: chunk });
+    const done = Math.min(strokeRows.length, i + chunk.length);
+    onProgress?.({
+      phase: `書き順・方向モデル送信中 (${done.toLocaleString()} / ${strokeRows.length.toLocaleString()}行)`,
+      current: done,
+      total: strokeRows.length,
+      percent: 25 + Math.round((done / strokeTotal) * 8),
+    });
+    await delay(CHUNK_DELAY_MS);
+  }
+
+  // 3. Samples
+  const sampleTotal = Math.max(1, sampleRows.length);
+  for (let i = 0; i < sampleRows.length; i += SAMPLE_CHUNK_SIZE) {
+    const chunk = sampleRows.slice(i, i + SAMPLE_CHUNK_SIZE);
+    await postToGas(url, { action: 'append_samples', rows: chunk });
+    const done = Math.min(sampleRows.length, i + chunk.length);
+    onProgress?.({
+      phase: `手書きサンプル送信中 (${done.toLocaleString()} / ${sampleRows.length.toLocaleString()}件)`,
+      current: done,
+      total: sampleRows.length,
+      percent: 33 + Math.round((done / sampleTotal) * 57),
+    });
+    await delay(CHUNK_DELAY_MS);
+  }
+
+  // 4. Commit Meta LAST so learners only observe the update once all chunks land
+  const meta = buildMetaPayload({
+    updatedAt: now,
+    samples,
+    model,
+    prototypeCount: protoRows.length,
+    strokeExemplarCount,
+  });
+  onProgress?.({ phase: '更新時刻と件数を確定中...', current: 93, total: 100, percent: 93 });
+  await postToGas(url, { action: 'finish_sync', meta });
+  setLastPushedSheetTimestamp(now);
+
+  // Verify via GET ?action=meta
+  await delay(900);
+  onProgress?.({ phase: '反映結果を確認中...', current: 97, total: 100, percent: 97 });
+  let remoteInfo: GasSheetInfo | null = null;
+  let verified = false;
+  try {
+    remoteInfo = await fetchGasSheetInfo(url);
+    verified = remoteInfo.meta.updatedAt >= now;
+    if (remoteInfo.meta.updatedAt > 0) {
+      setLastPulledSheetTimestamp(remoteInfo.meta.updatedAt);
+    }
+  } catch {
+    verified = false;
+  }
+
+  onProgress?.({ phase: '完了', current: 100, total: 100, percent: 100 });
+  return {
+    sentAt: now,
+    verified,
+    sampleCount: samples.length,
+    prototypeCount: protoRows.length,
+    strokeExemplarCount,
+    remoteInfo,
+  };
+}
+
+/**
+ * Fast real-time update of only the compiled model tabs (ModelPrototypes, ModelStrokes, Meta)
+ * via GAS — typically finishes in 1–2 seconds!
+ */
+export async function pushModelOnlyToGas(params: {
+  gasUrl?: string;
+  model: CompiledHandwritingModel;
+  totalSampleCount: number;
+  onProgress?: (p: TrainingProgress) => void;
+}): Promise<PushFullResult> {
+  const url = params.gasUrl ? normalizeGasUrl(params.gasUrl) : getStoredHwGasUrl();
+  if (!url || !isValidGasWebAppUrl(url)) {
+    throw new Error('有効なGASウェブアプリURLを設定してください');
+  }
+  const { model, totalSampleCount, onProgress } = params;
+  const now = Date.now();
+  const protoRows = buildPrototypeRows(model);
+  const { rows: strokeRows, exemplarCount: strokeExemplarCount } = buildStrokeRows(model);
+
+  onProgress?.({ phase: '圧縮モデルをGASへ送信準備中...', current: 10, total: 100, percent: 10 });
+  await postToGas(url, { action: 'begin_model_sync' });
+  await delay(500);
+
+  const protoTotal = Math.max(1, protoRows.length);
+  for (let i = 0; i < protoRows.length; i += PROTO_CHUNK_SIZE) {
+    const chunk = protoRows.slice(i, i + PROTO_CHUNK_SIZE);
+    await postToGas(url, { action: 'append_prototypes', rows: chunk });
+    const done = Math.min(protoRows.length, i + chunk.length);
+    onProgress?.({
+      phase: `形状プロトタイプ反映中 (${done}/${protoRows.length})`,
+      current: done,
+      total: protoRows.length,
+      percent: 15 + Math.round((done / protoTotal) * 55),
+    });
+    await delay(CHUNK_DELAY_MS);
+  }
+
+  for (let i = 0; i < strokeRows.length; i += STROKE_CHUNK_SIZE) {
+    const chunk = strokeRows.slice(i, i + STROKE_CHUNK_SIZE);
+    await postToGas(url, { action: 'append_strokes', rows: chunk });
+    await delay(CHUNK_DELAY_MS);
+  }
+
+  const meta = buildMetaPayload({
+    updatedAt: now,
+    sampleCountOverride: totalSampleCount,
+    model,
+    prototypeCount: protoRows.length,
+    strokeExemplarCount,
+  });
+  await postToGas(url, { action: 'finish_model_sync', meta });
+  setLastPushedSheetTimestamp(now);
+
+  await delay(800);
+  let remoteInfo: GasSheetInfo | null = null;
+  let verified = false;
+  try {
+    remoteInfo = await fetchGasSheetInfo(url);
+    verified = remoteInfo.meta.updatedAt >= now;
+    if (remoteInfo.meta.updatedAt > 0) {
+      setLastPulledSheetTimestamp(remoteInfo.meta.updatedAt);
+    }
+  } catch {
+    verified = false;
+  }
+
+  onProgress?.({ phase: 'モデル反映完了', current: 100, total: 100, percent: 100 });
+  return {
+    sentAt: now,
+    verified,
+    sampleCount: totalSampleCount,
+    prototypeCount: protoRows.length,
+    strokeExemplarCount,
+    remoteInfo,
+  };
+}
+
+/**
+ * Real-time incremental GAS write when a single manual sample is saved.
+ */
+export async function syncSampleAddedToGas(sample: TrainingSample): Promise<boolean> {
+  if (!isAutoPushToGasEnabled()) return false;
+  const url = getStoredHwGasUrl();
+  if (!url) return false;
+  try {
+    await postToGas(url, {
+      action: 'upsert_sample',
+      row: buildSampleRow(sample),
+      updatedAt: Date.now(),
+    });
+    setLastPushedSheetTimestamp(Date.now());
+    return true;
   } catch (err) {
-    if (err instanceof WorkspaceAuthError) throw err;
+    console.warn('GAS upsert_sample failed:', err);
     return false;
   }
 }
 
 /**
- * Grants "anyone with the link can view" read-only permission via Drive API v3
- * so learners' devices can fetch the aggregated handwriting data without signing in.
+ * Real-time incremental GAS delete when one or multiple samples are removed.
  */
-export async function setSpreadsheetPublicReader(
-  spreadsheetId: string,
-  accessToken: string
-): Promise<void> {
-  await googleApiFetch(
-    `${DRIVE_API_BASE}/${encodeURIComponent(spreadsheetId)}/permissions`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        role: 'reader',
-        type: 'anyone',
-      }),
-    }
-  );
-}
-
-/**
- * Writes the full handwriting dataset (Meta, ModelPrototypes, ModelStrokes, Samples)
- * into the dedicated Google Spreadsheet using chunked batch updates.
- */
-export async function writeFullDatasetToSpreadsheet(params: {
-  spreadsheetId: string;
-  accessToken: string;
-  samples: TrainingSample[];
-  model: CompiledHandwritingModel | null;
-  onProgress?: (p: TrainingProgress) => void;
-}): Promise<{
-  title: string;
-  updatedAt: number;
-  sampleCount: number;
-  prototypeCount: number;
-  strokeExemplarCount: number;
-}> {
-  const { spreadsheetId, accessToken, samples, model, onProgress } = params;
-  const now = Date.now();
-
-  onProgress?.({ phase: 'スプレッドシートのシート構成を確認中...', current: 2, total: 100, percent: 2 });
-
-  // Prepare rows first so we know exact dimensions
-  let manualCount = 0;
-  let syntheticCount = 0;
-  let importedCount = 0;
-  for (const s of samples) {
-    if (s.source === 'manual') manualCount++;
-    else if (s.source === 'synthetic') syntheticCount++;
-    else importedCount++;
-  }
-
-  const protoRows: string[][] = [
-    [
-      'char',
-      'protoIndex',
-      'weight',
-      'aspectRatio',
-      'holes',
-      'hasAscender',
-      'hasDescender',
-      'isLower',
-      'aspectVec',
-      'stretchVec',
-      'hogVec',
-    ],
-  ];
-  let prototypeCount = 0;
-  if (model?.prototypesByChar) {
-    const chars = Object.keys(model.prototypesByChar).sort();
-    for (const ch of chars) {
-      const list = model.prototypesByChar[ch] || [];
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        protoRows.push([
-          ch,
-          String(i),
-          String(p.weight ?? 1),
-          String(p.aspectRatio ?? 1),
-          String(p.holes ?? 0),
-          p.hasAscender ? '1' : '0',
-          p.hasDescender ? '1' : '0',
-          p.isLower ? '1' : '0',
-          safeCell(encodeVec(p.aspectVec)),
-          safeCell(encodeVec(p.stretchVec)),
-          safeCell(encodeVec(p.hogVec)),
-        ]);
-        prototypeCount++;
-      }
-    }
-  }
-
-  const strokeRows: string[][] = [
-    ['char', 'strokeCountStats', 'exemplarCount', 'exemplarsJson'],
-  ];
-  let strokeExemplarCount = 0;
-  if (model) {
-    const strokeChars = Array.from(
-      new Set([
-        ...Object.keys(model.strokeModelsByChar || {}),
-        ...Object.keys(model.strokeCountStatsByChar || {}),
-      ])
-    ).sort();
-    for (const ch of strokeChars) {
-      const rawExemplars = model.strokeModelsByChar?.[ch] || [];
-      const stats = model.strokeCountStatsByChar?.[ch] || {};
-      const rounded = rawExemplars.map(ex => roundStrokes(ex));
-      strokeExemplarCount += rounded.length;
-
-      // Ensure cell stays safely below 50,000 characters
-      let packed = JSON.stringify(rounded);
-      while (packed.length > MAX_CELL_CHARS && rounded.length > 0) {
-        rounded.pop();
-        packed = JSON.stringify(rounded);
-      }
-
-      strokeRows.push([
-        ch,
-        JSON.stringify(stats),
-        String(rounded.length),
-        safeCell(packed),
-      ]);
-    }
-  }
-
-  const sampleRows: string[][] = [
-    [
-      'id',
-      'label',
-      'source',
-      'createdAt',
-      'aspectRatio',
-      'holes',
-      'strokeCount',
-      'hasUpperDot',
-      'hasCrossbar',
-      'aspectVec',
-      'stretchVec',
-      'hogVec',
-      'orderedStrokes',
-    ],
-  ];
-  for (const s of samples) {
-    const strokesStr =
-      s.orderedStrokes && s.orderedStrokes.length > 0
-        ? safeCell(JSON.stringify(roundStrokes(s.orderedStrokes)))
-        : '';
-    sampleRows.push([
-      s.id,
-      s.label,
-      s.source,
-      String(s.createdAt || now),
-      String(s.aspectRatio ?? 1),
-      String(s.holes ?? 0),
-      s.strokeCount != null ? String(s.strokeCount) : '',
-      s.hasUpperDot ? '1' : '0',
-      s.hasCrossbar ? '1' : '0',
-      safeCell(encodeVec(s.aspectVec)),
-      safeCell(encodeVec(s.stretchVec)),
-      safeCell(encodeVec(s.hogVec)),
-      strokesStr,
-    ]);
-  }
-
-  const meta = await ensureRequiredTabs(spreadsheetId, accessToken, {
-    samples: sampleRows.length,
-    prototypes: protoRows.length,
-    strokes: strokeRows.length,
-  });
-
-  // Clear target tabs before writing clean snapshot
-  onProgress?.({ phase: '既存シート内容をクリア中...', current: 8, total: 100, percent: 8 });
-  await googleApiFetch(
-    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values:batchClear`,
-    accessToken,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        ranges: [
-          escapeSheetTitleForRange(HW_SHEET_TABS.meta),
-          escapeSheetTitleForRange(HW_SHEET_TABS.prototypes),
-          escapeSheetTitleForRange(HW_SHEET_TABS.strokes),
-          escapeSheetTitleForRange(HW_SHEET_TABS.samples),
-        ],
-      }),
-    }
-  );
-
-  // Helper to upload rows in chunks via values.update (RAW avoids formula mangling)
-  const writeChunkedTab = async (
-    tabName: string,
-    rows: string[][],
-    chunkSize: number,
-    pctStart: number,
-    pctEnd: number,
-    label: string
-  ) => {
-    const total = Math.max(1, rows.length);
-    for (let start = 0; start < rows.length; start += chunkSize) {
-      const slice = rows.slice(start, start + chunkSize);
-      const startRow = start + 1;
-      const range = `${escapeSheetTitleForRange(tabName)}!A${startRow}`;
-      await googleApiFetch(
-        `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueInputOption=RAW`,
-        accessToken,
-        {
-          method: 'PUT',
-          body: JSON.stringify({ majorDimension: 'ROWS', values: slice }),
-        }
-      );
-      const done = Math.min(rows.length, start + slice.length);
-      const pct = Math.round(pctStart + (done / total) * (pctEnd - pctStart));
-      onProgress?.({
-        phase: `${label} (${done.toLocaleString()} / ${rows.length.toLocaleString()}行)`,
-        current: done,
-        total: rows.length,
-        percent: pct,
+export async function syncSamplesDeletedToGas(ids: string[]): Promise<boolean> {
+  if (!isAutoPushToGasEnabled() || ids.length === 0) return false;
+  const url = getStoredHwGasUrl();
+  if (!url) return false;
+  try {
+    // Chunk IDs safely
+    for (let i = 0; i < ids.length; i += 200) {
+      await postToGas(url, {
+        action: 'delete_samples',
+        ids: ids.slice(i, i + 200),
+        updatedAt: Date.now(),
       });
+      if (i + 200 < ids.length) await delay(CHUNK_DELAY_MS);
     }
-  };
-
-  await writeChunkedTab(
-    HW_SHEET_TABS.prototypes,
-    protoRows,
-    PROTO_WRITE_CHUNK_ROWS,
-    10,
-    25,
-    '形状プロトタイプを書き起こし中'
-  );
-
-  await writeChunkedTab(
-    HW_SHEET_TABS.strokes,
-    strokeRows,
-    100,
-    25,
-    30,
-    '書き順・方向モデルを書き起こし中'
-  );
-
-  await writeChunkedTab(
-    HW_SHEET_TABS.samples,
-    sampleRows,
-    SAMPLE_WRITE_CHUNK_ROWS,
-    30,
-    95,
-    '手書きサンプルを書き起こし中'
-  );
-
-  // Write Meta LAST so learners only observe the new updatedAt once all tabs are complete!
-  const metaRows: string[][] = [
-    ['key', 'value'],
-    ['version', '1'],
-    ['updatedAt', String(now)],
-    ['updatedAtIso', new Date(now).toISOString()],
-    ['sampleCount', String(samples.length)],
-    ['manualCount', String(manualCount)],
-    ['syntheticCount', String(syntheticCount)],
-    ['importedCount', String(importedCount)],
-    ['modelEnabled', model?.enabled ? '1' : '0'],
-    ['modelLastTrainedAt', String(model?.lastTrainedAt ?? now)],
-    ['totalSamplesTrained', String(model?.totalSamplesTrained ?? samples.length)],
-    ['prototypeCount', String(prototypeCount)],
-    ['strokeExemplarCount', String(strokeExemplarCount)],
-  ];
-
-  await writeChunkedTab(HW_SHEET_TABS.meta, metaRows, 50, 95, 100, 'メタ情報を更新中');
-
-  return {
-    title: meta.title,
-    updatedAt: now,
-    sampleCount: samples.length,
-    prototypeCount,
-    strokeExemplarCount,
-  };
+    setLastPushedSheetTimestamp(Date.now());
+    return true;
+  } catch (err) {
+    console.warn('GAS delete_samples failed:', err);
+    return false;
+  }
 }
 
 /**
- * Fetches tab rows via the public Google Visualization JSON endpoint.
- * Works on ANY learner's device without Google sign-in once the sheet is shared as anyone-with-link reader.
+ * Non-blocking real-time model push triggered after recompiling or toggling the model.
  */
-async function fetchPublicGvizRows(spreadsheetId: string, tabName: string): Promise<string[][]> {
-  const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(tabName)}&_ts=${Date.now()}`;
-  const res = await fetch(url, {
-    method: 'GET',
-    cache: 'no-cache',
-  });
-  if (!res.ok) {
-    throw new Error(`スプレッドシートの読み取りに失敗しました (HTTP ${res.status})`);
+export async function autoPushModelToGas(
+  model: CompiledHandwritingModel,
+  totalSampleCount: number
+): Promise<boolean> {
+  if (!isAutoPushToGasEnabled()) return false;
+  const url = getStoredHwGasUrl();
+  if (!url) return false;
+  try {
+    await pushModelOnlyToGas({ gasUrl: url, model, totalSampleCount });
+    return true;
+  } catch (err) {
+    console.warn('GAS auto model push failed:', err);
+    return false;
   }
-  const text = await res.text();
-  const startIdx = text.indexOf('{');
-  const endIdx = text.lastIndexOf('}');
-  if (startIdx < 0 || endIdx <= startIdx) {
-    throw new Error(
-      'スプレッドシートが閲覧共有されていないか、形式が無効です。管理画面で「閲覧共有」を設定してください。'
-    );
-  }
-  const json = JSON.parse(text.slice(startIdx, endIdx + 1));
-  if (json.status === 'error') {
-    const msg = json.errors?.[0]?.detailed_message || json.errors?.[0]?.message || '取得エラー';
-    throw new Error(`スプレッドシート取得エラー: ${msg}`);
-  }
-  const table = json.table;
-  const cols: any[] = Array.isArray(table?.cols) ? table.cols : [];
-  const header = cols.map(c => String(c?.label ?? ''));
-  const rawRows: any[] = Array.isArray(table?.rows) ? table.rows : [];
-  const rows: string[][] = [];
-  if (header.some(h => h.length > 0)) {
-    rows.push(header);
-  }
-  for (const r of rawRows) {
-    const cells: any[] = Array.isArray(r?.c) ? r.c : [];
-    rows.push(
-      cells.map(cell => {
-        if (!cell || cell.v === null || cell.v === undefined) return '';
-        return typeof cell.v === 'string' ? cell.v : String(cell.v);
-      })
-    );
-  }
-  return rows;
 }
 
 /**
- * Fetches tab rows via authenticated Google Sheets API (for admin live reads or private sheets).
+ * Clears all handwriting tabs via GAS (only called after explicit confirmation modal).
  */
-async function fetchTabRowsViaApi(
-  spreadsheetId: string,
-  tabName: string,
-  accessToken: string
-): Promise<string[][]> {
-  const range = escapeSheetTitleForRange(tabName);
-  const res = await googleApiFetch(
-    `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueRenderOption=UNFORMATTED_VALUE`,
-    accessToken
-  );
-  const data = await res.json();
-  if (!Array.isArray(data.values)) return [];
-  return data.values.map((row: any[]) => row.map(v => (v === null || v === undefined ? '' : String(v))));
+export async function resetHandwritingSheetViaGas(gasUrl?: string): Promise<void> {
+  const url = gasUrl ? normalizeGasUrl(gasUrl) : getStoredHwGasUrl();
+  if (!url) throw new Error('GASウェブアプリURLが未設定です');
+  await postToGas(url, { action: 'reset_all', updatedAt: Date.now() });
+  setLastPushedSheetTimestamp(Date.now());
 }
 
-async function fetchTabRows(
-  spreadsheetId: string,
-  tabName: string,
-  accessToken?: string | null
-): Promise<string[][]> {
-  if (accessToken) {
-    return fetchTabRowsViaApi(spreadsheetId, tabName, accessToken);
-  }
-  return fetchPublicGvizRows(spreadsheetId, tabName);
-}
-
-function parseMetaRows(rows: string[][]): SheetRemoteMeta {
-  const kv = new Map<string, string>();
-  for (const r of rows) {
-    const k = (r[0] || '').trim();
-    if (!k || k === 'key') continue;
-    kv.set(k, String(r[1] ?? ''));
-  }
-  return {
-    version: Number(kv.get('version')) || 1,
-    updatedAt: Number(kv.get('updatedAt')) || 0,
-    updatedAtIso: kv.get('updatedAtIso') || '',
-    sampleCount: Number(kv.get('sampleCount')) || 0,
-    manualCount: Number(kv.get('manualCount')) || 0,
-    syntheticCount: Number(kv.get('syntheticCount')) || 0,
-    importedCount: Number(kv.get('importedCount')) || 0,
-    modelEnabled: kv.get('modelEnabled') !== '0',
-    modelLastTrainedAt: Number(kv.get('modelLastTrainedAt')) || 0,
-    totalSamplesTrained: Number(kv.get('totalSamplesTrained')) || 0,
-    prototypeCount: Number(kv.get('prototypeCount')) || 0,
-    strokeExemplarCount: Number(kv.get('strokeExemplarCount')) || 0,
-  };
-}
-
-function parseModelFromSheetRows(
+function parseModelFromGasResponse(
   meta: SheetRemoteMeta,
   protoRows: string[][],
   strokeRows: string[][]
@@ -881,8 +770,7 @@ function parseModelFromSheetRows(
   const prototypesByChar: Record<string, CompiledShapePrototype[]> = {};
   let prototypeCount = 0;
 
-  for (let i = 0; i < protoRows.length; i++) {
-    const r = protoRows[i];
+  for (const r of protoRows) {
     const ch = String(r[0] ?? '').trim();
     if (!ch || ch === 'char' || ch.length !== 1) continue;
     const aspectVec = decodeVec(r[8]);
@@ -890,19 +778,18 @@ function parseModelFromSheetRows(
     const hogVec = decodeVec(r[10]);
     if (aspectVec.length === 0) continue;
 
-    const proto: CompiledShapePrototype = {
+    if (!prototypesByChar[ch]) prototypesByChar[ch] = [];
+    prototypesByChar[ch].push({
       weight: Number(r[2]) || 1,
       aspectRatio: Number(r[3]) || 1,
       holes: Number(r[4]) || 0,
-      hasAscender: r[5] === '1' || r[5] === 'true',
-      hasDescender: r[6] === '1' || r[6] === 'true',
-      isLower: r[7] === '1' || r[7] === 'true',
+      hasAscender: r[5] === '1' || r[5] === 'true' || r[5] === (1 as any),
+      hasDescender: r[6] === '1' || r[6] === 'true' || r[6] === (1 as any),
+      isLower: r[7] === '1' || r[7] === 'true' || r[7] === (1 as any),
       aspectVec,
       stretchVec,
       hogVec,
-    };
-    if (!prototypesByChar[ch]) prototypesByChar[ch] = [];
-    prototypesByChar[ch].push(proto);
+    });
     prototypeCount++;
   }
 
@@ -910,8 +797,7 @@ function parseModelFromSheetRows(
   const strokeCountStatsByChar: Record<string, Record<number, number>> = {};
   let strokeExemplarCount = 0;
 
-  for (let i = 0; i < strokeRows.length; i++) {
-    const r = strokeRows[i];
+  for (const r of strokeRows) {
     const ch = String(r[0] ?? '').trim();
     if (!ch || ch === 'char' || ch.length !== 1) continue;
 
@@ -960,10 +846,9 @@ function parseModelFromSheetRows(
   return { model, prototypeCount, strokeExemplarCount };
 }
 
-function parseSamplesFromSheetRows(sampleRows: string[][]): TrainingSample[] {
+function parseSamplesFromGasRows(rows: string[][]): TrainingSample[] {
   const out: TrainingSample[] = [];
-  for (let i = 0; i < sampleRows.length; i++) {
-    const r = sampleRows[i];
+  for (const r of rows) {
     const id = String(r[0] ?? '').trim();
     const label = String(r[1] ?? '').trim();
     if (!id || id === 'id' || label.length !== 1) continue;
@@ -1014,83 +899,100 @@ function parseSamplesFromSheetRows(sampleRows: string[][]): TrainingSample[] {
   return out;
 }
 
-export async function readRemoteSheetMeta(
-  spreadsheetId: string,
-  accessToken?: string | null
-): Promise<SheetRemoteMeta> {
-  const rows = await fetchTabRows(spreadsheetId, HW_SHEET_TABS.meta, accessToken);
-  return parseMetaRows(rows);
-}
-
 let activePullPromise: Promise<PullSyncResult> | null = null;
 
 /**
- * Fetches aggregated handwriting model (and optionally raw samples) from the dedicated
- * Google Spreadsheet, persists it in IndexedDB, and hot-reloads the recognizer immediately.
+ * Fetches aggregated handwriting model (and optionally paginated raw samples) from GAS `doGet`,
+ * stores it in IndexedDB, and hot-reloads the recognizer immediately on learner devices.
  */
-export async function pullHandwritingDataFromSpreadsheet(options: {
-  spreadsheetId: string;
-  accessToken?: string | null;
+export async function pullHandwritingDataFromGas(options?: {
+  gasUrl?: string;
   force?: boolean;
   includeSamples?: boolean;
   onProgress?: (p: TrainingProgress) => void;
 }): Promise<PullSyncResult> {
-  const { spreadsheetId, accessToken, force = false, includeSamples = false, onProgress } = options;
+  const url = options?.gasUrl ? normalizeGasUrl(options.gasUrl) : getStoredHwGasUrl();
+  if (!url) {
+    throw new Error('GASウェブアプリURLが未設定です');
+  }
+  const force = Boolean(options?.force);
+  const includeSamples = Boolean(options?.includeSamples);
+  const onProgress = options?.onProgress;
 
   const run = async (): Promise<PullSyncResult> => {
-    onProgress?.({ phase: 'スプレッドシートの更新状況を確認中...', current: 10, total: 100, percent: 10 });
-    const meta = await readRemoteSheetMeta(spreadsheetId, accessToken);
+    onProgress?.({ phase: 'GASから更新状況を確認中...', current: 8, total: 100, percent: 8 });
+    const info = await fetchGasSheetInfo(url);
     const localPulledAt = getLastPulledSheetTimestamp();
 
-    if (!force && !includeSamples && meta.updatedAt > 0 && meta.updatedAt <= localPulledAt) {
+    if (!force && !includeSamples && info.meta.updatedAt > 0 && info.meta.updatedAt <= localPulledAt) {
       return {
         updated: false,
-        skippedReason: 'すでに最新のスプレッドシートデータです',
-        spreadsheetId,
-        remoteUpdatedAt: meta.updatedAt,
-        sampleCount: meta.sampleCount,
-        prototypeCount: meta.prototypeCount,
-        strokeExemplarCount: meta.strokeExemplarCount,
+        skippedReason: 'すでに最新のデータです',
+        spreadsheetTitle: info.spreadsheetTitle,
+        sheetUrl: info.sheetUrl,
+        remoteUpdatedAt: info.meta.updatedAt,
+        sampleCount: info.meta.sampleCount,
+        prototypeCount: info.meta.prototypeCount,
+        strokeExemplarCount: info.meta.strokeExemplarCount,
         model: await loadCompiledModel(),
       };
     }
 
-    onProgress?.({ phase: '形状プロトタイプを取得中...', current: 30, total: 100, percent: 30 });
-    const [protoRows, strokeRows] = await Promise.all([
-      fetchTabRows(spreadsheetId, HW_SHEET_TABS.prototypes, accessToken),
-      fetchTabRows(spreadsheetId, HW_SHEET_TABS.strokes, accessToken),
-    ]);
+    onProgress?.({ phase: '学習済みモデルを受信中...', current: 25, total: 100, percent: 25 });
+    const modelData = await getFromGas(url, { action: 'model' });
+    if (modelData?.error) {
+      throw new Error(`GASモデル取得エラー: ${modelData.error}`);
+    }
+    const remoteMeta = normalizeMeta(modelData?.meta || info.meta);
+    const protoRows: string[][] = Array.isArray(modelData?.prototypes) ? modelData.prototypes : [];
+    const strokeRows: string[][] = Array.isArray(modelData?.strokes) ? modelData.strokes : [];
 
-    const { model, prototypeCount, strokeExemplarCount } = parseModelFromSheetRows(
-      meta,
+    const { model, prototypeCount, strokeExemplarCount } = parseModelFromGasResponse(
+      remoteMeta,
       protoRows,
       strokeRows
     );
 
-    let pulledSampleCount = meta.sampleCount;
+    let pulledSampleCount = remoteMeta.sampleCount;
     if (includeSamples) {
-      onProgress?.({ phase: '手書きサンプル全件を取得中...', current: 60, total: 100, percent: 60 });
-      const sampleRows = await fetchTabRows(spreadsheetId, HW_SHEET_TABS.samples, accessToken);
-      const parsedSamples = parseSamplesFromSheetRows(sampleRows);
-      pulledSampleCount = parsedSamples.length;
-
-      if (parsedSamples.length > 0) {
+      let offset = 0;
+      let hasMore = true;
+      const allSamples: TrainingSample[] = [];
+      while (hasMore) {
         onProgress?.({
-          phase: `サンプル（${parsedSamples.length.toLocaleString()}件）を保存中...`,
-          current: 82,
+          phase: `手書きサンプルを受信中 (${allSamples.length.toLocaleString()}件)...`,
+          current: allSamples.length,
+          total: Math.max(1, remoteMeta.sampleCount),
+          percent: Math.min(85, 40 + Math.round((allSamples.length / Math.max(1, remoteMeta.sampleCount)) * 45)),
+        });
+        const page = await getFromGas(url, {
+          action: 'samples',
+          offset,
+          limit: SAMPLE_PULL_PAGE_SIZE,
+        });
+        if (page?.error) throw new Error(`GASサンプル取得エラー: ${page.error}`);
+        const pageRows: string[][] = Array.isArray(page?.rows) ? page.rows : [];
+        allSamples.push(...parseSamplesFromGasRows(pageRows));
+        offset += pageRows.length;
+        hasMore = Boolean(page?.hasMore) && pageRows.length > 0;
+      }
+      pulledSampleCount = allSamples.length;
+      if (allSamples.length > 0) {
+        onProgress?.({
+          phase: `サンプル（${allSamples.length.toLocaleString()}件）を保存中...`,
+          current: 90,
           total: 100,
-          percent: 82,
+          percent: 90,
         });
         const CHUNK = 1500;
-        for (let i = 0; i < parsedSamples.length; i += CHUNK) {
-          await saveTrainingSamplesBatch(parsedSamples.slice(i, i + CHUNK));
+        for (let i = 0; i < allSamples.length; i += CHUNK) {
+          await saveTrainingSamplesBatch(allSamples.slice(i, i + CHUNK));
         }
       }
     }
 
     let finalModel: CompiledHandwritingModel | null = model;
     if (prototypeCount > 0) {
-      onProgress?.({ phase: '認識モデルを端末へ反映中...', current: 95, total: 100, percent: 95 });
       await saveCompiledModel(model);
       setCustomHandwritingModel(model);
     } else if (includeSamples) {
@@ -1099,18 +1001,19 @@ export async function pullHandwritingDataFromSpreadsheet(options: {
         finalModel = await compileAndActivateModel(localSamples, onProgress, true);
       }
     } else {
-      throw new Error('スプレッドシートに学習済みモデルデータ（ModelPrototypes）が見つかりません。');
+      throw new Error('スプレッドシートに学習済みモデルデータが見つかりません。先に書き起こしを実行してください。');
     }
 
-    if (meta.updatedAt > 0) {
-      setLastPulledSheetTimestamp(meta.updatedAt);
+    if (remoteMeta.updatedAt > 0) {
+      setLastPulledSheetTimestamp(remoteMeta.updatedAt);
     }
 
-    onProgress?.({ phase: '同期完了', current: 100, total: 100, percent: 100 });
+    onProgress?.({ phase: '受信・反映完了', current: 100, total: 100, percent: 100 });
     return {
       updated: true,
-      spreadsheetId,
-      remoteUpdatedAt: meta.updatedAt || Date.now(),
+      spreadsheetTitle: info.spreadsheetTitle,
+      sheetUrl: info.sheetUrl,
+      remoteUpdatedAt: remoteMeta.updatedAt || Date.now(),
       sampleCount: pulledSampleCount,
       prototypeCount,
       strokeExemplarCount,
@@ -1118,9 +1021,7 @@ export async function pullHandwritingDataFromSpreadsheet(options: {
     };
   };
 
-  if (force || includeSamples) {
-    return run();
-  }
+  if (force || includeSamples) return run();
   if (activePullPromise) return activePullPromise;
   activePullPromise = run().finally(() => {
     activePullPromise = null;
@@ -1129,174 +1030,375 @@ export async function pullHandwritingDataFromSpreadsheet(options: {
 }
 
 /**
- * Loads the active shared handwriting spreadsheet pointer from Firestore (with local cache fallback).
+ * Convenience learner-device sync helper (returns null silently when no GAS URL is configured).
  */
-export async function loadRemoteHandwritingSheetConfig(): Promise<HandwritingSheetConfig | null> {
-  const path = `${HANDWRITING_CONFIG_COLLECTION}/${HANDWRITING_CONFIG_DOC_ID}`;
-  try {
-    const snap = await getDoc(doc(db, HANDWRITING_CONFIG_COLLECTION, HANDWRITING_CONFIG_DOC_ID));
-    if (!snap.exists()) {
-      setCachedHandwritingSheetConfig(null);
-      return null;
-    }
-    const data = snap.data();
-    const cfg: HandwritingSheetConfig = {
-      spreadsheetId: String(data.spreadsheetId || ''),
-      spreadsheetTitle: String(data.spreadsheetTitle || DEFAULT_HANDWRITING_SHEET_TITLE),
-      isPublicReadable: Boolean(data.isPublicReadable),
-      sampleCount: Number(data.sampleCount) || 0,
-      prototypeCount: Number(data.prototypeCount) || 0,
-      strokeExemplarCount: Number(data.strokeExemplarCount) || 0,
-      syncRevision: Number(data.syncRevision) || 0,
-      lastSyncedAt: Number(data.lastSyncedAt) || 0,
-      updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
-    };
-    setCachedHandwritingSheetConfig(cfg);
-    return cfg;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('permission') || msg.includes('PERMISSION_DENIED')) {
-      return getCachedHandwritingSheetConfig();
-    }
-    console.warn('Failed to load handwriting config from Firestore:', path, msg);
-    return getCachedHandwritingSheetConfig();
-  }
+export async function syncHandwritingModelFromGas(force = false): Promise<PullSyncResult | null> {
+  const url = getStoredHwGasUrl();
+  if (!url) return null;
+  return pullHandwritingDataFromGas({ gasUrl: url, force, includeSamples: false });
 }
 
 /**
- * Saves the active shared spreadsheet pointer to Firestore (admin-only per firestore.rules).
+ * Starts real-time polling + visibility-change sync on learner devices.
+ * Checks GAS Meta on startup, when returning to the tab, and every 60 seconds while visible.
  */
-export async function saveRemoteHandwritingSheetConfig(
-  config: Omit<HandwritingSheetConfig, 'updatedBy'>
-): Promise<HandwritingSheetConfig> {
-  const uid = auth.currentUser?.uid;
-  if (!uid) {
-    throw new Error('スプレッドシート共有設定を保存するにはGoogleログインが必要です。');
-  }
-  const safeSpreadsheetId = config.spreadsheetId.trim().slice(0, 128);
-  if (!/^[a-zA-Z0-9_-]{10,128}$/.test(safeSpreadsheetId)) {
-    throw new Error('スプレッドシートIDの形式が正しくありません。');
-  }
-  const safeTitle = (config.spreadsheetTitle.trim() || DEFAULT_HANDWRITING_SHEET_TITLE).slice(0, 120);
-  const clampInt = (n: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(n) || 0)));
-
-  const payload = {
-    spreadsheetId: safeSpreadsheetId,
-    spreadsheetTitle: safeTitle,
-    isPublicReadable: Boolean(config.isPublicReadable),
-    sampleCount: clampInt(config.sampleCount, 1000000),
-    prototypeCount: clampInt(config.prototypeCount, 10000),
-    strokeExemplarCount: clampInt(config.strokeExemplarCount, 10000),
-    syncRevision: clampInt(config.syncRevision, 1000000000),
-    lastSyncedAt: clampInt(config.lastSyncedAt, 9999999999999),
-    updatedBy: uid,
-    updatedAt: serverTimestamp(),
-  };
-
-  const path = `${HANDWRITING_CONFIG_COLLECTION}/${HANDWRITING_CONFIG_DOC_ID}`;
-  try {
-    await setDoc(doc(db, HANDWRITING_CONFIG_COLLECTION, HANDWRITING_CONFIG_DOC_ID), payload);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
-  }
-
-  const saved: HandwritingSheetConfig = {
-    spreadsheetId: payload.spreadsheetId,
-    spreadsheetTitle: payload.spreadsheetTitle,
-    isPublicReadable: payload.isPublicReadable,
-    sampleCount: payload.sampleCount,
-    prototypeCount: payload.prototypeCount,
-    strokeExemplarCount: payload.strokeExemplarCount,
-    syncRevision: payload.syncRevision,
-    lastSyncedAt: payload.lastSyncedAt,
-    updatedBy: uid,
-  };
-  setCachedHandwritingSheetConfig(saved);
-  return saved;
-}
-
-export async function clearRemoteHandwritingSheetConfig(): Promise<void> {
-  const path = `${HANDWRITING_CONFIG_COLLECTION}/${HANDWRITING_CONFIG_DOC_ID}`;
-  try {
-    await deleteDoc(doc(db, HANDWRITING_CONFIG_COLLECTION, HANDWRITING_CONFIG_DOC_ID));
-  } catch (err) {
-    handleFirestoreError(err, OperationType.DELETE, path);
-  }
-  setCachedHandwritingSheetConfig(null);
-}
-
-/**
- * Real-time subscription on /handwritingConfig/active.
- * Whenever an administrator updates the spreadsheet and saves config, all connected
- * learner devices immediately detect the new revision and pull fresh model data.
- */
-export function subscribeToSharedHandwritingSheet(
-  onUpdate?: (config: HandwritingSheetConfig | null, pullResult?: PullSyncResult) => void
+export function startHandwritingGasAutoSync(
+  onUpdated?: (res: PullSyncResult) => void
 ): () => void {
-  const ref = doc(db, HANDWRITING_CONFIG_COLLECTION, HANDWRITING_CONFIG_DOC_ID);
-  const unsubscribe = onSnapshot(
-    ref,
-    snap => {
-      if (!snap.exists()) {
-        setCachedHandwritingSheetConfig(null);
-        onUpdate?.(null);
-        return;
-      }
-      const data = snap.data();
-      const cfg: HandwritingSheetConfig = {
-        spreadsheetId: String(data.spreadsheetId || ''),
-        spreadsheetTitle: String(data.spreadsheetTitle || DEFAULT_HANDWRITING_SHEET_TITLE),
-        isPublicReadable: Boolean(data.isPublicReadable),
-        sampleCount: Number(data.sampleCount) || 0,
-        prototypeCount: Number(data.prototypeCount) || 0,
-        strokeExemplarCount: Number(data.strokeExemplarCount) || 0,
-        syncRevision: Number(data.syncRevision) || 0,
-        lastSyncedAt: Number(data.lastSyncedAt) || 0,
-        updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
-      };
-      setCachedHandwritingSheetConfig(cfg);
-      onUpdate?.(cfg);
+  if (typeof window === 'undefined') return () => {};
+  applyHwGasUrlFromLocation();
 
-      // Automatically fetch updated model on learner devices when shared spreadsheet is public-readable
-      if (
-        cfg.spreadsheetId &&
-        cfg.isPublicReadable &&
-        isAutoPullFromSheetEnabled() &&
-        cfg.lastSyncedAt > getLastPulledSheetTimestamp()
-      ) {
-        pullHandwritingDataFromSpreadsheet({
-          spreadsheetId: cfg.spreadsheetId,
-          force: false,
-          includeSamples: false,
-        })
-          .then(res => {
-            if (res.updated) onUpdate?.(cfg, res);
-          })
-          .catch(() => {
-            // Silently keep existing IndexedDB model active if offline or permission changed
-          });
-      }
-    },
-    err => {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.warn('Handwriting sheet subscription error:', msg);
+  const checkNow = () => {
+    if (!isAutoPullFromSheetEnabled()) return;
+    if (!getStoredHwGasUrl()) return;
+    syncHandwritingModelFromGas(false)
+      .then(res => {
+        if (res?.updated) onUpdated?.(res);
+      })
+      .catch(() => {
+        // Keep existing cached IndexedDB model active if offline
+      });
+  };
+
+  checkNow();
+
+  const intervalId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      checkNow();
     }
-  );
-  return unsubscribe;
+  }, 60_000);
+
+  const onVis = () => {
+    if (document.visibilityState === 'visible') {
+      checkNow();
+    }
+  };
+  document.addEventListener('visibilitychange', onVis);
+
+  return () => {
+    window.clearInterval(intervalId);
+    document.removeEventListener('visibilitychange', onVis);
+  };
 }
 
 /**
- * Convenience learner-device sync trigger (non-blocking pull from shared spreadsheet).
+ * Dedicated Google Apps Script (GAS) source code to paste into a brand-new spreadsheet
+ * SEPARATE from Leap words & ranking.
  */
-export async function syncHandwritingModelFromSharedSheet(
-  force = false
-): Promise<PullSyncResult | null> {
-  const cfg = (await loadRemoteHandwritingSheetConfig()) ?? getCachedHandwritingSheetConfig();
-  if (!cfg?.spreadsheetId) return null;
-  if (!cfg.isPublicReadable && !force) return null;
-  return pullHandwritingDataFromSpreadsheet({
-    spreadsheetId: cfg.spreadsheetId,
-    force,
-    includeSamples: false,
-  });
+export function getHandwritingGasScriptTemplate(): string {
+  return `// === Leapest 手書きアルファベット学習データ専用 Google Apps Script (GAS) ===
+// ※ Leap words や 週間ランキングとは「別」の新規スプレッドシートに貼り付けてください。
+// 公開設定: デプロイ > 新しいデプロイ > 種類: ウェブアプリ
+//   - 次のユーザーとして実行: 自分
+//   - アクセスできるユーザー: 全員
+
+var TAB_META = "Meta";
+var TAB_PROTOS = "ModelPrototypes";
+var TAB_STROKES = "ModelStrokes";
+var TAB_SAMPLES = "Samples";
+
+var PROTO_HEADERS = [
+  "char", "protoIndex", "weight", "aspectRatio", "holes",
+  "hasAscender", "hasDescender", "isLower", "aspectVec", "stretchVec", "hogVec"
+];
+
+var STROKE_HEADERS = [
+  "char", "strokeCountStats", "exemplarCount", "exemplarsJson"
+];
+
+var SAMPLE_HEADERS = [
+  "id", "label", "source", "createdAt", "aspectRatio", "holes",
+  "strokeCount", "hasUpperDot", "hasCrossbar", "aspectVec", "stretchVec", "hogVec", "orderedStrokes"
+];
+
+function ensureSheet_(ss, name, headers) {
+  var sheet = ss.getSheetByName(name);
+  if (!sheet) {
+    sheet = ss.insertSheet(name);
+  }
+  if (sheet.getLastRow() === 0 && headers && headers.length > 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length)
+      .setFontWeight("bold")
+      .setBackground("#5B3CA6")
+      .setFontColor("#FFFFFF");
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function ensureAllTabs_(ss) {
+  var meta = ensureSheet_(ss, TAB_META, ["key", "value"]);
+  var protos = ensureSheet_(ss, TAB_PROTOS, PROTO_HEADERS);
+  var strokes = ensureSheet_(ss, TAB_STROKES, STROKE_HEADERS);
+  var samples = ensureSheet_(ss, TAB_SAMPLES, SAMPLE_HEADERS);
+  return { meta: meta, protos: protos, strokes: strokes, samples: samples };
+}
+
+function clearAndInit_(sheet, headers) {
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sheet.getRange(1, 1, 1, headers.length)
+    .setFontWeight("bold")
+    .setBackground("#5B3CA6")
+    .setFontColor("#FFFFFF");
+  sheet.setFrozenRows(1);
+}
+
+function readMetaMap_(sheet) {
+  var lastRow = sheet.getLastRow();
+  var out = {};
+  if (lastRow <= 1) return out;
+  var vals = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var k = String(vals[i][0] || "").trim();
+    if (k) out[k] = String(vals[i][1] === undefined || vals[i][1] === null ? "" : vals[i][1]);
+  }
+  return out;
+}
+
+function writeMetaMap_(sheet, map) {
+  var keys = [
+    "version", "updatedAt", "updatedAtIso", "sampleCount",
+    "manualCount", "syntheticCount", "importedCount",
+    "modelEnabled", "modelLastTrainedAt", "totalSamplesTrained",
+    "prototypeCount", "strokeExemplarCount"
+  ];
+  var rows = [["key", "value"]];
+  for (var i = 0; i < keys.length; i++) {
+    var k = keys[i];
+    rows.push([k, map[k] !== undefined ? String(map[k]) : ""]);
+  }
+  sheet.clearContents();
+  sheet.getRange(1, 1, rows.length, 2).setValues(rows);
+  sheet.getRange(1, 1, 1, 2)
+    .setFontWeight("bold")
+    .setBackground("#5B3CA6")
+    .setFontColor("#FFFFFF");
+  sheet.setFrozenRows(1);
+}
+
+function parseMetaObj_(raw) {
+  return {
+    version: Number(raw.version) || 1,
+    updatedAt: Number(raw.updatedAt) || 0,
+    updatedAtIso: String(raw.updatedAtIso || ""),
+    sampleCount: Number(raw.sampleCount) || 0,
+    manualCount: Number(raw.manualCount) || 0,
+    syntheticCount: Number(raw.syntheticCount) || 0,
+    importedCount: Number(raw.importedCount) || 0,
+    modelEnabled: raw.modelEnabled !== "0" && raw.modelEnabled !== false && raw.modelEnabled !== 0,
+    modelLastTrainedAt: Number(raw.modelLastTrainedAt) || 0,
+    totalSamplesTrained: Number(raw.totalSamplesTrained) || 0,
+    prototypeCount: Number(raw.prototypeCount) || 0,
+    strokeExemplarCount: Number(raw.strokeExemplarCount) || 0
+  };
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var tabs = ensureAllTabs_(ss);
+    var action = String((e && e.parameter && e.parameter.action) || "meta");
+    var metaObj = parseMetaObj_(readMetaMap_(tabs.meta));
+
+    if (action === "meta" || action === "status") {
+      return jsonResponse_({
+        status: "ok",
+        spreadsheetId: ss.getId(),
+        spreadsheetTitle: ss.getName(),
+        sheetUrl: ss.getUrl(),
+        meta: metaObj
+      });
+    }
+
+    if (action === "model") {
+      var pLast = tabs.protos.getLastRow();
+      var sLast = tabs.strokes.getLastRow();
+      var protoRows = pLast > 1 ? tabs.protos.getRange(2, 1, pLast - 1, PROTO_HEADERS.length).getValues() : [];
+      var strokeRows = sLast > 1 ? tabs.strokes.getRange(2, 1, sLast - 1, STROKE_HEADERS.length).getValues() : [];
+      return jsonResponse_({
+        status: "ok",
+        meta: metaObj,
+        prototypes: protoRows,
+        strokes: strokeRows
+      });
+    }
+
+    if (action === "samples") {
+      var offset = Math.max(0, Number(e.parameter.offset) || 0);
+      var limit = Math.min(800, Math.max(1, Number(e.parameter.limit) || 400));
+      var totalRows = Math.max(0, tabs.samples.getLastRow() - 1);
+      var rows = [];
+      if (offset < totalRows) {
+        var count = Math.min(limit, totalRows - offset);
+        rows = tabs.samples.getRange(2 + offset, 1, count, SAMPLE_HEADERS.length).getValues();
+      }
+      return jsonResponse_({
+        status: "ok",
+        total: totalRows,
+        offset: offset,
+        limit: limit,
+        hasMore: offset + rows.length < totalRows,
+        rows: rows
+      });
+    }
+
+    return jsonResponse_({ error: "unknown action: " + action });
+  } catch (err) {
+    return jsonResponse_({ error: String(err) });
+  }
+}
+
+function appendRows_(sheet, rows) {
+  if (!rows || rows.length === 0) return;
+  var startRow = Math.max(2, sheet.getLastRow() + 1);
+  sheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var tabs = ensureAllTabs_(ss);
+    var data = JSON.parse(e.postData.contents);
+    var action = String(data.action || "");
+
+    if (action === "begin_sync") {
+      clearAndInit_(tabs.protos, PROTO_HEADERS);
+      clearAndInit_(tabs.strokes, STROKE_HEADERS);
+      clearAndInit_(tabs.samples, SAMPLE_HEADERS);
+      return jsonResponse_({ status: "ok", action: action });
+    }
+
+    if (action === "begin_model_sync") {
+      clearAndInit_(tabs.protos, PROTO_HEADERS);
+      clearAndInit_(tabs.strokes, STROKE_HEADERS);
+      return jsonResponse_({ status: "ok", action: action });
+    }
+
+    if (action === "append_prototypes") {
+      appendRows_(tabs.protos, data.rows || []);
+      return jsonResponse_({ status: "ok", count: (data.rows || []).length });
+    }
+
+    if (action === "append_strokes") {
+      appendRows_(tabs.strokes, data.rows || []);
+      return jsonResponse_({ status: "ok", count: (data.rows || []).length });
+    }
+
+    if (action === "append_samples") {
+      appendRows_(tabs.samples, data.rows || []);
+      return jsonResponse_({ status: "ok", count: (data.rows || []).length });
+    }
+
+    if (action === "finish_sync" || action === "finish_model_sync") {
+      var m = data.meta || {};
+      var now = Number(m.updatedAt) || Date.now();
+      writeMetaMap_(tabs.meta, {
+        version: m.version || 1,
+        updatedAt: now,
+        updatedAtIso: new Date(now).toISOString(),
+        sampleCount: Math.max(0, tabs.samples.getLastRow() - 1),
+        manualCount: m.manualCount !== undefined ? m.manualCount : readMetaMap_(tabs.meta).manualCount || 0,
+        syntheticCount: m.syntheticCount !== undefined ? m.syntheticCount : readMetaMap_(tabs.meta).syntheticCount || 0,
+        importedCount: m.importedCount !== undefined ? m.importedCount : readMetaMap_(tabs.meta).importedCount || 0,
+        modelEnabled: m.modelEnabled === false ? "0" : "1",
+        modelLastTrainedAt: m.modelLastTrainedAt || now,
+        totalSamplesTrained: m.totalSamplesTrained || Math.max(0, tabs.samples.getLastRow() - 1),
+        prototypeCount: Math.max(0, tabs.protos.getLastRow() - 1),
+        strokeExemplarCount: m.strokeExemplarCount !== undefined ? m.strokeExemplarCount : 0
+      });
+      return jsonResponse_({ status: "ok", action: action, updatedAt: now });
+    }
+
+    if (action === "upsert_sample") {
+      var row = data.row;
+      if (!row || !row[0]) return jsonResponse_({ error: "invalid row" });
+      var targetId = String(row[0]);
+      var lastRow = tabs.samples.getLastRow();
+      var found = -1;
+      if (lastRow > 1) {
+        var ids = tabs.samples.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (var i = 0; i < ids.length; i++) {
+          if (String(ids[i][0]) === targetId) {
+            found = i + 2;
+            break;
+          }
+        }
+      }
+      if (found > 0) {
+        tabs.samples.getRange(found, 1, 1, row.length).setValues([row]);
+      } else {
+        tabs.samples.getRange(Math.max(2, lastRow + 1), 1, 1, row.length).setValues([row]);
+      }
+      var curMeta = readMetaMap_(tabs.meta);
+      var ts = Number(data.updatedAt) || Date.now();
+      curMeta.updatedAt = ts;
+      curMeta.updatedAtIso = new Date(ts).toISOString();
+      curMeta.sampleCount = Math.max(0, tabs.samples.getLastRow() - 1);
+      writeMetaMap_(tabs.meta, curMeta);
+      return jsonResponse_({ status: "ok", id: targetId });
+    }
+
+    if (action === "delete_samples") {
+      var idList = data.ids || [];
+      if (idList.length > 0 && tabs.samples.getLastRow() > 1) {
+        var delSet = {};
+        for (var j = 0; j < idList.length; j++) delSet[String(idList[j])] = true;
+        var sLastRow = tabs.samples.getLastRow();
+        var sValues = tabs.samples.getRange(2, 1, sLastRow - 1, SAMPLE_HEADERS.length).getValues();
+        var kept = [];
+        for (var k = 0; k < sValues.length; k++) {
+          if (!delSet[String(sValues[k][0])]) kept.push(sValues[k]);
+        }
+        clearAndInit_(tabs.samples, SAMPLE_HEADERS);
+        if (kept.length > 0) {
+          tabs.samples.getRange(2, 1, kept.length, SAMPLE_HEADERS.length).setValues(kept);
+        }
+      }
+      var dMeta = readMetaMap_(tabs.meta);
+      var dTs = Number(data.updatedAt) || Date.now();
+      dMeta.updatedAt = dTs;
+      dMeta.updatedAtIso = new Date(dTs).toISOString();
+      dMeta.sampleCount = Math.max(0, tabs.samples.getLastRow() - 1);
+      writeMetaMap_(tabs.meta, dMeta);
+      return jsonResponse_({ status: "ok" });
+    }
+
+    if (action === "reset_all") {
+      clearAndInit_(tabs.protos, PROTO_HEADERS);
+      clearAndInit_(tabs.strokes, STROKE_HEADERS);
+      clearAndInit_(tabs.samples, SAMPLE_HEADERS);
+      var rTs = Number(data.updatedAt) || Date.now();
+      writeMetaMap_(tabs.meta, {
+        version: 1,
+        updatedAt: rTs,
+        updatedAtIso: new Date(rTs).toISOString(),
+        sampleCount: 0,
+        manualCount: 0,
+        syntheticCount: 0,
+        importedCount: 0,
+        modelEnabled: "0",
+        modelLastTrainedAt: rTs,
+        totalSamplesTrained: 0,
+        prototypeCount: 0,
+        strokeExemplarCount: 0
+      });
+      return jsonResponse_({ status: "ok" });
+    }
+
+    return jsonResponse_({ error: "unknown action: " + action });
+  } catch (err) {
+    return jsonResponse_({ error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}`;
 }

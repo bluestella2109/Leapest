@@ -120,7 +120,7 @@ const UsernameRegistrationModal = lazy(() =>
   }))
 );
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
-import { subscribeToSharedHandwritingSheet } from './utils/handwritingSheets';
+import { startHandwritingGasAutoSync } from './utils/handwritingSheets';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -297,7 +297,7 @@ export default function App() {
   // and subscribe to real-time shared handwriting spreadsheet updates for learner devices
   useEffect(() => {
     autoSyncLeaderboardToSheet();
-    const unsubscribeHwSheet = subscribeToSharedHandwritingSheet();
+    const stopHwGasSync = startHandwritingGasAutoSync();
     try {
       const params = new URLSearchParams(window.location.search);
       const t = params.get('transfer');
@@ -307,7 +307,7 @@ export default function App() {
       }
     } catch {}
     return () => {
-      unsubscribeHwSheet();
+      stopHwGasSync();
     };
   }, []);
 
