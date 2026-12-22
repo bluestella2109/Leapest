@@ -857,6 +857,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
           showToolbar
           compactToolbar
           showGhostToggle
+          allowPunctuation={false}
           placeholder={`4本線の上に「${targetChar}」を1文字だけ書いてください`}
         />
 

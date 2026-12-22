@@ -371,6 +371,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
       const res = await recognizeWithAiOcr(strokes, {
         mode: isMultiCharMode ? 'text' : 'single_char',
         rows: rulingRows,
+        allowPunctuation: mode === 'idioms_syntax' || mode === 'examples',
       });
       setAiOcrResult(res);
     } catch (err) {
@@ -378,7 +379,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     } finally {
       setIsAiOcrLoading(false);
     }
-  }, [strokes, isAiOcrLoading, isMultiCharMode, rulingRows]);
+  }, [strokes, isAiOcrLoading, isMultiCharMode, rulingRows, mode]);
 
   const handleSubmitAndNext = useCallback(async () => {
     const inkCount = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0).length;
@@ -714,6 +715,7 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
                 showSpacingControl
                 showGhostToggle
                 onRecognized={setRecognition}
+                allowPunctuation={mode === 'idioms_syntax' || mode === 'examples'}
                 placeholder={
                   isMultiCharMode
                     ? '1文字ずつ少し離して書いてください'

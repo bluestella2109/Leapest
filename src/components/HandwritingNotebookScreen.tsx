@@ -402,6 +402,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             sourceRowCount={sourceMeta.rowCount}
             onCommitMetadata={handleCommitMetadata}
             onRecognized={setRecognized}
+            allowPunctuation={dataset !== 'words'}
             placeholder="4本線に書いて練習"
           />
         </div>
@@ -724,6 +725,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       const res = await recognizeWithAiOcr(focusStrokes, {
         mode: 'text',
         rows: effectiveRows,
+        allowPunctuation: dataset !== 'words',
       });
       setFocusAiOcr(res);
     } catch (err) {
@@ -731,7 +733,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     } finally {
       setFocusAiOcrLoading(false);
     }
-  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing]);
+  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1348,6 +1350,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   sourceRowCount={focusSavedMeta.rowCount}
                   onCommitMetadata={handleFocusCommitMetadata}
                   onRecognized={setFocusRecognition}
+                  allowPunctuation={dataset !== 'words'}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
                 />
               </div>

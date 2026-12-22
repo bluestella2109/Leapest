@@ -159,6 +159,7 @@ export async function recognizeWithAiOcr(
   options: {
     mode: 'single_char' | 'text';
     rows?: RulingRowGeometry[];
+    allowPunctuation?: boolean;
     signal?: AbortSignal;
   }
 ): Promise<AiOcrResult> {
@@ -168,6 +169,7 @@ export async function recognizeWithAiOcr(
     throw new Error('手書きストロークが見つかりません');
   }
 
+  const allowPunctuation = options.allowPunctuation ?? true;
   const rulingHint =
     options.rows && options.rows.length > 0
       ? options.mode === 'single_char'
@@ -182,6 +184,7 @@ export async function recognizeWithAiOcr(
       imageBase64: base64,
       mimeType: 'image/png',
       mode: options.mode,
+      allowPunctuation,
       rulingHint,
     }),
     signal: options.signal,
@@ -192,13 +195,16 @@ export async function recognizeWithAiOcr(
     throw new Error(payload?.error || `AI-OCR判定に失敗しました (HTTP ${res.status})`);
   }
 
+  const sanitizeWordMode = (s: string) =>
+    allowPunctuation ? s.trim() : s.replace(/['’\-`.,!?]/g, '').trim();
+
   const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return {
-    text: String(payload.text ?? '').trim(),
+    text: sanitizeWordMode(String(payload.text ?? '')),
     confidence: Math.max(0, Math.min(1, Number(payload.confidence) || 0)),
     candidates: Array.isArray(payload.candidates)
       ? payload.candidates.map((c: { text?: string; score?: number }) => ({
-          text: String(c?.text ?? '').trim(),
+          text: sanitizeWordMode(String(c?.text ?? '')),
           score: Math.max(0, Math.min(1, Number(c?.score) || 0)),
         }))
       : [],

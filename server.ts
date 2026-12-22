@@ -73,6 +73,7 @@ async function startServer() {
       const rawBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
       const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/png';
       const mode = req.body?.mode === 'single_char' ? 'single_char' : 'text';
+      const allowPunctuation = req.body?.allowPunctuation !== false;
       const rulingHint =
         typeof req.body?.rulingHint === 'string' ? req.body.rulingHint.trim().slice(0, 280) : '';
 
@@ -103,14 +104,19 @@ async function startServer() {
               'The image shows handwritten English word(s), idiom(s), or sentence(s) written on standard 4-line English notebook ruling.',
               'The 4 horizontal lines are: 1st gray solid = top/ascender line, 2nd blue dashed = x-height midline, 3rd red/pink solid = baseline, 4th gray dashed = descender bottom line.',
               'Scan the full image and all strokes carefully across the 4 lines to distinguish uppercase vs lowercase (c/C, o/O, p/P, s/S, v/V, w/W, x/X, z/Z) and descenders (g,j,p,q,y).',
+              !allowPunctuation
+                ? "CRITICAL: This is an English vocabulary word (letters a-z / A-Z only). NEVER read punctuation symbols such as apostrophes (') or hyphens (-); any small upper dot or horizontal bar is part of a letter such as i, j, t, f, or T."
+                : '',
               'CRITICAL: Transcribe ONLY the exact characters literally drawn in the image. NEVER replace, guess, or autocorrect what was written into an existing English dictionary word or vocabulary entry, even if it looks misspelled or nonsensical.',
               'Return the literal visual transcription in `text`, confidence (0..1), and up to 3 plausible visual alternatives.',
-            ].join(' ');
+            ]
+              .filter(Boolean)
+              .join(' ');
 
       const promptText =
         mode === 'single_char'
           ? `Identify the single handwritten English letter in this image using the 4 ruling lines.${rulingHint ? ` Additional measured geometry: ${rulingHint}` : ''}`
-          : `Visually scan the entire handwritten image and strokes across the 4 ruling lines and transcribe the exact letters literally drawn without replacing with any dictionary word.${rulingHint ? ` Measured scan: ${rulingHint}` : ''}`;
+          : `Visually scan the entire handwritten image and strokes across the 4 ruling lines and transcribe the exact letters literally drawn without replacing with any dictionary word.${!allowPunctuation ? " Do NOT output punctuation like ' or - (upper dots belong to i/j and crossbars belong to t/f/T)." : ''}${rulingHint ? ` Measured scan: ${rulingHint}` : ''}`;
 
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',

@@ -460,7 +460,8 @@ interface RowScanResult {
 function scanSingleRowViaDp(
   rowStrokes: Array<{ stroke: HandwritingStroke; orderIndex: number }>,
   row: WholeShapeRulingRow,
-  classifySlice: SliceClassifierFn
+  classifySlice: SliceClassifierFn,
+  allowPunctuation = true
 ): RowScanResult | null {
   if (rowStrokes.length === 0) return null;
   const xHeight = Math.max(12, row.base - row.mid);
@@ -498,6 +499,25 @@ function scanSingleRowViaDp(
       const groupW = maxX - minX;
       const hasHBar = slice.some(s => s.isHBar);
       const hasDot = slice.some(s => s.isDot);
+
+      // In word/letter mode (allowPunctuation=false), never leave an i/j dot or t/f crossbar isolated as its own character
+      if (!allowPunctuation && N >= 2 && k === 1) {
+        const only = slice[0];
+        const looksLikeHelper =
+          only.isDot ||
+          only.isHBar ||
+          (only.width < xHeight * 0.42 && only.height < xHeight * 0.42) ||
+          (only.width > only.height * 1.75 && only.height < xHeight * 0.48);
+        if (looksLikeHelper) {
+          const prevNeighbor = i > 0 ? sorted[i - 1] : null;
+          const nextNeighbor = i + 1 < N ? sorted[i + 1] : null;
+          const gapLeft = prevNeighbor ? only.minX - prevNeighbor.maxX : Infinity;
+          const gapRight = nextNeighbor ? nextNeighbor.minX - only.maxX : Infinity;
+          if (Math.min(gapLeft, gapRight) < xHeight * 1.15) {
+            continue;
+          }
+        }
+      }
 
       if (k > 1 && groupW > xHeight * (hasHBar ? 2.15 : 1.85)) {
         break;
@@ -548,6 +568,19 @@ function scanSingleRowViaDp(
       // Incorporate row-wide 2D pixel image scan evidence into the 20% scan slot
       if (k === 1 && (hasDot || (slice[0].width < xHeight * 0.24 && slice[0].height < xHeight * 0.34)) && classified.confidence < 0.78) {
         rowScanQuality -= 0.45;
+      }
+      if (k === 1 && (classified.char === "'" || classified.char === '-')) {
+        const only = slice[0];
+        const prevN = i > 0 ? sorted[i - 1] : null;
+        const nextN = i + 1 < N ? sorted[i + 1] : null;
+        const overlapPrev = prevN ? Math.min(prevN.maxX, only.maxX) - Math.max(prevN.minX, only.minX) : -Infinity;
+        const overlapNext = nextN ? Math.min(nextN.maxX, only.maxX) - Math.max(nextN.minX, only.minX) : -Infinity;
+        if (!allowPunctuation) {
+          rowScanQuality -= 0.75;
+        } else if (Math.max(overlapPrev, overlapNext) > -xHeight * 0.16) {
+          // Overlaps or nearly touches a letter stem -> almost certainly i/j dot or t/f crossbar, not punctuation
+          rowScanQuality -= 0.58;
+        }
       }
       if (k > 1 && (anyInkBridge || hasHBar || hasDot) && classified.confidence >= 0.52) {
         rowScanQuality += 0.22;
@@ -646,8 +679,9 @@ export function evaluateWholeShape(params: {
   chars: WholeShapeCharLike[];
   baseText: string;
   classifySlice?: SliceClassifierFn;
+  allowPunctuation?: boolean;
 }): WholeShapeEvaluation | null {
-  const { strokes, rows, chars, baseText, classifySlice } = params;
+  const { strokes, rows, chars, baseText, classifySlice, allowPunctuation = true } = params;
   const ink = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
   if (ink.length === 0 || rows.length === 0) return null;
   const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -691,7 +725,7 @@ export function evaluateWholeShape(params: {
   for (let rIdx = 0; rIdx < sortedRowIds.length; rIdx++) {
     const rowId = sortedRowIds[rIdx];
     const row = rows.find(r => r.index === rowId) || rows[0];
-    const res = scanSingleRowViaDp(byRow.get(rowId)!, row, classifySlice);
+    const res = scanSingleRowViaDp(byRow.get(rowId)!, row, classifySlice, allowPunctuation);
     if (!res) continue;
 
     if (textParts.length > 0 && res.scannedChars.length > 0) {
@@ -730,8 +764,12 @@ export function evaluateWholeShape(params: {
   const avgScanScore = utilityWeight > 0 ? utilitySum / utilityWeight : 0;
   const avgBaseConf =
     chars.length > 0 ? chars.reduce((s, c) => s + c.confidence, 0) / chars.length : 0;
-  const baseUnknownCount = chars.filter(c => c.char === '?' || c.confidence < 0.36).length;
-  const scanUnknownCount = allScannedChars.filter(c => c.char === '?' || c.confidence < 0.36).length;
+  const baseUnknownCount = chars.filter(
+    c => c.char === '?' || c.confidence < 0.36 || (!allowPunctuation && (c.char === "'" || c.char === '-'))
+  ).length;
+  const scanUnknownCount = allScannedChars.filter(
+    c => c.char === '?' || c.confidence < 0.36 || (!allowPunctuation && (c.char === "'" || c.char === '-'))
+  ).length;
 
   const textDiffers = scannedText !== baseText.trim();
   const scanMinConf = Math.min(...allScannedChars.map(c => c.confidence));

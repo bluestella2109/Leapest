@@ -131,6 +131,16 @@ export interface RecognitionEngineSummary {
   wholeShapeEnvelope?: string;
 }
 
+export interface HandwritingRecognitionOptions {
+  /**
+   * When false (e.g. English vocabulary words / single letters), suppresses punctuation
+   * symbols like "'" and "-" so small dots and horizontal bars are attached to letters
+   * (i, j, t, f, H, T, E, F, A, I) instead of being read as punctuation.
+   * Defaults to true.
+   */
+  allowPunctuation?: boolean;
+}
+
 export interface HandwritingRecognitionResult {
   text: string;
   chars: RecognizedCharBox[];
@@ -1552,7 +1562,26 @@ function maybeSplitWideCluster(group: StrokeBox[], xHeight: number): StrokeBox[]
   return [group];
 }
 
-function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): CharCluster[] {
+function getGroupUpperCenterX(group: StrokeBox[], gMinY: number, gMaxY: number, fallbackCx: number): number {
+  const upperCut = gMinY + Math.max(8, (gMaxY - gMinY) * 0.48);
+  let sumX = 0;
+  let cnt = 0;
+  for (const gb of group) {
+    for (const p of gb.stroke.points) {
+      if (p.y <= upperCut) {
+        sumX += p.x;
+        cnt++;
+      }
+    }
+  }
+  return cnt > 0 ? sumX / cnt : fallbackCx;
+}
+
+function segmentRowIntoClusters(
+  rowBoxes: StrokeBox[],
+  row: RulingRowGeometry,
+  allowPunctuation = true
+): CharCluster[] {
   if (rowBoxes.length === 0) return [];
   const xHeight = Math.max(12, row.base - row.mid);
 
@@ -1560,10 +1589,13 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
   const working = nonSpecks.length > 0 ? nonSpecks : rowBoxes;
 
   const dots: StrokeBox[] = [];
+  const crossbars: StrokeBox[] = [];
   const main: StrokeBox[] = [];
   for (const b of working) {
-    if (b.isDot && b.cy < row.base - xHeight * 0.45) {
+    if (b.isDot && b.cy < row.base - xHeight * 0.35) {
       dots.push(b);
+    } else if (b.isHBar && b.cy < row.base - xHeight * 0.12) {
+      crossbars.push(b);
     } else {
       main.push(b);
     }
@@ -1628,7 +1660,66 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
     }
   }
 
-  // Re-attach dots to closest narrow stem
+  // Re-attach horizontal crossbars (t, f, T, H, I, E, F, A) to vertical/stem bodies before dots
+  for (const bar of crossbars) {
+    let bestGroup: StrokeBox[] | null = null;
+    let bestScore = Infinity;
+    for (const group of clusters) {
+      let gMinX = Infinity;
+      let gMaxX = -Infinity;
+      let gMinY = Infinity;
+      let gMaxY = -Infinity;
+      for (const gb of group) {
+        if (gb.minX < gMinX) gMinX = gb.minX;
+        if (gb.maxX > gMaxX) gMaxX = gb.maxX;
+        if (gb.minY < gMinY) gMinY = gb.minY;
+        if (gb.maxY > gMaxY) gMaxY = gb.maxY;
+      }
+      const gCx = (gMinX + gMaxX) / 2;
+      const gW = gMaxX - gMinX;
+      const gH = gMaxY - gMinY;
+      const overlapX = Math.min(gMaxX, bar.maxX) - Math.max(gMinX, bar.minX);
+      const verticalOverlap = Math.min(gMaxY, bar.maxY) - Math.max(gMinY, bar.minY);
+      const touchesVert = verticalOverlap > -xHeight * (allowPunctuation ? 0.3 : 0.45);
+      const dxCenter = Math.abs(bar.cx - gCx);
+      const dxLeftSpine = Math.abs(bar.minX - gMinX);
+      const maxOverlapAllowed = allowPunctuation ? -xHeight * 0.18 : -xHeight * 0.55;
+      const maxDxAllowed = allowPunctuation ? xHeight * 0.58 : xHeight * 1.05;
+
+      if (
+        touchesVert &&
+        (overlapX > maxOverlapAllowed || dxCenter < maxDxAllowed || dxLeftSpine < xHeight * 0.42)
+      ) {
+        let dist = Math.min(dxCenter, dxLeftSpine + xHeight * 0.12);
+        if (overlapX > 0) dist -= Math.min(xHeight * 0.45, overlapX);
+        if (gH >= xHeight * 0.72) dist -= xHeight * 0.22;
+        if (gW < xHeight * 0.75) dist -= xHeight * 0.12;
+        if (dist < bestScore) {
+          bestScore = dist;
+          bestGroup = group;
+        }
+      }
+    }
+    if (!bestGroup && !allowPunctuation && clusters.length > 0) {
+      let nearestDist = Infinity;
+      for (const group of clusters) {
+        const gMinX = Math.min(...group.map(g => g.minX));
+        const gMaxX = Math.max(...group.map(g => g.maxX));
+        const dx = Math.abs(bar.cx - (gMinX + gMaxX) / 2);
+        if (dx < xHeight * 1.25 && dx < nearestDist) {
+          nearestDist = dx;
+          bestGroup = group;
+        }
+      }
+    }
+    if (bestGroup) {
+      bestGroup.push(bar);
+    } else if (allowPunctuation || clusters.length === 0) {
+      clusters.push([bar]);
+    }
+  }
+
+  // Re-attach dots (i, j) to closest compatible stem (using upper-stem center so hooked 'j' matches accurately)
   for (const dot of dots) {
     let bestGroup: StrokeBox[] | null = null;
     let bestDist = Infinity;
@@ -1636,20 +1727,83 @@ function segmentRowIntoClusters(rowBoxes: StrokeBox[], row: RulingRowGeometry): 
       const gMinX = Math.min(...group.map(g => g.minX));
       const gMaxX = Math.max(...group.map(g => g.maxX));
       const gMinY = Math.min(...group.map(g => g.minY));
+      const gMaxY = Math.max(...group.map(g => g.maxY));
       const gCx = (gMinX + gMaxX) / 2;
-      const dx = Math.abs(dot.cx - (gCx + xHeight * 0.08));
-      const isNarrowStem = gMaxX - gMinX < xHeight * 0.78;
-      if (isNarrowStem && dot.cy <= gMinY + xHeight * 0.45 && dx < xHeight * 0.78) {
-        if (dx < bestDist) {
-          bestDist = dx;
+      const topCx = getGroupUpperCenterX(group, gMinY, gMaxY, gCx);
+      const dx = Math.min(
+        Math.abs(dot.cx - topCx),
+        Math.abs(dot.cx - (gCx + xHeight * 0.06))
+      );
+      const isStemWidth = gMaxX - gMinX < xHeight * 1.15;
+      const maxDx = allowPunctuation ? xHeight * 0.8 : xHeight * 1.12;
+      if (isStemWidth && dot.cy <= gMinY + xHeight * 0.5 && dx < maxDx) {
+        const widthPenalty = (gMaxX - gMinX) * 0.15;
+        const scoreDist = dx + widthPenalty;
+        if (scoreDist < bestDist) {
+          bestDist = scoreDist;
+          bestGroup = group;
+        }
+      }
+    }
+    if (!bestGroup && !allowPunctuation && clusters.length > 0) {
+      let nearestDist = Infinity;
+      for (const group of clusters) {
+        const gMinX = Math.min(...group.map(g => g.minX));
+        const gMaxX = Math.max(...group.map(g => g.maxX));
+        const gMinY = Math.min(...group.map(g => g.minY));
+        const gMaxY = Math.max(...group.map(g => g.maxY));
+        const topCx = getGroupUpperCenterX(group, gMinY, gMaxY, (gMinX + gMaxX) / 2);
+        const dx = Math.abs(dot.cx - topCx);
+        if (dot.cy <= gMinY + xHeight * 0.65 && dx < xHeight * 1.3 && dx < nearestDist) {
+          nearestDist = dx;
           bestGroup = group;
         }
       }
     }
     if (bestGroup) {
       bestGroup.push(dot);
-    } else if (!dot.isMicroSpeck && (dot.width >= 3.5 || dot.height >= 3.5)) {
+    } else if ((allowPunctuation || clusters.length === 0) && !dot.isMicroSpeck && (dot.width >= 3.5 || dot.height >= 3.5)) {
       clusters.push([dot]);
+    }
+  }
+
+  // Final word-mode safeguard: never leave a lone small dot/horizontal bar as a standalone cluster
+  if (!allowPunctuation && clusters.length >= 2) {
+    const isLoneHelper = (group: StrokeBox[]): boolean => {
+      if (group.length !== 1) return false;
+      const b = group[0];
+      return (
+        b.isDot ||
+        b.isHBar ||
+        (b.width > b.height * 1.65 && b.height < xHeight * 0.52) ||
+        (b.width < xHeight * 0.45 && b.height < xHeight * 0.45)
+      );
+    };
+    let i = 0;
+    while (i < clusters.length && clusters.length >= 2) {
+      if (!isLoneHelper(clusters[i])) {
+        i++;
+        continue;
+      }
+      const lone = clusters[i][0];
+      let targetIdx = -1;
+      let minDx = Infinity;
+      for (let j = 0; j < clusters.length; j++) {
+        if (j === i || isLoneHelper(clusters[j])) continue;
+        const gMinX = Math.min(...clusters[j].map(g => g.minX));
+        const gMaxX = Math.max(...clusters[j].map(g => g.maxX));
+        const dx = Math.abs(lone.cx - (gMinX + gMaxX) / 2);
+        if (dx < xHeight * 1.35 && dx < minDx) {
+          minDx = dx;
+          targetIdx = j;
+        }
+      }
+      if (targetIdx >= 0) {
+        clusters[targetIdx].push(lone);
+        clusters.splice(i, 1);
+        continue;
+      }
+      i++;
     }
   }
 
@@ -2014,23 +2168,44 @@ function rasterizeCluster(cluster: CharCluster): {
 function classifyCluster(
   cluster: CharCluster,
   row: RulingRowGeometry,
-  _templates: CharTemplate[]
+  _templates: CharTemplate[],
+  allowPunctuation = true
 ): CharacterCandidate[] {
   const xHeight = Math.max(12, row.base - row.mid);
   const cw = Math.max(1, cluster.maxX - cluster.minX);
   const ch = Math.max(1, cluster.maxY - cluster.minY);
   const strokeCount = cluster.boxes.length;
 
-  // Punctuation fast-paths
-  if (strokeCount === 1 && cluster.boxes[0].isHBar && cw > ch * 1.9 && ch < xHeight * 0.48) {
-    return [
-      { char: '-', score: 0.96, shapeScore: 0.96, directionScore: 0.95, orderScore: 1, countScore: 1 },
-    ];
-  }
-  if (cluster.maxY < row.mid + xHeight * 0.35 && ch < xHeight * 0.65 && cw < xHeight * 0.55) {
-    return [
-      { char: "'", score: 0.9, shapeScore: 0.9, directionScore: 0.9, orderScore: 1, countScore: 1 },
-    ];
+  // Punctuation fast-paths (only active when punctuation is allowed, e.g. idioms/sentences — never in word mode)
+  if (allowPunctuation) {
+    if (strokeCount === 1 && cluster.boxes[0].isHBar && cw > ch * 1.9 && ch < xHeight * 0.48) {
+      return [
+        {
+          char: '-',
+          score: 0.76,
+          shapeScore: 0.76,
+          directionScore: 0.85,
+          orderScore: 1,
+          countScore: 1,
+          scanScore: 0.76,
+          strokeComponent: 0.76,
+        },
+      ];
+    }
+    if (cluster.maxY < row.mid + xHeight * 0.35 && ch < xHeight * 0.65 && cw < xHeight * 0.55) {
+      return [
+        {
+          char: "'",
+          score: 0.72,
+          shapeScore: 0.72,
+          directionScore: 0.82,
+          orderScore: 1,
+          countScore: 1,
+          scanScore: 0.72,
+          strokeComponent: 0.72,
+        },
+      ];
+    }
   }
 
   // STRICT CUSTOM-ONLY ENGINE: Never score built-in font templates!
@@ -2046,6 +2221,7 @@ function classifyCluster(
 
   // 1. Score ONLY user-created custom prototypes with top-K pooling (best * 0.78 + second * 0.22)
   for (const proto of customPrototypes) {
+    if (!allowPunctuation && (proto.char === '-' || proto.char === "'")) continue;
     const simAspect = cosineSim(features.aspectVec, features.aspectNorm, proto.aspectVec, proto.aspectNorm);
     const simStretch = cosineSim(features.stretchVec, features.stretchNorm, proto.stretchVec, proto.stretchNorm);
     const simHog = cosineSim(features.hogVec, features.hogNorm, proto.hogVec, proto.hogNorm);
@@ -2268,7 +2444,7 @@ export function extractLabeledCharSamplesFromWord(
   const allClusters: CharCluster[] = [];
   for (const rowId of sortedRowIds) {
     const baseRow = rows[rowId] || rows[0];
-    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow);
+    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow, false);
     for (const c of clusters) {
       allClusters.push(c);
     }
@@ -2586,9 +2762,11 @@ export function classifyExtractedFeatures(
  */
 export function recognizeHandwriting(
   strokes: HandwritingStroke[],
-  rows: RulingRowGeometry[]
+  rows: RulingRowGeometry[],
+  options?: HandwritingRecognitionOptions
 ): HandwritingRecognitionResult {
   ensureCustomModelLoaded();
+  const allowPunctuation = options?.allowPunctuation ?? true;
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
   if (inkStrokes.length === 0 || rows.length === 0) {
@@ -2621,7 +2799,7 @@ export function recognizeHandwriting(
     const rowId = sortedRowIds[rIdx];
     const baseRow = rows[rowId] || rows[0];
     const xHeight = Math.max(12, baseRow.base - baseRow.mid);
-    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow);
+    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow, allowPunctuation);
     const adaptiveRow = estimateAdaptiveRow(baseRow, clusters);
     adaptiveRowMap.set(rowId, adaptiveRow);
 
@@ -2642,7 +2820,7 @@ export function recognizeHandwriting(
         deepParts.push(' ');
       }
 
-      const candidates = classifyCluster(cluster, adaptiveRow, templates);
+      const candidates = classifyCluster(cluster, adaptiveRow, templates, allowPunctuation);
       const top = candidates[0] || {
         char: '?',
         score: 0,
@@ -2708,7 +2886,7 @@ export function recognizeHandwriting(
     const effectiveRow = adaptiveRowMap.get(row.index) || row;
     const boxes = sliceStrokes.map((st, idx) => computeStrokeBox(st, idx, [effectiveRow]));
     const cluster = makeCluster(boxes, row.index);
-    const candidates = classifyCluster(cluster, effectiveRow, templates);
+    const candidates = classifyCluster(cluster, effectiveRow, templates, allowPunctuation);
     const top = candidates[0] || {
       char: '?',
       score: 0,
@@ -2765,6 +2943,7 @@ export function recognizeHandwriting(
           chars: recognizedChars,
           baseText: rawText,
           classifySlice,
+          allowPunctuation,
         }) ?? undefined
       : undefined;
 

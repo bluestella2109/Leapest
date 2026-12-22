@@ -1583,7 +1583,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       const hwRowCount =
         expectedWord.length >= 26 ? 3 : expectedWord.includes(' ') || expectedWord.length >= 13 ? 2 : 1;
       const rows = buildRulingRows(hwRowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
-      const res = await recognizeWithAiOcr(hwStrokes, { mode: 'text', rows });
+      const res = await recognizeWithAiOcr(hwStrokes, {
+        mode: 'text',
+        rows,
+        allowPunctuation: dataset !== 'words',
+      });
       setHwAiOcr(res);
     } catch (err) {
       setHwAiOcrError(err instanceof Error ? err.message : 'AI-OCR判定に失敗しました');
@@ -3425,6 +3429,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     showGhostToggle={hwSubmitted}
                     disabled={hwSubmitted}
                     onRecognized={setHwRecognition}
+                    allowPunctuation={dataset !== 'words'}
                     placeholder="4本線に書いてください（活字体推奨）"
                   />
 

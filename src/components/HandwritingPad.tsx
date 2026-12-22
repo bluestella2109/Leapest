@@ -714,6 +714,8 @@ export interface HandwritingPadProps {
   /** Called only when drawing creates/modifies strokes so parent saves exact coordinate metadata */
   onCommitMetadata?: (meta: { width: number; height: number; rowHeight: number }) => void;
   onRecognized?: (result: HandwritingRecognitionResult) => void;
+  /** When false (word / single-letter input), suppresses "'" and "-" symbol recognition */
+  allowPunctuation?: boolean;
   placeholder?: string;
   className?: string;
 }
@@ -739,6 +741,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   sourceRowCount,
   onCommitMetadata,
   onRecognized,
+  allowPunctuation = true,
   placeholder,
   className = '',
 }) => {
@@ -883,11 +886,11 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
                   y: p.y * uniformScale,
                 })),
               }));
-        const result = recognizeHandwriting(scaledStrokes, rows);
+        const result = recognizeHandwriting(scaledStrokes, rows, { allowPunctuation });
         onRecognized(result);
       }, delayMs);
     },
-    [onRecognized, uniformScale, rows]
+    [onRecognized, uniformScale, rows, allowPunctuation]
   );
 
   useEffect(() => {
