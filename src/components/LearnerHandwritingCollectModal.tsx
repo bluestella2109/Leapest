@@ -40,12 +40,6 @@ import {
   submitLearnerSingleCharSample,
   submitLearnerWordSamples,
 } from '../utils/handwritingSheets';
-import {
-  flushLearnerFirestoreQueue,
-  getFirestoreSyncPrefs,
-  getLearnerFirestoreQueueCount,
-} from '../utils/handwritingFirestore';
-import { auth } from '../firebase';
 import { GrammarSentenceItem, WordItem } from '../types';
 import { stripWordMarkup } from '../utils/wordFormat';
 
@@ -157,17 +151,12 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
   const [sessionCount, setSessionCount] = useState(0);
   const [totalCount, setTotalCount] = useState<number>(() => getLearnerContributedCount());
   const [pendingCount, setPendingCount] = useState<number>(() =>
-    (auth.currentUser?.emailVerified ? getLearnerFirestoreQueueCount() : 0) +
     getLearnerPendingQueueCount()
   );
   const [toast, setToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const computePendingCount = useCallback(() => {
-    const fsActive = Boolean(auth.currentUser?.emailVerified);
-    return (
-      (fsActive ? getLearnerFirestoreQueueCount() : 0) +
-      (getFirestoreSyncPrefs().dualWriteSheets || !fsActive ? getLearnerPendingQueueCount() : 0)
-    );
+    return getLearnerPendingQueueCount();
   }, []);
 
   const showToast = useCallback((type: 'ok' | 'err', text: string) => {
@@ -396,15 +385,12 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         }
         setSessionCount(prev => prev + 1);
         setTotalCount(res.totalContributed);
-        const fsActive = Boolean(auth.currentUser?.emailVerified);
-        const fsRemaining = fsActive ? (res.firestoreRemaining ?? 0) : 0;
-        const sheetsRemaining = res.sheetsEnabled !== false ? res.remaining : 0;
-        setPendingCount(fsRemaining + sheetsRemaining);
+        setPendingCount(res.remaining);
         showToast(
-          fsRemaining === 0 && (!fsActive ? sheetsRemaining === 0 : true) ? 'ok' : 'err',
-          fsRemaining === 0
-            ? `「${submittedText}」を送信しました！ご協力ありがとうございます`
-            : `「${submittedText}」を待機キューに保存しました`
+          res.remaining === 0 ? 'ok' : 'err',
+          res.remaining === 0
+            ? `「${submittedText}」をスプレッドシートへ送信しました！ご協力ありがとうございます`
+            : `「${submittedText}」を送信待機キューに保存しました（スプレッドシートへ再送可能）`
         );
         stepTarget(1);
       } else {
@@ -418,11 +404,13 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
         }
         setSessionCount(prev => prev + res.extractedCount);
         setTotalCount(res.totalContributed);
-        const fsActive = Boolean(auth.currentUser?.emailVerified);
-        const fsRemaining = fsActive ? (res.firestoreRemaining ?? 0) : 0;
-        const sheetsRemaining = res.sheetsEnabled !== false ? res.remaining : 0;
-        setPendingCount(fsRemaining + sheetsRemaining);
-        showToast('ok', `「${submittedText}」から ${res.extractedCount}文字を送信しました！`);
+        setPendingCount(res.remaining);
+        showToast(
+          res.remaining === 0 ? 'ok' : 'err',
+          res.remaining === 0
+            ? `「${submittedText}」から ${res.extractedCount}文字をスプレッドシートへ送信しました！`
+            : `「${submittedText}」の ${res.extractedCount}文字を送信待機キューに保存しました`
+        );
         stepTarget(1);
       }
     } catch (err) {
@@ -436,19 +424,14 @@ export const LearnerHandwritingCollectModal: React.FC<LearnerHandwritingCollectM
     if (isFlushing) return;
     setIsFlushing(true);
     try {
-      const fsActive = Boolean(auth.currentUser?.emailVerified);
-      const fsRes = fsActive ? await flushLearnerFirestoreQueue() : { sent: 0, remaining: 0 };
-      const useSheets = getFirestoreSyncPrefs().dualWriteSheets || !fsActive;
-      const sheetsRes = useSheets ? await flushLearnerSampleQueue() : { sent: 0, remaining: 0 };
-      const totalRemaining = fsRes.remaining + sheetsRes.remaining;
-      const totalSent = fsRes.sent + (useSheets ? sheetsRes.sent : 0);
+      const sheetsRes = await flushLearnerSampleQueue();
       setTotalCount(getLearnerContributedCount());
-      setPendingCount(totalRemaining);
+      setPendingCount(sheetsRes.remaining);
       showToast(
-        totalRemaining === 0 ? 'ok' : 'err',
-        totalRemaining === 0
-          ? `未送信 ${totalSent}件をすべて送信しました`
-          : `残り ${totalRemaining}件は次回再試行します`
+        sheetsRes.remaining === 0 ? 'ok' : 'err',
+        sheetsRes.remaining === 0
+          ? `未送信 ${sheetsRes.sent}件をスプレッドシートへ送信しました`
+          : `残り ${sheetsRes.remaining}件は次回再試行します`
       );
     } finally {
       setIsFlushing(false);

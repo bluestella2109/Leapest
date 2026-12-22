@@ -925,13 +925,23 @@ export const AdminHandwritingTrainer: React.FC = () => {
         <div className="pt-3 border-t border-purple-100 dark:border-purple-800/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-[#241738] dark:text-purple-100">
-              ステップ1-B：学習者に書いてもらったデータをクラウドから受信
+              ステップ1-B：学習者に書いてもらったデータをスプレッドシートから受信
             </div>
             <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-              学習者端末から送られた最新の手書きデータを端末へ取り込みます（取り込んだ後、下のステップ2を押してください）。
+              学習者協力画面のデータは書き込み節約のためスプレッドシートにのみ保存されます。「スプレッドシートから受信」後、下のステップ2を押してください。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={isBusy || !getStoredHwGasUrl()}
+              onClick={handleQuickPullSheetSamples}
+              title={!getStoredHwGasUrl() ? '下のステップ3でGAS URLを設定すると有効になります' : undefined}
+              className="px-3.5 py-2 rounded-xl border border-emerald-400 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/60 text-xs font-extrabold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>スプレッドシートから受信</span>
+            </button>
             {Boolean(auth.currentUser?.emailVerified) && (
               <button
                 type="button"
@@ -943,16 +953,6 @@ export const AdminHandwritingTrainer: React.FC = () => {
                 <span>Firebaseからサンプル取得</span>
               </button>
             )}
-            <button
-              type="button"
-              disabled={isBusy || !getStoredHwGasUrl()}
-              onClick={handleQuickPullSheetSamples}
-              title={!getStoredHwGasUrl() ? '下のステップ3でGAS URLを設定すると有効になります' : undefined}
-              className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>スプレッドシートから受信</span>
-            </button>
           </div>
         </div>
       </section>

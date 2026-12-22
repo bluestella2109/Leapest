@@ -19,12 +19,6 @@ import {
   saveCompiledModel,
   saveTrainingSamplesBatch,
 } from './handwritingTrainer';
-import {
-  enqueueAndFlushFirestoreSamples,
-  flushLearnerFirestoreQueue,
-  getFirestoreSyncPrefs,
-} from './handwritingFirestore';
-import { auth } from '../firebase';
 
 /**
  * Dedicated GAS Web App URL for handwriting alphabet data (separate from Leap words & ranking).
@@ -1441,32 +1435,15 @@ export async function submitLearnerSingleCharSample(
     };
   }
   const sample = buildLearnerSampleFromFeatures(label, feats);
-  const prefs = getFirestoreSyncPrefs();
-  const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
-  const fsRes = hasVerifiedAuth
-    ? await enqueueAndFlushFirestoreSamples([sample])
-    : { sent: 0, remaining: 0 };
-  if (prefs.dualWriteSheets || !hasVerifiedAuth) {
-    const sheetsRes = await enqueueAndFlushLearnerSamples([sample]);
-    return {
-      ok: true,
-      sent: sheetsRes.sent,
-      remaining: sheetsRes.remaining,
-      totalContributed: sheetsRes.totalContributed,
-      firestoreSent: fsRes.sent,
-      firestoreRemaining: fsRes.remaining,
-      sheetsEnabled: true,
-    };
-  }
-  if (fsRes.sent > 0) addLearnerContributedCount(fsRes.sent);
+  const sheetsRes = await enqueueAndFlushLearnerSamples([sample]);
   return {
     ok: true,
-    sent: fsRes.sent,
-    remaining: fsRes.remaining,
-    totalContributed: getLearnerContributedCount(),
-    firestoreSent: fsRes.sent,
-    firestoreRemaining: fsRes.remaining,
-    sheetsEnabled: false,
+    sent: sheetsRes.sent,
+    remaining: sheetsRes.remaining,
+    totalContributed: sheetsRes.totalContributed,
+    firestoreSent: 0,
+    firestoreRemaining: 0,
+    sheetsEnabled: true,
   };
 }
 
@@ -1503,45 +1480,25 @@ export async function submitLearnerWordSamples(
   const samples = extracted.items.map(item =>
     buildLearnerSampleFromFeatures(item.label, item.features)
   );
-  const prefs = getFirestoreSyncPrefs();
-  const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
-  const fsRes = hasVerifiedAuth
-    ? await enqueueAndFlushFirestoreSamples(samples)
-    : { sent: 0, remaining: 0 };
-  if (prefs.dualWriteSheets || !hasVerifiedAuth) {
-    const sheetsRes = await enqueueAndFlushLearnerSamples(samples);
-    return {
-      matched: true,
-      expectedCount: extracted.expectedCount,
-      clusterCount: extracted.clusterCount,
-      extractedCount: samples.length,
-      sent: sheetsRes.sent,
-      remaining: sheetsRes.remaining,
-      totalContributed: sheetsRes.totalContributed,
-      firestoreSent: fsRes.sent,
-      firestoreRemaining: fsRes.remaining,
-      sheetsEnabled: true,
-    };
-  }
-  if (fsRes.sent > 0) addLearnerContributedCount(fsRes.sent);
+  const sheetsRes = await enqueueAndFlushLearnerSamples(samples);
   return {
     matched: true,
     expectedCount: extracted.expectedCount,
     clusterCount: extracted.clusterCount,
     extractedCount: samples.length,
-    sent: fsRes.sent,
-    remaining: fsRes.remaining,
-    totalContributed: getLearnerContributedCount(),
-    firestoreSent: fsRes.sent,
-    firestoreRemaining: fsRes.remaining,
-    sheetsEnabled: false,
+    sent: sheetsRes.sent,
+    remaining: sheetsRes.remaining,
+    totalContributed: sheetsRes.totalContributed,
+    firestoreSent: 0,
+    firestoreRemaining: 0,
+    sheetsEnabled: true,
   };
 }
 
 /**
  * Starts real-time polling + visibility-change sync on learner devices.
  * Checks published CSV Meta (falling back to GAS Meta) on startup, tab return, and every 60 seconds while visible.
- * Also retries any queued learner handwriting samples in the background.
+ * Also retries any queued learner handwriting samples to Google Sheets in the background.
  */
 export function startHandwritingGasAutoSync(
   onUpdated?: (res: PullSyncResult) => void
@@ -1550,10 +1507,6 @@ export function startHandwritingGasAutoSync(
   applyHwGasUrlFromLocation();
 
   const checkNow = () => {
-    const hasVerifiedAuth = Boolean(auth.currentUser?.emailVerified);
-    if (hasVerifiedAuth) {
-      flushLearnerFirestoreQueue().catch(() => {});
-    }
     if (getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
       flushLearnerSampleQueue().catch(() => {});
     }

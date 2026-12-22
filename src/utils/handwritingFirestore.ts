@@ -1389,10 +1389,6 @@ export function startHandwritingDualAutoSync(): () => void {
       });
   };
 
-  if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
-    flushLearnerFirestoreQueue().catch(() => {});
-  }
-
   let unsubscribeMeta: (() => void) | null = null;
   if (auth.currentUser?.emailVerified && getFirestoreSyncPrefs().autoPullFirestore) {
     const metaRef = doc(db, HW_MODEL_META_COLLECTION, HW_MODEL_META_DOC_ID);
@@ -1438,18 +1434,12 @@ export function startHandwritingDualAutoSync(): () => void {
   checkSheetsNow();
   const intervalId = window.setInterval(() => {
     if (document.visibilityState === 'visible') {
-      if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
-        flushLearnerFirestoreQueue().catch(() => {});
-      }
       checkSheetsNow();
     }
   }, 60_000);
 
   const onVis = () => {
     if (document.visibilityState === 'visible') {
-      if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
-        flushLearnerFirestoreQueue().catch(() => {});
-      }
       pullFirestoreIfNewer();
       checkSheetsNow();
     }
