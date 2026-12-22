@@ -125,6 +125,74 @@
         }
       },
       "required": ["notice", "updatedBy", "updatedAt"]
+    },
+    "HandwritingSheetConfig": {
+      "title": "HandwritingSheetConfig",
+      "description": "Shared Google Spreadsheet pointer for real-time handwriting dataset distribution across learner devices (separate from Leap words).",
+      "type": "object",
+      "properties": {
+        "spreadsheetId": {
+          "type": "string",
+          "description": "Google Spreadsheet ID hosting the handwriting alphabet training data and compiled model.",
+          "minLength": 10,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "spreadsheetTitle": {
+          "type": "string",
+          "description": "Display title of the dedicated handwriting Google Spreadsheet.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isPublicReadable": {
+          "type": "boolean",
+          "description": "Whether the spreadsheet is shared as anyone-with-link reader for learner devices."
+        },
+        "sampleCount": {
+          "type": "integer",
+          "description": "Total handwriting samples written to the spreadsheet."
+        },
+        "prototypeCount": {
+          "type": "integer",
+          "description": "Total compiled shape prototypes stored in the ModelPrototypes tab."
+        },
+        "strokeExemplarCount": {
+          "type": "integer",
+          "description": "Total stroke-order exemplars stored in the ModelStrokes tab."
+        },
+        "syncRevision": {
+          "type": "integer",
+          "description": "Monotonically increasing revision number bumped on each sheet write."
+        },
+        "lastSyncedAt": {
+          "type": "integer",
+          "description": "Unix epoch ms timestamp matching Meta.updatedAt in the spreadsheet."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who updated the spreadsheet configuration.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this config document was written."
+        }
+      },
+      "required": [
+        "spreadsheetId",
+        "spreadsheetTitle",
+        "isPublicReadable",
+        "sampleCount",
+        "prototypeCount",
+        "strokeExemplarCount",
+        "syncRevision",
+        "lastSyncedAt",
+        "updatedBy",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -139,6 +207,10 @@
     "/systemConfig/{configId}": {
       "schema": { "$ref": "#/entities/SystemConfig" },
       "description": "Global admin announcement settings."
+    },
+    "/handwritingConfig/{configId}": {
+      "schema": { "$ref": "#/entities/HandwritingSheetConfig" },
+      "description": "Dedicated Google Spreadsheet pointer used by learner devices to fetch aggregated handwriting data in real time."
     }
   }
 }

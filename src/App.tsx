@@ -120,6 +120,7 @@ const UsernameRegistrationModal = lazy(() =>
   }))
 );
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
+import { subscribeToSharedHandwritingSheet } from './utils/handwritingSheets';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -292,9 +293,11 @@ export default function App() {
     [masteryVersion, view, isPdfModalOpen]
   );
 
-  // Background auto-sync of stats to Google Sheets on start & check ?transfer= param
+  // Background auto-sync of stats to Google Sheets on start, check ?transfer= param,
+  // and subscribe to real-time shared handwriting spreadsheet updates for learner devices
   useEffect(() => {
     autoSyncLeaderboardToSheet();
+    const unsubscribeHwSheet = subscribeToSharedHandwritingSheet();
     try {
       const params = new URLSearchParams(window.location.search);
       const t = params.get('transfer');
@@ -303,6 +306,9 @@ export default function App() {
         setIsTransferModalOpen(true);
       }
     } catch {}
+    return () => {
+      unsubscribeHwSheet();
+    };
   }, []);
 
   // Per-word overrides

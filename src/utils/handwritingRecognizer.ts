@@ -691,10 +691,18 @@ export function ensureCustomModelLoaded(): void {
               cleared = false;
             }
             if (!cleared) {
-              import('./handwritingTrainer')
-                .then(m => m.seedBundledDatasetIfNeeded())
+              import('./handwritingSheets')
+                .then(m => m.syncHandwritingModelFromSharedSheet(false))
+                .then(res => {
+                  if (res?.updated) return null;
+                  return import('./handwritingTrainer').then(t => t.seedBundledDatasetIfNeeded());
+                })
                 .catch(() => {
-                  // Ignore background seed failures — built-in templates remain active
+                  import('./handwritingTrainer')
+                    .then(t => t.seedBundledDatasetIfNeeded())
+                    .catch(() => {
+                      // Ignore background seed failures — built-in templates remain active
+                    });
                 });
             }
           }

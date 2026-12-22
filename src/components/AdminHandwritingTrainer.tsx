@@ -53,6 +53,7 @@ import {
   HandwritingSampleDetailModal,
   HandwritingSampleThumbnail,
 } from './HandwritingSamplePreview';
+import { HandwritingSheetSyncPanel } from './HandwritingSheetSyncPanel';
 
 type CollectMode = 'lower' | 'upper' | 'all' | 'weak' | 'single';
 
@@ -84,6 +85,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
   const [strokes, setStrokes] = useState<HandwritingStroke[]>([]);
   const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
   const [pendingManualDirty, setPendingManualDirty] = useState(false);
+  const [sheetDirty, setSheetDirty] = useState(false);
 
   // Bulk synthetic training state
   const [syntheticVariants, setSyntheticVariants] = useState<number>(20); // 20*52=1040
@@ -200,6 +202,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       }
       setSamples(prev => [...prev, saved]);
       setPendingManualDirty(true);
+      setSheetDirty(true);
       setStrokes([]);
       if (collectMode !== 'single') {
         const idx = targetList.indexOf(targetChar);
@@ -218,6 +221,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         await deleteTrainingSample(id);
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
+        setSheetDirty(true);
         flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '削除に失敗しました');
@@ -234,6 +238,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         const idSet = new Set(ids);
         setSamples(prev => prev.filter(s => !idSet.has(s.id)));
         setPendingManualDirty(true);
+        setSheetDirty(true);
         flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '一括削除に失敗しました');
@@ -254,6 +259,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       await refreshData();
       setModel(res.model);
       setPendingManualDirty(false);
+      setSheetDirty(true);
       flash(
         'ok',
         `添付データ（${res.sampleCount.toLocaleString()}件）をもとに手書き文字データを学習・反映しました`
@@ -277,6 +283,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       const compiled = await compileAndActivateModel(samples, setProgress, true);
       setModel(compiled);
       setPendingManualDirty(false);
+      setSheetDirty(true);
       flash('ok', `全${samples.length.toLocaleString()}件の学習データを認識モデルへ反映しました`);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : 'モデルのコンパイルに失敗しました');
@@ -310,6 +317,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       await refreshData();
       setModel(res.model);
       setPendingManualDirty(false);
+      setSheetDirty(true);
       flash(
         'ok',
         `合成データ ${res.generatedCount.toLocaleString()}件 を生成・学習し、モデルに反映しました`
@@ -338,6 +346,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         await refreshData();
         setModel(res.model);
         setPendingManualDirty(false);
+        setSheetDirty(true);
         flash(
           'ok',
           `${res.format.toUpperCase()}から ${res.importedCount.toLocaleString()}件 を取り込み、モデルを更新しました`
@@ -567,6 +576,22 @@ export const AdminHandwritingTrainer: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Dedicated Google Spreadsheet Real-Time Sharing Panel */}
+      <HandwritingSheetSyncPanel
+        samples={samples}
+        model={model}
+        isBusyExternal={isBusy}
+        localDirty={sheetDirty || pendingManualDirty}
+        onSyncComplete={async info => {
+          setSheetDirty(false);
+          if (info.pulled) {
+            setPendingManualDirty(false);
+            await refreshData();
+          }
+          flash('ok', info.message);
+        }}
+      />
 
       {/* Section 1: Rapid Manual 4-line Collection */}
       <section className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-4">

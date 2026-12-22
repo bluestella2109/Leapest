@@ -6,6 +6,7 @@
 3. **Strict Bounds & Types**: `totalStudySeconds` (`0..100000000`), `todayStudySeconds` (`0..864000`), `wordsLearned` (`0..1000000`), `streakDays` (`0..3650`), and `quizBestScore` (`0..1000000`) must be integers within bounds. `status` must be in `['studying', 'online', 'offline']`.
 4. **Immutable Temporal & Ownership Fields**: `ownerUid` and `createdAt` cannot be modified on update. Both `createdAt` (on create) and `updatedAt` (on create/update) must equal `request.time`.
 5. **Admin Governance**: Only verified bootstrapped admin (`uehara.h.y.s.k@gmail.com` with `email_verified == true`) or verified UIDs in `/admins/{uid}` may delete or moderate arbitrary `/leaderboard/{entryId}` records or write `/systemConfig/global`. Only the bootstrapped admin can grant/revoke `/admins/{adminUid}`.
+6. **Handwriting Spreadsheet Pointer Integrity**: Only verified admins (`isAdmin()`) may create, update, or delete `/handwritingConfig/active`. Public `get` exposes only non-PII spreadsheet pointer metadata (`spreadsheetId`, `spreadsheetTitle`, counts, revision, timestamp); `list` is forbidden.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 1. **Unauthenticated Write**: Create `/leaderboard/user1` with `auth = null` -> `PERMISSION_DENIED`.

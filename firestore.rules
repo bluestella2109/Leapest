@@ -98,6 +98,48 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHandwritingSheetConfig(data) {
+      return data.keys().hasAll([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.spreadsheetId is string
+        && data.spreadsheetId.size() >= 10
+        && data.spreadsheetId.size() <= 128
+        && data.spreadsheetId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.spreadsheetTitle is string
+        && data.spreadsheetTitle.size() >= 1
+        && data.spreadsheetTitle.size() <= 120
+        && data.isPublicReadable is bool
+        && data.sampleCount is int && data.sampleCount >= 0 && data.sampleCount <= 1000000
+        && data.prototypeCount is int && data.prototypeCount >= 0 && data.prototypeCount <= 10000
+        && data.strokeExemplarCount is int && data.strokeExemplarCount >= 0 && data.strokeExemplarCount <= 10000
+        && data.syncRevision is int && data.syncRevision >= 0 && data.syncRevision <= 1000000000
+        && data.lastSyncedAt is int && data.lastSyncedAt >= 0 && data.lastSyncedAt <= 9999999999999
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /leaderboard/{entryId} {
       allow get: if isValidId(entryId)
@@ -195,6 +237,42 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    match /handwritingConfig/{configId} {
+      allow get: if isValidId(configId)
+        && configId == 'active'
+        && existing().spreadsheetId is string;
+
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(configId)
+        && configId == 'active'
+        && isValidHandwritingSheetConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'active'
+        && isValidHandwritingSheetConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'spreadsheetId',
+          'spreadsheetTitle',
+          'isPublicReadable',
+          'sampleCount',
+          'prototypeCount',
+          'strokeExemplarCount',
+          'syncRevision',
+          'lastSyncedAt',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(configId) && configId == 'active';
     }
   }
 }

@@ -97,4 +97,12 @@ export const DIRTY_DOZEN_PAYLOADS = [
     path: 'leaderboard/bob',
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '13. Non-admin writing /handwritingConfig/active',
+    auth: { uid: 'alice', email: 'alice@example.com', email_verified: true },
+    operation: 'create',
+    path: 'handwritingConfig/active',
+    data: { spreadsheetId: 'fakeSpreadsheetId123', spreadsheetTitle: 'Fake' },
+    expected: 'PERMISSION_DENIED',
+  },
 ];
