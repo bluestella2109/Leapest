@@ -6,6 +6,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
@@ -965,50 +966,138 @@ export async function resetHandwritingModelInFirestore(): Promise<void> {
 }
 
 /**
- * Smart startup sync: tries Firestore first (1 meta doc read) when configured as primary,
- * falling back cleanly to existing Google Sheets published CSV when Firestore has no model yet.
+ * Real-time dual auto-sync:
+ * 1. Subscribes via a single lightweight Firestore `onSnapshot` listener on `handwritingModel/meta`
+ *    so any model published to Firebase is automatically pulled and activated immediately.
+ * 2. Simultaneously polls the published Google Sheets CSV `Meta` (~260 B) on startup, tab return,
+ *    and every 60s while visible, automatically pulling & applying whenever Sheets is newer.
  */
 export function startHandwritingDualAutoSync(): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  const checkNow = () => {
-    const prefs = getFirestoreSyncPrefs();
-    if (!auth.currentUser) return;
+  let disposed = false;
+  let fsPullInFlight = false;
+  let sheetsCheckInFlight = false;
+  let latestKnownTs = Math.max(getLastFirestorePulledAt(), 0);
 
-    if (getLearnerFirestoreQueueCount() > 0) {
-      flushLearnerFirestoreQueue().catch(() => {});
-    }
-
-    if (prefs.autoPullFirestore && prefs.primaryPullSource === 'firestore') {
-      pullHandwritingModelFromFirestore({ force: false })
-        .then(res => {
-          if (!res.updated && res.remoteUpdatedAt === 0 && prefs.dualWriteSheets) {
-            // Firestore has no published model yet — fall back to Sheets CSV once
-            import('./handwritingSheets')
-              .then(m => m.syncHandwritingModelFromGas(false))
-              .catch(() => {});
-          }
-        })
-        .catch(() => {
-          import('./handwritingSheets')
-            .then(m => m.syncHandwritingModelFromGas(false))
-            .catch(() => {});
-        });
-    } else if (prefs.primaryPullSource === 'sheets' && prefs.dualWriteSheets) {
-      import('./handwritingSheets')
-        .then(m => m.syncHandwritingModelFromGas(false))
-        .catch(() => {});
-    }
+  const checkSheetsNow = () => {
+    if (disposed || sheetsCheckInFlight) return;
+    sheetsCheckInFlight = true;
+    import('./handwritingSheets')
+      .then(m => {
+        if (m.getLearnerPendingQueueCount() > 0 && m.getStoredHwGasUrl()) {
+          m.flushLearnerSampleQueue().catch(() => {});
+        }
+        if (!m.isAutoPullFromSheetEnabled()) return null;
+        const minTs = Math.max(latestKnownTs, getLastFirestorePulledAt());
+        return m.syncHandwritingModelFromGas(false, minTs);
+      })
+      .then(res => {
+        if (res?.updated && res.remoteUpdatedAt > latestKnownTs) {
+          latestKnownTs = res.remoteUpdatedAt;
+        }
+      })
+      .catch(() => {
+        // Keep active local model if Sheets CSV is temporarily unreachable
+      })
+      .finally(() => {
+        sheetsCheckInFlight = false;
+      });
   };
 
-  checkNow();
+  const pullFirestoreIfNewer = (remoteUpdatedAtMs?: number) => {
+    if (disposed || fsPullInFlight || !auth.currentUser?.emailVerified) return;
+    const minLocal = Math.max(getLastFirestorePulledAt(), latestKnownTs);
+    if (remoteUpdatedAtMs && remoteUpdatedAtMs <= minLocal) return;
+    fsPullInFlight = true;
+    pullHandwritingModelFromFirestore({ force: false })
+      .then(res => {
+        if (res.remoteUpdatedAt > latestKnownTs) {
+          latestKnownTs = res.remoteUpdatedAt;
+        }
+        if (!res.updated && res.remoteUpdatedAt === 0) {
+          checkSheetsNow();
+        }
+      })
+      .catch(() => {
+        checkSheetsNow();
+      })
+      .finally(() => {
+        fsPullInFlight = false;
+      });
+  };
+
+  if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
+    flushLearnerFirestoreQueue().catch(() => {});
+  }
+
+  let unsubscribeMeta: (() => void) | null = null;
+  if (auth.currentUser?.emailVerified && getFirestoreSyncPrefs().autoPullFirestore) {
+    const metaRef = doc(db, HW_MODEL_META_COLLECTION, HW_MODEL_META_DOC_ID);
+    const metaPath = `${HW_MODEL_META_COLLECTION}/${HW_MODEL_META_DOC_ID}`;
+    unsubscribeMeta = onSnapshot(
+      metaRef,
+      snap => {
+        if (disposed) return;
+        if (!snap.exists()) {
+          checkSheetsNow();
+          return;
+        }
+        const d = snap.data();
+        const remoteUpdatedAtMs = Number(d.updatedAtMs) || 0;
+        if (remoteUpdatedAtMs > Math.max(getLastFirestorePulledAt(), latestKnownTs)) {
+          pullFirestoreIfNewer(remoteUpdatedAtMs);
+        } else if (remoteUpdatedAtMs > latestKnownTs) {
+          latestKnownTs = remoteUpdatedAtMs;
+        }
+      },
+      err => {
+        console.error(
+          'Firestore Error: ',
+          JSON.stringify({
+            error: err instanceof Error ? err.message : String(err),
+            operationType: OperationType.GET,
+            path: metaPath,
+            authInfo: {
+              userId: auth.currentUser?.uid,
+              email: auth.currentUser?.email,
+              emailVerified: auth.currentUser?.emailVerified,
+              isAnonymous: auth.currentUser?.isAnonymous,
+              tenantId: auth.currentUser?.tenantId,
+            },
+          })
+        );
+        checkSheetsNow();
+      }
+    );
+  }
+
+  // Also check Sheets CSV immediately and periodically while tab is visible
+  checkSheetsNow();
+  const intervalId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
+        flushLearnerFirestoreQueue().catch(() => {});
+      }
+      checkSheetsNow();
+    }
+  }, 60_000);
+
   const onVis = () => {
     if (document.visibilityState === 'visible') {
-      checkNow();
+      if (auth.currentUser?.emailVerified && getLearnerFirestoreQueueCount() > 0) {
+        flushLearnerFirestoreQueue().catch(() => {});
+      }
+      pullFirestoreIfNewer();
+      checkSheetsNow();
     }
   };
   document.addEventListener('visibilitychange', onVis);
+
   return () => {
+    disposed = true;
+    if (unsubscribeMeta) unsubscribeMeta();
+    window.clearInterval(intervalId);
     document.removeEventListener('visibilitychange', onVis);
   };
 }

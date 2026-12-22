@@ -938,6 +938,7 @@ export async function pullHandwritingDataFromGas(options?: {
   gasUrl?: string;
   force?: boolean;
   includeSamples?: boolean;
+  minUpdatedAt?: number;
   onProgress?: (p: TrainingProgress) => void;
 }): Promise<PullSyncResult> {
   const url = options?.gasUrl ? normalizeGasUrl(options.gasUrl) : getStoredHwGasUrl();
@@ -946,12 +947,13 @@ export async function pullHandwritingDataFromGas(options?: {
   }
   const force = Boolean(options?.force);
   const includeSamples = Boolean(options?.includeSamples);
+  const minUpdatedAt = options?.minUpdatedAt ?? 0;
   const onProgress = options?.onProgress;
 
   const run = async (): Promise<PullSyncResult> => {
     onProgress?.({ phase: 'GASから更新状況を確認中...', current: 8, total: 100, percent: 8 });
     const info = await fetchGasSheetInfo(url);
-    const localPulledAt = getLastPulledSheetTimestamp();
+    const localPulledAt = Math.max(getLastPulledSheetTimestamp(), minUpdatedAt);
 
     if (!force && !includeSamples && info.meta.updatedAt > 0 && info.meta.updatedAt <= localPulledAt) {
       return {
@@ -1140,16 +1142,18 @@ function parseMetaFromCsv(csvText: string): SheetRemoteMeta {
 export async function pullHandwritingDataFromPublishedCsv(options?: {
   force?: boolean;
   includeSamples?: boolean;
+  minUpdatedAt?: number;
   onProgress?: (p: TrainingProgress) => void;
 }): Promise<PullSyncResult> {
   const force = Boolean(options?.force);
   const includeSamples = Boolean(options?.includeSamples);
+  const minUpdatedAt = options?.minUpdatedAt ?? 0;
   const onProgress = options?.onProgress;
 
   onProgress?.({ phase: '公開CSVで更新状況を確認中...', current: 10, total: 100, percent: 10 });
   const metaCsv = await fetchCsvText(DEFAULT_HW_CSV_PUB_URL);
   const remoteMeta = parseMetaFromCsv(metaCsv);
-  const localPulledAt = getLastPulledSheetTimestamp();
+  const localPulledAt = Math.max(getLastPulledSheetTimestamp(), minUpdatedAt);
 
   if (!force && !includeSamples && remoteMeta.updatedAt > 0 && remoteMeta.updatedAt <= localPulledAt) {
     return {
@@ -1230,13 +1234,25 @@ export async function pullHandwritingDataFromPublishedCsv(options?: {
  * Reads from the published Google Sheets CSV URL first (minimal bandwidth & zero GAS quota),
  * falling back to GAS doGet only if published CSV fails.
  */
-export async function syncHandwritingModelFromGas(force = false): Promise<PullSyncResult | null> {
+export async function syncHandwritingModelFromGas(
+  force = false,
+  minUpdatedAt = 0
+): Promise<PullSyncResult | null> {
   try {
-    return await pullHandwritingDataFromPublishedCsv({ force, includeSamples: false });
+    return await pullHandwritingDataFromPublishedCsv({
+      force,
+      includeSamples: false,
+      minUpdatedAt,
+    });
   } catch (csvErr) {
     const url = getStoredHwGasUrl();
     if (!url) throw csvErr;
-    return pullHandwritingDataFromGas({ gasUrl: url, force, includeSamples: false });
+    return pullHandwritingDataFromGas({
+      gasUrl: url,
+      force,
+      includeSamples: false,
+      minUpdatedAt,
+    });
   }
 }
 
@@ -1260,10 +1276,10 @@ function makeLearnerSampleId(label: string): string {
 export function isLearnerAutoContributeEnabled(): boolean {
   try {
     const raw = localStorage.getItem(LEARNER_AUTO_CONTRIBUTE_KEY);
-    if (raw === null) return true; // Default ON during development data collection
-    return raw !== '0';
+    if (raw === null) return false;
+    return raw === '1';
   } catch {
-    return true;
+    return false;
   }
 }
 

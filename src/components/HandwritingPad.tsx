@@ -329,9 +329,9 @@ function drawFourLineRuling(
   }
 
   if (options.ghostText && rows[0]) {
-    const row = rows[0];
-    const xHeight = row.base - row.mid;
-    const fontSize = Math.round(xHeight / 0.51);
+    const firstRow = rows[0];
+    const xHeight = firstRow.base - firstRow.mid;
+    const baseFontSize = Math.round(xHeight / 0.51);
     const maxTextWidth = Math.max(80, width - 56);
 
     ctx.save();
@@ -339,15 +339,53 @@ function drawFourLineRuling(
     ctx.textAlign = 'left';
     ctx.fillStyle = isDark ? 'rgba(226, 214, 255, 0.16)' : 'rgba(51, 65, 85, 0.14)';
 
-    let effectiveSize = fontSize;
-    ctx.font = `400 ${effectiveSize}px "Helvetica Neue", Arial, sans-serif`;
-    const measured = ctx.measureText(options.ghostText).width;
-    if (measured > maxTextWidth) {
-      effectiveSize = Math.max(18, Math.floor((effectiveSize * maxTextWidth) / measured));
+    if (rows.length <= 1) {
+      let effectiveSize = baseFontSize;
       ctx.font = `400 ${effectiveSize}px "Helvetica Neue", Arial, sans-serif`;
-    }
+      const measured = ctx.measureText(options.ghostText).width;
+      if (measured > maxTextWidth) {
+        effectiveSize = Math.max(18, Math.floor((effectiveSize * maxTextWidth) / measured));
+        ctx.font = `400 ${effectiveSize}px "Helvetica Neue", Arial, sans-serif`;
+      }
+      ctx.fillText(options.ghostText, 28, firstRow.base);
+    } else {
+      // Try base font size first; if text still exceeds rows, shrink slightly so everything fits cleanly
+      let effectiveSize = baseFontSize;
+      let lines: string[] = [];
+      for (let attempt = 0; attempt < 6; attempt++) {
+        ctx.font = `400 ${effectiveSize}px "Helvetica Neue", Arial, sans-serif`;
+        const words = options.ghostText.split(/\s+/).filter(Boolean);
+        if (words.length <= 1) {
+          lines = [options.ghostText];
+          if (ctx.measureText(options.ghostText).width <= maxTextWidth || effectiveSize <= 18) break;
+          effectiveSize = Math.max(18, Math.floor(effectiveSize * 0.85));
+          continue;
+        }
+        lines = [];
+        let current = '';
+        for (const w of words) {
+          const candidate = current ? `${current} ${w}` : w;
+          if (!current || ctx.measureText(candidate).width <= maxTextWidth) {
+            current = candidate;
+          } else {
+            lines.push(current);
+            current = w;
+          }
+        }
+        if (current) lines.push(current);
+        if (lines.length <= rows.length || effectiveSize <= 20) break;
+        effectiveSize = Math.max(20, Math.floor(effectiveSize * 0.86));
+      }
 
-    ctx.fillText(options.ghostText, 28, row.base);
+      const drawCount = Math.min(lines.length, rows.length);
+      for (let i = 0; i < drawCount; i++) {
+        const lineText =
+          i === drawCount - 1 && lines.length > rows.length
+            ? `${lines[i]} ${lines.slice(drawCount).join(' ')}`
+            : lines[i];
+        ctx.fillText(lineText, 28, rows[i].base, maxTextWidth);
+      }
+    }
     ctx.restore();
   }
 }

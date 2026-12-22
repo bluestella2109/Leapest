@@ -31,6 +31,7 @@ export const BOOTSTRAPPED_ADMIN_EMAIL = 'uehara.h.y.s.k@gmail.com';
 export const BOOTSTRAPPED_ADMIN_EMAILS = [
   'uehara.h.y.s.k@gmail.com',
   'bluestella2109@gmail.com',
+  'kisa.kei222@gmail.com',
 ] as const;
 
 export enum OperationType {

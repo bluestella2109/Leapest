@@ -70,9 +70,9 @@ export const PEN_TOOL_META: Record<
 };
 
 export const RULING_HEIGHT_PX: Record<RulingSpacing, number> = {
-  compact: 60,
-  normal: 76,
-  large: 96,
+  compact: 88,
+  normal: 112,
+  large: 140,
 };
 
 export interface PenSettings {

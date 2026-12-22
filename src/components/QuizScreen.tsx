@@ -56,12 +56,11 @@ import {
   evaluateHandwritingAgainstTarget,
 } from '../utils/handwritingRecognizer';
 import {
-  isLearnerAutoContributeEnabled,
-  setLearnerAutoContributeEnabled,
   submitLearnerWordSamples,
 } from '../utils/handwritingSheets';
 import {
   WordItem,
+  GrammarSentenceItem,
   TimerSettings,
   StudyDataset,
   getPartsForDataset,
@@ -171,6 +170,7 @@ interface QuizScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
   syntaxItems?: WordItem[];
+  grammarItems?: GrammarSentenceItem[];
   initialDataset?: StudyDataset;
   settings: TimerSettings;
   theme: ThemeMode;
@@ -600,6 +600,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   words: leapWords,
   idioms = [],
   syntaxItems = [],
+  grammarItems = [],
   initialDataset = 'words',
   settings,
   theme,
@@ -733,9 +734,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [hwRecognition, setHwRecognition] = useState<HandwritingRecognitionResult | null>(null);
   const [hwEvaluation, setHwEvaluation] = useState<TargetMatchEvaluation | null>(null);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
-  const [hwAutoContribute, setHwAutoContribute] = useState<boolean>(() =>
-    isLearnerAutoContributeEnabled()
-  );
   const [hwContributeStatus, setHwContributeStatus] = useState<string | null>(null);
   const [hwIsSendingSample, setHwIsSendingSample] = useState<boolean>(false);
   const [isHwCollectOpen, setIsHwCollectOpen] = useState<boolean>(false);
@@ -743,16 +741,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setPenSettings(next);
     savePenSettings(next);
   }, []);
-  const handleToggleHwAutoContribute = useCallback((next: boolean) => {
-    setHwAutoContribute(next);
-    setLearnerAutoContributeEnabled(next);
-  }, []);
   const sendCurrentHwWordToSheet = useCallback(
     async (strokesToSend: HandwritingStroke[], expectedWord: string) => {
       if (strokesToSend.length === 0 || !expectedWord) return;
-      const needsTwoRows = expectedWord.includes(' ') || expectedWord.length >= 13;
+      const hwRowCount =
+        expectedWord.length >= 26 ? 3 : expectedWord.includes(' ') || expectedWord.length >= 13 ? 2 : 1;
       const rows = buildRulingRows(
-        needsTwoRows ? 2 : 1,
+        hwRowCount,
         RULING_HEIGHT_PX[penSettings.rulingSpacing],
         4
       );
@@ -1503,10 +1498,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const evaluation = evaluateHandwritingAgainstTarget(rec, expected);
     setHwEvaluation(evaluation);
     setHwSubmitted(true);
-
-    if (hwAutoContribute && hwStrokes.length > 0) {
-      sendCurrentHwWordToSheet(hwStrokes, expected).catch(() => {});
-    }
 
     const isRight = evaluation.isExactMatch || evaluation.isCandidateMatch;
     setIsCorrectAnswer(isRight);
@@ -3356,7 +3347,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 .replace(/[～〜~]/g, '')
                 .replace(/\s+/g, ' ')
                 .trim();
-              const needsTwoRows = targetClean.includes(' ') || targetClean.length >= 13;
+              const hwRowCount =
+                targetClean.length >= 26
+                  ? 3
+                  : targetClean.includes(' ') || targetClean.length >= 13
+                  ? 2
+                  : 1;
               const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
 
               return (
@@ -3382,7 +3378,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     penSettings={penSettings}
                     onPenSettingsChange={handlePenSettingsChange}
                     isDark={theme === 'dark'}
-                    rowCount={needsTwoRows ? 2 : 1}
+                    rowCount={hwRowCount}
                     ghostText={targetClean}
                     forceHideGhost={!hwSubmitted}
                     showToolbar
@@ -3458,23 +3454,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       )}
                     </div>
 
-                    {/* Learner data collection bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-800/50 text-[11px]">
-                      <label className="flex items-center gap-1.5 font-bold text-[#4B386B] dark:text-purple-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={hwAutoContribute}
-                          onChange={e => handleToggleHwAutoContribute(e.target.checked)}
-                          className="accent-emerald-600"
-                        />
-                        <span>解答時に手書きデータをシートへ自動送信</span>
-                      </label>
+                    {/* Learner data collection bar (manual only — auto-send disabled) */}
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-800/50 text-[11px]">
                       <button
                         type="button"
                         onClick={() => setIsHwCollectOpen(true)}
                         className="px-2.5 py-1 rounded-lg border border-emerald-400/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200 font-bold cursor-pointer hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40"
                       >
-                        1文字ずつ収集モード
+                        データ収集モード（1文字・単語・熟語・例文）
                       </button>
                     </div>
 
@@ -3945,6 +3932,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         isOpen={isHwCollectOpen}
         onClose={() => setIsHwCollectOpen(false)}
         isDark={theme === 'dark'}
+        words={leapWords}
+        idioms={idioms}
+        syntaxItems={syntaxItems}
+        grammarItems={grammarItems}
       />
     </div>
   );

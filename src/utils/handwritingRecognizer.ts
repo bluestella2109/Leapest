@@ -620,6 +620,17 @@ function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void
 export function setCustomHandwritingModel(model: CompiledHandwritingModel | null): void {
   customLoadAttempted = true;
   compileRuntimeCustomModel(model);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('leapest-hw-model-updated', {
+        detail: {
+          hasModel: Boolean(model),
+          lastTrainedAt: model?.lastTrainedAt ?? 0,
+          totalSamplesTrained: model?.totalSamplesTrained ?? 0,
+        },
+      })
+    );
+  }
 }
 
 export function getCustomHandwritingModel(): CompiledHandwritingModel | null {

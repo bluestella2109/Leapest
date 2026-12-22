@@ -1015,6 +1015,7 @@ export default function App() {
             words={masterWords}
             idioms={idiomWords}
             syntaxItems={syntaxWords}
+            grammarItems={grammarItems}
             initialDataset={quizRange?.dataset ?? 'words'}
             settings={settings}
             theme={theme}
@@ -1116,6 +1117,7 @@ export default function App() {
             words={masterWords}
             idioms={idiomWords}
             syntaxItems={syntaxWords}
+            grammarItems={grammarItems}
             initialDataset={wordbookDataset}
             theme={theme}
             onToggleTheme={handleToggleTheme}
@@ -1508,6 +1510,10 @@ export default function App() {
             isOpen={isHwCollectOpen}
             onClose={() => setIsHwCollectOpen(false)}
             isDark={theme === 'dark'}
+            words={masterWords}
+            idioms={idiomWords}
+            syntaxItems={syntaxWords}
+            grammarItems={grammarItems}
           />
         </Suspense>
       )}

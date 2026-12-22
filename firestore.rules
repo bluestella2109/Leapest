@@ -31,7 +31,8 @@ service cloud.firestore {
     function isBootstrappedAdmin() {
       return isVerifiedUser() && (
         request.auth.token.email == 'uehara.h.y.s.k@gmail.com' ||
-        request.auth.token.email == 'bluestella2109@gmail.com'
+        request.auth.token.email == 'bluestella2109@gmail.com' ||
+        request.auth.token.email == 'kisa.kei222@gmail.com'
       );
     }
 
@@ -348,7 +349,7 @@ service cloud.firestore {
     match /systemConfig/{configId} {
       allow get: if isValidId(configId)
         && configId == 'global'
-        && existing().notice is string;
+        && (resource == null || existing().notice is string);
 
       allow list: if false;
 
@@ -377,7 +378,7 @@ service cloud.firestore {
     match /handwritingConfig/{configId} {
       allow get: if isValidId(configId)
         && configId == 'active'
-        && existing().spreadsheetId is string;
+        && (resource == null || existing().spreadsheetId is string);
 
       allow list: if false;
 
@@ -414,7 +415,7 @@ service cloud.firestore {
       allow get: if isVerifiedUser()
         && isValidId(docId)
         && docId == 'meta'
-        && existing().version is int;
+        && (resource == null || existing().version is int);
 
       allow list: if false;
 
@@ -453,7 +454,7 @@ service cloud.firestore {
       allow get: if isVerifiedUser()
         && isValidId(charKey)
         && charKey.matches('^(lower_[a-z]|upper_[A-Z])$')
-        && existing().char is string;
+        && (resource == null || existing().char is string);
 
       allow list: if isVerifiedUser()
         && existing().char is string;

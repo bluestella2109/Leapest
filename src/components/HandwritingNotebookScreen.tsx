@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import {
   WordItem,
+  GrammarSentenceItem,
   StudyDataset,
   ThemeMode,
   WordStatus,
@@ -74,6 +75,7 @@ interface HandwritingNotebookScreenProps {
   words: WordItem[];
   idioms?: WordItem[];
   syntaxItems?: WordItem[];
+  grammarItems?: GrammarSentenceItem[];
   initialDataset?: StudyDataset;
   theme: ThemeMode;
   onToggleTheme: () => void;
@@ -408,6 +410,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   words,
   idioms = [],
   syntaxItems = [],
+  grammarItems = [],
   initialDataset = 'words',
   theme,
   onToggleTheme,
@@ -1307,6 +1310,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         isOpen={isCollectModalOpen}
         onClose={() => setIsCollectModalOpen(false)}
         isDark={isDark}
+        words={words}
+        idioms={idioms}
+        syntaxItems={syntaxItems}
+        grammarItems={grammarItems}
       />
     </div>
   );
