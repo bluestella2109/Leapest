@@ -1819,6 +1819,91 @@ export function extractFeaturesFromStrokes(strokes: HandwritingStroke[]): Extrac
   };
 }
 
+export interface WordCharExtractionItem {
+  label: string;
+  features: ExtractedCharFeatures;
+  strokeCount: number;
+}
+
+export interface WordCharExtractionResult {
+  matched: boolean;
+  expectedCount: number;
+  clusterCount: number;
+  items: WordCharExtractionItem[];
+}
+
+/**
+ * Segments a written word on the 4-line pad into individual character clusters
+ * using the exact same logic as recognizeHandwriting().
+ * Returns 1-to-1 labeled feature items ONLY when cluster count matches the
+ * expected ASCII letter count (prevents mislabeled training data).
+ */
+export function extractLabeledCharSamplesFromWord(
+  strokes: HandwritingStroke[],
+  rows: RulingRowGeometry[],
+  expectedWord: string
+): WordCharExtractionResult {
+  const expectedLetters = expectedWord.replace(/[^a-zA-Z]/g, '');
+  const expectedCount = expectedLetters.length;
+  const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
+  if (expectedCount === 0 || inkStrokes.length === 0 || rows.length === 0) {
+    return { matched: false, expectedCount, clusterCount: 0, items: [] };
+  }
+
+  const strokeBoxes = inkStrokes.map((s, idx) => computeStrokeBox(s, idx, rows));
+  const byRow = new Map<number, StrokeBox[]>();
+  for (const sb of strokeBoxes) {
+    const arr = byRow.get(sb.rowIndex);
+    if (arr) arr.push(sb);
+    else byRow.set(sb.rowIndex, [sb]);
+  }
+
+  const sortedRowIds = Array.from(byRow.keys()).sort((a, b) => a - b);
+  const allClusters: CharCluster[] = [];
+  for (const rowId of sortedRowIds) {
+    const baseRow = rows[rowId] || rows[0];
+    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow);
+    for (const c of clusters) {
+      allClusters.push(c);
+    }
+  }
+
+  if (allClusters.length !== expectedCount) {
+    return {
+      matched: false,
+      expectedCount,
+      clusterCount: allClusters.length,
+      items: [],
+    };
+  }
+
+  const items: WordCharExtractionItem[] = [];
+  for (let i = 0; i < expectedCount; i++) {
+    const clusterStrokes = allClusters[i].boxes.map(b => b.stroke);
+    const features = extractFeaturesFromStrokes(clusterStrokes);
+    if (!features) {
+      return {
+        matched: false,
+        expectedCount,
+        clusterCount: allClusters.length,
+        items: [],
+      };
+    }
+    items.push({
+      label: expectedLetters[i],
+      features,
+      strokeCount: clusterStrokes.length,
+    });
+  }
+
+  return {
+    matched: true,
+    expectedCount,
+    clusterCount: allClusters.length,
+    items,
+  };
+}
+
 /**
  * Shared feature extraction from a rendered canvas (used by synthetic bulk trainer & benchmark).
  */

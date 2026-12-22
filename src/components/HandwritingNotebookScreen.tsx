@@ -23,6 +23,7 @@ import {
   NotebookPen,
   Layers,
   Zap,
+  Send,
 } from 'lucide-react';
 import {
   WordItem,
@@ -46,6 +47,7 @@ import {
 import {
   PenSettings,
   HandwritingStroke,
+  RULING_HEIGHT_PX,
   loadPenSettings,
   savePenSettings,
   loadNotebookEntry,
@@ -55,9 +57,12 @@ import {
 } from '../utils/handwritingStorage';
 import {
   HandwritingRecognitionResult,
+  buildRulingRows,
   evaluateHandwritingAgainstTarget,
 } from '../utils/handwritingRecognizer';
+import { submitLearnerWordSamples } from '../utils/handwritingSheets';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
+import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
 
 function datasetLabel(ds: StudyDataset): string {
   if (ds === 'idioms') return '英熟語';
@@ -355,10 +360,20 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
               })}
             </div>
 
-            {evaluation && (evaluation.isExactMatch || evaluation.isCandidateMatch) && (
-              <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>一致</span>
+            {recognized && recognized.hasStrokes && (
+              <div
+                className={`text-[11px] font-bold flex items-center gap-1 font-mono ${
+                  evaluation && (evaluation.isExactMatch || evaluation.isCandidateMatch)
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-[#6D5B8A] dark:text-purple-200'
+                }`}
+              >
+                {evaluation && (evaluation.isExactMatch || evaluation.isCandidateMatch) && (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span className="truncate max-w-[140px]" title={recognized.text || ''}>
+                  判定: 「{recognized.text || '?'}」
+                </span>
               </div>
             )}
           </div>
@@ -646,6 +661,41 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     setClearVersion(v => v + 1);
   };
   const [clearVersion, setClearVersion] = useState(0);
+  const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
+  const [focusSendStatus, setFocusSendStatus] = useState<string | null>(null);
+  const [focusIsSending, setFocusIsSending] = useState(false);
+
+  useEffect(() => {
+    setFocusSendStatus(null);
+  }, [dataset, focusItem?.id]);
+
+  const handleSendFocusWordToSheet = useCallback(async () => {
+    if (!focusItem || focusStrokes.length === 0 || focusIsSending) return;
+    const expectedWord = getCleanWritableWord(focusItem);
+    const effectiveRowH = focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing];
+    const effectiveRows = buildRulingRows(focusRowCount, effectiveRowH, 4);
+    setFocusIsSending(true);
+    try {
+      const res = await submitLearnerWordSamples(focusStrokes, effectiveRows, expectedWord);
+      if (!res.matched) {
+        setFocusSendStatus(
+          `文字区切り不一致のため未送信（認識${res.clusterCount}文字 / 正解${res.expectedCount}文字）`
+        );
+      } else if (res.remaining === 0) {
+        setFocusSendStatus(
+          `シートへ ${res.extractedCount}文字送信しました（累計 ${res.totalContributed}文字）`
+        );
+      } else {
+        setFocusSendStatus(
+          `${res.extractedCount}文字を送信待ちに追加しました（残り ${res.remaining}件）`
+        );
+      }
+    } catch {
+      setFocusSendStatus('送信に失敗しました（通信状況を確認してください）');
+    } finally {
+      setFocusIsSending(false);
+    }
+  }, [focusItem, focusStrokes, focusIsSending, focusSavedMeta.rowHeight, focusRowCount, penSettings.rulingSpacing]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -688,6 +738,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsCollectModalOpen(true)}
+              className="px-2.5 py-1.5 rounded-xl border border-emerald-400/75 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="1文字ずつ書いてスプレッドシートへ送信"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">手書きデータ協力</span>
+              <span className="sm:hidden">データ協力</span>
+            </button>
+
             {/* Layout Switcher */}
             <div className="inline-flex items-center rounded-xl border border-[#C9A45C]/55 bg-white dark:bg-[#1E1535] p-0.5">
               <button
@@ -1100,31 +1161,63 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                     </div>
                   )}
 
-                  {/* Instant Non-AI Holistic Verdict (recognized characters intentionally hidden) */}
+                  {/* Instant Recognition Readout (shows recognized text during development) */}
                   {focusRecognition && focusRecognition.hasStrokes && (() => {
                     const matched =
                       focusEvaluation?.isExactMatch ||
                       focusEvaluation?.isCandidateMatch;
                     return (
                       <div
-                        className={`p-3.5 rounded-2xl border text-xs space-y-1 ${
+                        className={`p-3.5 rounded-2xl border text-xs space-y-2 ${
                           matched
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-900 dark:text-emerald-200'
                             : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-300/80 dark:border-purple-700 text-[#241738] dark:text-purple-100'
                         }`}
                       >
-                        <div className="font-bold flex items-center gap-1.5">
-                          {matched ? (
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                          ) : (
-                            <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
-                          )}
-                          <span>
-                            {matched
-                              ? 'スペル一致（形・画数・書き順・方向 OK）'
-                              : '判定中 — 形・画数・書き順・方向を確認中'}
-                          </span>
+                        <div className="font-bold flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            {matched ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            ) : (
+                              <Sparkles className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              判定文字:{' '}
+                              <strong className="font-mono text-sm">
+                                「{focusRecognition.text || '…'}」
+                              </strong>
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={focusIsSending || focusStrokes.length === 0}
+                            onClick={handleSendFocusWordToSheet}
+                            className="px-2.5 py-1 rounded-lg border border-emerald-400/80 bg-white dark:bg-[#1B142B] text-emerald-800 dark:text-emerald-200 text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-40"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>シート送信</span>
+                          </button>
                         </div>
+
+                        {focusRecognition.chars.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            {focusRecognition.chars.map((rc, idx) => (
+                              <div
+                                key={idx}
+                                className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-[#19122B] border border-purple-200/70 dark:border-purple-800/60 font-mono text-[10px] text-center"
+                              >
+                                <span className="font-extrabold">{rc.char}</span>
+                                <span className="opacity-70 ml-0.5">{Math.round(rc.confidence * 100)}%</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {focusSendStatus && (
+                          <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {focusSendStatus}
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -1209,6 +1302,12 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           )
         )}
       </main>
+
+      <LearnerHandwritingCollectModal
+        isOpen={isCollectModalOpen}
+        onClose={() => setIsCollectModalOpen(false)}
+        isDark={isDark}
+      />
     </div>
   );
 };

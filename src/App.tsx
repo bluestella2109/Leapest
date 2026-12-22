@@ -119,6 +119,11 @@ const UsernameRegistrationModal = lazy(() =>
     default: m.UsernameRegistrationModal,
   }))
 );
+const LearnerHandwritingCollectModal = lazy(() =>
+  import('./components/LearnerHandwritingCollectModal').then(m => ({
+    default: m.LearnerHandwritingCollectModal,
+  }))
+);
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
 import { startHandwritingGasAutoSync } from './utils/handwritingSheets';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
@@ -263,6 +268,7 @@ export default function App() {
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [isHwCollectOpen, setIsHwCollectOpen] = useState(false);
   const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
   const [registeredUsername, setRegisteredUsername] = useState<string>(() => getStoredUsername());
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(() => {
@@ -1315,6 +1321,10 @@ export default function App() {
           setIsMenuOpen(false);
           setIsAdminOpen(true);
         }}
+        onOpenHandwritingCollect={() => {
+          setIsMenuOpen(false);
+          setIsHwCollectOpen(true);
+        }}
         onOpenGuide={() => {
           setIsMenuOpen(false);
           setIsGuideOpen(true);
@@ -1373,6 +1383,17 @@ export default function App() {
             }}
             initialTab={incomingTransferCode ? 'receive' : 'send'}
             initialTransferInput={incomingTransferCode}
+          />
+        </Suspense>
+      )}
+
+      {/* Global Learner Handwriting Data Collection Modal */}
+      {isHwCollectOpen && (
+        <Suspense fallback={null}>
+          <LearnerHandwritingCollectModal
+            isOpen={isHwCollectOpen}
+            onClose={() => setIsHwCollectOpen(false)}
+            isDark={theme === 'dark'}
           />
         </Suspense>
       )}

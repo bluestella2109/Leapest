@@ -30,6 +30,7 @@ import {
   QrCode,
   Layers,
   NotebookPen,
+  Send,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -61,6 +62,7 @@ interface HamburgerMenuDrawerProps {
   onOpenHistory: () => void;
   onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenAdmin: () => void;
+  onOpenHandwritingCollect?: () => void;
   onOpenGuide?: () => void;
   onSyncSheet?: () => void;
   isSyncingSheet?: boolean;
@@ -99,6 +101,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenHistory,
   onOpenSettings,
   onOpenAdmin,
+  onOpenHandwritingCollect,
   onOpenGuide,
   onSyncSheet,
   isSyncingSheet = false,
@@ -520,6 +523,18 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 <Shield className="w-4 h-4 text-purple-500 dark:text-purple-400" />
                 <span>管理</span>
               </button>
+
+              {onOpenHandwritingCollect && (
+                <button
+                  type="button"
+                  onClick={() => navigate(onOpenHandwritingCollect)}
+                  className="col-span-3 p-2.5 rounded-xl border border-emerald-400/70 bg-emerald-50/85 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/45 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 transition cursor-pointer"
+                  title="1文字ずつ書いて手書きデータをスプレッドシートへ送信"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>手書きデータ協力（シート送信）</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

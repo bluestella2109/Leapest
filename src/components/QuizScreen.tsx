@@ -37,20 +37,29 @@ import {
   Triangle,
   Menu,
   PenTool,
+  Send,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { HandwritingPad } from './HandwritingPad';
+import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
 import {
   PenSettings,
   HandwritingStroke,
+  RULING_HEIGHT_PX,
   loadPenSettings,
   savePenSettings,
 } from '../utils/handwritingStorage';
 import {
   HandwritingRecognitionResult,
   TargetMatchEvaluation,
+  buildRulingRows,
   evaluateHandwritingAgainstTarget,
 } from '../utils/handwritingRecognizer';
+import {
+  isLearnerAutoContributeEnabled,
+  setLearnerAutoContributeEnabled,
+  submitLearnerWordSamples,
+} from '../utils/handwritingSheets';
 import {
   WordItem,
   TimerSettings,
@@ -724,10 +733,53 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [hwRecognition, setHwRecognition] = useState<HandwritingRecognitionResult | null>(null);
   const [hwEvaluation, setHwEvaluation] = useState<TargetMatchEvaluation | null>(null);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
+  const [hwAutoContribute, setHwAutoContribute] = useState<boolean>(() =>
+    isLearnerAutoContributeEnabled()
+  );
+  const [hwContributeStatus, setHwContributeStatus] = useState<string | null>(null);
+  const [hwIsSendingSample, setHwIsSendingSample] = useState<boolean>(false);
+  const [isHwCollectOpen, setIsHwCollectOpen] = useState<boolean>(false);
   const handlePenSettingsChange = useCallback((next: PenSettings) => {
     setPenSettings(next);
     savePenSettings(next);
   }, []);
+  const handleToggleHwAutoContribute = useCallback((next: boolean) => {
+    setHwAutoContribute(next);
+    setLearnerAutoContributeEnabled(next);
+  }, []);
+  const sendCurrentHwWordToSheet = useCallback(
+    async (strokesToSend: HandwritingStroke[], expectedWord: string) => {
+      if (strokesToSend.length === 0 || !expectedWord) return;
+      const needsTwoRows = expectedWord.includes(' ') || expectedWord.length >= 13;
+      const rows = buildRulingRows(
+        needsTwoRows ? 2 : 1,
+        RULING_HEIGHT_PX[penSettings.rulingSpacing],
+        4
+      );
+      setHwIsSendingSample(true);
+      try {
+        const res = await submitLearnerWordSamples(strokesToSend, rows, expectedWord);
+        if (!res.matched) {
+          setHwContributeStatus(
+            `文字区切り不一致のため未送信（認識${res.clusterCount}文字 / 正解${res.expectedCount}文字）`
+          );
+        } else if (res.remaining === 0) {
+          setHwContributeStatus(
+            `シートへ ${res.extractedCount}文字送信しました（累計 ${res.totalContributed}文字）`
+          );
+        } else {
+          setHwContributeStatus(
+            `${res.extractedCount}文字を送信待ちに追加しました（残り ${res.remaining}件）`
+          );
+        }
+      } catch {
+        setHwContributeStatus('送信に失敗しました（通信状況を確認してください）');
+      } finally {
+        setHwIsSendingSample(false);
+      }
+    },
+    [penSettings.rulingSpacing]
+  );
 
   // 3D Flashcard state
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -1147,6 +1199,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwRecognition(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
+    setHwContributeStatus(null);
     setIsCorrectAnswer(null);
     setAutoMasteredWordId(null);
     setIsCardFlipped(false);
@@ -1256,6 +1309,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwRecognition(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
+    setHwContributeStatus(null);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -1450,6 +1504,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwEvaluation(evaluation);
     setHwSubmitted(true);
 
+    if (hwAutoContribute && hwStrokes.length > 0) {
+      sendCurrentHwWordToSheet(hwStrokes, expected).catch(() => {});
+    }
+
     const isRight = evaluation.isExactMatch || evaluation.isCandidateMatch;
     setIsCorrectAnswer(isRight);
 
@@ -1503,6 +1561,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwRecognition(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
+    setHwContributeStatus(null);
     setIsCorrectAnswer(null);
   };
 
@@ -1766,6 +1825,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setHwRecognition(null);
     setHwEvaluation(null);
     setHwSubmitted(false);
+    setHwContributeStatus(null);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -3334,69 +3394,150 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     placeholder="4本線に書いてください（活字体推奨）"
                   />
 
-                  {/* Action & Status Bar (recognized text intentionally hidden) */}
-                  <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
-                        {hwStrokes.length > 0
-                          ? `手書き入力済み（${hwStrokes.length}画）· 形・画数・書き順・方向で判定`
-                          : '4本線に書いてから判定ボタンを押してください'}
-                      </span>
-                    </div>
-
-                    {!hwSubmitted ? (
-                      <div className="flex items-center gap-2 ml-auto">
-                        <button
-                          type="button"
-                          onClick={e => handleHandwritingSubmit(e)}
-                          disabled={hwStrokes.length === 0}
-                          className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
-                        >
-                          即座に判定
-                        </button>
+                  {/* Action & Status Bar (shows live & submitted recognized text during development) */}
+                  <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
+                          {hwStrokes.length > 0 ? (
+                            <>
+                              現在の判定:{' '}
+                              <strong className="font-mono text-sm text-[#241738] dark:text-white">
+                                「{hwRecognition?.text || '…'}」
+                              </strong>
+                              <span className="ml-1.5 opacity-80">
+                                ({hwStrokes.length}画
+                                {hwRecognition?.durationMs ? ` / ${hwRecognition.durationMs}ms` : ''})
+                              </span>
+                            </>
+                          ) : (
+                            '4本線に書いてから判定ボタンを押してください'
+                          )}
+                        </span>
                       </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2 ml-auto">
-                        <button
-                          type="button"
-                          onClick={handleHandwritingRetry}
-                          className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer"
-                        >
-                          書き直す
-                        </button>
-                        {!isCorrectAnswer && (
+
+                      {!hwSubmitted ? (
+                        <div className="flex items-center gap-2 ml-auto">
                           <button
                             type="button"
-                            onClick={e => handleHandwritingMarkCorrect(e)}
-                            className="px-3 py-1.5 rounded-xl border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer"
+                            onClick={e => handleHandwritingSubmit(e)}
+                            disabled={hwStrokes.length === 0}
+                            className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
                           >
-                            誤認識のため正解にする
+                            即座に判定
                           </button>
-                        )}
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2 ml-auto">
+                          <button
+                            type="button"
+                            onClick={handleHandwritingRetry}
+                            className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer"
+                          >
+                            書き直す
+                          </button>
+                          <button
+                            type="button"
+                            disabled={hwIsSendingSample || hwStrokes.length === 0}
+                            onClick={() => sendCurrentHwWordToSheet(hwStrokes, targetClean)}
+                            className="px-3 py-1.5 rounded-xl border border-purple-400/80 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                          >
+                            <Send className="w-3 h-3" />
+                            <span>シートへ送信</span>
+                          </button>
+                          {!isCorrectAnswer && (
+                            <button
+                              type="button"
+                              onClick={e => handleHandwritingMarkCorrect(e)}
+                              className="px-3 py-1.5 rounded-xl border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 text-xs font-bold cursor-pointer"
+                            >
+                              誤認識のため正解にする
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Learner data collection bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-200/60 dark:border-purple-800/50 text-[11px]">
+                      <label className="flex items-center gap-1.5 font-bold text-[#4B386B] dark:text-purple-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={hwAutoContribute}
+                          onChange={e => handleToggleHwAutoContribute(e.target.checked)}
+                          className="accent-emerald-600"
+                        />
+                        <span>解答時に手書きデータをシートへ自動送信</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setIsHwCollectOpen(true)}
+                        className="px-2.5 py-1 rounded-lg border border-emerald-400/70 bg-emerald-50/80 dark:bg-emerald-950/35 text-emerald-800 dark:text-emerald-200 font-bold cursor-pointer hover:bg-emerald-100/80 dark:hover:bg-emerald-900/40"
+                      >
+                        1文字ずつ収集モード
+                      </button>
+                    </div>
+
+                    {hwContributeStatus && (
+                      <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        {hwContributeStatus}
                       </div>
                     )}
                   </div>
 
-                  {/* Per-position match indicators (no recognized text shown) */}
-                  {hwSubmitted && hwEvaluation && hwEvaluation.charMatches.length > 0 && (
-                    <div className="flex flex-wrap items-center justify-center gap-1 pt-0.5">
-                      {hwEvaluation.charMatches.map((cm, idx) => (
-                        <div
-                          key={idx}
-                          className={`min-w-[28px] px-1.5 py-1 rounded-lg border text-center font-mono ${
-                            cm.status === 'match'
-                              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-200'
-                              : cm.status === 'close'
-                              ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 text-amber-800 dark:text-amber-200'
-                              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-800 dark:text-rose-200'
-                          }`}
-                        >
-                          <div className="text-[10px] opacity-70 leading-tight">{idx + 1}</div>
-                          <div className="text-xs font-extrabold leading-tight">
-                            {cm.status === 'match' ? '○' : cm.status === 'close' ? '△' : '×'}
-                          </div>
+                  {/* Submitted Recognized Text & Per-character Breakdown */}
+                  {hwSubmitted && hwEvaluation && (
+                    <div className="space-y-2 pt-0.5">
+                      <div className="text-center text-xs font-bold text-[#3D2B5A] dark:text-purple-200">
+                        判定結果:{' '}
+                        <span className="font-mono text-sm px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/50 text-[#241738] dark:text-white">
+                          「{hwRecognition?.text || '（無判定）'}」
+                        </span>
+                        <span className="mx-1.5 opacity-50">/</span>
+                        正解:{' '}
+                        <span className="font-mono text-sm px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200">
+                          「{hwEvaluation.expected}」
+                        </span>
+                        <span className="ml-2 text-[11px] font-mono opacity-80">
+                          一致度 {Math.round(hwEvaluation.similarity * 100)}% · 方向{' '}
+                          {Math.round(hwEvaluation.avgDirectionScore * 100)}% · 順{' '}
+                          {Math.round(hwEvaluation.avgOrderScore * 100)}% · 画数{' '}
+                          {Math.round(hwEvaluation.avgCountScore * 100)}%
+                        </span>
+                      </div>
+
+                      {hwEvaluation.charMatches.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          {hwEvaluation.charMatches.map((cm, idx) => {
+                            const rc = hwRecognition?.chars?.[idx];
+                            const topCandidates = rc?.candidates?.slice(0, 2) || [];
+                            return (
+                              <div
+                                key={idx}
+                                className={`min-w-[44px] px-2 py-1 rounded-lg border text-center font-mono ${
+                                  cm.status === 'match'
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 text-emerald-800 dark:text-emerald-200'
+                                    : cm.status === 'close'
+                                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 text-amber-800 dark:text-amber-200'
+                                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 text-rose-800 dark:text-rose-200'
+                                }`}
+                              >
+                                <div className="text-[9px] opacity-70 leading-tight">
+                                  {idx + 1}: {cm.status === 'match' ? '○' : cm.status === 'close' ? '△' : '×'}
+                                </div>
+                                <div className="text-sm font-extrabold leading-tight">
+                                  {rc?.char ?? '−'}
+                                </div>
+                                {topCandidates.length > 0 && (
+                                  <div className="text-[9px] opacity-75 leading-tight whitespace-nowrap">
+                                    {topCandidates.map(c => `${c.char}${Math.round(c.score * 100)}`).join('/')}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                      ))}
+                      )}
                     </div>
                   )}
                 </div>
@@ -3799,6 +3940,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           )}
         </main>
       )}
+
+      <LearnerHandwritingCollectModal
+        isOpen={isHwCollectOpen}
+        onClose={() => setIsHwCollectOpen(false)}
+        isDark={theme === 'dark'}
+      />
     </div>
   );
 };

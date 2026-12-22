@@ -1,9 +1,14 @@
 import {
   CompiledHandwritingModel,
   CompiledShapePrototype,
+  ExtractedCharFeatures,
   OrderedNormStroke,
+  RulingRowGeometry,
+  extractFeaturesFromStrokes,
+  extractLabeledCharSamplesFromWord,
   setCustomHandwritingModel,
 } from './handwritingRecognizer';
+import { HandwritingStroke } from './handwritingStorage';
 import {
   SampleSource,
   TrainingProgress,
@@ -1229,9 +1234,231 @@ export async function syncHandwritingModelFromGas(force = false): Promise<PullSy
   }
 }
 
+const LEARNER_AUTO_CONTRIBUTE_KEY = 'leapest_hw_learner_auto_contribute_v1';
+const LEARNER_QUEUE_KEY = 'leapest_hw_learner_pending_queue_v1';
+const LEARNER_SENT_COUNT_KEY = 'leapest_hw_learner_sent_count_v1';
+const MAX_LEARNER_QUEUE = 400;
+const LEARNER_FLUSH_BATCH = 35;
+
+let learnerFlushInFlight: Promise<{ sent: number; remaining: number }> | null = null;
+
+function roundLearnerVec(vec: ArrayLike<number>): number[] {
+  return Array.from(vec, v => Math.round(v * 1000) / 1000);
+}
+
+function makeLearnerSampleId(label: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `l_${label}_${Date.now().toString(36)}_${rand}`;
+}
+
+export function isLearnerAutoContributeEnabled(): boolean {
+  try {
+    const raw = localStorage.getItem(LEARNER_AUTO_CONTRIBUTE_KEY);
+    if (raw === null) return true; // Default ON during development data collection
+    return raw !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function setLearnerAutoContributeEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(LEARNER_AUTO_CONTRIBUTE_KEY, enabled ? '1' : '0');
+  } catch {}
+}
+
+export function getLearnerContributedCount(): number {
+  try {
+    return Math.max(0, Number(localStorage.getItem(LEARNER_SENT_COUNT_KEY)) || 0);
+  } catch {
+    return 0;
+  }
+}
+
+function addLearnerContributedCount(delta: number): number {
+  const next = getLearnerContributedCount() + Math.max(0, delta);
+  try {
+    localStorage.setItem(LEARNER_SENT_COUNT_KEY, String(next));
+  } catch {}
+  return next;
+}
+
+function loadLearnerPendingQueue(): TrainingSample[] {
+  try {
+    const raw = localStorage.getItem(LEARNER_QUEUE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as TrainingSample[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLearnerPendingQueue(queue: TrainingSample[]): void {
+  try {
+    const trimmed = queue.length > MAX_LEARNER_QUEUE ? queue.slice(-MAX_LEARNER_QUEUE) : queue;
+    localStorage.setItem(LEARNER_QUEUE_KEY, JSON.stringify(trimmed));
+  } catch {}
+}
+
+export function getLearnerPendingQueueCount(): number {
+  return loadLearnerPendingQueue().length;
+}
+
+export function buildLearnerSampleFromFeatures(
+  label: string,
+  feats: ExtractedCharFeatures
+): TrainingSample {
+  return {
+    id: makeLearnerSampleId(label),
+    label,
+    source: 'manual',
+    createdAt: Date.now(),
+    aspectVec: roundLearnerVec(feats.aspectVec),
+    stretchVec: roundLearnerVec(feats.stretchVec),
+    hogVec: roundLearnerVec(feats.hogVec),
+    aspectRatio: Math.round(feats.aspectRatio * 1000) / 1000,
+    holes: feats.holes,
+    orderedStrokes: feats.orderedStrokes,
+    strokeCount: feats.strokeCount,
+    hasUpperDot: feats.hasUpperDot,
+    hasCrossbar: feats.hasCrossbar,
+  };
+}
+
+/**
+ * Flushes pending learner handwriting samples to the dedicated spreadsheet via GAS `append_samples`.
+ * Safe for concurrent learners thanks to GAS LockService, and never overwrites Meta counts.
+ */
+export async function flushLearnerSampleQueue(): Promise<{ sent: number; remaining: number }> {
+  if (learnerFlushInFlight) return learnerFlushInFlight;
+
+  const url = getStoredHwGasUrl();
+  if (!url) {
+    return { sent: 0, remaining: getLearnerPendingQueueCount() };
+  }
+
+  learnerFlushInFlight = (async () => {
+    let totalSent = 0;
+    try {
+      while (true) {
+        const current = loadLearnerPendingQueue();
+        if (current.length === 0) break;
+
+        const batch = current.slice(0, LEARNER_FLUSH_BATCH);
+        const rows = batch.map(s => buildSampleRow(s));
+
+        await postToGas(url, {
+          action: 'append_samples',
+          rows,
+          updatedAt: Date.now(),
+        });
+
+        const sentIds = new Set(batch.map(s => s.id));
+        const latestQueue = loadLearnerPendingQueue();
+        const remainingQueue = latestQueue.filter(s => !sentIds.has(s.id));
+        saveLearnerPendingQueue(remainingQueue);
+
+        totalSent += batch.length;
+        addLearnerContributedCount(batch.length);
+
+        if (remainingQueue.length === 0) break;
+        await delay(300);
+      }
+    } catch (err) {
+      console.warn('Learner GAS append_samples failed (kept in queue):', err);
+    }
+    return { sent: totalSent, remaining: getLearnerPendingQueueCount() };
+  })();
+
+  try {
+    return await learnerFlushInFlight;
+  } finally {
+    learnerFlushInFlight = null;
+  }
+}
+
+export async function enqueueAndFlushLearnerSamples(
+  samples: TrainingSample[]
+): Promise<{ sent: number; remaining: number; totalContributed: number }> {
+  if (samples.length === 0) {
+    return {
+      sent: 0,
+      remaining: getLearnerPendingQueueCount(),
+      totalContributed: getLearnerContributedCount(),
+    };
+  }
+  const current = loadLearnerPendingQueue();
+  saveLearnerPendingQueue([...current, ...samples]);
+  const res = await flushLearnerSampleQueue();
+  return {
+    ...res,
+    totalContributed: getLearnerContributedCount(),
+  };
+}
+
+export async function submitLearnerSingleCharSample(
+  label: string,
+  strokes: HandwritingStroke[]
+): Promise<{ ok: boolean; sent: number; remaining: number; totalContributed: number }> {
+  const feats = extractFeaturesFromStrokes(strokes);
+  if (!feats || !label || label.length !== 1) {
+    return {
+      ok: false,
+      sent: 0,
+      remaining: getLearnerPendingQueueCount(),
+      totalContributed: getLearnerContributedCount(),
+    };
+  }
+  const sample = buildLearnerSampleFromFeatures(label, feats);
+  const res = await enqueueAndFlushLearnerSamples([sample]);
+  return { ok: true, ...res };
+}
+
+export interface SubmitLearnerWordResult {
+  matched: boolean;
+  expectedCount: number;
+  clusterCount: number;
+  extractedCount: number;
+  sent: number;
+  remaining: number;
+  totalContributed: number;
+}
+
+export async function submitLearnerWordSamples(
+  strokes: HandwritingStroke[],
+  rows: RulingRowGeometry[],
+  expectedWord: string
+): Promise<SubmitLearnerWordResult> {
+  const extracted = extractLabeledCharSamplesFromWord(strokes, rows, expectedWord);
+  if (!extracted.matched || extracted.items.length === 0) {
+    return {
+      matched: false,
+      expectedCount: extracted.expectedCount,
+      clusterCount: extracted.clusterCount,
+      extractedCount: 0,
+      sent: 0,
+      remaining: getLearnerPendingQueueCount(),
+      totalContributed: getLearnerContributedCount(),
+    };
+  }
+  const samples = extracted.items.map(item =>
+    buildLearnerSampleFromFeatures(item.label, item.features)
+  );
+  const res = await enqueueAndFlushLearnerSamples(samples);
+  return {
+    matched: true,
+    expectedCount: extracted.expectedCount,
+    clusterCount: extracted.clusterCount,
+    extractedCount: samples.length,
+    ...res,
+  };
+}
+
 /**
  * Starts real-time polling + visibility-change sync on learner devices.
  * Checks published CSV Meta (falling back to GAS Meta) on startup, tab return, and every 60 seconds while visible.
+ * Also retries any queued learner handwriting samples in the background.
  */
 export function startHandwritingGasAutoSync(
   onUpdated?: (res: PullSyncResult) => void
@@ -1240,6 +1467,9 @@ export function startHandwritingGasAutoSync(
   applyHwGasUrlFromLocation();
 
   const checkNow = () => {
+    if (getLearnerPendingQueueCount() > 0 && getStoredHwGasUrl()) {
+      flushLearnerSampleQueue().catch(() => {});
+    }
     if (!isAutoPullFromSheetEnabled()) return;
     if (!DEFAULT_HW_CSV_PUB_URL && !getStoredHwGasUrl()) return;
     syncHandwritingModelFromGas(false)
