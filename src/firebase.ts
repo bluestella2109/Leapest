@@ -19,10 +19,13 @@ import {
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-const firestoreDatabaseId =
+export const activeProjectId = String(
+  (firebaseConfig as { projectId?: string }).projectId || ''
+);
+export const activeFirestoreDatabaseId =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId ||
-  'ai-studio-wordflowtimer-d9e5187b-f074-49e6-ae7f-bdf3b44de9d9';
-export const db = getFirestore(app, firestoreDatabaseId);
+  '(default)';
+export const db = getFirestore(app, activeFirestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });

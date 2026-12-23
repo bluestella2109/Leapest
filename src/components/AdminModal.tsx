@@ -44,6 +44,7 @@ import { playAlertSound, speakWord } from '../utils/audio';
 import { AdminDebugPanel } from './AdminDebugPanel';
 import { AdminHandwritingTrainer } from './AdminHandwritingTrainer';
 import { AdminWordTipsPanel } from './AdminWordTipsPanel';
+import { FirestoreMigrationPanel } from './FirestoreMigrationPanel';
 import {
   DEFAULT_SHEET_PUB_URL,
   LeaderboardEntry,
@@ -1207,6 +1208,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             {/* Tab 3: System Tweaks */}
             {activeTab === 'system' && (
               <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
+                <FirestoreMigrationPanel
+                  onMigrationComplete={info => {
+                    setNoticeText(getSystemNotice());
+                    showFeedback(info.message);
+                  }}
+                />
                 <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 flex items-center justify-between">
                   <div>
                     <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">

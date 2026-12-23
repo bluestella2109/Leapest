@@ -20,6 +20,8 @@ import {
 import {
   auth,
   db,
+  activeProjectId,
+  activeFirestoreDatabaseId,
   BOOTSTRAPPED_ADMIN_EMAILS,
   OperationType,
   handleFirestoreError,
@@ -45,12 +47,43 @@ export const HW_MODEL_META_DOC_ID = 'meta';
 export const HW_MODEL_CHARS_COLLECTION = 'handwritingModelChars';
 export const HW_SAMPLES_COLLECTION = 'handwritingSamples';
 
+const FS_ACTIVE_DB_KEY = 'leapest_hw_fs_active_db_v1';
 const FS_PREFS_KEY = 'leapest_hw_firestore_prefs_v1';
 const FS_LAST_PULL_KEY = 'leapest_hw_firestore_last_pull_v1';
 const FS_LAST_PUSH_KEY = 'leapest_hw_firestore_last_push_v1';
 const FS_PENDING_QUEUE_KEY = 'leapest_hw_firestore_pending_queue_v1';
 const FS_SYNCED_IDS_KEY = 'leapest_hw_fs_synced_ids_v1';
 const FS_MODEL_HASHES_KEY = 'leapest_hw_fs_model_hashes_v1';
+
+let cachedSyncedIds: Set<string> | null = null;
+
+export function getActiveFirestoreTargetKey(): string {
+  const pid = activeProjectId || 'unknown';
+  const dbId = activeFirestoreDatabaseId || '(default)';
+  return `${pid}:${dbId}`;
+}
+
+export function ensureActiveFirestoreCacheScope(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return false;
+    const currentKey = getActiveFirestoreTargetKey();
+    const prevKey = localStorage.getItem(FS_ACTIVE_DB_KEY);
+    if (prevKey !== currentKey) {
+      localStorage.removeItem(FS_LAST_PULL_KEY);
+      localStorage.removeItem(FS_LAST_PUSH_KEY);
+      localStorage.removeItem(FS_SYNCED_IDS_KEY);
+      localStorage.removeItem(FS_MODEL_HASHES_KEY);
+      cachedSyncedIds = null;
+      localStorage.setItem(FS_ACTIVE_DB_KEY, currentKey);
+      return Boolean(prevKey);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
+
+ensureActiveFirestoreCacheScope();
 
 const MAX_PENDING_QUEUE = 400;
 const MAX_CACHED_SYNCED_IDS = 40000;
@@ -165,7 +198,7 @@ export function getLastFirestorePulledAt(): number {
   }
 }
 
-function setLastFirestorePulledAt(ts: number): void {
+export function setLastFirestorePulledAt(ts: number): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(FS_LAST_PULL_KEY, String(ts));
@@ -184,7 +217,7 @@ export function getLastFirestorePushedAt(): number {
   }
 }
 
-function setLastFirestorePushedAt(ts: number): void {
+export function setLastFirestorePushedAt(ts: number): void {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(FS_LAST_PUSH_KEY, String(ts));
@@ -217,9 +250,8 @@ function fnv1aHash(str: string): string {
   return (h >>> 0).toString(36);
 }
 
-let cachedSyncedIds: Set<string> | null = null;
-
 function loadSyncedSampleIds(): Set<string> {
+  ensureActiveFirestoreCacheScope();
   if (cachedSyncedIds) return cachedSyncedIds;
   const next = new Set<string>();
   try {
@@ -255,7 +287,7 @@ function persistSyncedSampleIds(set: Set<string>): void {
   }
 }
 
-function markSyncedSampleIds(rawIds: string[]): void {
+export function markSyncedSampleIds(rawIds: string[]): void {
   if (rawIds.length === 0) return;
   const set = loadSyncedSampleIds();
   let changed = false;
@@ -460,7 +492,7 @@ function serializeSampleForFirestore(sample: TrainingSample, ownerUid: string) {
   };
 }
 
-function parseSampleFromFirestore(id: string, data: DocumentData): TrainingSample | null {
+export function parseSampleFromFirestore(id: string, data: DocumentData): TrainingSample | null {
   const label = String(data.label ?? '').trim();
   if (!ASCII_LETTER_RE.test(label)) return null;
 
@@ -525,7 +557,7 @@ function encodePrototypesCompact(protos: CompiledShapePrototype[]): string {
   return json;
 }
 
-function decodePrototypesFromShardJson(rawJson: string): CompiledShapePrototype[] {
+export function decodePrototypesFromShardJson(rawJson: string): CompiledShapePrototype[] {
   const parsed = JSON.parse(rawJson);
   if (!Array.isArray(parsed) || parsed.length === 0) return [];
   const out: CompiledShapePrototype[] = [];
@@ -577,7 +609,7 @@ function encodeStrokeModelsCompact(exemplars: OrderedNormStroke[][]): {
   return { json, count: compact.length, maxPts };
 }
 
-function decodeStrokeModelsFromShardJson(rawJson: string): OrderedNormStroke[][] {
+export function decodeStrokeModelsFromShardJson(rawJson: string): OrderedNormStroke[][] {
   const parsed = JSON.parse(rawJson);
   if (!Array.isArray(parsed) || parsed.length === 0) return [];
   const out: OrderedNormStroke[][] = [];

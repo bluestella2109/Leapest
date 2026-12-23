@@ -31,6 +31,7 @@ import { CompiledHandwritingModel, RESAMPLE_N } from '../utils/handwritingRecogn
 import { TrainingProgress, TrainingSample } from '../utils/handwritingTrainer';
 import { getCachedGasSheetInfo } from '../utils/handwritingSheets';
 import { auth } from '../firebase';
+import { FirestoreMigrationPanel } from './FirestoreMigrationPanel';
 
 type FsConfirmAction = 'push_full' | 'push_model' | 'pull_samples' | 'reset_model' | null;
 
@@ -78,6 +79,7 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
   const [progress, setProgress] = useState<TrainingProgress | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmAction, setConfirmAction] = useState<FsConfirmAction>(null);
+  const [showMigration, setShowMigration] = useState(true);
 
   const localCounts = useMemo(() => {
     let protoCount = 0;
@@ -328,6 +330,15 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
           <button
             type="button"
             disabled={isChecking || isBusy}
+            onClick={() => setShowMigration(v => !v)}
+            className="px-2.5 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 text-[11px] font-bold text-amber-800 dark:text-amber-200 flex items-center gap-1 cursor-pointer disabled:opacity-40"
+          >
+            <Database className="w-3 h-3" />
+            <span>{showMigration ? '旧DB移行を隠す' : '旧DBから移行'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isChecking || isBusy}
             onClick={() => refreshStatus(false)}
             className="px-2.5 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 cursor-pointer disabled:opacity-40"
           >
@@ -336,6 +347,17 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
           </button>
         </div>
       </div>
+
+      {showMigration && (
+        <FirestoreMigrationPanel
+          compact
+          onMigrationComplete={async info => {
+            await refreshStatus(true);
+            setNotice({ type: 'ok', text: info.message });
+            await onSyncComplete(info);
+          }}
+        />
+      )}
 
       {/* 3-Way Comparison Table: Local / Firestore / Google Sheets */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
