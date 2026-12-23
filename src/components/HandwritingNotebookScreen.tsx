@@ -55,6 +55,7 @@ import {
   clearNotebookDataset,
 } from '../utils/handwritingStorage';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
+import { HandwritingRecognitionPanel } from './HandwritingRecognitionPanel';
 
 function datasetLabel(ds: StudyDataset): string {
   if (ds === 'idioms') return '英熟語';
@@ -116,6 +117,7 @@ interface NotebookRowProps {
   onToggleBookmark: (id: number) => void;
   onFocusItem: (item: WordItem) => void;
   onHasStrokeChange: (id: number, hasStrokes: boolean) => void;
+  recognitionDictionary: string[];
 }
 
 const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
@@ -132,6 +134,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     onToggleBookmark,
     onFocusItem,
     onHasStrokeChange,
+    recognitionDictionary,
   }) => {
     const saved = useMemo(() => loadNotebookEntry(dataset, item.id), [dataset, item.id]);
     const [strokes, setStrokes] = useState<HandwritingStroke[]>(() => saved?.strokes ?? []);
@@ -364,6 +367,12 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             onCommitMetadata={handleCommitMetadata}
             placeholder="4本線に書いて練習"
           />
+          <HandwritingRecognitionPanel
+            strokes={strokes}
+            rowHeight={sourceMeta.rowHeight ?? RULING_HEIGHT_PX[penSettings.rulingSpacing]}
+            dictionary={recognitionDictionary}
+            expected={cleanWord}
+          />
         </div>
       </div>
     );
@@ -433,6 +442,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     if (dataset === 'syntax') return syntaxItems;
     return words;
   }, [dataset, words, idioms, syntaxItems]);
+
+  const recognitionDictionary = useMemo(() => Array.from(new Set(
+    activeItems.flatMap(item => stripWordMarkup(item.word).toLowerCase().match(/[a-z]+/g) ?? [])
+  )), [activeItems]);
 
   const parts = useMemo(() => getPartsForDataset(dataset), [dataset]);
 
@@ -950,6 +963,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 onToggleBookmark={handleToggleBookmark}
                 onFocusItem={handleFocusItem}
                 onHasStrokeChange={handleHasStrokeChange}
+                recognitionDictionary={recognitionDictionary}
               />
             ))}
 
@@ -1152,6 +1166,15 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   sourceRowCount={focusSavedMeta.rowCount}
                   onCommitMetadata={handleFocusCommitMetadata}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
+                />
+                <HandwritingRecognitionPanel
+                  key={`${dataset}-recognition-${focusItem.id}`}
+                  strokes={focusStrokes}
+                  rowHeight={focusSavedMeta.rowHeight ?? RULING_HEIGHT_PX[penSettings.rulingSpacing]}
+                  dictionary={recognitionDictionary}
+                  expected={getCleanWritableWord(focusItem)}
+                  auto={penSettings.autoRecognize}
+                  onAutoChange={value => updatePenSettings({ ...penSettings, autoRecognize: value })}
                 />
               </div>
             </section>
