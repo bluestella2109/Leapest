@@ -9,7 +9,8 @@
  *     and merges results via confidence-weighted voting.
  *   - Extracts per-character bounding boxes & confidences and runs targeted
  *     `PSM.SINGLE_CHAR` re-OCR on uncertain/low-confidence character slots.
- *   - Explicitly disables ALL 6 Tesseract DAWG dictionaries (`'0'`) for 100% literal output.
+ *   - Dictionary-assisted decoding is ON by default (`useDictionary: true`, enabling
+ *     all 6 Tesseract DAWG dictionaries) and can be toggled OFF for raw literal mode.
  */
 import type { Worker } from 'tesseract.js';
 import { HandwritingStroke } from './handwritingStorage';
@@ -41,6 +42,7 @@ export interface BuiltInOcrResult {
   engine: 'tesseract';
   psmUsed: 'single_char' | 'single_line' | 'single_block';
   qualityUsed?: 'best' | 'fast';
+  useDictionaryUsed?: boolean;
   usedFallbackModel?: boolean;
   passes?: BuiltInOcrPassResult[];
   symbols?: BuiltInOcrSymbol[];
@@ -54,6 +56,8 @@ export interface BuiltInOcrOptions {
   allowPunctuation?: boolean;
   /** Default 'best' (higher-accuracy eng_best LSTM cached in IndexedDB). */
   quality?: 'best' | 'fast';
+  /** Default true: enables Tesseract English DAWG dictionaries for accurate spelling. */
+  useDictionary?: boolean;
   /** Default true: runs 3 rendered thickness/padding views and votes. */
   multiPass?: boolean;
   /** Optional local character boxes to run targeted SINGLE_CHAR re-OCR on disagreements. */
@@ -63,15 +67,13 @@ export interface BuiltInOcrOptions {
 
 const BEST_LANG_PATH = 'https://tessdata.projectnaptha.com/4.0.0_best';
 
-const workerCache: Record<'best' | 'fast', Promise<Worker> | null> = {
-  best: null,
-  fast: null,
-};
-const workerReadyMap: Record<'best' | 'fast', boolean> = {
-  best: false,
-  fast: false,
-};
+const workerCache: Record<string, Promise<Worker> | null> = {};
+const workerReadyMap: Record<string, boolean> = {};
 let currentLogger: ((label: string, progress: number) => void) | null = null;
+
+function workerKey(quality: 'best' | 'fast', useDictionary: boolean): string {
+  return `${quality}_${useDictionary ? 'dict' : 'raw'}`;
+}
 
 function mapStatusToJa(status: string, quality: 'best' | 'fast'): string {
   const tag = quality === 'best' ? '高精度' : '標準';
@@ -91,7 +93,10 @@ function mapStatusToJa(status: string, quality: 'best' | 'fast'): string {
   }
 }
 
-async function createWorkerForQuality(quality: 'best' | 'fast'): Promise<Worker> {
+async function createWorkerForQuality(
+  quality: 'best' | 'fast',
+  useDictionary: boolean
+): Promise<Worker> {
   const Tesseract = await import('tesseract.js');
   const opts: Record<string, unknown> = {
     cacheMethod: 'write',
@@ -104,64 +109,65 @@ async function createWorkerForQuality(quality: 'best' | 'fast'): Promise<Worker>
   if (quality === 'best') {
     opts.langPath = BEST_LANG_PATH;
   }
+  const dawgFlag = useDictionary ? '1' : '0';
 
   return Tesseract.createWorker(
     'eng',
     Tesseract.OEM.LSTM_ONLY,
     opts,
     {
-      // Strictly disable all dictionaries so OCR transcribes literally (no word replacement)
-      load_system_dawg: '0',
-      load_freq_dawg: '0',
-      load_unambig_dawg: '0',
-      load_punc_dawg: '0',
-      load_number_dawg: '0',
-      load_bigram_dawg: '0',
+      load_system_dawg: dawgFlag,
+      load_freq_dawg: dawgFlag,
+      load_unambig_dawg: dawgFlag,
+      load_punc_dawg: dawgFlag,
+      load_number_dawg: dawgFlag,
+      load_bigram_dawg: dawgFlag,
     }
   );
 }
 
 async function getOrCreateWorker(
-  requested: 'best' | 'fast'
+  requested: 'best' | 'fast',
+  useDictionary: boolean
 ): Promise<{ worker: Worker; qualityUsed: 'best' | 'fast'; usedFallbackModel: boolean }> {
-  if (workerCache[requested]) {
+  const key = workerKey(requested, useDictionary);
+  if (workerCache[key]) {
     try {
-      const worker = await workerCache[requested]!;
+      const worker = await workerCache[key]!;
       return { worker, qualityUsed: requested, usedFallbackModel: false };
     } catch {
-      workerCache[requested] = null;
-      workerReadyMap[requested] = false;
+      workerCache[key] = null;
+      workerReadyMap[key] = false;
     }
   }
 
   if (requested === 'best') {
     try {
-      workerCache.best = createWorkerForQuality('best');
-      const worker = await workerCache.best;
-      workerReadyMap.best = true;
+      workerCache[key] = createWorkerForQuality('best', useDictionary);
+      const worker = await workerCache[key]!;
+      workerReadyMap[key] = true;
       return { worker, qualityUsed: 'best', usedFallbackModel: false };
     } catch {
-      workerCache.best = null;
-      workerReadyMap.best = false;
-      // Safe fallback to default fast model if best CDN fetch fails
-      const fb = await getOrCreateWorker('fast');
+      workerCache[key] = null;
+      workerReadyMap[key] = false;
+      const fb = await getOrCreateWorker('fast', useDictionary);
       return { worker: fb.worker, qualityUsed: 'fast', usedFallbackModel: true };
     }
   }
 
-  workerCache.fast = createWorkerForQuality('fast').catch(err => {
-    workerCache.fast = null;
-    workerReadyMap.fast = false;
+  workerCache[key] = createWorkerForQuality('fast', useDictionary).catch(err => {
+    workerCache[key] = null;
+    workerReadyMap[key] = false;
     throw err;
   });
-  const worker = await workerCache.fast;
-  workerReadyMap.fast = true;
+  const worker = await workerCache[key]!;
+  workerReadyMap[key] = true;
   return { worker, qualityUsed: 'fast', usedFallbackModel: false };
 }
 
-export function isBuiltInOcrReady(quality?: 'best' | 'fast'): boolean {
-  if (quality) return workerReadyMap[quality];
-  return workerReadyMap.best || workerReadyMap.fast;
+export function isBuiltInOcrReady(quality?: 'best' | 'fast', useDictionary = true): boolean {
+  if (quality) return Boolean(workerReadyMap[workerKey(quality, useDictionary)]);
+  return Object.values(workerReadyMap).some(Boolean);
 }
 
 type RenderVariant = 'standard' | 'thick' | 'thin' | 'padded';
@@ -367,6 +373,7 @@ export async function recognizeWithBuiltInOcr(
 
   const allowPunctuation = options.allowPunctuation ?? false;
   const requestedQuality = options.quality ?? 'best';
+  const useDictionary = options.useDictionary ?? true;
   const multiPass = options.multiPass ?? true;
   const variants: RenderVariant[] =
     options.mode === 'single_char'
@@ -386,7 +393,10 @@ export async function recognizeWithBuiltInOcr(
 
   currentLogger = options.onProgress || null;
   try {
-    const { worker, qualityUsed, usedFallbackModel } = await getOrCreateWorker(requestedQuality);
+    const { worker, qualityUsed, usedFallbackModel } = await getOrCreateWorker(
+      requestedQuality,
+      useDictionary
+    );
     const Tesseract = await import('tesseract.js');
     const whitelist = allowPunctuation
       ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-. "
@@ -530,6 +540,7 @@ export async function recognizeWithBuiltInOcr(
       engine: 'tesseract',
       psmUsed: psmKey,
       qualityUsed,
+      useDictionaryUsed: useDictionary,
       usedFallbackModel,
       passes: passResults,
       symbols: passSymbols[voted.winningIdx] || [],

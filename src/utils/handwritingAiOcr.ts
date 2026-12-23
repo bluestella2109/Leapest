@@ -220,6 +220,7 @@ async function callOcrEndpoint(
     allowPunctuation: boolean;
     rulingHint?: string;
     thinkingLevel: 'minimal' | 'medium';
+    useDictionary: boolean;
   },
   sanitizeWordMode: (s: string) => string,
   signal?: AbortSignal
@@ -236,6 +237,7 @@ async function callOcrEndpoint(
       allowPunctuation: body.allowPunctuation,
       rulingHint: body.rulingHint,
       thinkingLevel: body.thinkingLevel,
+      useDictionary: body.useDictionary,
     }),
     signal,
   });
@@ -265,6 +267,7 @@ export async function recognizeWithAiOcr(
     mode: 'single_char' | 'text';
     rows?: RulingRowGeometry[];
     allowPunctuation?: boolean;
+    useDictionary?: boolean;
     localText?: string;
     escalateIfLowConfidence?: boolean;
     signal?: AbortSignal;
@@ -281,6 +284,7 @@ export async function recognizeWithAiOcr(
     options.mode === 'text' ? renderRowCropsToPngBase64(strokes, options.rows) : [];
 
   const allowPunctuation = options.allowPunctuation ?? true;
+  const useDictionary = options.useDictionary ?? true;
   const rulingHint =
     options.rows && options.rows.length > 0
       ? options.mode === 'single_char'
@@ -301,6 +305,7 @@ export async function recognizeWithAiOcr(
       allowPunctuation,
       rulingHint,
       thinkingLevel: 'minimal',
+      useDictionary,
     },
     sanitizeWordMode,
     options.signal
@@ -326,6 +331,7 @@ export async function recognizeWithAiOcr(
           allowPunctuation,
           rulingHint,
           thinkingLevel: 'medium',
+          useDictionary,
         },
         sanitizeWordMode,
         options.signal

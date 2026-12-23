@@ -83,6 +83,7 @@ async function startServer() {
       const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : 'image/png';
       const mode = req.body?.mode === 'single_char' ? 'single_char' : 'text';
       const allowPunctuation = req.body?.allowPunctuation !== false;
+      const useDictionary = req.body?.useDictionary !== false;
       const rulingHint =
         typeof req.body?.rulingHint === 'string' ? req.body.rulingHint.trim().slice(0, 280) : '';
       const requestedThinking = req.body?.thinkingLevel;
@@ -125,8 +126,10 @@ async function startServer() {
               !allowPunctuation
                 ? "CRITICAL: This is an English vocabulary word (letters a-z / A-Z only). NEVER read punctuation symbols such as apostrophes (') or hyphens (-); any small upper dot or horizontal bar is part of a letter such as i, j, t, f, or T."
                 : '',
-              'CRITICAL: Transcribe ONLY the exact characters literally drawn in the image. NEVER replace, guess, or autocorrect what was written into an existing English dictionary word or vocabulary entry, even if it looks misspelled or nonsensical.',
-              'Return the literal visual transcription in `text`, confidence (0..1), and up to 3 plausible visual alternatives.',
+              useDictionary
+                ? 'Use English spelling and dictionary context gently to disambiguate messy or ambiguous handwritten letters (such as a/o, n/m, rn/m, cl/d, e/c, i/l), while remaining faithful to the visual strokes and 4-line case.'
+                : 'CRITICAL: Transcribe ONLY the exact characters literally drawn in the image. NEVER replace, guess, or autocorrect what was written into an existing English dictionary word or vocabulary entry, even if it looks misspelled or nonsensical.',
+              'Return the best transcription in `text`, confidence (0..1), and up to 3 plausible alternatives.',
             ]
               .filter(Boolean)
               .join(' ');
@@ -167,6 +170,8 @@ async function startServer() {
       const promptText =
         mode === 'single_char'
           ? `Identify the single handwritten English letter using the 4 ruling lines and all attached views.${viewDesc}${rulingHint ? ` Additional measured geometry: ${rulingHint}` : ''}`
+          : useDictionary
+          ? `Visually scan all attached views across the 4 ruling lines and transcribe the handwritten English text, using English dictionary context gently to resolve ambiguous letters while respecting the actual drawn strokes.${viewDesc}${!allowPunctuation ? " Do NOT output punctuation like ' or - (upper dots belong to i/j and crossbars belong to t/f/T)." : ''}${rulingHint ? ` Measured scan: ${rulingHint}` : ''}`
           : `Visually scan all attached views across the 4 ruling lines and transcribe the exact letters literally drawn without replacing with any dictionary word.${viewDesc}${!allowPunctuation ? " Do NOT output punctuation like ' or - (upper dots belong to i/j and crossbars belong to t/f/T)." : ''}${rulingHint ? ` Measured scan: ${rulingHint}` : ''}`;
 
       inputItems.push({

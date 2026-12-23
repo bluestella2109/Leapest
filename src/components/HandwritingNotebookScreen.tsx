@@ -25,6 +25,8 @@ import {
   Zap,
   Send,
   ScanText,
+  BarChart3,
+  BookCheck,
 } from 'lucide-react';
 import {
   WordItem,
@@ -72,10 +74,15 @@ import {
   BuiltInOcrResult,
   recognizeWithBuiltInOcr,
 } from '../utils/handwritingTesseractOcr';
+import {
+  buildHandwritingDictionaryIndex,
+  getDictionaryAssistedText,
+} from '../utils/handwritingDictionary';
 import { submitLearnerWordSamples } from '../utils/handwritingSheets';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
 import { HandwritingEngineBreakdown } from './HandwritingEngineBreakdown';
 import { HandwritingInlineCorrectionBar } from './HandwritingInlineCorrectionBar';
+import { HandwritingAnalyticsPanel } from './HandwritingAnalyticsPanel';
 import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
 
 function datasetLabel(ds: StudyDataset): string {
@@ -557,8 +564,19 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const [focusBuiltInOcrError, setFocusBuiltInOcrError] = useState<string | null>(null);
   const [focusBuiltInOcrStatus, setFocusBuiltInOcrStatus] = useState<string | null>(null);
   const [ocrQuality, setOcrQuality] = useState<'best' | 'fast'>('best');
+  const [useDictionary, setUseDictionary] = useState<boolean>(true);
+  const [showAnalyticsPanel, setShowAnalyticsPanel] = useState<boolean>(false);
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
   const focusSaveTimerRef = useRef<number | null>(null);
+
+  const dictionaryIndex = useMemo(() => {
+    const allWords = [
+      ...words.map(w => stripWordMarkup(w.word)),
+      ...(idioms || []).map(w => stripWordMarkup(w.word)),
+      ...(syntaxItems || []).map(w => stripWordMarkup(w.word)),
+    ];
+    return buildHandwritingDictionaryIndex(allWords);
+  }, [words, idioms, syntaxItems]);
 
   useEffect(() => {
     if (!focusItem || layout !== 'focus') return;
@@ -745,6 +763,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         mode: 'text',
         rows: effectiveRows,
         allowPunctuation: dataset !== 'words',
+        useDictionary,
         localText: focusRecognition?.text,
       });
       setFocusAiOcr(res);
@@ -753,7 +772,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     } finally {
       setFocusAiOcrLoading(false);
     }
-  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, focusRecognition?.text]);
+  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, useDictionary, focusRecognition?.text]);
 
   const handleRunFocusBuiltInOcr = useCallback(async () => {
     if (focusStrokes.length === 0 || focusBuiltInOcrLoading) return;
@@ -775,6 +794,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         rows: effectiveRows,
         allowPunctuation: dataset !== 'words',
         quality: ocrQuality,
+        useDictionary,
         multiPass: true,
         uncertainBoxes,
         onProgress: (label, pct) => {
@@ -788,7 +808,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       setFocusBuiltInOcrLoading(false);
       setFocusBuiltInOcrStatus(null);
     }
-  }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, ocrQuality, focusRecognition?.chars]);
+  }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, ocrQuality, useDictionary, focusRecognition?.chars]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -831,6 +851,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowAnalyticsPanel(true)}
+              className="px-2.5 py-1.5 rounded-xl border border-teal-400/75 bg-teal-50 dark:bg-teal-950/40 text-teal-800 dark:text-teal-200 hover:bg-teal-100/80 dark:hover:bg-teal-900/50 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="手書き認識の精度推移・誤認識傾向を確認"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">認識分析</span>
+              <span className="sm:hidden">分析</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsCollectModalOpen(true)}
@@ -1259,6 +1290,11 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                     const matched =
                       focusEvaluation?.isExactMatch ||
                       focusEvaluation?.isCandidateMatch;
+                    const verdict = buildHybridVerdict(focusRecognition, focusAiOcr, focusBuiltInOcr);
+                    const focusDictAssist =
+                      useDictionary && verdict.finalText
+                        ? getDictionaryAssistedText(verdict.finalText, dictionaryIndex, verdict.finalConfidence)
+                        : null;
                     return (
                       <div
                         className={`p-3.5 rounded-2xl border text-xs space-y-2 ${
@@ -1268,7 +1304,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                         }`}
                       >
                         <div className="font-bold flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             {matched ? (
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                             ) : (
@@ -1277,11 +1313,34 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             <span className="truncate">
                               判定:{' '}
                               <strong className="font-mono text-sm">
-                                「{buildHybridVerdict(focusRecognition, focusAiOcr, focusBuiltInOcr).finalText || '…'}」
+                                「{verdict.finalText || '…'}」
                               </strong>
                             </span>
+                            {focusDictAssist && focusDictAssist.exactAll && (
+                              <span className="px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-900/50 border border-teal-300/70 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-[10px] font-bold shrink-0">
+                                辞書一致
+                              </span>
+                            )}
+                            {focusDictAssist && focusDictAssist.changed && (
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-300/70 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 text-[10px] font-bold font-mono shrink-0">
+                                辞書候補: {focusDictAssist.suggestedText}
+                              </span>
+                            )}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setUseDictionary(v => !v)}
+                              className={`px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition ${
+                                useDictionary
+                                  ? 'border-teal-500 bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200'
+                                  : 'border-slate-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-slate-600 dark:text-purple-300'
+                              }`}
+                              title="英単語辞書アシストのON/OFF切替（内蔵OCR・AI-OCR・候補照合）"
+                            >
+                              <BookCheck className="w-3 h-3" />
+                              <span>{useDictionary ? '辞書ON' : '辞書OFF'}</span>
+                            </button>
                             <button
                               type="button"
                               onClick={() => setOcrQuality(q => (q === 'best' ? 'fast' : 'best'))}
@@ -1295,7 +1354,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                               disabled={focusBuiltInOcrLoading || focusStrokes.length === 0}
                               onClick={handleRunFocusBuiltInOcr}
                               className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40 transition"
-                              title="端末内蔵のTesseractニューラルOCR（辞書OFF・多重前処理投票・疑義文字再照合）"
+                              title="端末内蔵のTesseractニューラルOCR（多重前処理投票・疑義文字再照合）"
                             >
                               <ScanText className="w-3 h-3" />
                               <span>{focusBuiltInOcrLoading ? 'OCR中...' : '内蔵OCR'}</span>
@@ -1328,6 +1387,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           builtInOcrError={focusBuiltInOcrError}
                           builtInOcrLoading={focusBuiltInOcrLoading}
                           builtInOcrStatus={focusBuiltInOcrStatus}
+                          useDictionary={useDictionary}
                           compact
                         />
 
@@ -1454,6 +1514,14 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         idioms={idioms}
         syntaxItems={syntaxItems}
         grammarItems={grammarItems}
+      />
+
+      <HandwritingAnalyticsPanel
+        isOpen={showAnalyticsPanel}
+        onClose={() => setShowAnalyticsPanel(false)}
+        useDictionary={useDictionary}
+        onToggleDictionary={() => setUseDictionary(v => !v)}
+        dictionarySize={dictionaryIndex.size}
       />
     </div>
   );

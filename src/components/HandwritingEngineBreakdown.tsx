@@ -25,6 +25,8 @@ interface HandwritingEngineBreakdownProps {
   /** Optional override display text from hybrid verdict */
   strokeTextOverride?: string;
   deepTextOverride?: string;
+  /** Whether dictionary mode is currently enabled (defaults to true) */
+  useDictionary?: boolean;
   /** Use slightly tighter vertical spacing for inline quiz/notebook cards */
   compact?: boolean;
 }
@@ -62,6 +64,7 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
   builtInOcrStatus = null,
   strokeTextOverride,
   deepTextOverride,
+  useDictionary = true,
   compact = false,
 }) => {
   const [showEvidence, setShowEvidence] = useState(!compact);
@@ -119,13 +122,20 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
     ? builtInOcr.text || '（読取なし）'
     : '待機（「内蔵OCR」ボタンで実行）';
 
+  const dictFlag = builtInOcr
+    ? builtInOcr.useDictionaryUsed === false
+      ? '辞書OFF'
+      : '辞書ON'
+    : useDictionary
+    ? '辞書ON'
+    : '辞書OFF';
   const ocrTag = builtInOcr
-    ? `${builtInOcr.qualityUsed === 'best' ? '高精度' : '標準'}·${
+    ? `${builtInOcr.qualityUsed === 'best' ? '高精度' : '標準'}·${dictFlag}·${
         builtInOcr.passes && builtInOcr.passes.length > 1
           ? `${builtInOcr.passes.length}票·`
           : ''
       }${builtInOcr.durationMs}ms`
-    : '辞書OFF·多重';
+    : `${dictFlag}·多重`;
 
   const rows = [
     {
