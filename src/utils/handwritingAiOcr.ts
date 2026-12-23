@@ -10,6 +10,7 @@ import {
   describeFourLinePlacementForOcr,
 } from './handwritingRecognizer';
 import { describeWholeShapeForOcr } from './handwritingWholeWord';
+import type { BuiltInOcrResult } from './handwritingTesseractOcr';
 
 export interface AiOcrCandidate {
   text: string;
@@ -28,9 +29,11 @@ export interface AiOcrResult {
 export interface HybridRecognitionVerdict {
   finalText: string;
   finalConfidence: number;
-  agreement: 'full' | 'partial' | 'ai_preferred' | 'custom_preferred' | 'custom_only';
+  agreement: 'full' | 'partial' | 'ai_preferred' | 'custom_preferred' | 'ocr_preferred' | 'custom_only';
   strokeText: string;
   deepText: string;
+  tesseractText: string | null;
+  tesseractConfidence: number | null;
   aiOcrText: string | null;
   aiOcrConfidence: number | null;
 }
@@ -491,28 +494,104 @@ function alignAndMergeChars(
 }
 
 /**
- * Combines ① Custom stroke/shape model + ②a Deep Learning MLP + ②b Gemini AI-OCR
+ * Combines ① Custom stroke/shape model + ②a Deep Learning MLP + ③ 4-line/evidence scan
+ * + ④ Built-in Neural OCR (Tesseract.js) + ⑤ Optional Gemini AI-OCR
  * into a single transparent final verdict using character-level alignment.
  */
 export function buildHybridVerdict(
   local: HandwritingRecognitionResult | null,
-  aiOcr: AiOcrResult | null
+  aiOcr: AiOcrResult | null,
+  builtInOcr?: BuiltInOcrResult | null
 ): HybridRecognitionVerdict {
   const strokeText = local?.engineSummary?.strokeText || local?.text || '';
   const deepText = local?.engineSummary?.deepText || '';
   const localText = local?.text || '';
+  const tessText = builtInOcr?.text?.trim() || null;
+  const tessConf = builtInOcr && builtInOcr.text?.trim() ? builtInOcr.confidence : null;
   const localConf =
     local && local.chars.length > 0
       ? local.chars.reduce((acc, c) => acc + c.confidence, 0) / local.chars.length
       : 0;
 
   if (!aiOcr || !aiOcr.text) {
+    if (tessText && tessConf !== null) {
+      const normL = localText.replace(/\s+/g, '').toLowerCase();
+      const normT = tessText.replace(/\s+/g, '').toLowerCase();
+      if (localText && localText.trim() === tessText) {
+        return {
+          finalText: localText.trim(),
+          finalConfidence: Math.min(0.98, Math.max(localConf, tessConf) * 0.72 + 0.28),
+          agreement: 'full',
+          strokeText,
+          deepText,
+          tesseractText: tessText,
+          tesseractConfidence: tessConf,
+          aiOcrText: null,
+          aiOcrConfidence: null,
+        };
+      }
+      if (normL && normL === normT) {
+        return {
+          finalText: tessConf >= localConf + 0.12 ? tessText : localText.trim(),
+          finalConfidence: Math.min(0.93, (localConf + tessConf) * 0.5 + 0.08),
+          agreement: 'partial',
+          strokeText,
+          deepText,
+          tesseractText: tessText,
+          tesseractConfidence: tessConf,
+          aiOcrText: null,
+          aiOcrConfidence: null,
+        };
+      }
+      // If built-in OCR is clearly stronger (e.g. untrained or low-confidence custom stroke), trust it
+      if (!localText || (tessConf >= 0.72 && tessConf > localConf + 0.14)) {
+        return {
+          finalText: tessText,
+          finalConfidence: Math.min(0.93, tessConf),
+          agreement: 'ocr_preferred',
+          strokeText,
+          deepText,
+          tesseractText: tessText,
+          tesseractConfidence: tessConf,
+          aiOcrText: null,
+          aiOcrConfidence: null,
+        };
+      }
+      // Partial character alignment between local and built-in OCR
+      if (local && local.chars.length > 0) {
+        const aligned = alignAndMergeChars(
+          local.chars.map(c => ({
+            char: c.char,
+            confidence: c.confidence,
+            isSpace: c.char === ' ',
+            zone: c.rulingZone,
+          })),
+          tessText,
+          tessConf
+        );
+        if (aligned && aligned.mergedText && aligned.matchedRatio >= 0.4) {
+          return {
+            finalText: aligned.mergedText,
+            finalConfidence: Math.min(0.94, aligned.avgConf),
+            agreement: 'partial',
+            strokeText,
+            deepText,
+            tesseractText: tessText,
+            tesseractConfidence: tessConf,
+            aiOcrText: null,
+            aiOcrConfidence: null,
+          };
+        }
+      }
+    }
     return {
       finalText: localText,
       finalConfidence: localConf,
       agreement: 'custom_only',
       strokeText,
       deepText,
+      tesseractText: tessText,
+      tesseractConfidence: tessConf,
       aiOcrText: null,
       aiOcrConfidence: null,
     };
@@ -520,14 +599,22 @@ export function buildHybridVerdict(
 
   const normLocal = localText.replace(/\s+/g, '').toLowerCase();
   const normAi = aiOcr.text.replace(/\s+/g, '').toLowerCase();
+  const normTess = tessText ? tessText.replace(/\s+/g, '').toLowerCase() : '';
+  const tessAgreesAi = Boolean(normTess && normTess === normAi);
+  const tessAgreesLocal = Boolean(normTess && normTess === normLocal);
 
   if (localText && localText.trim() === aiOcr.text.trim()) {
     return {
       finalText: localText.trim(),
-      finalConfidence: Math.min(0.99, Math.max(localConf, aiOcr.confidence) * 0.72 + 0.28),
+      finalConfidence: Math.min(
+        0.99,
+        Math.max(localConf, aiOcr.confidence) * 0.72 + 0.28 + (tessAgreesAi ? 0.02 : 0)
+      ),
       agreement: 'full',
       strokeText,
       deepText,
+      tesseractText: tessText,
+      tesseractConfidence: tessConf,
       aiOcrText: aiOcr.text,
       aiOcrConfidence: aiOcr.confidence,
     };
@@ -551,6 +638,23 @@ export function buildHybridVerdict(
       agreement: 'partial',
       strokeText,
       deepText,
+      tesseractText: tessText,
+      tesseractConfidence: tessConf,
+      aiOcrText: aiOcr.text,
+      aiOcrConfidence: aiOcr.confidence,
+    };
+  }
+
+  // Majority vote tie-breaker when built-in OCR agrees with local
+  if (localText && tessAgreesLocal && (tessConf ?? 0) >= 0.65 && localConf >= 0.7 && aiOcr.confidence < 0.88) {
+    return {
+      finalText: localText.trim(),
+      finalConfidence: Math.min(0.94, Math.max(localConf, tessConf ?? 0) * 0.96),
+      agreement: 'custom_preferred',
+      strokeText,
+      deepText,
+      tesseractText: tessText,
+      tesseractConfidence: tessConf,
       aiOcrText: aiOcr.text,
       aiOcrConfidence: aiOcr.confidence,
     };
@@ -570,10 +674,12 @@ export function buildHybridVerdict(
       const agreedWithLocal = aligned.mergedText === localText.trim();
       return {
         finalText: aligned.mergedText,
-        finalConfidence: Math.min(0.96, aligned.avgConf),
+        finalConfidence: Math.min(0.96, aligned.avgConf + (tessAgreesAi && agreedWithAi ? 0.02 : 0)),
         agreement: agreedWithLocal ? 'custom_preferred' : agreedWithAi ? 'ai_preferred' : 'partial',
         strokeText,
         deepText,
+        tesseractText: tessText,
+        tesseractConfidence: tessConf,
         aiOcrText: aiOcr.text,
         aiOcrConfidence: aiOcr.confidence,
       };
@@ -581,7 +687,7 @@ export function buildHybridVerdict(
   }
 
   // Fallback disagreement verdict
-  const aiWeighted = aiOcr.confidence * 1.12;
+  const aiWeighted = aiOcr.confidence * (tessAgreesAi ? 1.2 : 1.12);
   const customWeighted = localConf * 0.96;
   if (localText && customWeighted > aiWeighted && localConf >= 0.78) {
     return {
@@ -590,6 +696,8 @@ export function buildHybridVerdict(
       agreement: 'custom_preferred',
       strokeText,
       deepText,
+      tesseractText: tessText,
+      tesseractConfidence: tessConf,
       aiOcrText: aiOcr.text,
       aiOcrConfidence: aiOcr.confidence,
     };
@@ -601,6 +709,8 @@ export function buildHybridVerdict(
     agreement: 'ai_preferred',
     strokeText,
     deepText,
+    tesseractText: tessText,
+    tesseractConfidence: tessConf,
     aiOcrText: aiOcr.text,
     aiOcrConfidence: aiOcr.confidence,
   };

@@ -28,6 +28,13 @@ import {
   estimateRowDeskew,
 } from './handwritingPreprocess';
 import {
+  CharEvidenceFeatures,
+  WordEvidenceSummary,
+  buildWordEvidenceSummary,
+  extractCharEvidence,
+  scoreCharByEvidence,
+} from './handwritingEvidence';
+import {
   WholeShapeEvaluation,
   WholeShapeScannedChar,
   evaluateWholeShape,
@@ -76,6 +83,8 @@ export interface CharacterCandidate {
   deepScore?: number;
   scanScore?: number;
   strokeComponent?: number;
+  evidenceScore?: number;
+  evidenceTags?: string[];
 }
 
 export type RulingZoneId =
@@ -122,6 +131,7 @@ export interface RecognizedCharBox {
   normTop?: number;
   normBot?: number;
   strokeIndices?: number[];
+  evidence?: CharEvidenceFeatures;
 }
 
 export interface RecognitionEngineSummary {
@@ -136,6 +146,7 @@ export interface RecognitionEngineSummary {
   strokeScore?: number;
   deepScore?: number;
   scanScore?: number;
+  evidenceScore?: number;
   finalScore?: number;
   wholeShapeText?: string;
   wholeShapeScore?: number;
@@ -167,6 +178,7 @@ export interface HandwritingRecognitionResult {
   engineSummary?: RecognitionEngineSummary;
   wholeShape?: WholeShapeEvaluation;
   deskewMeta?: HandwritingDeskewMeta;
+  evidenceSummary?: WordEvidenceSummary;
 }
 
 export interface TargetMatchEvaluation {
@@ -2271,6 +2283,24 @@ function classifyCluster(
   const { hasAscender, hasDescender } = rulingMetrics;
 
   const features = rasterizeCluster(cluster);
+  const evidence = extractCharEvidence(
+    features.stretchVec,
+    GRID,
+    features.strokeSignatures.map(sig => ({ pts: sig.pts, isDot: sig.isDot })),
+    {
+      aspectRatio: features.aspectRatio,
+      holes: features.holes,
+      hasUpperDot: Boolean(cluster.hasUpperDot),
+      hasCrossbar: Boolean(cluster.hasCrossbar),
+      ruling: {
+        normTop: rulingMetrics.normTop,
+        normBot: rulingMetrics.normBot,
+        upperInkRatio: rulingMetrics.upperInkRatio,
+        midInkRatio: rulingMetrics.midInkRatio,
+        descInkRatio: rulingMetrics.descInkRatio,
+      },
+    }
+  );
   const topScoresByChar = new Map<string, [number, number]>();
 
   // 1. Score ONLY user-created custom prototypes with top-K pooling (best * 0.78 + second * 0.22)
@@ -2374,11 +2404,14 @@ function classifyCluster(
     // Compress sharp softmax extremes gently so ensemble stays calibrated with cosine scores
     const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
     const scanScore = computeCharScanScore(char);
+    const evEval = scoreCharByEvidence(char, evidence);
 
-    const fused =
+    const baseFused =
       deepCalibrated !== undefined
         ? strokeTotal * 0.6 + deepCalibrated * 0.2 + scanScore * 0.2
         : strokeTotal * 0.75 + scanScore * 0.25;
+    // Gently calibrate with multi-angle geometric/topological evidence (16+ cues)
+    const fused = baseFused + evEval.delta * 0.55;
 
     candidates.push({
       char,
@@ -2390,6 +2423,8 @@ function classifyCluster(
       deepScore: deepProb,
       scanScore,
       strokeComponent: strokeTotal,
+      evidenceScore: evEval.evidenceScore,
+      evidenceTags: evEval.matchedTags.slice(0, 3),
     });
   }
 
@@ -2973,6 +3008,25 @@ export function recognizeHandwriting(
       }
 
       const clusterRuling = computeFourLineRulingMetrics(cluster, adaptiveRow);
+      const clusterRas = rasterizeCluster(cluster);
+      const clusterEvidence = extractCharEvidence(
+        clusterRas.stretchVec,
+        GRID,
+        clusterRas.strokeSignatures.map(sig => ({ pts: sig.pts, isDot: sig.isDot })),
+        {
+          aspectRatio: clusterRas.aspectRatio,
+          holes: clusterRas.holes,
+          hasUpperDot: Boolean(cluster.hasUpperDot),
+          hasCrossbar: Boolean(cluster.hasCrossbar),
+          ruling: {
+            normTop: clusterRuling.normTop,
+            normBot: clusterRuling.normBot,
+            upperInkRatio: clusterRuling.upperInkRatio,
+            midInkRatio: clusterRuling.midInkRatio,
+            descInkRatio: clusterRuling.descInkRatio,
+          },
+        }
+      );
       const strokeIndices = cluster.boxes.map(b => b.orderIndex).sort((a, b) => a - b);
 
       // Compute UI bounding box in original (un-deskewed) canvas coordinates
@@ -3020,6 +3074,7 @@ export function recognizeHandwriting(
         normTop: Math.round(clusterRuling.normTop * 100) / 100,
         normBot: Math.round(clusterRuling.normBot * 100) / 100,
         strokeIndices,
+        evidence: clusterEvidence,
       });
       textParts.push(top.char);
       strokeParts.push(strokeBestChar);
@@ -3103,7 +3158,7 @@ export function recognizeHandwriting(
 
   const finalChars: RecognizedCharBox[] =
     wholeShape?.shouldOverrideText && wholeShape.refinedChars && wholeShape.refinedChars.length > 0
-      ? wholeShape.refinedChars.map(sc => ({
+      ? wholeShape.refinedChars.map((sc, scIdx) => ({
           char: sc.char,
           confidence: sc.confidence,
           candidates: sc.candidates.map(c => ({
@@ -3132,6 +3187,7 @@ export function recognizeHandwriting(
           normTop: sc.normTop,
           normBot: sc.normBot,
           strokeIndices: sc.strokeIndices,
+          evidence: recognizedChars[scIdx]?.evidence,
         }))
       : recognizedChars;
 
@@ -3147,6 +3203,8 @@ export function recognizeHandwriting(
   let deepScoreSum = 0;
   let deepScoredCount = 0;
   let scanScoreSum = 0;
+  let evidenceScoreSum = 0;
+  let evidenceScoredCount = 0;
   let finalScoreSum = 0;
   const finalStrokeParts: string[] = [];
   const finalDeepParts: string[] = [];
@@ -3160,6 +3218,7 @@ export function recognizeHandwriting(
     const topCand = rc.candidates[0];
     const stVal = topCand?.strokeComponent ?? rc.confidence;
     const scVal = topCand?.scanScore ?? rc.confidence;
+    const evVal = topCand?.evidenceScore;
     const dlProb =
       topCand?.deepScore !== undefined
         ? topCand.deepScore
@@ -3168,6 +3227,10 @@ export function recognizeHandwriting(
 
     strokeScoreSum += stVal;
     scanScoreSum += scVal;
+    if (evVal !== undefined) {
+      evidenceScoreSum += evVal;
+      evidenceScoredCount++;
+    }
     finalScoreSum += rc.confidence;
     if (dlCal !== undefined) {
       deepScoreSum += dlCal;
@@ -3181,7 +3244,9 @@ export function recognizeHandwriting(
   const avgStrokeScore = strokeScoreSum / charCount;
   const avgDeepScore = deepScoredCount > 0 ? deepScoreSum / deepScoredCount : undefined;
   const avgScanScore = scanScoreSum / charCount;
+  const avgEvidenceScore = evidenceScoredCount > 0 ? evidenceScoreSum / evidenceScoredCount : undefined;
   const avgFinalScore = finalScoreSum / charCount;
+  const evidenceSummary = buildWordEvidenceSummary(finalChars);
 
   return {
     text: finalText,
@@ -3190,6 +3255,7 @@ export function recognizeHandwriting(
     hasStrokes: true,
     wholeShape,
     deskewMeta: primaryDeskewMeta,
+    evidenceSummary,
     engineSummary: {
       strokeText: (wholeShape?.shouldOverrideText ? finalStrokeParts : strokeParts).join('').trim(),
       deepText: (wholeShape?.shouldOverrideText ? finalDeepParts : deepParts).join('').trim(),
@@ -3202,6 +3268,7 @@ export function recognizeHandwriting(
       strokeScore: Math.round(avgStrokeScore * 1000) / 1000,
       deepScore: avgDeepScore !== undefined ? Math.round(avgDeepScore * 1000) / 1000 : undefined,
       scanScore: Math.round(avgScanScore * 1000) / 1000,
+      evidenceScore: avgEvidenceScore !== undefined ? Math.round(avgEvidenceScore * 1000) / 1000 : undefined,
       finalScore: Math.round(avgFinalScore * 1000) / 1000,
       wholeShapeText: wholeShape?.matchedText ?? undefined,
       wholeShapeScore: wholeShape?.score,

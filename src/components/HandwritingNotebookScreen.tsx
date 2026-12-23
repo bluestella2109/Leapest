@@ -24,6 +24,7 @@ import {
   Layers,
   Zap,
   Send,
+  ScanText,
 } from 'lucide-react';
 import {
   WordItem,
@@ -66,6 +67,10 @@ import {
   buildHybridVerdict,
   recognizeWithAiOcr,
 } from '../utils/handwritingAiOcr';
+import {
+  BuiltInOcrResult,
+  recognizeWithBuiltInOcr,
+} from '../utils/handwritingTesseractOcr';
 import { submitLearnerWordSamples } from '../utils/handwritingSheets';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
 import { HandwritingEngineBreakdown } from './HandwritingEngineBreakdown';
@@ -546,6 +551,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const [focusAiOcr, setFocusAiOcr] = useState<AiOcrResult | null>(null);
   const [focusAiOcrLoading, setFocusAiOcrLoading] = useState(false);
   const [focusAiOcrError, setFocusAiOcrError] = useState<string | null>(null);
+  const [focusBuiltInOcr, setFocusBuiltInOcr] = useState<BuiltInOcrResult | null>(null);
+  const [focusBuiltInOcrLoading, setFocusBuiltInOcrLoading] = useState(false);
+  const [focusBuiltInOcrError, setFocusBuiltInOcrError] = useState<string | null>(null);
+  const [focusBuiltInOcrStatus, setFocusBuiltInOcrStatus] = useState<string | null>(null);
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
   const focusSaveTimerRef = useRef<number | null>(null);
 
@@ -569,6 +578,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     setFocusRecognition(null);
     setFocusAiOcr(null);
     setFocusAiOcrError(null);
+    setFocusBuiltInOcr(null);
+    setFocusBuiltInOcrError(null);
+    setFocusBuiltInOcrStatus(null);
   }, [dataset, focusItem, layout]);
 
   const handleFocusStrokesChange = useCallback(
@@ -578,6 +590,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       if (next.length === 0) {
         setFocusSavedMeta({});
         focusMetaRef.current.rowHeight = undefined;
+        setFocusBuiltInOcr(null);
+        setFocusBuiltInOcrError(null);
+        setFocusBuiltInOcrStatus(null);
       }
       setNotedIds(prev => {
         const copy = new Set(prev);
@@ -737,6 +752,34 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       setFocusAiOcrLoading(false);
     }
   }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, focusRecognition?.text]);
+
+  const handleRunFocusBuiltInOcr = useCallback(async () => {
+    if (focusStrokes.length === 0 || focusBuiltInOcrLoading) return;
+    setFocusBuiltInOcrLoading(true);
+    setFocusBuiltInOcrError(null);
+    setFocusBuiltInOcrStatus('OCR準備中...');
+    try {
+      const effectiveRows = buildRulingRows(
+        focusRowCount,
+        focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
+        4
+      );
+      const res = await recognizeWithBuiltInOcr(focusStrokes, {
+        mode: 'text',
+        rows: effectiveRows,
+        allowPunctuation: dataset !== 'words',
+        onProgress: (label, pct) => {
+          setFocusBuiltInOcrStatus(pct > 0 ? `${label} ${pct}%` : label);
+        },
+      });
+      setFocusBuiltInOcr(res);
+    } catch (err) {
+      setFocusBuiltInOcrError(err instanceof Error ? err.message : '内蔵OCRの実行に失敗しました');
+    } finally {
+      setFocusBuiltInOcrLoading(false);
+      setFocusBuiltInOcrStatus(null);
+    }
+  }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1225,11 +1268,21 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             <span className="truncate">
                               判定:{' '}
                               <strong className="font-mono text-sm">
-                                「{buildHybridVerdict(focusRecognition, focusAiOcr).finalText || '…'}」
+                                「{buildHybridVerdict(focusRecognition, focusAiOcr, focusBuiltInOcr).finalText || '…'}」
                               </strong>
                             </span>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={focusBuiltInOcrLoading || focusStrokes.length === 0}
+                              onClick={handleRunFocusBuiltInOcr}
+                              className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40 transition"
+                              title="端末内蔵のTesseractニューラルOCR（辞書OFF・オフライン動作）で照合"
+                            >
+                              <ScanText className="w-3 h-3" />
+                              <span>{focusBuiltInOcrLoading ? 'OCR中...' : '内蔵OCR'}</span>
+                            </button>
                             <button
                               type="button"
                               disabled={focusAiOcrLoading || focusStrokes.length === 0}
@@ -1254,6 +1307,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           recognition={focusRecognition}
                           aiOcr={focusAiOcr}
                           aiOcrError={focusAiOcrError}
+                          builtInOcr={focusBuiltInOcr}
+                          builtInOcrError={focusBuiltInOcrError}
+                          builtInOcrLoading={focusBuiltInOcrLoading}
+                          builtInOcrStatus={focusBuiltInOcrStatus}
                           compact
                         />
 
