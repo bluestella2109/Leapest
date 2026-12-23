@@ -15,17 +15,16 @@ import {
 import {
   LegacyDatabaseScanResult,
   LegacyFirebaseSourceConfig,
+  MigrationProgress,
   MigrationResult,
   PREVIOUS_FIREBASE_CONFIG,
   getCurrentDatabaseSummary,
   getLegacySourceUser,
   migrateLegacyToCurrentDatabase,
-  reflectLocalDataToCurrentDatabase,
   scanLegacyDatabase,
   signInLegacySourceWithGoogle,
   signOutLegacySource,
 } from '../utils/firestoreMigration';
-import { TrainingProgress } from '../utils/handwritingTrainer';
 import { auth } from '../firebase';
 
 interface FirestoreMigrationPanelProps {
@@ -52,13 +51,11 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
   const [migrationResult, setMigrationResult] = useState<MigrationResult | null>(null);
 
   const [includeWordTips, setIncludeWordTips] = useState(true);
-  const [includeModel, setIncludeModel] = useState(true);
-  const [includeSamples, setIncludeSamples] = useState(true);
   const [includeAdmins, setIncludeAdmins] = useState(true);
   const [includeConfigs, setIncludeConfigs] = useState(true);
 
   const [isBusy, setIsBusy] = useState(false);
-  const [progress, setProgress] = useState<TrainingProgress | null>(null);
+  const [progress, setProgress] = useState<MigrationProgress | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const checkLegacyAuth = useCallback(async () => {
@@ -123,7 +120,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
       setScanResult(scan);
       setNotice({
         type: 'ok',
-        text: `旧DBを読み取りました（覚え方 ${scan.wordTipsCount}件 / モデル ${scan.modelShardCount}文字 / サンプル ${scan.samplesCount.toLocaleString()}件）`,
+        text: `旧DBを読み取りました（覚え方 ${scan.wordTipsCount}件 / 管理者 ${scan.adminsCount}件 / 設定 ${scan.hasSystemConfig ? 1 : 0}件）`,
       });
     } catch (err) {
       setNotice({
@@ -144,7 +141,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
       setScanResult(scan);
       setNotice({
         type: 'ok',
-        text: `再スキャン完了（覚え方 ${scan.wordTipsCount}件 / モデル ${scan.modelShardCount}文字 / サンプル ${scan.samplesCount.toLocaleString()}件）`,
+        text: `再スキャン完了（覚え方 ${scan.wordTipsCount}件 / 管理者 ${scan.adminsCount}件 / 設定 ${scan.hasSystemConfig ? 1 : 0}件）`,
       });
     } catch (err) {
       setNotice({
@@ -182,44 +179,20 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
       const res = await migrateLegacyToCurrentDatabase({
         sourceConfig,
         includeWordTips,
-        includeModel,
-        includeSamples,
         includeAdmins,
         includeConfigs,
         onProgress: setProgress,
       });
       setMigrationResult(res);
-      const msg = `旧DBから新DBへ移行完了（覚え方 ${res.wordTipsMigrated}件 / モデル ${res.modelShardsMigrated}文字 / サンプル ${res.samplesMigrated.toLocaleString()}件 / 設定 ${res.configsMigrated}件）`;
+      const msg = `旧DBから新DBへ移行完了（覚え方 ${res.wordTipsMigrated}件 / 管理者 ${res.adminsMigrated}件 / 設定 ${res.configsMigrated}件）`;
       setNotice({ type: 'ok', text: msg });
       await onMigrationComplete?.({
-        pulled: res.modelMetaMigrated || res.modelShardsMigrated > 0 || res.samplesMigrated > 0,
-        pulledSamples: res.samplesMigrated > 0,
         message: msg,
       });
     } catch (err) {
       setNotice({
         type: 'err',
         text: err instanceof Error ? err.message : '旧データベースからの移行に失敗しました',
-      });
-    } finally {
-      setIsBusy(false);
-      setProgress(null);
-    }
-  };
-
-  const handleReflectLocalToCurrent = async () => {
-    if (isBusy) return;
-    setIsBusy(true);
-    setNotice(null);
-    try {
-      const res = await reflectLocalDataToCurrentDatabase(setProgress);
-      const msg = `端末内キャッシュを新DBへ反映しました（サンプル ${res.samplesUploaded.toLocaleString()}件送信${res.modelPublished ? '・モデル公開済' : ''}）`;
-      setNotice({ type: 'ok', text: msg });
-      await onMigrationComplete?.({ message: msg });
-    } catch (err) {
-      setNotice({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'ローカルデータの反映に失敗しました',
       });
     } finally {
       setIsBusy(false);
@@ -240,7 +213,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
             <span>旧データベースからの全データ移行・反映</span>
           </h4>
           <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
-            前のデータベースの内容（覚え方配信・手書き認識モデル・学習サンプル・設定）を現在の新データベースへコピーし、そのままアプリへ反映します。
+            前のデータベースの内容（覚え方配信・管理者・システム設定）を現在の新データベースへコピーし、そのままアプリへ反映します。
           </p>
         </div>
 
@@ -352,17 +325,6 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
             </button>
           </>
         )}
-
-        <button
-          type="button"
-          disabled={isBusy}
-          onClick={handleReflectLocalToCurrent}
-          className="px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-[#1B142B] hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-[11px] font-bold text-indigo-700 dark:text-indigo-200 flex items-center gap-1.5 cursor-pointer disabled:opacity-45 ml-auto"
-          title="このブラウザに残っている手書きデータ・モデルをそのまま新DBへ送信します"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span>端末内データを新DBへ反映</span>
-        </button>
       </div>
 
       {/* Scan Breakdown + Step 2 Execute */}
@@ -388,40 +350,6 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
               <span className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
                 <input
                   type="checkbox"
-                  checked={includeModel}
-                  onChange={e => setIncludeModel(e.target.checked)}
-                  className="accent-amber-600"
-                />
-                <span>手書き認識モデル</span>
-              </span>
-              <span className="font-mono font-bold text-indigo-700 dark:text-indigo-300">
-                {scanResult.hasHandwritingModel
-                  ? `${scanResult.modelShardCount}文字 (${scanResult.modelPrototypeCount}個)`
-                  : '0件'}
-              </span>
-            </label>
-
-            <label className="flex items-center justify-between gap-2 rounded-lg border border-purple-100 dark:border-purple-800/40 px-2.5 py-2 cursor-pointer">
-              <span className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
-                <input
-                  type="checkbox"
-                  checked={includeSamples}
-                  onChange={e => setIncludeSamples(e.target.checked)}
-                  className="accent-amber-600"
-                />
-                <span>手書き学習サンプル</span>
-              </span>
-              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                {scanResult.samplesAccessible
-                  ? `${scanResult.samplesCount.toLocaleString()}件`
-                  : '取得不可'}
-              </span>
-            </label>
-
-            <label className="flex items-center justify-between gap-2 rounded-lg border border-purple-100 dark:border-purple-800/40 px-2.5 py-2 cursor-pointer">
-              <span className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
-                <input
-                  type="checkbox"
                   checked={includeAdmins && includeConfigs}
                   onChange={e => {
                     setIncludeAdmins(e.target.checked);
@@ -432,9 +360,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
                 <span>管理者・アプリ設定</span>
               </span>
               <span className="font-mono font-bold text-[#5D4B7A] dark:text-purple-300">
-                {scanResult.adminsCount +
-                  (scanResult.hasSystemConfig ? 1 : 0) +
-                  (scanResult.hasHandwritingConfig ? 1 : 0)}
+                {scanResult.adminsCount + (scanResult.hasSystemConfig ? 1 : 0)}
                 件
               </span>
             </label>
@@ -450,7 +376,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80">
-              移行後はモデルと覚え方が全端末に即座に反映されます。
+              移行後は覚え方配信と設定が全端末に即座に反映されます。
             </span>
             <button
               type="button"

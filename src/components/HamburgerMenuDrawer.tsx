@@ -30,7 +30,6 @@ import {
   QrCode,
   Layers,
   NotebookPen,
-  Send,
   LogOut,
   BookMarked,
 } from 'lucide-react';
@@ -64,7 +63,6 @@ interface HamburgerMenuDrawerProps {
   onOpenHistory: () => void;
   onOpenSettings: (tab?: 'appearance' | 'display' | 'time' | 'range' | 'audio') => void;
   onOpenAdmin: () => void;
-  onOpenHandwritingCollect?: () => void;
   onOpenWordTips?: () => void;
   onOpenGuide?: () => void;
   onSyncSheet?: () => void;
@@ -108,7 +106,6 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenHistory,
   onOpenSettings,
   onOpenAdmin,
-  onOpenHandwritingCollect,
   onOpenWordTips,
   onOpenGuide,
   onSyncSheet,
@@ -545,17 +542,6 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 <span>管理</span>
               </button>
 
-              {onOpenHandwritingCollect && (
-                <button
-                  type="button"
-                  onClick={() => navigate(onOpenHandwritingCollect)}
-                  className="col-span-3 p-2.5 rounded-xl border border-emerald-400/70 bg-emerald-50/85 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/45 flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 transition cursor-pointer"
-                  title="1文字ずつ書いて1画32点の手書きデータをFirebase（＋シート併用）へ送信"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>手書きデータ協力（32点・クラウド送信）</span>
-                </button>
-              )}
             </div>
 
             {(userEmail || onSignOut) && (

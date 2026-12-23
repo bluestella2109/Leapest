@@ -13,56 +13,35 @@ import {
   signOut,
 } from 'firebase/auth';
 import {
-  DocumentData,
   Firestore,
-  QueryDocumentSnapshot,
   collection,
   doc,
-  documentId,
-  getCountFromServer,
   getDoc,
   getDocs,
   getFirestore,
   limit,
-  orderBy,
   query,
   serverTimestamp,
   setDoc,
-  startAfter,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, activeProjectId, activeFirestoreDatabaseId } from '../firebase';
-import {
-  CompiledHandwritingModel,
-  CompiledShapePrototype,
-  OrderedNormStroke,
-  RESAMPLE_N,
-  setCustomHandwritingModel,
-} from './handwritingRecognizer';
-import {
-  TrainingProgress,
-  TrainingSample,
-  loadCompiledModel,
-  loadAllTrainingSamples,
-  saveCompiledModel,
-  saveTrainingSamplesBatch,
-} from './handwritingTrainer';
-import {
-  HW_MODEL_CHARS_COLLECTION,
-  HW_MODEL_META_COLLECTION,
-  HW_MODEL_META_DOC_ID,
-  HW_SAMPLES_COLLECTION,
-  decodePrototypesFromShardJson,
-  decodeStrokeModelsFromShardJson,
-  markSyncedSampleIds,
-  parseSampleFromFirestore,
-  pushModelToFirestore,
-  pushSamplesBatchToFirestore,
-  sanitizeFirestoreId,
-  setLastFirestorePulledAt,
-  setLastFirestorePushedAt,
-} from './handwritingFirestore';
 import { PublishedWordTip, sortWordTips } from './wordTipsService';
+
+export interface MigrationProgress {
+  phase: string;
+  current: number;
+  total: number;
+  percent: number;
+}
+
+function sanitizeFirestoreId(raw: string): string {
+  const cleaned = String(raw || '')
+    .trim()
+    .replace(/[\/\\\s#?\[\]*]/g, '_')
+    .slice(0, 128);
+  return cleaned || `doc_${Date.now()}`;
+}
 
 export interface LegacyFirebaseSourceConfig {
   projectId: string;
@@ -170,16 +149,8 @@ export async function signOutLegacySource(
 export interface LegacyDatabaseScanResult {
   sourceEmail: string | null;
   wordTipsCount: number;
-  hasHandwritingModel: boolean;
-  modelShardCount: number;
-  modelPrototypeCount: number;
-  modelStrokeCount: number;
-  modelPointsPerStroke: number;
-  samplesCount: number;
-  samplesAccessible: boolean;
   adminsCount: number;
   hasSystemConfig: boolean;
-  hasHandwritingConfig: boolean;
   warnings: string[];
 }
 
@@ -203,54 +174,6 @@ export async function scanLegacyDatabase(
     );
   }
 
-  let hasHandwritingModel = false;
-  let modelShardCount = 0;
-  let modelPrototypeCount = 0;
-  let modelStrokeCount = 0;
-  let modelPointsPerStroke = RESAMPLE_N;
-
-  try {
-    const metaSnap = await getDoc(doc(lDb, HW_MODEL_META_COLLECTION, HW_MODEL_META_DOC_ID));
-    if (metaSnap.exists()) {
-      const md = metaSnap.data();
-      hasHandwritingModel = true;
-      modelPrototypeCount = Number(md.prototypeCount) || 0;
-      modelStrokeCount = Number(md.strokeExemplarCount) || 0;
-      modelPointsPerStroke = Number(md.pointsPerStroke) || RESAMPLE_N;
-    }
-    const shardsSnap = await getDocs(query(collection(lDb, HW_MODEL_CHARS_COLLECTION), limit(64)));
-    modelShardCount = shardsSnap.size;
-    if (modelShardCount > 0) hasHandwritingModel = true;
-  } catch (err) {
-    warnings.push(
-      `手書き認識モデルの読み取りに失敗: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-
-  let samplesCount = 0;
-  let samplesAccessible = false;
-  try {
-    const agg = await getCountFromServer(collection(lDb, HW_SAMPLES_COLLECTION));
-    samplesCount = agg.data().count;
-    samplesAccessible = true;
-  } catch {
-    try {
-      const uid = lAuth.currentUser.uid;
-      const ownAgg = await getCountFromServer(
-        query(collection(lDb, HW_SAMPLES_COLLECTION), limit(1))
-      );
-      samplesCount = ownAgg.data().count;
-      samplesAccessible = true;
-      if (!uid) samplesAccessible = false;
-    } catch (err) {
-      warnings.push(
-        `手書きサンプル数の取得不可（管理者アカウントでログインすると全件取得できます）: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    }
-  }
-
   let adminsCount = 0;
   try {
     const adminSnap = await getDocs(query(collection(lDb, 'admins'), limit(100)));
@@ -267,27 +190,11 @@ export async function scanLegacyDatabase(
     // Ignore
   }
 
-  let hasHandwritingConfig = false;
-  try {
-    const cfgSnap = await getDoc(doc(lDb, 'handwritingConfig', 'active'));
-    hasHandwritingConfig = cfgSnap.exists();
-  } catch {
-    // Ignore
-  }
-
   return {
     sourceEmail: lAuth.currentUser.email,
     wordTipsCount,
-    hasHandwritingModel,
-    modelShardCount,
-    modelPrototypeCount,
-    modelStrokeCount,
-    modelPointsPerStroke,
-    samplesCount,
-    samplesAccessible,
     adminsCount,
     hasSystemConfig,
-    hasHandwritingConfig,
     warnings,
   };
 }
@@ -295,19 +202,13 @@ export async function scanLegacyDatabase(
 export interface MigrationOptions {
   sourceConfig?: LegacyFirebaseSourceConfig;
   includeWordTips?: boolean;
-  includeModel?: boolean;
-  includeSamples?: boolean;
   includeAdmins?: boolean;
   includeConfigs?: boolean;
-  maxSamples?: number;
-  onProgress?: (p: TrainingProgress) => void;
+  onProgress?: (p: MigrationProgress) => void;
 }
 
 export interface MigrationResult {
   wordTipsMigrated: number;
-  modelShardsMigrated: number;
-  modelMetaMigrated: boolean;
-  samplesMigrated: number;
   adminsMigrated: number;
   configsMigrated: number;
   warnings: string[];
@@ -338,18 +239,12 @@ export async function migrateLegacyToCurrentDatabase(
   }
 
   const includeWordTips = options.includeWordTips !== false;
-  const includeModel = options.includeModel !== false;
-  const includeSamples = options.includeSamples !== false;
   const includeAdmins = options.includeAdmins !== false;
   const includeConfigs = options.includeConfigs !== false;
-  const maxSamples = Math.max(1, Math.min(15000, options.maxSamples ?? 10000));
   const onProgress = options.onProgress;
 
   const warnings: string[] = [];
   let wordTipsMigrated = 0;
-  let modelShardsMigrated = 0;
-  let modelMetaMigrated = false;
-  let samplesMigrated = 0;
   let adminsMigrated = 0;
   let configsMigrated = 0;
 
@@ -431,227 +326,7 @@ export async function migrateLegacyToCurrentDatabase(
     }
   }
 
-  // 2. Handwriting Model (handwritingModelChars + handwritingModel/meta)
-  if (includeModel) {
-    onProgress?.({ phase: '旧DBから手書き認識モデルを取得・移行中...', current: 20, total: 100, percent: 20 });
-    try {
-      const metaSnap = await getDoc(doc(lDb, HW_MODEL_META_COLLECTION, HW_MODEL_META_DOC_ID));
-      const shardsSnap = await getDocs(query(collection(lDb, HW_MODEL_CHARS_COLLECTION), limit(64)));
-
-      const prototypesByChar: Record<string, CompiledShapePrototype[]> = {};
-      const strokeModelsByChar: Record<string, OrderedNormStroke[][]> = {};
-      const strokeCountStatsByChar: Record<string, Record<number, number>> = {};
-      const sampleCountsByChar: Record<string, number> = {};
-      const validShardKeys: string[] = [];
-
-      const shardDocs = shardsSnap.docs;
-      for (let i = 0; i < shardDocs.length; i += 20) {
-        const chunk = shardDocs.slice(i, i + 20);
-        const batch = writeBatch(db);
-        for (const sdoc of chunk) {
-          const d = sdoc.data();
-          const ch = String(d.char || '').trim();
-          if (!/^[a-zA-Z]$/.test(ch)) continue;
-          const key = sdoc.id;
-          if (!/^(lower_[a-z]|upper_[A-Z])$/.test(key)) continue;
-
-          const prototypesJson = clampString(d.prototypesJson, 200000, '[]');
-          const strokeModelsJson = clampString(d.strokeModelsJson, 150000, '[]');
-          const strokeCountStatsJson = clampString(d.strokeCountStatsJson, 2048, '{}');
-
-          batch.set(doc(db, HW_MODEL_CHARS_COLLECTION, key), {
-            char: ch,
-            sampleCount: clampInt(d.sampleCount, 0, 100000, 0),
-            prototypeCount: clampInt(d.prototypeCount, 0, 64, 0),
-            strokeExemplarCount: clampInt(d.strokeExemplarCount, 0, 64, 0),
-            prototypesJson,
-            strokeModelsJson,
-            strokeCountStatsJson,
-            pointsPerStroke: clampInt(d.pointsPerStroke, 1, 256, RESAMPLE_N),
-            updatedBy: currentUid,
-            updatedAt: serverTimestamp(),
-          });
-          validShardKeys.push(key);
-          modelShardsMigrated++;
-
-          sampleCountsByChar[ch] = Number(d.sampleCount) || 0;
-          try {
-            const protos = decodePrototypesFromShardJson(prototypesJson);
-            if (protos.length > 0) prototypesByChar[ch] = protos;
-          } catch {
-            // Skip malformed
-          }
-          try {
-            const strokes = decodeStrokeModelsFromShardJson(strokeModelsJson);
-            if (strokes.length > 0) strokeModelsByChar[ch] = strokes;
-          } catch {
-            // Skip malformed
-          }
-          try {
-            const stats = JSON.parse(strokeCountStatsJson);
-            if (stats && typeof stats === 'object') {
-              strokeCountStatsByChar[ch] = stats as Record<number, number>;
-            }
-          } catch {
-            // Skip malformed
-          }
-        }
-        await batch.commit();
-      }
-
-      if (metaSnap.exists()) {
-        const md = metaSnap.data();
-        const now = Date.now();
-        const csvKeys =
-          String(md.charKeysCsv || '').trim() || validShardKeys.sort().join(',').slice(0, 1024);
-
-        await setDoc(doc(db, HW_MODEL_META_COLLECTION, HW_MODEL_META_DOC_ID), {
-          version: clampInt(md.version, 1, 1000, 1),
-          enabled: Boolean(md.enabled),
-          updatedAtMs: now,
-          modelLastTrainedAt: clampInt(md.modelLastTrainedAt, 0, 9999999999999, now),
-          totalSamplesTrained: clampInt(md.totalSamplesTrained, 0, 1000000, 0),
-          sampleCount: clampInt(md.sampleCount, 0, 1000000, 0),
-          prototypeCount: clampInt(md.prototypeCount, 0, 10000, 0),
-          strokeExemplarCount: clampInt(md.strokeExemplarCount, 0, 10000, 0),
-          pointsPerStroke: clampInt(md.pointsPerStroke, 1, 256, RESAMPLE_N),
-          charKeysCsv: csvKeys.slice(0, 1024),
-          updatedBy: currentUid,
-          updatedAt: serverTimestamp(),
-        });
-        modelMetaMigrated = true;
-
-        if (Object.keys(prototypesByChar).length > 0) {
-          const compiled: CompiledHandwritingModel = {
-            version: Number(md.version) || 1,
-            enabled: Boolean(md.enabled),
-            lastTrainedAt: Number(md.modelLastTrainedAt) || now,
-            totalSamplesTrained: Number(md.totalSamplesTrained) || Number(md.sampleCount) || 0,
-            sampleCountsByChar,
-            prototypesByChar,
-            strokeModelsByChar,
-            strokeCountStatsByChar,
-          };
-          await saveCompiledModel(compiled);
-          setCustomHandwritingModel(compiled, 'firestore');
-          setLastFirestorePulledAt(now);
-          setLastFirestorePushedAt(now);
-        }
-      }
-    } catch (err) {
-      warnings.push(
-        `手書きモデルの移行に失敗: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  }
-
-  // 3. Handwriting Samples (handwritingSamples)
-  if (includeSamples) {
-    onProgress?.({ phase: '旧DBから手書きサンプルを移行中...', current: 35, total: 100, percent: 35 });
-    try {
-      let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
-      let totalFetched = 0;
-
-      while (totalFetched < maxSamples) {
-        const pageLimit = Math.min(250, maxSamples - totalFetched);
-        const constraints = [orderBy(documentId()), limit(pageLimit)];
-        const q = cursor
-          ? query(collection(lDb, HW_SAMPLES_COLLECTION), ...constraints, startAfter(cursor))
-          : query(collection(lDb, HW_SAMPLES_COLLECTION), ...constraints);
-
-        const snap = await getDocs(q);
-        if (snap.empty) break;
-
-        const docs = snap.docs;
-        totalFetched += docs.length;
-        cursor = docs[docs.length - 1];
-
-        const parsedSamples: TrainingSample[] = [];
-        const syncedIds: string[] = [];
-
-        for (let i = 0; i < docs.length; i += 150) {
-          const chunk = docs.slice(i, i + 150);
-          const batch = writeBatch(db);
-          let chunkWrites = 0;
-
-          for (const d of chunk) {
-            const raw = d.data();
-            const docId = sanitizeFirestoreId(d.id);
-            const label = String(raw.label ?? '').trim();
-            if (!/^[a-zA-Z]$/.test(label)) continue;
-
-            const source =
-              raw.source === 'manual' ||
-              raw.source === 'synthetic' ||
-              raw.source === 'csv_import' ||
-              raw.source === 'json_import'
-                ? raw.source
-                : 'json_import';
-
-            const ratioNum = Number(raw.aspectRatio);
-            const aspectRatio = Number.isFinite(ratioNum)
-              ? Math.max(0, Math.min(100, ratioNum))
-              : 1;
-
-            const payload = {
-              ownerUid: currentUid,
-              label,
-              source,
-              createdAtMs: clampInt(raw.createdAtMs, 0, 9999999999999, Date.now()),
-              aspectRatio,
-              holes: clampInt(raw.holes, 0, 50, 0),
-              strokeCount: clampInt(raw.strokeCount, 0, 50, 0),
-              hasUpperDot: Boolean(raw.hasUpperDot),
-              hasCrossbar: Boolean(raw.hasCrossbar),
-              aspectVec: clampString(raw.aspectVec, 6000),
-              stretchVec: clampString(raw.stretchVec, 6000),
-              hogVec: clampString(raw.hogVec, 2000),
-              orderedStrokesJson: clampString(raw.orderedStrokesJson, 40000, '[]'),
-              pointsPerStroke: clampInt(raw.pointsPerStroke, 0, 256, 0),
-              createdAt: serverTimestamp(),
-            };
-
-            batch.set(doc(db, HW_SAMPLES_COLLECTION, docId), payload);
-            chunkWrites++;
-            syncedIds.push(docId);
-
-            const parsed = parseSampleFromFirestore(docId, payload);
-            if (parsed) parsedSamples.push(parsed);
-          }
-
-          if (chunkWrites > 0) {
-            await batch.commit();
-            samplesMigrated += chunkWrites;
-          }
-        }
-
-        if (parsedSamples.length > 0) {
-          await saveTrainingSamplesBatch(parsedSamples);
-        }
-        if (syncedIds.length > 0) {
-          markSyncedSampleIds(syncedIds);
-        }
-
-        onProgress?.({
-          phase: `手書きサンプルを移行中 (${samplesMigrated.toLocaleString()}件)...`,
-          current: Math.min(90, 35 + Math.round((totalFetched / Math.max(1, maxSamples)) * 55)),
-          total: 100,
-          percent: Math.min(90, 35 + Math.round((samplesMigrated / Math.max(100, totalFetched)) * 45)),
-        });
-
-        if (docs.length < pageLimit) break;
-      }
-      if (samplesMigrated > 0) {
-        setLastFirestorePushedAt(Date.now());
-      }
-    } catch (err) {
-      warnings.push(
-        `手書きサンプルの移行に失敗: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
-  }
-
-  // 4. Admins (admins/{uid})
+  // 2. Admins (admins/{uid})
   if (includeAdmins) {
     onProgress?.({ phase: '管理者情報を移行中...', current: 92, total: 100, percent: 92 });
     try {
@@ -673,9 +348,9 @@ export async function migrateLegacyToCurrentDatabase(
     }
   }
 
-  // 5. System & Handwriting Sheet Config
+  // 3. System Config
   if (includeConfigs) {
-    onProgress?.({ phase: 'システム・スプレッドシート設定を移行中...', current: 96, total: 100, percent: 96 });
+    onProgress?.({ phase: 'システム設定を移行中...', current: 85, total: 100, percent: 85 });
     try {
       const sysSnap = await getDoc(doc(lDb, 'systemConfig', 'global'));
       if (sysSnap.exists()) {
@@ -700,77 +375,14 @@ export async function migrateLegacyToCurrentDatabase(
         `システム設定の移行に失敗: ${err instanceof Error ? err.message : String(err)}`
       );
     }
-
-    try {
-      const hwCfgSnap = await getDoc(doc(lDb, 'handwritingConfig', 'active'));
-      if (hwCfgSnap.exists()) {
-        const hd = hwCfgSnap.data();
-        const spreadsheetId = clampString(hd.spreadsheetId, 128);
-        if (spreadsheetId.length >= 10 && /^[a-zA-Z0-9_-]+$/.test(spreadsheetId)) {
-          await setDoc(doc(db, 'handwritingConfig', 'active'), {
-            spreadsheetId,
-            spreadsheetTitle: clampString(hd.spreadsheetTitle || 'Leapest 手書きデータ', 120) || 'Leapest 手書きデータ',
-            isPublicReadable: Boolean(hd.isPublicReadable),
-            sampleCount: clampInt(hd.sampleCount, 0, 1000000, 0),
-            prototypeCount: clampInt(hd.prototypeCount, 0, 10000, 0),
-            strokeExemplarCount: clampInt(hd.strokeExemplarCount, 0, 10000, 0),
-            syncRevision: clampInt(hd.syncRevision, 0, 1000000000, 0),
-            lastSyncedAt: clampInt(hd.lastSyncedAt, 0, 9999999999999, Date.now()),
-            updatedBy: currentUid,
-            updatedAt: serverTimestamp(),
-          });
-          configsMigrated++;
-        }
-      }
-    } catch (err) {
-      warnings.push(
-        `手書きシート設定の移行に失敗: ${err instanceof Error ? err.message : String(err)}`
-      );
-    }
   }
 
   onProgress?.({ phase: '移行完了', current: 100, total: 100, percent: 100 });
 
   return {
     wordTipsMigrated,
-    modelShardsMigrated,
-    modelMetaMigrated,
-    samplesMigrated,
     adminsMigrated,
     configsMigrated,
     warnings,
   };
-}
-
-/**
- * Mirrors whatever is currently cached locally in IndexedDB / localStorage into the new Firestore DB.
- */
-export async function reflectLocalDataToCurrentDatabase(
-  onProgress?: (p: TrainingProgress) => void
-): Promise<{ samplesUploaded: number; modelPublished: boolean }> {
-  const currentUser = auth.currentUser;
-  if (!currentUser || !currentUser.emailVerified) {
-    throw new Error('新データベースへ反映するにはログインが必要です');
-  }
-
-  const samples = await loadAllTrainingSamples();
-  let samplesUploaded = 0;
-  if (samples.length > 0) {
-    const res = await pushSamplesBatchToFirestore(samples, onProgress, { force: false });
-    samplesUploaded = res.uploaded;
-  }
-
-  const model = await loadCompiledModel();
-  let modelPublished = false;
-  if (model && Object.keys(model.prototypesByChar || {}).length > 0) {
-    await pushModelToFirestore({
-      model,
-      sampleCount: Math.max(samples.length, model.totalSamplesTrained || 0),
-      force: true,
-      onProgress,
-    });
-    modelPublished = true;
-  }
-
-  return { samplesUploaded, modelPublished };
 }

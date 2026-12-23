@@ -129,6 +129,43 @@ export interface SavedNotebookEntry {
   updatedAt: number;
 }
 
+export interface RulingRowGeometry {
+  index: number;
+  top: number;
+  mid: number;
+  base: number;
+  bottom: number;
+  height: number;
+}
+
+/** Standard English 4-line proportions inside a single row height */
+export const RULING_RATIOS = {
+  top: 0.14,
+  mid: 0.42,
+  base: 0.74,
+  bottom: 0.94,
+} as const;
+
+export function buildRulingRows(
+  rowCount: number,
+  rowHeight: number,
+  paddingTop = 0
+): RulingRowGeometry[] {
+  const rows: RulingRowGeometry[] = [];
+  for (let i = 0; i < rowCount; i++) {
+    const rowStart = paddingTop + i * rowHeight;
+    rows.push({
+      index: i,
+      top: rowStart + rowHeight * RULING_RATIOS.top,
+      mid: rowStart + rowHeight * RULING_RATIOS.mid,
+      base: rowStart + rowHeight * RULING_RATIOS.base,
+      bottom: rowStart + rowHeight * RULING_RATIOS.bottom,
+      height: rowHeight,
+    });
+  }
+  return rows;
+}
+
 const PEN_PREFS_KEY = 'leapest_handwriting_pen_prefs_v1';
 const NOTEBOOK_STROKES_KEY = 'leapest_handwriting_notes_v1';
 const MAX_NOTEBOOK_ENTRIES = 260;

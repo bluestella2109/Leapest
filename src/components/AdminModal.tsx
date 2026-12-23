@@ -24,7 +24,6 @@ import {
   Download,
   Edit2,
   Copy,
-  PenTool,
   BookMarked,
 } from 'lucide-react';
 import { WordItem, TimerSettings } from '../types';
@@ -42,7 +41,6 @@ import { clearAllStoredSessions, getStoredSessions, formatDurationHuman } from '
 import { clearWordbookData, getMasteredWords } from '../utils/wordbook';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { AdminDebugPanel } from './AdminDebugPanel';
-import { AdminHandwritingTrainer } from './AdminHandwritingTrainer';
 import { AdminWordTipsPanel } from './AdminWordTipsPanel';
 import { FirestoreMigrationPanel } from './FirestoreMigrationPanel';
 import {
@@ -101,7 +99,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [loginError, setLoginError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'debug' | 'tips' | 'ranking' | 'words' | 'handwriting' | 'analytics' | 'system'>('debug');
+  const [activeTab, setActiveTab] = useState<'debug' | 'tips' | 'ranking' | 'words' | 'analytics' | 'system'>('debug');
 
   // Ranking Dashboard states
   const [adminGasUrl, setAdminGasUrl] = useState<string>(() => getStoredGasUrl());
@@ -532,7 +530,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 { id: 'tips', label: '覚え方配信', icon: BookMarked },
                 { id: 'ranking', label: `ランキング管理 (${rankingEntries.length})`, icon: Trophy },
                 { id: 'words', label: `単語 (${masterWords.length})`, icon: Database },
-                { id: 'handwriting', label: '手書き学習', icon: PenTool },
                 { id: 'analytics', label: 'データ操作', icon: BarChart3 },
                 { id: 'system', label: 'システム設定', icon: Sliders },
               ].map(tab => {
@@ -1309,9 +1306,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
             {/* Tab: Word & Memorization Tips Publisher */}
             {activeTab === 'tips' && <AdminWordTipsPanel masterWords={masterWords} />}
-
-            {/* Tab: Handwriting Alphabet Trainer */}
-            {activeTab === 'handwriting' && <AdminHandwritingTrainer />}
             </div>
           </div>
         )}

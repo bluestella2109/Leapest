@@ -14,7 +14,6 @@ import {
   Plus,
   Minus,
   Hand,
-  ScanSearch,
 } from 'lucide-react';
 import {
   PenTool,
@@ -26,14 +25,10 @@ import {
   RulingSpacing,
   HandwritingStroke,
   HandwritingPoint,
+  RulingRowGeometry,
+  buildRulingRows,
   resolveStrokeColor,
 } from '../utils/handwritingStorage';
-import {
-  buildRulingRows,
-  recognizeHandwriting,
-  HandwritingRecognitionResult,
-  RulingRowGeometry,
-} from '../utils/handwritingRecognizer';
 
 /**
  * Shared module-level stylus detection timestamp so palm rejection works instantly
@@ -660,7 +655,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
                   ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-800 dark:text-purple-200'
                   : 'border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:border-purple-400'
               }`}
-              title="文字幅のうすい縦ガイド線を表示（文字認識精度アップ）"
+              title="文字幅のうすい縦ガイド線を表示"
             >
               <AlignCenterHorizontal className="w-3 h-3" />
               <span>文字枠</span>
@@ -714,13 +709,6 @@ export interface HandwritingPadProps {
   sourceRowCount?: number;
   /** Called only when drawing creates/modifies strokes so parent saves exact coordinate metadata */
   onCommitMetadata?: (meta: { width: number; height: number; rowHeight: number }) => void;
-  onRecognized?: (result: HandwritingRecognitionResult) => void;
-  /** When false (word / single-letter input), suppresses "'" and "-" symbol recognition */
-  allowPunctuation?: boolean;
-  /** Optional debug overlay showing detected character bounding boxes and 4-line zones */
-  showDebugOverlay?: boolean;
-  onToggleDebugOverlay?: (next: boolean) => void;
-  debugRecognition?: HandwritingRecognitionResult | null;
   placeholder?: string;
   className?: string;
 }
@@ -745,11 +733,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   sourceCanvasHeight,
   sourceRowCount,
   onCommitMetadata,
-  onRecognized,
-  allowPunctuation = true,
-  showDebugOverlay = false,
-  onToggleDebugOverlay,
-  debugRecognition = null,
   placeholder,
   className = '',
 }) => {
@@ -767,7 +750,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   const lastTouchStrokeRef = useRef<{ id: string; at: number; prevStrokes: HandwritingStroke[] } | null>(null);
   const erasedDuringDragRef = useRef<boolean>(false);
   const strokeStartSnapshotRef = useRef<HandwritingStroke[] | null>(null);
-  const recognitionTimerRef = useRef<number | null>(null);
 
   const strokesRef = useRef<HandwritingStroke[]>(strokes);
   strokesRef.current = strokes;
@@ -872,43 +854,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     redrawInkLayer(strokes, activeStrokeRef.current);
   }, [strokes, redrawInkLayer]);
 
-  const scheduleRecognition = useCallback(
-    (nextStrokes: HandwritingStroke[], delayMs = 95) => {
-      if (!onRecognized) return;
-      if (recognitionTimerRef.current !== null) {
-        window.clearTimeout(recognitionTimerRef.current);
-      }
-      if (nextStrokes.length === 0) {
-        onRecognized({ text: '', chars: [], durationMs: 0, hasStrokes: false });
-        return;
-      }
-      recognitionTimerRef.current = window.setTimeout(() => {
-        const scaledStrokes =
-          Math.abs(uniformScale - 1) < 0.01
-            ? nextStrokes
-            : nextStrokes.map(s => ({
-                ...s,
-                points: s.points.map(p => ({
-                  ...p,
-                  x: p.x * uniformScale,
-                  y: p.y * uniformScale,
-                })),
-              }));
-        const result = recognizeHandwriting(scaledStrokes, rows, { allowPunctuation });
-        onRecognized(result);
-      }, delayMs);
-    },
-    [onRecognized, uniformScale, rows, allowPunctuation]
-  );
-
-  useEffect(() => {
-    return () => {
-      if (recognitionTimerRef.current !== null) {
-        window.clearTimeout(recognitionTimerRef.current);
-      }
-    };
-  }, []);
-
   /**
    * Smart Apple Pencil / Palm Rejection filter.
    * Rejects pinky/palm resting contacts reliably on iPad Safari and stylus tablets.
@@ -994,7 +939,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         if (cleaned.length !== strokesRef.current.length) {
           commitStrokes(cleaned);
           redrawInkLayer(cleaned, null);
-          scheduleRecognition(cleaned, 60);
         }
         lastTouchStrokeRef.current = null;
       }
@@ -1025,7 +969,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         erasedDuringDragRef.current = true;
         commitStrokes(remaining);
         redrawInkLayer(remaining, null);
-        scheduleRecognition(remaining, 80);
       }
       return;
     }
@@ -1063,7 +1006,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         erasedDuringDragRef.current = true;
         commitStrokes(remaining);
         redrawInkLayer(remaining, null);
-        scheduleRecognition(remaining, 80);
       }
       return;
     }
@@ -1136,7 +1078,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     setRedoStack([]);
     commitStrokes(nextStrokes);
     redrawInkLayer(nextStrokes, null);
-    scheduleRecognition(nextStrokes, 95);
   };
 
   const handleUndo = useCallback(() => {
@@ -1145,14 +1086,12 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       setUndoStack(prev => prev.slice(0, -1));
       setRedoStack(prev => [...prev.slice(-29), strokesRef.current]);
       commitStrokes(previous);
-      scheduleRecognition(previous, 60);
     } else if (strokesRef.current.length > 0) {
       const previous = strokesRef.current.slice(0, -1);
       setRedoStack(prev => [...prev.slice(-29), strokesRef.current]);
       commitStrokes(previous);
-      scheduleRecognition(previous, 60);
     }
-  }, [undoStack, commitStrokes, scheduleRecognition]);
+  }, [undoStack, commitStrokes]);
 
   const handleRedo = useCallback(() => {
     if (redoStack.length === 0) return;
@@ -1160,16 +1099,14 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     setRedoStack(prev => prev.slice(0, -1));
     setUndoStack(prev => [...prev.slice(-29), strokesRef.current]);
     commitStrokes(next);
-    scheduleRecognition(next, 60);
-  }, [redoStack, commitStrokes, scheduleRecognition]);
+  }, [redoStack, commitStrokes]);
 
   const handleClear = useCallback(() => {
     if (strokesRef.current.length === 0) return;
     setUndoStack(prev => [...prev.slice(-29), strokesRef.current]);
     setRedoStack([]);
     onStrokesChange([]);
-    scheduleRecognition([], 0);
-  }, [onStrokesChange, scheduleRecognition]);
+  }, [onStrokesChange]);
 
   const canUndo = undoStack.length > 0 || strokes.length > 0;
   const canRedo = redoStack.length > 0;
@@ -1224,90 +1161,6 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
           aria-label="英語4本線の手書き入力欄"
         />
-
-        {/* Optional non-blocking debug bounding-box / 4-line zone overlay */}
-        {showDebugOverlay && debugRecognition && debugRecognition.chars.length > 0 && (
-          <svg
-            className="absolute inset-0 w-full h-full pointer-events-none select-none z-10"
-            viewBox={`0 0 ${containerWidth} ${logicalHeight}`}
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            {debugRecognition.chars.map((rc, idx) => {
-              const x = rc.minX * uniformScale;
-              const y = rc.minY * uniformScale;
-              const w = Math.max(8, (rc.maxX - rc.minX) * uniformScale);
-              const h = Math.max(10, (rc.maxY - rc.minY) * uniformScale);
-              const pct = Math.round(rc.confidence * 100);
-              const zoneShort =
-                rc.rulingZone === 'upper_base'
-                  ? '上'
-                  : rc.rulingZone === 'mid_desc'
-                  ? '下'
-                  : rc.rulingZone === 'full_desc'
-                  ? '全'
-                  : rc.rulingZone === 'mid_base'
-                  ? '中'
-                  : '';
-              const labelText = `#${idx + 1} ${rc.char} ${pct}%${zoneShort ? ` [${zoneShort}]` : ''}`;
-              const labelY = y > 16 ? y - 3 : y + h + 11;
-              return (
-                <g key={idx}>
-                  <rect
-                    x={x}
-                    y={y}
-                    width={w}
-                    height={h}
-                    rx={3}
-                    fill={
-                      rc.confidence >= 0.75
-                        ? 'rgba(16, 185, 129, 0.08)'
-                        : 'rgba(245, 158, 11, 0.10)'
-                    }
-                    stroke={rc.confidence >= 0.75 ? '#10B981' : '#F59E0B'}
-                    strokeWidth={1.25}
-                    strokeDasharray="3 2"
-                  />
-                  <rect
-                    x={x}
-                    y={labelY - 10}
-                    width={Math.max(46, labelText.length * 5.8)}
-                    height={12}
-                    rx={2.5}
-                    fill="rgba(30, 20, 53, 0.82)"
-                  />
-                  <text
-                    x={x + 3}
-                    y={labelY - 1}
-                    fontSize={8.5}
-                    fontWeight="bold"
-                    fontFamily="ui-monospace, monospace"
-                    fill="#F8FAFC"
-                  >
-                    {labelText}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        )}
-
-        {onToggleDebugOverlay && strokes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onToggleDebugOverlay(!showDebugOverlay)}
-            title="文字枠・4本線ゾーンの認識オーバーレイ表示切替"
-            aria-label="文字枠オーバーレイ切替"
-            className={`absolute bottom-1.5 right-1.5 z-20 px-2 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1 cursor-pointer transition shadow-xs ${
-              showDebugOverlay
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'bg-white/90 dark:bg-[#1E1535]/90 border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200 hover:bg-purple-50'
-            }`}
-          >
-            <ScanSearch className="w-3 h-3" />
-            <span>{showDebugOverlay ? '枠ON' : '枠'}</span>
-          </button>
-        )}
 
         {strokes.length === 0 && placeholder && (
           <div className="pointer-events-none absolute inset-x-0 top-1.5 flex justify-end px-3">

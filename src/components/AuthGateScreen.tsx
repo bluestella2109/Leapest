@@ -12,7 +12,6 @@ import {
   Sun,
   Moon,
   KeyRound,
-  PenTool,
   ShieldCheck,
 } from 'lucide-react';
 import {
@@ -398,12 +397,6 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
             <ShieldCheck className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
               Googleアカウントまたはメールアドレスのどちらでもログインできます。
-            </p>
-          </div>
-          <div className="flex items-start gap-2">
-            <PenTool className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-            <p className="leading-relaxed">
-              手書き学習データ（1画32点・高精度）と認識モデルをFirebase Firestoreで安全に同期します。
             </p>
           </div>
         </div>

@@ -129,13 +129,7 @@ const UsernameRegistrationModal = lazy(() =>
     default: m.UsernameRegistrationModal,
   }))
 );
-const LearnerHandwritingCollectModal = lazy(() =>
-  import('./components/LearnerHandwritingCollectModal').then(m => ({
-    default: m.LearnerHandwritingCollectModal,
-  }))
-);
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
-import { startHandwritingGasAutoSync } from './utils/handwritingSheets';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -294,7 +288,6 @@ export default function App() {
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
-  const [isHwCollectOpen, setIsHwCollectOpen] = useState(false);
   const [isWordTipsOpen, setIsWordTipsOpen] = useState(false);
   const [publishedTips, setPublishedTips] = useState<PublishedWordTip[]>([]);
   const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
@@ -344,14 +337,6 @@ export default function App() {
         setIsTransferModalOpen(true);
       }
     } catch {}
-  }, []);
-
-  // Start Google Sheets handwriting model & pending-queue sync (no automatic Firestore writes)
-  useEffect(() => {
-    const stopHwSync = startHandwritingGasAutoSync();
-    return () => {
-      stopHwSync();
-    };
   }, []);
 
   // Per-word overrides
@@ -1458,10 +1443,6 @@ export default function App() {
           setIsMenuOpen(false);
           setIsAdminOpen(true);
         }}
-        onOpenHandwritingCollect={() => {
-          setIsMenuOpen(false);
-          setIsHwCollectOpen(true);
-        }}
         onOpenWordTips={() => {
           setIsMenuOpen(false);
           setIsWordTipsOpen(true);
@@ -1530,21 +1511,6 @@ export default function App() {
             }}
             initialTab={incomingTransferCode ? 'receive' : 'send'}
             initialTransferInput={incomingTransferCode}
-          />
-        </Suspense>
-      )}
-
-      {/* Global Learner Handwriting Data Collection Modal */}
-      {isHwCollectOpen && (
-        <Suspense fallback={null}>
-          <LearnerHandwritingCollectModal
-            isOpen={isHwCollectOpen}
-            onClose={() => setIsHwCollectOpen(false)}
-            isDark={theme === 'dark'}
-            words={masterWords}
-            idioms={idiomWords}
-            syntaxItems={syntaxWords}
-            grammarItems={grammarItems}
           />
         </Suspense>
       )}
