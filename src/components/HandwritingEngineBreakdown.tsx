@@ -8,10 +8,12 @@ import {
   ScanLine,
   ScanText,
   Sparkles,
+  Wand2,
 } from 'lucide-react';
 import { HandwritingRecognitionResult } from '../utils/handwritingRecognizer';
 import { AiOcrResult } from '../utils/handwritingAiOcr';
 import { BuiltInOcrResult } from '../utils/handwritingTesseractOcr';
+import type { TrOcrResult } from '../utils/handwritingTrOcr';
 import { OpenSide } from '../utils/handwritingEvidence';
 
 interface HandwritingEngineBreakdownProps {
@@ -22,6 +24,10 @@ interface HandwritingEngineBreakdownProps {
   builtInOcrError?: string | null;
   builtInOcrLoading?: boolean;
   builtInOcrStatus?: string | null;
+  trOcr?: TrOcrResult | null;
+  trOcrError?: string | null;
+  trOcrLoading?: boolean;
+  trOcrStatus?: string | null;
   /** Optional override display text from hybrid verdict */
   strokeTextOverride?: string;
   deepTextOverride?: string;
@@ -62,6 +68,10 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
   builtInOcrError,
   builtInOcrLoading = false,
   builtInOcrStatus = null,
+  trOcr = null,
+  trOcrError = null,
+  trOcrLoading = false,
+  trOcrStatus = null,
   strokeTextOverride,
   deepTextOverride,
   useDictionary = true,
@@ -190,7 +200,7 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
     },
     {
       id: 'tesseract',
-      label: '④ 内蔵OCRエンジン',
+      label: '④a 内蔵OCR（Tesseract）',
       weightTag: ocrTag,
       text: ocrDisplay,
       rawPct: builtInOcr ? Math.round(ocrVal * 100) : 0,
@@ -199,6 +209,28 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
       barCls: 'bg-teal-600 dark:bg-teal-400',
       textCls: 'text-teal-900 dark:text-teal-200',
       Icon: ScanText,
+    },
+    {
+      id: 'trocr',
+      label: '④b TrOCR 手書き特化',
+      weightTag: trOcr
+        ? `${trOcr.deviceUsed === 'webgpu' ? 'WebGPU' : 'WASM'}·${trOcr.dtypeUsed.toUpperCase()}·${trOcr.durationMs}ms`
+        : '端末内Transformer',
+      text: trOcrLoading
+        ? trOcrStatus || '読込中...'
+        : trOcr
+        ? trOcr.text || '（読取なし）'
+        : '待機（「TrOCR」ボタンで実行）',
+      rawPct: trOcr ? Math.round(Math.max(0, Math.min(1, trOcr.confidence)) * 100) : 0,
+      contribLabel: trOcr
+        ? trOcr.caseCorrections.length > 0
+          ? `大小${trOcr.caseCorrections.length}`
+          : `${trOcr.lineCount}行`
+        : '—',
+      active: Boolean(trOcr) && !trOcrLoading,
+      barCls: 'bg-fuchsia-600 dark:bg-fuchsia-400',
+      textCls: 'text-fuchsia-900 dark:text-fuchsia-200',
+      Icon: Wand2,
     },
   ];
 
@@ -618,7 +650,7 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
       )}
 
       {/* Optional AI-OCR & Errors Line */}
-      {(aiOcr || aiOcrError || builtInOcrError) && (
+      {(aiOcr || aiOcrError || builtInOcrError || trOcrError || (trOcr && trOcr.caseCorrections.length > 0)) && (
         <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-purple-100/80 dark:border-purple-900/40">
           {aiOcr && (
             <div className="flex items-center gap-1.5 text-indigo-800 dark:text-indigo-200 font-bold">
@@ -635,9 +667,19 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
               )}
             </div>
           )}
+          {trOcr && trOcr.caseCorrections.length > 0 && (
+            <div className="text-[10.5px] font-bold text-fuchsia-700 dark:text-fuchsia-300 font-mono">
+              TrOCR 4本線補正: {trOcr.caseCorrections.map(c => `${c.from}→${c.to}`).join(', ')}
+            </div>
+          )}
           {builtInOcrError && (
             <div className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
               内蔵OCR: {builtInOcrError}
+            </div>
+          )}
+          {trOcrError && (
+            <div className="text-[11px] font-bold text-fuchsia-700 dark:text-fuchsia-300">
+              TrOCR: {trOcrError}
             </div>
           )}
           {aiOcrError && (

@@ -14,6 +14,7 @@ export type CalibratedEngineId =
   | 'scan'
   | 'evidence'
   | 'tesseract'
+  | 'trocr'
   | 'aiOcr';
 
 export interface AdaptationCorrectionEntry {
@@ -82,6 +83,7 @@ const ENGINE_IDS: CalibratedEngineId[] = [
   'scan',
   'evidence',
   'tesseract',
+  'trocr',
   'aiOcr',
 ];
 
@@ -93,6 +95,7 @@ function createDefaultReliability(): EngineReliabilityMap {
     scan: { hits: 0, total: 0, emaAccuracy: 0.68 },
     evidence: { hits: 0, total: 0, emaAccuracy: 0.66 },
     tesseract: { hits: 0, total: 0, emaAccuracy: 0.65 },
+    trocr: { hits: 0, total: 0, emaAccuracy: 0.78 },
     aiOcr: { hits: 0, total: 0, emaAccuracy: 0.85 },
   };
 }
@@ -357,6 +360,7 @@ export function getAdaptiveEngineWeights(): {
     scan: 1,
     evidence: 1,
     tesseract: 1,
+    trocr: 1,
     aiOcr: 1,
   };
   if (totalFeedback < 4 || activeCount < 2) {

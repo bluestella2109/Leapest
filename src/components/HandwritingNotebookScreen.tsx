@@ -27,6 +27,7 @@ import {
   ScanText,
   BarChart3,
   BookCheck,
+  Wand2,
 } from 'lucide-react';
 import {
   WordItem,
@@ -74,6 +75,10 @@ import {
   BuiltInOcrResult,
   recognizeWithBuiltInOcr,
 } from '../utils/handwritingTesseractOcr';
+import {
+  TrOcrResult,
+  recognizeWithTrOcr,
+} from '../utils/handwritingTrOcr';
 import {
   buildHandwritingDictionaryIndex,
   getDictionaryAssistedText,
@@ -563,6 +568,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const [focusBuiltInOcrLoading, setFocusBuiltInOcrLoading] = useState(false);
   const [focusBuiltInOcrError, setFocusBuiltInOcrError] = useState<string | null>(null);
   const [focusBuiltInOcrStatus, setFocusBuiltInOcrStatus] = useState<string | null>(null);
+  const [focusTrOcr, setFocusTrOcr] = useState<TrOcrResult | null>(null);
+  const [focusTrOcrLoading, setFocusTrOcrLoading] = useState(false);
+  const [focusTrOcrError, setFocusTrOcrError] = useState<string | null>(null);
+  const [focusTrOcrStatus, setFocusTrOcrStatus] = useState<string | null>(null);
   const [ocrQuality, setOcrQuality] = useState<'best' | 'fast'>('best');
   const [useDictionary, setUseDictionary] = useState<boolean>(true);
   const [showAnalyticsPanel, setShowAnalyticsPanel] = useState<boolean>(false);
@@ -601,6 +610,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     setFocusBuiltInOcr(null);
     setFocusBuiltInOcrError(null);
     setFocusBuiltInOcrStatus(null);
+    setFocusTrOcr(null);
+    setFocusTrOcrError(null);
+    setFocusTrOcrStatus(null);
   }, [dataset, focusItem, layout]);
 
   const handleFocusStrokesChange = useCallback(
@@ -613,6 +625,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         setFocusBuiltInOcr(null);
         setFocusBuiltInOcrError(null);
         setFocusBuiltInOcrStatus(null);
+        setFocusTrOcr(null);
+        setFocusTrOcrError(null);
+        setFocusTrOcrStatus(null);
       }
       setNotedIds(prev => {
         const copy = new Set(prev);
@@ -809,6 +824,44 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       setFocusBuiltInOcrStatus(null);
     }
   }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, ocrQuality, useDictionary, focusRecognition?.chars]);
+
+  const handleRunFocusTrOcr = useCallback(async () => {
+    if (focusStrokes.length === 0 || focusTrOcrLoading) return;
+    setFocusTrOcrLoading(true);
+    setFocusTrOcrError(null);
+    setFocusTrOcrStatus('TrOCR準備中...');
+    try {
+      const effectiveRows = buildRulingRows(
+        focusRowCount,
+        focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
+        4
+      );
+      const localChars = (focusRecognition?.chars || []).map(c => ({
+        char: c.char,
+        normTop: c.evidence?.normTop,
+        normBot: c.evidence?.normBot,
+        minY: c.minY,
+        maxY: c.maxY,
+        confidence: c.confidence,
+      }));
+      const res = await recognizeWithTrOcr(focusStrokes, {
+        mode: 'text',
+        rows: effectiveRows,
+        allowPunctuation: dataset !== 'words',
+        preferWebGpu: true,
+        localChars,
+        onProgress: (label, pct) => {
+          setFocusTrOcrStatus(pct > 0 ? `${label} ${pct}%` : label);
+        },
+      });
+      setFocusTrOcr(res);
+    } catch (err) {
+      setFocusTrOcrError(err instanceof Error ? err.message : 'TrOCRの実行に失敗しました');
+    } finally {
+      setFocusTrOcrLoading(false);
+      setFocusTrOcrStatus(null);
+    }
+  }, [focusStrokes, focusTrOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, focusRecognition?.chars]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1290,7 +1343,12 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                     const matched =
                       focusEvaluation?.isExactMatch ||
                       focusEvaluation?.isCandidateMatch;
-                    const verdict = buildHybridVerdict(focusRecognition, focusAiOcr, focusBuiltInOcr);
+                    const verdict = buildHybridVerdict(
+                      focusRecognition,
+                      focusAiOcr,
+                      focusBuiltInOcr,
+                      focusTrOcr
+                    );
                     const focusDictAssist =
                       useDictionary && verdict.finalText
                         ? getDictionaryAssistedText(verdict.finalText, dictionaryIndex, verdict.finalConfidence)
@@ -1361,6 +1419,16 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             </button>
                             <button
                               type="button"
+                              disabled={focusTrOcrLoading || focusStrokes.length === 0}
+                              onClick={handleRunFocusTrOcr}
+                              className="px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40 transition"
+                              title="手書き特化TrOCR（初回のみ端末キャッシュ取得・続け字対応＋4本線大小補正）"
+                            >
+                              <Wand2 className="w-3 h-3" />
+                              <span>{focusTrOcrLoading ? 'TrOCR中...' : 'TrOCR'}</span>
+                            </button>
+                            <button
+                              type="button"
                               disabled={focusAiOcrLoading || focusStrokes.length === 0}
                               onClick={handleRunFocusAiOcr}
                               className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
@@ -1387,6 +1455,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           builtInOcrError={focusBuiltInOcrError}
                           builtInOcrLoading={focusBuiltInOcrLoading}
                           builtInOcrStatus={focusBuiltInOcrStatus}
+                          trOcr={focusTrOcr}
+                          trOcrError={focusTrOcrError}
+                          trOcrLoading={focusTrOcrLoading}
+                          trOcrStatus={focusTrOcrStatus}
                           useDictionary={useDictionary}
                           compact
                         />
@@ -1396,6 +1468,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             chars={focusRecognition.chars}
                             strokes={focusStrokes}
                             resetKey={`${dataset}-${focusItem.id}`}
+                            tesseractText={focusBuiltInOcr?.text}
+                            trOcrText={focusTrOcr?.text}
+                            aiOcrText={focusAiOcr?.text}
                             onCorrected={() => {
                               // Re-run local recognition immediately so the user sees the adaptation effect
                               const effectiveRows = buildRulingRows(

@@ -12,6 +12,10 @@ interface HandwritingInlineCorrectionBarProps {
   strokes: HandwritingStroke[];
   /** Optional reset key (e.g. active word item ID) */
   resetKey?: string | number;
+  /** Optional OCR outputs for rolling per-engine reliability tracking */
+  tesseractText?: string | null;
+  trOcrText?: string | null;
+  aiOcrText?: string | null;
   onCorrected?: (info: { index: number; newChar: string; sheetSynced: boolean }) => void;
 }
 
@@ -62,6 +66,9 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
   chars,
   strokes,
   resetKey,
+  tesseractText,
+  trOcrText,
+  aiOcrText,
   onCorrected,
 }) => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
@@ -116,6 +123,16 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
       const res = await addActiveLearningCorrectionSample(clean, charStrokes);
       // Immediately adapt on-device 4ch CNN (x2.5 hard-example weight) + confusion matrix + engine reliability
       try {
+        const nonSpaceLocalLen = chars.filter(c => c.char && c.char !== ' ').length;
+        const localPos = chars
+          .slice(0, selectedIdx)
+          .filter(c => c.char && c.char !== ' ').length;
+        const pickAlignedChar = (text?: string | null): string | undefined => {
+          if (!text) return undefined;
+          const stripped = text.replace(/\s+/g, '');
+          if (stripped.length !== nonSpaceLocalLen) return undefined;
+          return stripped[localPos] || undefined;
+        };
         applyInstantCorrectionAdaptation({
           expectedChar: clean,
           predictedChar: selectedChar.char,
@@ -124,6 +141,9 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
             stroke: selectedChar.strokeTopChar,
             deep: selectedChar.deepTopChar,
             cnn: selectedChar.cnnTopChar,
+            tesseract: pickAlignedChar(tesseractText),
+            trocr: pickAlignedChar(trOcrText),
+            aiOcr: pickAlignedChar(aiOcrText),
           },
         });
       } catch {

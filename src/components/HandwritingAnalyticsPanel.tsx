@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Scale,
+  Wand2,
 } from 'lucide-react';
 import {
   CalibratedEngineId,
@@ -85,10 +86,17 @@ const ENGINE_META: Array<{
   },
   {
     id: 'tesseract',
-    label: '④ 内蔵OCRエンジン',
+    label: '④a 内蔵OCR（Tesseract）',
     barCls: 'bg-teal-600 dark:bg-teal-400',
     textCls: 'text-teal-900 dark:text-teal-200',
     Icon: ScanText,
+  },
+  {
+    id: 'trocr',
+    label: '④b TrOCR 手書き特化（端末内）',
+    barCls: 'bg-fuchsia-600 dark:bg-fuchsia-400',
+    textCls: 'text-fuchsia-900 dark:text-fuchsia-200',
+    Icon: Wand2,
   },
   {
     id: 'aiOcr',
