@@ -39,6 +39,30 @@ import {
   WholeShapeScannedChar,
   evaluateWholeShape,
 } from './handwritingWholeWord';
+import {
+  BeamPathSummary,
+  BeamStrokeItem,
+  runSegmentationBeamSearch,
+  splitStrokeAtVerticalValleys,
+} from './handwritingBeamSearch';
+import { applyWordRelativeCaseCalibration } from './handwritingCaseSpecialist';
+import {
+  CnnModelStatus,
+  CnnTrainingSample,
+  ensureCnnModelTrained,
+  getCnnModelStatus,
+  hydrateCnnModelFromCache,
+  predictWithCnnModel,
+  resetCnnModelCache,
+  resolveCnnDynamicPair,
+} from './handwritingCnnModel';
+import {
+  CalibratedEngineId,
+  getAdaptiveEngineWeights,
+  getAdaptationStateSync,
+  hydrateAdaptationState,
+  recordPersonalCorrection,
+} from './handwritingAdaptation';
 
 export interface RulingRowGeometry {
   index: number;
@@ -81,10 +105,12 @@ export interface CharacterCandidate {
   orderScore: number;
   countScore: number;
   deepScore?: number;
+  cnnScore?: number;
   scanScore?: number;
   strokeComponent?: number;
   evidenceScore?: number;
   evidenceTags?: string[];
+  caseReason?: string;
 }
 
 export type RulingZoneId =
@@ -126,12 +152,18 @@ export interface RecognizedCharBox {
   strokeTopChar?: string;
   deepTopChar?: string;
   deepConfidence?: number;
+  cnnTopChar?: string;
+  cnnConfidence?: number;
   rulingZone?: RulingZoneId;
   rulingLabel?: string;
   normTop?: number;
   normBot?: number;
   strokeIndices?: number[];
   evidence?: CharEvidenceFeatures;
+  isUncertain?: boolean;
+  margin?: number;
+  uncertaintyReason?: string;
+  caseReason?: string;
 }
 
 export interface RecognitionEngineSummary {
@@ -143,6 +175,13 @@ export interface RecognitionEngineSummary {
   deepValAccuracy?: number;
   deepPairSpecialists?: number;
   deepUsedRawSamples?: boolean;
+  cnnText?: string;
+  cnnScore?: number;
+  cnnTrained?: boolean;
+  cnnValAccuracy?: number;
+  cnnDynamicSpecialists?: number;
+  cnnHardExamples?: number;
+  cnnLoadedFromCache?: boolean;
   strokeScore?: number;
   deepScore?: number;
   scanScore?: number;
@@ -152,6 +191,11 @@ export interface RecognitionEngineSummary {
   wholeShapeScore?: number;
   wholeShapeSource?: 'whole_image_scan' | 'silhouette_only';
   wholeShapeEnvelope?: string;
+  beamPathCount?: number;
+  beamSplitDecisions?: number;
+  beamUsedOverride?: boolean;
+  caseAdjustedCount?: number;
+  personalWeightApplied?: boolean;
 }
 
 export interface HandwritingRecognitionOptions {
@@ -162,6 +206,8 @@ export interface HandwritingRecognitionOptions {
    * Defaults to true.
    */
   allowPunctuation?: boolean;
+  /** Enable dictionary-free beam search segmentation refinement for wide/connected rows. Defaults to true. */
+  useBeamSearch?: boolean;
 }
 
 export interface HandwritingDeskewMeta {
@@ -179,6 +225,8 @@ export interface HandwritingRecognitionResult {
   wholeShape?: WholeShapeEvaluation;
   deskewMeta?: HandwritingDeskewMeta;
   evidenceSummary?: WordEvidenceSummary;
+  beamMeta?: BeamPathSummary;
+  uncertainCharCount?: number;
 }
 
 export interface TargetMatchEvaluation {
@@ -700,6 +748,15 @@ export const HW_TRAINER_SAMPLES_STORE = 'samples';
 export const HW_TRAINER_MODEL_KEY = 'active_compiled_model';
 
 let rawDeepTrainingSamples: DeepModelPrototypeInput[] = [];
+let rawCnnTrainingSamples: CnnTrainingSample[] = [];
+let cnnHydrationRequested = false;
+
+function ensureAdaptationCachesHydrated(): void {
+  if (typeof window === 'undefined' || cnnHydrationRequested) return;
+  cnnHydrationRequested = true;
+  void hydrateAdaptationState();
+  void hydrateCnnModelFromCache();
+}
 
 /**
  * Provides full raw user samples so Engine ②a (20x20+HOG MLP + pair specialists)
@@ -717,6 +774,58 @@ export function setRawTrainingSamplesForDeepModel(samples: DeepModelPrototypeInp
       }
     }
   }
+}
+
+/**
+ * Provides raw stroke samples for Engine ②b (4-channel 28x28 2D-CNN with temporal stroke order)
+ * merged with high-weight (x2.5) personal inline corrections stored in IndexedDB.
+ */
+export function setRawTrainingSamplesForCnnModel(samples: CnnTrainingSample[]): CnnModelStatus {
+  ensureAdaptationCachesHydrated();
+  rawCnnTrainingSamples = samples.slice(0, 2200);
+  return trainActiveCnnModel();
+}
+
+function trainActiveCnnModel(forceTag?: string): CnnModelStatus {
+  const adapt = getAdaptationStateSync();
+  const hardSamples: CnnTrainingSample[] = adapt.corrections
+    .filter(c => c.strokes.length > 0)
+    .map(c => ({
+      char: c.expectedChar,
+      strokes: c.strokes,
+      weight: c.weight || 2.5,
+      id: c.id,
+    }));
+  const merged = [...rawCnnTrainingSamples, ...hardSamples];
+  if (merged.length < 4) return getCnnModelStatus();
+  const sig = `cnn:${rawCnnTrainingSamples.length}:hard-${hardSamples.length}:conf-${Object.keys(adapt.confusions).length}${forceTag ? `:${forceTag}` : ''}`;
+  try {
+    return ensureCnnModelTrained(merged, sig);
+  } catch (e) {
+    console.warn('CNN model training skipped:', e);
+    return getCnnModelStatus();
+  }
+}
+
+export function getHandwritingCnnStatus(): CnnModelStatus {
+  ensureAdaptationCachesHydrated();
+  return getCnnModelStatus();
+}
+
+/**
+ * Records an inline correction directly into IndexedDB hard-example adaptation (x2.5),
+ * updates confusion matrix & engine reliability, and immediately refreshes the 4ch CNN.
+ * Note: remote saving remains strictly on Google Sheets via handwritingSheets.ts.
+ */
+export function applyInstantCorrectionAdaptation(params: {
+  expectedChar: string;
+  predictedChar: string;
+  strokes: HandwritingStroke[];
+  enginePredictions?: Partial<Record<CalibratedEngineId, string>>;
+}): CnnModelStatus {
+  recordPersonalCorrection(params);
+  resetCnnModelCache();
+  return trainActiveCnnModel(`cor-${Date.now()}`);
 }
 
 function trainActiveDeepModel(model: CompiledHandwritingModel | null, forceTag?: string): DeepModelStatus {
@@ -2368,6 +2477,22 @@ function classifyCluster(
   );
   const hasDeep = deepProbs.size > 0;
 
+  // 2b. Engine ②b: 4-Channel 28x28 2D-CNN (ink + X/Y gradients + temporal stroke order)
+  const clusterStrokes = cluster.boxes.map(b => b.stroke);
+  const cnnRes = predictWithCnnModel(clusterStrokes, {
+    aspectRatio: features.aspectRatio,
+    holes: features.holes,
+    hasAscender,
+    hasDescender,
+    hasUpperDot: Boolean(cluster.hasUpperDot),
+    hasCrossbar: Boolean(cluster.hasCrossbar),
+  });
+  const hasCnn = cnnRes.probs.size > 0;
+
+  // Adaptive per-user engine reliability multipliers (neutral 1.0 until enough feedback)
+  const adaptiveWeights = getAdaptiveEngineWeights();
+  const mult = adaptiveWeights.multipliers;
+
   // 3. Engine ③ per-character 2D scan score (4-line placement + loop/dot/crossbar/aspect geometry in [0, 1])
   const computeCharScanScore = (char: string): number => {
     let scan = 0.65;
@@ -2388,7 +2513,7 @@ function classifyCluster(
     return Math.max(0, Math.min(1, scan));
   };
 
-  // 4. Exact 60% Learned Data + 20% Deep Learning + 20% 2D/4-line Scan fusion
+  // 4. Adaptive weighted fusion across Learned Data + MLP + 4ch 2D-CNN + 2D/4-line Scan + 16-cue Evidence
   const candidates: CharacterCandidate[] = [];
   for (const [char, [best, second]] of topScoresByChar.entries()) {
     const shapeScore = second >= 0 ? best * 0.78 + second * 0.22 : best;
@@ -2401,17 +2526,26 @@ function classifyCluster(
       ? shapeScore * 0.48 + directionScore * 0.24 + orderScore * 0.16 + countScore * 0.12
       : shapeScore * 0.8 + countScore * 0.2;
     const deepProb = hasDeep ? (deepProbs.get(char) ?? 0) : undefined;
-    // Compress sharp softmax extremes gently so ensemble stays calibrated with cosine scores
     const deepCalibrated = deepProb !== undefined ? Math.pow(deepProb, 0.42) : undefined;
+    const cnnProb = hasCnn ? (cnnRes.probs.get(char) ?? 0) : undefined;
+    const cnnCalibrated = cnnProb !== undefined ? Math.pow(cnnProb, 0.46) : undefined;
     const scanScore = computeCharScanScore(char);
     const evEval = scoreCharByEvidence(char, evidence);
 
-    const baseFused =
-      deepCalibrated !== undefined
-        ? strokeTotal * 0.6 + deepCalibrated * 0.2 + scanScore * 0.2
-        : strokeTotal * 0.75 + scanScore * 0.25;
-    // Gently calibrate with multi-angle geometric/topological evidence (16+ cues)
-    const fused = baseFused + evEval.delta * 0.55;
+    let wSum = 0.56 * mult.stroke + 0.18 * mult.scan;
+    let weighted = strokeTotal * (0.56 * mult.stroke) + scanScore * (0.18 * mult.scan);
+    if (deepCalibrated !== undefined) {
+      const wd = 0.16 * mult.deep;
+      wSum += wd;
+      weighted += deepCalibrated * wd;
+    }
+    if (cnnCalibrated !== undefined) {
+      const wc = 0.18 * mult.cnn;
+      wSum += wc;
+      weighted += cnnCalibrated * wc;
+    }
+    const baseFused = wSum > 0 ? weighted / wSum : strokeTotal;
+    const fused = baseFused + evEval.delta * 0.55 * mult.evidence;
 
     candidates.push({
       char,
@@ -2421,6 +2555,7 @@ function classifyCluster(
       orderScore,
       countScore,
       deepScore: deepProb,
+      cnnScore: cnnProb,
       scanScore,
       strokeComponent: strokeTotal,
       evidenceScore: evEval.evidenceScore,
@@ -2430,14 +2565,14 @@ function classifyCluster(
 
   candidates.sort((a, b) => b.score - a.score);
 
-  // 5. Specialist binary pair discriminator tie-breaker on top 2-3 confusable pairs (e.g. b/d, p/q, a/o, c/C)
+  // 5. Specialist binary pair discriminator tie-breaker (MLP specialists + CNN dynamic personal specialists)
   if (candidates.length >= 2) {
     const topLimit = Math.min(3, candidates.length);
     for (let a = 0; a < topLimit; a++) {
       for (let b = a + 1; b < topLimit; b++) {
         const ca = candidates[a];
         const cb = candidates[b];
-        if (Math.abs(ca.score - cb.score) > 0.14) continue;
+        if (Math.abs(ca.score - cb.score) > 0.15) continue;
         const spec = resolveConfusablePair(
           ca.char,
           cb.char,
@@ -2458,6 +2593,18 @@ function classifyCluster(
           } else {
             cb.score = Math.min(1, cb.score + boost);
             ca.score = Math.max(0, ca.score - boost * 0.55);
+          }
+        }
+        // Dynamic CNN confusion specialist trained from the user's real recurring mistakes
+        const cnnSpec = resolveCnnDynamicPair(ca.char, cb.char, cnnRes.features);
+        if (cnnSpec && cnnSpec.margin >= 0.2) {
+          const boost = Math.min(0.06, cnnSpec.margin * 0.05 * cnnSpec.accuracy);
+          if (cnnSpec.winner === ca.char) {
+            ca.score = Math.min(1, ca.score + boost);
+            cb.score = Math.max(0, cb.score - boost * 0.5);
+          } else {
+            cb.score = Math.min(1, cb.score + boost);
+            ca.score = Math.max(0, ca.score - boost * 0.5);
           }
         }
       }
@@ -2894,7 +3041,9 @@ export function recognizeHandwriting(
   options?: HandwritingRecognitionOptions
 ): HandwritingRecognitionResult {
   ensureCustomModelLoaded();
+  ensureAdaptationCachesHydrated();
   const allowPunctuation = options?.allowPunctuation ?? true;
+  const useBeamSearch = options?.useBeamSearch ?? true;
   const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
   if (inkStrokes.length === 0 || rows.length === 0) {
@@ -2920,10 +3069,15 @@ export function recognizeHandwriting(
   const textParts: string[] = [];
   const strokeParts: string[] = [];
   const deepParts: string[] = [];
+  const cnnParts: string[] = [];
 
   const adaptiveRowMap = new Map<number, RulingRowGeometry>();
   const deskewByRow = new Map<number, DeskewEstimate>();
   let primaryDeskewMeta: HandwritingDeskewMeta | undefined;
+  let totalBeamPaths = 0;
+  let totalBeamSplits = 0;
+  let beamOverrideCount = 0;
+  let caseAdjustedTotal = 0;
 
   for (let rIdx = 0; rIdx < sortedRowIds.length; rIdx++) {
     const rowId = sortedRowIds[rIdx];
@@ -2953,30 +3107,88 @@ export function recognizeHandwriting(
     const deskewedBoxes = deskewedStrokes.map((st, idx) =>
       computeStrokeBox(st, origRowBoxes[idx].orderIndex, [baseRow])
     );
-    const deskewedClusters = segmentRowIntoClusters(deskewedBoxes, baseRow, allowPunctuation);
+
+    let deskewedClusters = segmentRowIntoClusters(deskewedBoxes, baseRow, allowPunctuation);
     const adaptiveRow = estimateAdaptiveRow(baseRow, deskewedClusters);
     adaptiveRowMap.set(rowId, adaptiveRow);
+
+    // Dictionary-free Beam Search segmentation DAG when row contains wide/connected cursive strokes
+    const hasWideConnected =
+      useBeamSearch &&
+      deskewedClusters.some(c => c.maxX - c.minX > xHeight * 1.48 && c.boxes.length >= 1);
+    if (hasWideConnected && deskewedBoxes.length <= 24) {
+      let prevEndT: number | undefined;
+      const expandedItems: BeamStrokeItem[] = [];
+      for (const db of deskewedBoxes) {
+        const pts = db.stroke.points;
+        const startT = pts[0]?.t;
+        const penLift =
+          prevEndT !== undefined && startT !== undefined && startT >= prevEndT
+            ? Math.min(30000, startT - prevEndT)
+            : 0;
+        const splitParts = splitStrokeAtVerticalValleys(db.stroke, xHeight, 2);
+        splitParts.forEach((sp, sIdx) => {
+          const sb = computeStrokeBox(sp, db.orderIndex, [adaptiveRow]);
+          expandedItems.push({
+            stroke: sp,
+            orderIndex: db.orderIndex,
+            minX: sb.minX,
+            maxX: sb.maxX,
+            minY: sb.minY,
+            maxY: sb.maxY,
+            isDot: sb.isDot,
+            isHBar: sb.isHBar,
+            penLiftBeforeMs: sIdx === 0 ? penLift : 0,
+          });
+        });
+        const endT = pts[pts.length - 1]?.t;
+        if (endT !== undefined) prevEndT = endT;
+      }
+
+      if (expandedItems.length > deskewedBoxes.length || expandedItems.length >= 3) {
+        const beamRes = runSegmentationBeamSearch(
+          expandedItems,
+          adaptiveRow,
+          group => {
+            const gBoxes = group.map(g => computeStrokeBox(g.stroke, g.orderIndex, [adaptiveRow]));
+            const gCluster = makeCluster(gBoxes, rowId);
+            const gCands = classifyCluster(gCluster, adaptiveRow, templates, allowPunctuation);
+            return gCands[0] ? { score: gCands[0].score, char: gCands[0].char } : { score: 0, char: '?' };
+          },
+          { beamWidth: 8, maxSpan: 4 }
+        );
+        totalBeamPaths += beamRes.summary.alternatePathCount;
+        totalBeamSplits += beamRes.summary.splitDecisions;
+        if (
+          beamRes.summary.splitDecisions > 0 &&
+          beamRes.groups.length > deskewedClusters.length &&
+          beamRes.summary.avgBoundaryConfidence >= 0.56
+        ) {
+          deskewedClusters = beamRes.groups
+            .map(grp => makeCluster(grp.map(g => computeStrokeBox(g.stroke, g.orderIndex, [adaptiveRow])), rowId))
+            .sort((a, b) => a.minX - b.minX);
+          beamOverrideCount++;
+        }
+      }
+    }
 
     if (rIdx > 0 && deskewedClusters.length > 0 && textParts.length > 0) {
       textParts.push(' ');
       strokeParts.push(' ');
       deepParts.push(' ');
+      cnnParts.push(' ');
     }
 
     // Lookup map from original orderIndex -> original un-deskewed stroke bounds for overlay rendering
     const origBoxByOrder = new Map<number, StrokeBox>();
     for (const ob of origRowBoxes) origBoxByOrder.set(ob.orderIndex, ob);
 
+    const rowRecognized: RecognizedCharBox[] = [];
     let prevMaxX: number | null = null;
     for (let i = 0; i < deskewedClusters.length; i++) {
       const cluster = deskewedClusters[i];
       const gap = prevMaxX !== null ? cluster.minX - prevMaxX : 0;
       const isSpaceBefore = prevMaxX !== null && gap > xHeight * 0.68;
-      if (isSpaceBefore) {
-        textParts.push(' ');
-        strokeParts.push(' ');
-        deepParts.push(' ');
-      }
 
       const candidates = classifyCluster(cluster, adaptiveRow, templates, allowPunctuation);
       const top = candidates[0] || {
@@ -2987,11 +3199,13 @@ export function recognizeHandwriting(
         orderScore: 0,
         countScore: 0,
       };
-      // Track Engine ① (custom stroke/shape only) top char vs Engine ②a (deep MLP) top char
+      // Track Engine ① (custom stroke), Engine ②a (deep MLP), and Engine ②b (4ch CNN) top chars
       let strokeBestChar = top.char;
       let strokeBestVal = -1;
       let deepBestChar = '';
       let deepBestVal = -1;
+      let cnnBestChar = '';
+      let cnnBestVal = -1;
       for (const c of candidates) {
         const sVal =
           c.directionScore > 0 || c.orderScore > 0
@@ -3004,6 +3218,10 @@ export function recognizeHandwriting(
         if (c.deepScore !== undefined && c.deepScore > deepBestVal) {
           deepBestVal = c.deepScore;
           deepBestChar = c.char;
+        }
+        if (c.cnnScore !== undefined && c.cnnScore > cnnBestVal) {
+          cnnBestVal = c.cnnScore;
+          cnnBestChar = c.char;
         }
       }
 
@@ -3055,7 +3273,7 @@ export function recognizeHandwriting(
         }
       }
 
-      recognizedChars.push({
+      rowRecognized.push({
         char: top.char,
         confidence: top.score,
         candidates,
@@ -3069,6 +3287,8 @@ export function recognizeHandwriting(
         strokeTopChar: strokeBestChar,
         deepTopChar: deepBestVal >= 0 ? deepBestChar : undefined,
         deepConfidence: deepBestVal >= 0 ? deepBestVal : undefined,
+        cnnTopChar: cnnBestVal >= 0 ? cnnBestChar : undefined,
+        cnnConfidence: cnnBestVal >= 0 ? cnnBestVal : undefined,
         rulingZone: clusterRuling.zone,
         rulingLabel: clusterRuling.zoneLabel,
         normTop: Math.round(clusterRuling.normTop * 100) / 100,
@@ -3076,10 +3296,56 @@ export function recognizeHandwriting(
         strokeIndices,
         evidence: clusterEvidence,
       });
-      textParts.push(top.char);
-      strokeParts.push(strokeBestChar);
-      deepParts.push(deepBestVal >= 0 ? deepBestChar : strokeBestChar);
       prevMaxX = cluster.maxX;
+    }
+
+    // Apply Word-Relative Case Specialist per row (solves c/C, o/O, s/S, v/V, w/W, x/X, z/Z, p/P, k/K!)
+    const caseAdjustments = applyWordRelativeCaseCalibration(
+      rowRecognized,
+      adaptiveRow.mid,
+      adaptiveRow.base
+    );
+    caseAdjustedTotal += caseAdjustments.length;
+    for (const adj of caseAdjustments) {
+      const target = rowRecognized[adj.charIndex];
+      if (!target) continue;
+      target.char = target.candidates[0]?.char || adj.nextChar;
+      target.confidence = target.candidates[0]?.score ?? target.confidence;
+      target.caseReason = adj.reason;
+    }
+
+    // Populate margins & uncertainty flags for Active Learning UI highlighting
+    for (const rc of rowRecognized) {
+      const top1 = rc.candidates[0]?.score ?? rc.confidence;
+      const top2 = rc.candidates[1]?.score ?? 0;
+      const margin = Math.max(0, Math.round((top1 - top2) * 1000) / 1000);
+      rc.margin = margin;
+      const disagreeCnn = Boolean(rc.cnnTopChar && rc.cnnTopChar !== rc.char);
+      const disagreeDeep = Boolean(rc.deepTopChar && rc.deepTopChar !== rc.char);
+      if (top1 < 0.62) {
+        rc.isUncertain = true;
+        rc.uncertaintyReason = `信頼度低 (${Math.round(top1 * 100)}%)`;
+      } else if (margin < 0.1) {
+        rc.isUncertain = true;
+        rc.uncertaintyReason = `僅差 (${rc.char}/${rc.candidates[1]?.char || '?'})`;
+      } else if (disagreeCnn && disagreeDeep) {
+        rc.isUncertain = true;
+        rc.uncertaintyReason = `エンジン不一致 (${rc.strokeTopChar}/${rc.cnnTopChar})`;
+      } else {
+        rc.isUncertain = false;
+      }
+
+      if (rc.isSpaceBefore) {
+        textParts.push(' ');
+        strokeParts.push(' ');
+        deepParts.push(' ');
+        cnnParts.push(' ');
+      }
+      recognizedChars.push(rc);
+      textParts.push(rc.char);
+      strokeParts.push(rc.strokeTopChar || rc.char);
+      deepParts.push(rc.deepTopChar || rc.strokeTopChar || rc.char);
+      cnnParts.push(rc.cnnTopChar || rc.strokeTopChar || rc.char);
     }
   }
 
@@ -3198,22 +3464,30 @@ export function recognizeHandwriting(
 
   const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const deepStatus = getDeepModelStatus();
+  const cnnStatus = getCnnModelStatus();
+  const adaptiveMeta = getAdaptiveEngineWeights();
 
   let strokeScoreSum = 0;
   let deepScoreSum = 0;
   let deepScoredCount = 0;
+  let cnnScoreSum = 0;
+  let cnnScoredCount = 0;
   let scanScoreSum = 0;
   let evidenceScoreSum = 0;
   let evidenceScoredCount = 0;
   let finalScoreSum = 0;
+  let uncertainCharCount = 0;
   const finalStrokeParts: string[] = [];
   const finalDeepParts: string[] = [];
+  const finalCnnParts: string[] = [];
 
   for (let i = 0; i < finalChars.length; i++) {
     const rc = finalChars[i];
+    if (rc.isUncertain) uncertainCharCount++;
     if (i > 0 && rc.isSpaceBefore) {
       finalStrokeParts.push(' ');
       finalDeepParts.push(' ');
+      finalCnnParts.push(' ');
     }
     const topCand = rc.candidates[0];
     const stVal = topCand?.strokeComponent ?? rc.confidence;
@@ -3224,6 +3498,11 @@ export function recognizeHandwriting(
         ? topCand.deepScore
         : rc.deepConfidence;
     const dlCal = dlProb !== undefined ? Math.pow(dlProb, 0.42) : undefined;
+    const cnnProb =
+      topCand?.cnnScore !== undefined
+        ? topCand.cnnScore
+        : rc.cnnConfidence;
+    const cnnCal = cnnProb !== undefined ? Math.pow(cnnProb, 0.46) : undefined;
 
     strokeScoreSum += stVal;
     scanScoreSum += scVal;
@@ -3236,13 +3515,19 @@ export function recognizeHandwriting(
       deepScoreSum += dlCal;
       deepScoredCount++;
     }
+    if (cnnCal !== undefined) {
+      cnnScoreSum += cnnCal;
+      cnnScoredCount++;
+    }
     finalStrokeParts.push(rc.strokeTopChar || rc.char);
     finalDeepParts.push(rc.deepTopChar || rc.strokeTopChar || rc.char);
+    finalCnnParts.push(rc.cnnTopChar || rc.strokeTopChar || rc.char);
   }
 
   const charCount = Math.max(1, finalChars.length);
   const avgStrokeScore = strokeScoreSum / charCount;
   const avgDeepScore = deepScoredCount > 0 ? deepScoreSum / deepScoredCount : undefined;
+  const avgCnnScore = cnnScoredCount > 0 ? cnnScoreSum / cnnScoredCount : undefined;
   const avgScanScore = scanScoreSum / charCount;
   const avgEvidenceScore = evidenceScoredCount > 0 ? evidenceScoreSum / evidenceScoredCount : undefined;
   const avgFinalScore = finalScoreSum / charCount;
@@ -3256,6 +3541,17 @@ export function recognizeHandwriting(
     wholeShape,
     deskewMeta: primaryDeskewMeta,
     evidenceSummary,
+    uncertainCharCount,
+    beamMeta:
+      totalBeamPaths > 0
+        ? {
+            alternatePathCount: totalBeamPaths,
+            splitDecisions: totalBeamSplits,
+            bestPathScore: Math.round(avgFinalScore * 1000) / 1000,
+            usedBeamOverride: beamOverrideCount > 0,
+            avgBoundaryConfidence: Math.round(avgFinalScore * 1000) / 1000,
+          }
+        : undefined,
     engineSummary: {
       strokeText: (wholeShape?.shouldOverrideText ? finalStrokeParts : strokeParts).join('').trim(),
       deepText: (wholeShape?.shouldOverrideText ? finalDeepParts : deepParts).join('').trim(),
@@ -3265,6 +3561,13 @@ export function recognizeHandwriting(
       deepValAccuracy: deepStatus.valAccuracy,
       deepPairSpecialists: deepStatus.pairSpecialistCount,
       deepUsedRawSamples: deepStatus.usedRawSamples,
+      cnnText: (wholeShape?.shouldOverrideText ? finalCnnParts : cnnParts).join('').trim(),
+      cnnScore: avgCnnScore !== undefined ? Math.round(avgCnnScore * 1000) / 1000 : undefined,
+      cnnTrained: cnnStatus.trained,
+      cnnValAccuracy: cnnStatus.valAccuracy,
+      cnnDynamicSpecialists: cnnStatus.dynamicSpecialistCount,
+      cnnHardExamples: cnnStatus.hardExampleCount,
+      cnnLoadedFromCache: cnnStatus.loadedFromCache,
       strokeScore: Math.round(avgStrokeScore * 1000) / 1000,
       deepScore: avgDeepScore !== undefined ? Math.round(avgDeepScore * 1000) / 1000 : undefined,
       scanScore: Math.round(avgScanScore * 1000) / 1000,
@@ -3274,6 +3577,11 @@ export function recognizeHandwriting(
       wholeShapeScore: wholeShape?.score,
       wholeShapeSource: wholeShape?.source,
       wholeShapeEnvelope: wholeShape?.envelopeCode,
+      beamPathCount: totalBeamPaths > 0 ? totalBeamPaths : undefined,
+      beamSplitDecisions: totalBeamSplits > 0 ? totalBeamSplits : undefined,
+      beamUsedOverride: beamOverrideCount > 0,
+      caseAdjustedCount: caseAdjustedTotal > 0 ? caseAdjustedTotal : undefined,
+      personalWeightApplied: adaptiveMeta.applied,
     },
   };
 }

@@ -1,7 +1,10 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Check, Loader2, Send, X } from 'lucide-react';
 import { HandwritingStroke } from '../utils/handwritingStorage';
-import { RecognizedCharBox } from '../utils/handwritingRecognizer';
+import {
+  RecognizedCharBox,
+  applyInstantCorrectionAdaptation,
+} from '../utils/handwritingRecognizer';
 import { addActiveLearningCorrectionSample } from '../utils/handwritingSheets';
 
 interface HandwritingInlineCorrectionBarProps {
@@ -111,6 +114,21 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
     setFeedback(null);
     try {
       const res = await addActiveLearningCorrectionSample(clean, charStrokes);
+      // Immediately adapt on-device 4ch CNN (x2.5 hard-example weight) + confusion matrix + engine reliability
+      try {
+        applyInstantCorrectionAdaptation({
+          expectedChar: clean,
+          predictedChar: selectedChar.char,
+          strokes: charStrokes,
+          enginePredictions: {
+            stroke: selectedChar.strokeTopChar,
+            deep: selectedChar.deepTopChar,
+            cnn: selectedChar.cnnTopChar,
+          },
+        });
+      } catch {
+        // Never block correction feedback on optional local retraining
+      }
       if (!res.ok) {
         setFeedback({ type: 'err', text: res.error || 'シート送信に失敗しました' });
         return;
@@ -119,8 +137,8 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
       setFeedback({
         type: 'ok',
         text: res.sheetSynced
-          ? `「${clean}」を正解としてスプレッドシートへ保存しました`
-          : `「${clean}」を端末に保存し、シート送信待ちに追加しました`,
+          ? `「${clean}」を正解として保存＆端末モデルへ即時反映しました`
+          : `「${clean}」を即時反映し、シート送信待ちに追加しました`,
       });
       onCorrected?.({ index: selectedIdx, newChar: clean, sheetSynced: res.sheetSynced });
       setManualInput('');
@@ -150,17 +168,24 @@ export const HandwritingInlineCorrectionBar: React.FC<HandwritingInlineCorrectio
                 setManualInput('');
                 setFeedback(null);
               }}
-              title="タップして候補切替・正解としてスプレッドシートへ送信"
-              className={`px-1.5 py-0.5 rounded border font-mono text-[10px] text-center transition cursor-pointer ${
+              title={
+                rc.isUncertain && rc.uncertaintyReason
+                  ? `要確認: ${rc.uncertaintyReason}（タップして候補切替・即時学習）`
+                  : 'タップして候補切替・正解としてスプレッドシートへ送信＆即時学習'
+              }
+              className={`relative px-1.5 py-0.5 rounded border font-mono text-[10px] text-center transition cursor-pointer ${
                 isActive
                   ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
                   : isCorrected
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 text-emerald-800 dark:text-emerald-200'
-                  : rc.confidence < 0.65
-                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                  : rc.isUncertain || rc.confidence < 0.65
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-400 dark:border-amber-600 ring-1 ring-amber-300/60 dark:ring-amber-700/60 text-amber-900 dark:text-amber-200'
                   : 'bg-white/85 dark:bg-[#19122B] border-purple-200/80 dark:border-purple-800/60 text-[#241738] dark:text-purple-100 hover:border-purple-400'
               }`}
             >
+              {rc.isUncertain && !isCorrected && !isActive && (
+                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500 ring-1 ring-white dark:ring-[#19122B]" />
+              )}
               <span className="font-extrabold">{displayed}</span>
               <span className="opacity-75 ml-0.5 tabular-nums">
                 {Math.round(rc.confidence * 100)}%

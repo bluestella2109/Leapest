@@ -1210,7 +1210,38 @@ export const AdminHandwritingTrainer: React.FC = () => {
                 <>
                   <span className="opacity-60">|</span>
                   <span className="text-emerald-700 dark:text-emerald-300">
-                    DL検証: {(report.deepValAccuracy * 100).toFixed(1)}% ({report.pairSpecialistCount}ペア)
+                    MLP検証: {(report.deepValAccuracy * 100).toFixed(1)}% ({report.pairSpecialistCount}ペア)
+                  </span>
+                </>
+              )}
+              {report.cnnValAccuracy !== undefined && report.cnnValAccuracy > 0 && (
+                <>
+                  <span className="opacity-60">|</span>
+                  <span className="text-violet-700 dark:text-violet-300">
+                    4ch CNN検証: {(report.cnnValAccuracy * 100).toFixed(1)}% ({report.cnnDynamicSpecialists ?? 0}動的専門)
+                  </span>
+                </>
+              )}
+              {report.caseOnlyErrorRate !== undefined && (
+                <>
+                  <span className="opacity-60">|</span>
+                  <span className="text-fuchsia-700 dark:text-fuchsia-300">
+                    大小文字ミス: {(report.caseOnlyErrorRate * 100).toFixed(1)}%
+                  </span>
+                </>
+              )}
+              {report.previousOverallAccuracy !== undefined && (
+                <>
+                  <span className="opacity-60">|</span>
+                  <span
+                    className={`font-mono font-bold ${
+                      report.overallAccuracy >= report.previousOverallAccuracy
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-rose-600 dark:text-rose-300'
+                    }`}
+                  >
+                    前回比: {report.overallAccuracy >= report.previousOverallAccuracy ? '+' : ''}
+                    {((report.overallAccuracy - report.previousOverallAccuracy) * 100).toFixed(1)}pt
                   </span>
                 </>
               )}

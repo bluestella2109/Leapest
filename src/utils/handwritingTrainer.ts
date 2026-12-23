@@ -18,11 +18,15 @@ import {
   extractFeaturesFromGrayscale28,
   extractFeaturesFromStrokes,
   getCustomHandwritingModel,
+  getHandwritingCnnStatus,
   setCustomHandwritingModel,
+  setRawTrainingSamplesForCnnModel,
   setRawTrainingSamplesForDeepModel,
   vectorNorm,
 } from './handwritingRecognizer';
 import { DeepModelPrototypeInput, getDeepModelStatus } from './handwritingDeepModel';
+import { getBenchmarkHistory, saveBenchmarkHistoryEntry } from './handwritingAdaptation';
+import type { CnnTrainingSample } from './handwritingCnnModel';
 
 export const ALPHABET_LOWER = 'abcdefghijklmnopqrstuvwxyz'.split('');
 export const ALPHABET_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -76,6 +80,10 @@ export interface AccuracyReport {
   deepValLoss: number;
   deepValSampleCount: number;
   pairSpecialistCount: number;
+  caseOnlyErrorRate?: number;
+  cnnValAccuracy?: number;
+  cnnDynamicSpecialists?: number;
+  previousOverallAccuracy?: number;
 }
 
 export interface TrainerDatasetSummary {
@@ -589,6 +597,35 @@ export function syncDeepModelWithRawSamples(samples: TrainingSample[]): number {
     weight: s.source === 'manual' ? 1.25 : 1.0,
   }));
   setRawTrainingSamplesForDeepModel(inputs);
+
+  // Also train Engine ②b (4-channel 28x28 2D-CNN with temporal stroke-order heatmap)
+  const cnnSamples: CnnTrainingSample[] = realSamples
+    .filter(s => s.orderedStrokes && s.orderedStrokes.length > 0)
+    .map(s => ({
+      id: s.id,
+      char: s.label,
+      strokes: s.orderedStrokes!.map((os, idx) => ({
+        id: `${s.id}_s${idx}`,
+        tool: 'ballpoint' as const,
+        colorId: 'black',
+        width: 3,
+        points: os.pts.map(([x, y], pi) => ({
+          x: x * 100,
+          y: y * 100,
+          t: idx * 200 + pi * 12,
+        })),
+      })),
+      aspectRatio: s.aspectRatio,
+      holes: s.holes,
+      hasAscender: ASCENDER_CHARS.has(s.label),
+      hasDescender: DESCENDER_CHARS.has(s.label),
+      hasUpperDot: Boolean(s.hasUpperDot),
+      hasCrossbar: Boolean(s.hasCrossbar),
+      weight: s.source === 'manual' ? 1.35 : 1.0,
+    }));
+  if (cnnSamples.length >= 4) {
+    setRawTrainingSamplesForCnnModel(cnnSamples);
+  }
   return inputs.length;
 }
 
@@ -1189,12 +1226,37 @@ export async function evaluateRecognizerAccuracy(
     .slice(0, 12);
 
   const deepStatus = getDeepModelStatus();
+  const cnnStatus = getHandwritingCnnStatus();
+  const overallAccuracy = totalTested > 0 ? totalCorrect / totalTested : 0;
+
+  // Compute case-only error rate from recorded confusions (e.g. c<->C, o<->O)
+  let caseOnlyErrors = 0;
+  for (const [key, count] of confusionMap.entries()) {
+    const [exp, pred] = key.split('\t');
+    if (exp && pred && exp !== pred && exp.toLowerCase() === pred.toLowerCase()) {
+      caseOnlyErrors += count;
+    }
+  }
+  const caseOnlyErrorRate = totalTested > 0 ? caseOnlyErrors / totalTested : 0;
+
+  const prevHistory = getBenchmarkHistory();
+  const previousOverallAccuracy =
+    prevHistory.length > 0 ? prevHistory[prevHistory.length - 1].charAccuracy : undefined;
+
+  saveBenchmarkHistoryEntry({
+    charAccuracy: overallAccuracy,
+    wordExactMatchRate: overallAccuracy,
+    caseOnlyErrorRate,
+    segmentationMismatchRate: 0,
+    sampleCount: totalTested,
+    topConfusions: topConfusions.slice(0, 10),
+  });
 
   return {
     measuredAt: Date.now(),
     totalTested,
     totalCorrect,
-    overallAccuracy: totalTested > 0 ? totalCorrect / totalTested : 0,
+    overallAccuracy,
     baselineAccuracy: totalTested > 0 ? baselineCorrect / totalTested : 0,
     usedRealSamples,
     usedValidationSamples,
@@ -1205,6 +1267,10 @@ export async function evaluateRecognizerAccuracy(
     deepValLoss: deepStatus.valLoss,
     deepValSampleCount: deepStatus.valSampleCount,
     pairSpecialistCount: deepStatus.pairSpecialistCount,
+    caseOnlyErrorRate,
+    cnnValAccuracy: cnnStatus.valAccuracy,
+    cnnDynamicSpecialists: cnnStatus.dynamicSpecialistCount,
+    previousOverallAccuracy,
   };
 }
 

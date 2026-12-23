@@ -77,12 +77,14 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
   if (!summary) return null;
 
   const deepReady = Boolean(summary.deepTrained && summary.deepScore !== undefined);
+  const cnnReady = Boolean(summary.cnnTrained && summary.cnnScore !== undefined);
   const wStroke = deepReady ? 0.6 : 0.75;
   const wDeep = deepReady ? 0.2 : 0;
   const wScan = deepReady ? 0.2 : 0.25;
 
   const strokeVal = Math.max(0, Math.min(1, summary.strokeScore ?? 0));
   const deepVal = Math.max(0, Math.min(1, summary.deepScore ?? 0));
+  const cnnVal = Math.max(0, Math.min(1, summary.cnnScore ?? 0));
   const scanVal = Math.max(
     0,
     Math.min(1, summary.scanScore ?? recognition.wholeShape?.score ?? 0)
@@ -102,6 +104,9 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
   const deepDisplay = deepReady
     ? deepTextOverride ?? (summary.deepText || '—')
     : '学習待機（2文字以上で自動起動）';
+  const cnnDisplay = cnnReady
+    ? summary.cnnText || '—'
+    : '学習待機（画データ蓄積で起動）';
   const scanDisplay =
     recognition.wholeShape?.matchedText ||
     recognition.wholeShape?.envelopeCode ||
@@ -114,10 +119,18 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
     ? builtInOcr.text || '（読取なし）'
     : '待機（「内蔵OCR」ボタンで実行）';
 
+  const ocrTag = builtInOcr
+    ? `${builtInOcr.qualityUsed === 'best' ? '高精度' : '標準'}·${
+        builtInOcr.passes && builtInOcr.passes.length > 1
+          ? `${builtInOcr.passes.length}票·`
+          : ''
+      }${builtInOcr.durationMs}ms`
+    : '辞書OFF·多重';
+
   const rows = [
     {
       id: 'stroke',
-      label: '① 学習データ',
+      label: '① 学習データ・筆順',
       weightTag: `重み${Math.round(wStroke * 100)}%`,
       text: strokeDisplay,
       rawPct: Math.round(strokeVal * 100),
@@ -129,7 +142,7 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
     },
     {
       id: 'deep',
-      label: '② ディープラーニング',
+      label: '②a ディープMLP',
       weightTag: `重み${Math.round(wDeep * 100)}%`,
       text: deepDisplay,
       rawPct: deepReady ? Math.round(deepVal * 100) : 0,
@@ -140,8 +153,22 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
       Icon: Brain,
     },
     {
+      id: 'cnn',
+      label: '②b 4ch 2D-CNN（時系列）',
+      weightTag: cnnReady
+        ? `${summary.cnnDynamicSpecialists ?? 0}専門`
+        : '28×28·4ch',
+      text: cnnDisplay,
+      rawPct: cnnReady ? Math.round(cnnVal * 100) : 0,
+      contribLabel: cnnReady ? '筆順融合' : '—',
+      active: cnnReady,
+      barCls: 'bg-violet-600 dark:bg-violet-400',
+      textCls: 'text-violet-900 dark:text-violet-200',
+      Icon: Layers,
+    },
+    {
       id: 'scan',
-      label: '③ スキャン（4本線・全体）',
+      label: '③ スキャン（4本線・大小）',
       weightTag: `重み${Math.round(wScan * 100)}%`,
       text: scanDisplay,
       rawPct: Math.round(scanVal * 100),
@@ -154,12 +181,10 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
     {
       id: 'tesseract',
       label: '④ 内蔵OCRエンジン',
-      weightTag: builtInOcr
-        ? `${psmLabel(builtInOcr.psmUsed)}·${builtInOcr.durationMs}ms`
-        : '辞書OFF',
+      weightTag: ocrTag,
       text: ocrDisplay,
       rawPct: builtInOcr ? Math.round(ocrVal * 100) : 0,
-      contribLabel: builtInOcr ? '独立照合' : '—',
+      contribLabel: builtInOcr ? `${psmLabel(builtInOcr.psmUsed)}` : '—',
       active: Boolean(builtInOcr) && !builtInOcrLoading,
       barCls: 'bg-teal-600 dark:bg-teal-400',
       textCls: 'text-teal-900 dark:text-teal-200',
@@ -263,15 +288,46 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
         })}
       </div>
 
-      {/* Deskew, Evidence Score & Deep Validation Readout */}
+      {/* Deskew, Evidence, Beam Search, Case Specialist, CNN & Adaptive Weight Readout */}
       {(recognition.deskewMeta?.applied ||
         summary.evidenceScore !== undefined ||
+        summary.beamPathCount !== undefined ||
+        summary.caseAdjustedCount !== undefined ||
+        summary.personalWeightApplied ||
+        summary.cnnTrained ||
+        (recognition.uncertainCharCount ?? 0) > 0 ||
         (summary.deepTrained &&
           (summary.deepValAccuracy !== undefined || summary.deepPairSpecialists))) && (
         <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-200/85 border-t border-purple-100/70 dark:border-purple-900/40">
           {summary.evidenceScore !== undefined && (
             <span className="px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 font-mono tabular-nums text-teal-800 dark:text-teal-200 font-bold">
               証拠整合: {Math.round(summary.evidenceScore * 100)}%
+            </span>
+          )}
+          {summary.beamPathCount !== undefined && summary.beamPathCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 font-mono tabular-nums text-indigo-800 dark:text-indigo-200">
+              区切り探索: {summary.beamPathCount}案{summary.beamUsedOverride ? '（分割採用）' : ''}
+            </span>
+          )}
+          {summary.caseAdjustedCount !== undefined && summary.caseAdjustedCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800/60 font-mono tabular-nums text-fuchsia-800 dark:text-fuchsia-200">
+              大小補正: {summary.caseAdjustedCount}文字
+            </span>
+          )}
+          {summary.personalWeightApplied && (
+            <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 font-bold">
+              個人適応重みON
+            </span>
+          )}
+          {summary.cnnTrained && summary.cnnValAccuracy !== undefined && (
+            <span className="px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/60 font-mono tabular-nums text-violet-800 dark:text-violet-200">
+              CNN検証: {Math.round(summary.cnnValAccuracy * 100)}%
+              {(summary.cnnHardExamples ?? 0) > 0 ? ` · 修正${summary.cnnHardExamples}` : ''}
+            </span>
+          )}
+          {(recognition.uncertainCharCount ?? 0) > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 font-bold">
+              要確認: {recognition.uncertainCharCount}文字
             </span>
           )}
           {recognition.deskewMeta?.applied && (
@@ -284,7 +340,7 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
           )}
           {summary.deepTrained && summary.deepValAccuracy !== undefined && (
             <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 font-mono tabular-nums text-sky-800 dark:text-sky-200">
-              DL検証: {Math.round(summary.deepValAccuracy * 100)}%
+              MLP検証: {Math.round(summary.deepValAccuracy * 100)}%
             </span>
           )}
           {summary.deepTrained &&
@@ -480,7 +536,12 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
                           <span>書き順{Math.round(activeTopCand.orderScore * 100)}</span>
                           <span>画数{Math.round(activeTopCand.countScore * 100)}</span>
                           {activeTopCand.deepScore !== undefined && (
-                            <span>DL{Math.round(activeTopCand.deepScore * 100)}</span>
+                            <span>MLP{Math.round(activeTopCand.deepScore * 100)}</span>
+                          )}
+                          {activeTopCand.cnnScore !== undefined && (
+                            <span className="font-bold text-violet-700 dark:text-violet-300">
+                              CNN{Math.round(activeTopCand.cnnScore * 100)}
+                            </span>
                           )}
                           {activeTopCand.scanScore !== undefined && (
                             <span>スキャン{Math.round(activeTopCand.scanScore * 100)}</span>
@@ -488,6 +549,30 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
                           {activeTopCand.evidenceScore !== undefined && (
                             <span className="font-bold text-teal-700 dark:text-teal-300">
                               証拠{Math.round(activeTopCand.evidenceScore * 100)}
+                            </span>
+                          )}
+                          {activeChar?.caseReason && (
+                            <span className="font-sans px-1 rounded bg-fuchsia-100/80 dark:bg-fuchsia-900/50 text-fuchsia-800 dark:text-fuchsia-200">
+                              {activeChar.caseReason}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {builtInOcr?.passes && builtInOcr.passes.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1 font-mono text-[9.5px] text-teal-800 dark:text-teal-200 pt-1 border-t border-purple-100/60 dark:border-purple-900/40">
+                          <span className="font-sans font-bold">OCR多重投票:</span>
+                          {builtInOcr.passes.map((p, pi) => (
+                            <span
+                              key={pi}
+                              className="px-1 py-0.2 rounded bg-teal-50 dark:bg-teal-950/60 border border-teal-200/70 dark:border-teal-800/60"
+                            >
+                              {p.view === 'standard' ? '標準' : p.view === 'thick' ? '太線' : p.view === 'thin' ? '細線' : '余白'}:{p.text || '—'}({Math.round(p.confidence * 100)}%)
+                            </span>
+                          ))}
+                          {builtInOcr.recheckedChars && builtInOcr.recheckedChars.length > 0 && (
+                            <span className="px-1 py-0.2 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 font-sans">
+                              単文字再照合: {builtInOcr.recheckedChars.map(r => `${r.localChar || '?'}→${r.ocrChar}`).join(', ')}
                             </span>
                           )}
                         </div>

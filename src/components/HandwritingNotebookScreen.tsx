@@ -61,6 +61,7 @@ import {
   HandwritingRecognitionResult,
   buildRulingRows,
   evaluateHandwritingAgainstTarget,
+  recognizeHandwriting,
 } from '../utils/handwritingRecognizer';
 import {
   AiOcrResult,
@@ -555,6 +556,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const [focusBuiltInOcrLoading, setFocusBuiltInOcrLoading] = useState(false);
   const [focusBuiltInOcrError, setFocusBuiltInOcrError] = useState<string | null>(null);
   const [focusBuiltInOcrStatus, setFocusBuiltInOcrStatus] = useState<string | null>(null);
+  const [ocrQuality, setOcrQuality] = useState<'best' | 'fast'>('best');
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
   const focusSaveTimerRef = useRef<number | null>(null);
 
@@ -757,17 +759,24 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     if (focusStrokes.length === 0 || focusBuiltInOcrLoading) return;
     setFocusBuiltInOcrLoading(true);
     setFocusBuiltInOcrError(null);
-    setFocusBuiltInOcrStatus('OCR準備中...');
+    setFocusBuiltInOcrStatus(ocrQuality === 'best' ? '高精度OCR準備中...' : '標準OCR準備中...');
     try {
       const effectiveRows = buildRulingRows(
         focusRowCount,
         focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
         4
       );
+      const uncertainBoxes = (focusRecognition?.chars || [])
+        .filter(c => c.isUncertain || c.confidence < 0.72)
+        .slice(0, 3)
+        .map(c => ({ minX: c.minX, minY: c.minY, maxX: c.maxX, maxY: c.maxY, localChar: c.char }));
       const res = await recognizeWithBuiltInOcr(focusStrokes, {
         mode: 'text',
         rows: effectiveRows,
         allowPunctuation: dataset !== 'words',
+        quality: ocrQuality,
+        multiPass: true,
+        uncertainBoxes,
         onProgress: (label, pct) => {
           setFocusBuiltInOcrStatus(pct > 0 ? `${label} ${pct}%` : label);
         },
@@ -779,7 +788,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       setFocusBuiltInOcrLoading(false);
       setFocusBuiltInOcrStatus(null);
     }
-  }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset]);
+  }, [focusStrokes, focusBuiltInOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, ocrQuality, focusRecognition?.chars]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1275,10 +1284,18 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                             <button
                               type="button"
+                              onClick={() => setOcrQuality(q => (q === 'best' ? 'fast' : 'best'))}
+                              className="px-2 py-1 rounded-lg border border-teal-300 dark:border-teal-700 bg-white dark:bg-[#1B142B] text-teal-800 dark:text-teal-200 text-[10px] font-bold cursor-pointer"
+                              title="内蔵OCRモデル切替（高精度eng_best / 標準高速）"
+                            >
+                              {ocrQuality === 'best' ? '高精度' : '高速'}
+                            </button>
+                            <button
+                              type="button"
                               disabled={focusBuiltInOcrLoading || focusStrokes.length === 0}
                               onClick={handleRunFocusBuiltInOcr}
                               className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40 transition"
-                              title="端末内蔵のTesseractニューラルOCR（辞書OFF・オフライン動作）で照合"
+                              title="端末内蔵のTesseractニューラルOCR（辞書OFF・多重前処理投票・疑義文字再照合）"
                             >
                               <ScanText className="w-3 h-3" />
                               <span>{focusBuiltInOcrLoading ? 'OCR中...' : '内蔵OCR'}</span>
@@ -1319,6 +1336,19 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                             chars={focusRecognition.chars}
                             strokes={focusStrokes}
                             resetKey={`${dataset}-${focusItem.id}`}
+                            onCorrected={() => {
+                              // Re-run local recognition immediately so the user sees the adaptation effect
+                              const effectiveRows = buildRulingRows(
+                                focusRowCount,
+                                focusSavedMeta.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
+                                4
+                              );
+                              setFocusRecognition(
+                                recognizeHandwriting(focusStrokes, effectiveRows, {
+                                  allowPunctuation: dataset !== 'words',
+                                })
+                              );
+                            }}
                           />
                         )}
 
