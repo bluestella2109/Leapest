@@ -1496,6 +1496,194 @@ export async function submitLearnerWordSamples(
 }
 
 /**
+ * Active-learning 1-tap correction save: saves the corrected character strokes locally
+ * and pushes strictly to Google Sheets (NEVER writes automatically to Firestore).
+ */
+export async function addActiveLearningCorrectionSample(
+  label: string,
+  strokes: HandwritingStroke[]
+): Promise<{
+  ok: boolean;
+  sheetSynced: boolean;
+  sample: TrainingSample | null;
+  error?: string;
+}> {
+  const cleanLabel = label.trim().slice(0, 1);
+  if (!cleanLabel || !/[A-Za-z]/.test(cleanLabel)) {
+    return { ok: false, sheetSynced: false, sample: null, error: '有効な英字1文字を指定してください' };
+  }
+  const feats = extractFeaturesFromStrokes(strokes);
+  if (!feats) {
+    return { ok: false, sheetSynced: false, sample: null, error: 'ストローク特徴を抽出できませんでした' };
+  }
+  const round = (vec: ArrayLike<number>, digits = 3): number[] => {
+    const f = Math.pow(10, digits);
+    const out = new Array<number>(vec.length);
+    for (let i = 0; i < vec.length; i++) out[i] = Math.round(vec[i] * f) / f;
+    return out;
+  };
+  const sample: TrainingSample = {
+    id: `corr_${cleanLabel}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    label: cleanLabel,
+    source: 'manual',
+    createdAt: Date.now(),
+    aspectVec: round(feats.aspectVec),
+    stretchVec: round(feats.stretchVec),
+    hogVec: round(feats.hogVec),
+    aspectRatio: Math.round(feats.aspectRatio * 1000) / 1000,
+    holes: feats.holes,
+    orderedStrokes: feats.orderedStrokes,
+    strokeCount: feats.strokeCount,
+    hasUpperDot: feats.hasUpperDot,
+    hasCrossbar: feats.hasCrossbar,
+  };
+
+  try {
+    await saveTrainingSamplesBatch([sample]);
+  } catch (err) {
+    console.warn('Local correction save failed:', err);
+  }
+
+  let sheetSynced = false;
+  if (getStoredHwGasUrl()) {
+    sheetSynced = await syncSampleAddedToGas(sample);
+  }
+  if (!sheetSynced) {
+    await enqueueAndFlushLearnerSamples([sample]).catch(() => {});
+  }
+
+  return { ok: true, sheetSynced, sample };
+}
+
+export interface MigrateSheetsToFirestoreResult {
+  pulledSamples: number;
+  uploadedSamples: number;
+  skippedSamples: number;
+  prototypeCount: number;
+  writtenModelShards: number;
+  skippedModelShards: number;
+  sourceUsed: 'gas' | 'csv';
+}
+
+/**
+ * Admin-only explicit migration: pulls Meta + Model + Samples from Google Sheets
+ * (via GAS first, falling back to published CSV), then uploads to Firebase Firestore.
+ * Never invoked automatically.
+ */
+export async function migrateSheetsToFirestore(options?: {
+  gasUrl?: string;
+  onProgress?: (p: TrainingProgress) => void;
+}): Promise<MigrateSheetsToFirestoreResult> {
+  const onProgress = options?.onProgress;
+  const fsMod = await import('./handwritingFirestore');
+
+  const isAdmin = await fsMod.isCurrentUserFirestoreAdmin();
+  if (!isAdmin) {
+    throw new Error('スプレッドシート → Firebase の移行には管理者アカウントでのログインが必要です。');
+  }
+
+  const gasUrl = options?.gasUrl ? normalizeGasUrl(options.gasUrl) : getStoredHwGasUrl();
+  let sourceUsed: 'gas' | 'csv' = 'gas';
+  let pulledSamples = 0;
+
+  onProgress?.({ phase: 'スプレッドシートから全データを受信中...', current: 5, total: 100, percent: 5 });
+  try {
+    if (!gasUrl) throw new Error('GAS URL未設定');
+    const gasRes = await pullHandwritingDataFromGas({
+      gasUrl,
+      force: true,
+      includeSamples: true,
+      onProgress: p =>
+        onProgress?.({
+          phase: `[1/3 シート読込] ${p.phase}`,
+          current: p.current,
+          total: p.total,
+          percent: Math.round(p.percent * 0.4),
+        }),
+    });
+    pulledSamples = gasRes.sampleCount;
+  } catch (gasErr) {
+    console.warn('GAS pull failed during migration, falling back to published CSV:', gasErr);
+    sourceUsed = 'csv';
+    const csvRes = await pullHandwritingDataFromPublishedCsv({
+      force: true,
+      includeSamples: true,
+      onProgress: p =>
+        onProgress?.({
+          phase: `[1/3 CSV読込] ${p.phase}`,
+          current: p.current,
+          total: p.total,
+          percent: Math.round(p.percent * 0.4),
+        }),
+    });
+    pulledSamples = csvRes.sampleCount;
+  }
+
+  const [allSamples, localModel] = await Promise.all([
+    loadAllTrainingSamples(),
+    loadCompiledModel(),
+  ]);
+
+  let uploadedSamples = 0;
+  let skippedSamples = 0;
+  if (allSamples.length > 0) {
+    onProgress?.({
+      phase: `[2/3 Firestore送信] サンプル ${allSamples.length.toLocaleString()}件を移行中...`,
+      current: 0,
+      total: allSamples.length,
+      percent: 42,
+    });
+    const batchRes = await fsMod.pushSamplesBatchToFirestore(allSamples, p =>
+      onProgress?.({
+        phase: `[2/3 Firestore送信] ${p.phase}`,
+        current: p.current,
+        total: p.total,
+        percent: 42 + Math.round(p.percent * 0.4),
+      })
+    );
+    uploadedSamples = batchRes.uploaded;
+    skippedSamples = batchRes.skipped;
+  }
+
+  let prototypeCount = 0;
+  let writtenModelShards = 0;
+  let skippedModelShards = 0;
+  if (localModel) {
+    onProgress?.({
+      phase: '[3/3 Firestore公開] 認識モデルを移行中...',
+      current: 0,
+      total: 100,
+      percent: 85,
+    });
+    const mRes = await fsMod.pushModelToFirestore({
+      model: localModel,
+      sampleCount: Math.max(allSamples.length, pulledSamples),
+      onProgress: p =>
+        onProgress?.({
+          phase: `[3/3 Firestore公開] ${p.phase}`,
+          current: p.current,
+          total: p.total,
+          percent: 85 + Math.round(p.percent * 0.15),
+        }),
+    });
+    prototypeCount = mRes.prototypeCount;
+    writtenModelShards = mRes.writtenShards;
+    skippedModelShards = mRes.skippedShards;
+  }
+
+  onProgress?.({ phase: '移行完了', current: 100, total: 100, percent: 100 });
+  return {
+    pulledSamples,
+    uploadedSamples,
+    skippedSamples,
+    prototypeCount,
+    writtenModelShards,
+    skippedModelShards,
+    sourceUsed,
+  };
+}
+
+/**
  * Starts real-time polling + visibility-change sync on learner devices.
  * Checks published CSV Meta (falling back to GAS Meta) on startup, tab return, and every 60 seconds while visible.
  * Also retries any queued learner handwriting samples to Google Sheets in the background.

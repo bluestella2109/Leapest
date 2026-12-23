@@ -13,12 +13,20 @@
 
 import { HandwritingStroke, HandwritingPoint } from './handwritingStorage';
 import {
+  DeepModelPrototypeInput,
   DeepModelStatus,
   ensureDeepModelTrained,
   getDeepModelStatus,
   predictWithDeepModel,
   resetDeepModelCache,
+  resolveConfusablePair,
 } from './handwritingDeepModel';
+import {
+  DeskewEstimate,
+  applyDeskewToStrokes,
+  computePairwiseDtwSimilarity,
+  estimateRowDeskew,
+} from './handwritingPreprocess';
 import {
   WholeShapeEvaluation,
   WholeShapeScannedChar,
@@ -113,6 +121,7 @@ export interface RecognizedCharBox {
   rulingLabel?: string;
   normTop?: number;
   normBot?: number;
+  strokeIndices?: number[];
 }
 
 export interface RecognitionEngineSummary {
@@ -121,6 +130,9 @@ export interface RecognitionEngineSummary {
   deepTrained: boolean;
   deepClassCount: number;
   deepTrainAccuracy: number;
+  deepValAccuracy?: number;
+  deepPairSpecialists?: number;
+  deepUsedRawSamples?: boolean;
   strokeScore?: number;
   deepScore?: number;
   scanScore?: number;
@@ -141,6 +153,12 @@ export interface HandwritingRecognitionOptions {
   allowPunctuation?: boolean;
 }
 
+export interface HandwritingDeskewMeta {
+  baselineAngleDeg: number;
+  slantAngleDeg: number;
+  applied: boolean;
+}
+
 export interface HandwritingRecognitionResult {
   text: string;
   chars: RecognizedCharBox[];
@@ -148,6 +166,7 @@ export interface HandwritingRecognitionResult {
   hasStrokes: boolean;
   engineSummary?: RecognitionEngineSummary;
   wholeShape?: WholeShapeEvaluation;
+  deskewMeta?: HandwritingDeskewMeta;
 }
 
 export interface TargetMatchEvaluation {
@@ -668,12 +687,56 @@ export const HW_TRAINER_MODEL_STORE = 'model';
 export const HW_TRAINER_SAMPLES_STORE = 'samples';
 export const HW_TRAINER_MODEL_KEY = 'active_compiled_model';
 
+let rawDeepTrainingSamples: DeepModelPrototypeInput[] = [];
+
+/**
+ * Provides full raw user samples so Engine ②a (20x20+HOG MLP + pair specialists)
+ * trains on rich sample diversity instead of compressed cluster centroids.
+ */
+export function setRawTrainingSamplesForDeepModel(samples: DeepModelPrototypeInput[]): void {
+  rawDeepTrainingSamples = samples.slice(0, 2600);
+  if (customModelRaw?.enabled) {
+    const deepSig = `${customModelRaw.lastTrainedAt || 0}:${customModelRaw.totalSamplesTrained || 0}:raw-${rawDeepTrainingSamples.length}`;
+    if (rawDeepTrainingSamples.length >= 2) {
+      try {
+        ensureDeepModelTrained(rawDeepTrainingSamples, deepSig, { usedRawSamples: true });
+      } catch (e) {
+        console.warn('Deep model raw training skipped:', e);
+      }
+    }
+  }
+}
+
+function trainActiveDeepModel(model: CompiledHandwritingModel | null, forceTag?: string): DeepModelStatus {
+  if (!model || !model.enabled) {
+    resetDeepModelCache();
+    return getDeepModelStatus();
+  }
+  const useRaw = rawDeepTrainingSamples.length >= 6;
+  const sourceInputs: DeepModelPrototypeInput[] = useRaw ? rawDeepTrainingSamples : customPrototypes;
+  if (sourceInputs.length < 2) {
+    resetDeepModelCache();
+    return getDeepModelStatus();
+  }
+  const deepSig = `${model.lastTrainedAt || 0}:${model.totalSamplesTrained || 0}:${useRaw ? `raw-${sourceInputs.length}` : `proto-${sourceInputs.length}`}${forceTag ? `:${forceTag}` : ''}`;
+  try {
+    return ensureDeepModelTrained(sourceInputs, deepSig, { usedRawSamples: useRaw });
+  } catch (e) {
+    console.warn('Deep model training skipped:', e);
+    resetDeepModelCache();
+    return getDeepModelStatus();
+  }
+}
+
 function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void {
   customModelRaw = model;
   customPrototypes = [];
   customStrokeModels = new Map();
 
-  if (!model || !model.enabled) return;
+  if (!model || !model.enabled) {
+    resetDeepModelCache();
+    return;
+  }
 
   for (const [char, protos] of Object.entries(model.prototypesByChar || {})) {
     for (const p of protos) {
@@ -707,18 +770,8 @@ function compileRuntimeCustomModel(model: CompiledHandwritingModel | null): void
     }
   }
 
-  // Retrain browser-side 2-layer MLP deep learning network strictly on the loaded custom prototypes
-  const deepSig = `${model.lastTrainedAt || 0}:${model.totalSamplesTrained || 0}:${customPrototypes.length}`;
-  if (customPrototypes.length >= 2) {
-    try {
-      ensureDeepModelTrained(customPrototypes, deepSig);
-    } catch (e) {
-      console.warn('Deep model training skipped:', e);
-      resetDeepModelCache();
-    }
-  } else {
-    resetDeepModelCache();
-  }
+  // Retrain browser-side Engine ②a (20x20+HOG MLP + pair specialists)
+  trainActiveDeepModel(model);
 }
 
 export function getHandwritingDeepModelStatus(): DeepModelStatus {
@@ -727,11 +780,7 @@ export function getHandwritingDeepModelStatus(): DeepModelStatus {
 
 export function retrainHandwritingDeepModel(): DeepModelStatus {
   resetDeepModelCache();
-  if (customPrototypes.length >= 2) {
-    const deepSig = `${customModelRaw?.lastTrainedAt || 0}:${customModelRaw?.totalSamplesTrained || 0}:${customPrototypes.length}:manual-${Date.now()}`;
-    return ensureDeepModelTrained(customPrototypes, deepSig);
-  }
-  return getDeepModelStatus();
+  return trainActiveDeepModel(customModelRaw, `manual-${Date.now()}`);
 }
 
 export function setCustomHandwritingModel(
@@ -1043,9 +1092,14 @@ function compareStrokeSignatures(u: StrokeSignature, t: StrokeSignature): number
     }
   }
 
+  const dtwSim = pLen > 0 ? computePairwiseDtwSimilarity(u.pts, t.pts, 5) : 0.5;
+
   return Math.max(
     0,
-    Math.min(1, tangentSim * 0.42 + posSim * 0.30 + anchorSim * 0.16 + netSim * 0.12 + turnBonus - dirPenalty)
+    Math.min(
+      1,
+      tangentSim * 0.34 + dtwSim * 0.22 + posSim * 0.20 + anchorSim * 0.14 + netSim * 0.10 + turnBonus - dirPenalty
+    )
   );
 }
 
@@ -2271,14 +2325,16 @@ function classifyCluster(
     }
   }
 
-  // 2. Engine ②a: Local Deep Learning MLP probability distribution
+  // 2. Engine ②a: Local Deep Learning MLP probability distribution (with dot & crossbar flags)
   const deepProbs = predictWithDeepModel(
     features.aspectVec,
     features.hogVec,
     features.aspectRatio,
     features.holes,
     hasAscender,
-    hasDescender
+    hasDescender,
+    cluster.hasUpperDot,
+    cluster.hasCrossbar
   );
   const hasDeep = deepProbs.size > 0;
 
@@ -2337,7 +2393,44 @@ function classifyCluster(
     });
   }
 
-  return candidates.sort((a, b) => b.score - a.score).slice(0, 8);
+  candidates.sort((a, b) => b.score - a.score);
+
+  // 5. Specialist binary pair discriminator tie-breaker on top 2-3 confusable pairs (e.g. b/d, p/q, a/o, c/C)
+  if (candidates.length >= 2) {
+    const topLimit = Math.min(3, candidates.length);
+    for (let a = 0; a < topLimit; a++) {
+      for (let b = a + 1; b < topLimit; b++) {
+        const ca = candidates[a];
+        const cb = candidates[b];
+        if (Math.abs(ca.score - cb.score) > 0.14) continue;
+        const spec = resolveConfusablePair(
+          ca.char,
+          cb.char,
+          features.aspectVec,
+          features.hogVec,
+          features.aspectRatio,
+          features.holes,
+          hasAscender,
+          hasDescender,
+          cluster.hasUpperDot,
+          cluster.hasCrossbar
+        );
+        if (spec && spec.margin >= 0.22) {
+          const boost = Math.min(0.055, spec.margin * 0.045 * spec.accuracy);
+          if (spec.winner === ca.char) {
+            ca.score = Math.min(1, ca.score + boost);
+            cb.score = Math.max(0, cb.score - boost * 0.55);
+          } else {
+            cb.score = Math.min(1, cb.score + boost);
+            ca.score = Math.max(0, ca.score - boost * 0.55);
+          }
+        }
+      }
+    }
+    candidates.sort((a, b) => b.score - a.score);
+  }
+
+  return candidates.slice(0, 8);
 }
 
 /**
@@ -2794,24 +2887,54 @@ export function recognizeHandwriting(
   const deepParts: string[] = [];
 
   const adaptiveRowMap = new Map<number, RulingRowGeometry>();
+  const deskewByRow = new Map<number, DeskewEstimate>();
+  let primaryDeskewMeta: HandwritingDeskewMeta | undefined;
 
   for (let rIdx = 0; rIdx < sortedRowIds.length; rIdx++) {
     const rowId = sortedRowIds[rIdx];
     const baseRow = rows[rowId] || rows[0];
     const xHeight = Math.max(12, baseRow.base - baseRow.mid);
-    const clusters = segmentRowIntoClusters(byRow.get(rowId)!, baseRow, allowPunctuation);
-    const adaptiveRow = estimateAdaptiveRow(baseRow, clusters);
+    const origRowBoxes = byRow.get(rowId)!;
+    const origRowStrokes = origRowBoxes.map(b => b.stroke);
+
+    // Estimate baseline tilt & slant per row without mutating original strokes (keeps crisp UI overlay boxes)
+    const deskew = estimateRowDeskew(origRowStrokes, baseRow);
+    deskewByRow.set(rowId, deskew);
+    if (!primaryDeskewMeta && deskew.applied) {
+      primaryDeskewMeta = {
+        baselineAngleDeg: deskew.baselineAngleDeg,
+        slantAngleDeg: deskew.slantAngleDeg,
+        applied: true,
+      };
+    } else if (!primaryDeskewMeta) {
+      primaryDeskewMeta = {
+        baselineAngleDeg: deskew.baselineAngleDeg,
+        slantAngleDeg: deskew.slantAngleDeg,
+        applied: false,
+      };
+    }
+
+    const deskewedStrokes = applyDeskewToStrokes(origRowStrokes, deskew);
+    const deskewedBoxes = deskewedStrokes.map((st, idx) =>
+      computeStrokeBox(st, origRowBoxes[idx].orderIndex, [baseRow])
+    );
+    const deskewedClusters = segmentRowIntoClusters(deskewedBoxes, baseRow, allowPunctuation);
+    const adaptiveRow = estimateAdaptiveRow(baseRow, deskewedClusters);
     adaptiveRowMap.set(rowId, adaptiveRow);
 
-    if (rIdx > 0 && clusters.length > 0 && textParts.length > 0) {
+    if (rIdx > 0 && deskewedClusters.length > 0 && textParts.length > 0) {
       textParts.push(' ');
       strokeParts.push(' ');
       deepParts.push(' ');
     }
 
+    // Lookup map from original orderIndex -> original un-deskewed stroke bounds for overlay rendering
+    const origBoxByOrder = new Map<number, StrokeBox>();
+    for (const ob of origRowBoxes) origBoxByOrder.set(ob.orderIndex, ob);
+
     let prevMaxX: number | null = null;
-    for (let i = 0; i < clusters.length; i++) {
-      const cluster = clusters[i];
+    for (let i = 0; i < deskewedClusters.length; i++) {
+      const cluster = deskewedClusters[i];
       const gap = prevMaxX !== null ? cluster.minX - prevMaxX : 0;
       const isSpaceBefore = prevMaxX !== null && gap > xHeight * 0.68;
       if (isSpaceBefore) {
@@ -2850,16 +2973,43 @@ export function recognizeHandwriting(
       }
 
       const clusterRuling = computeFourLineRulingMetrics(cluster, adaptiveRow);
+      const strokeIndices = cluster.boxes.map(b => b.orderIndex).sort((a, b) => a - b);
+
+      // Compute UI bounding box in original (un-deskewed) canvas coordinates
+      let uiMinX = cluster.minX;
+      let uiMinY = cluster.minY;
+      let uiMaxX = cluster.maxX;
+      let uiMaxY = cluster.maxY;
+      if (deskew.applied && strokeIndices.length > 0) {
+        uiMinX = Infinity;
+        uiMinY = Infinity;
+        uiMaxX = -Infinity;
+        uiMaxY = -Infinity;
+        for (const oi of strokeIndices) {
+          const ob = origBoxByOrder.get(oi);
+          if (!ob) continue;
+          if (ob.minX < uiMinX) uiMinX = ob.minX;
+          if (ob.minY < uiMinY) uiMinY = ob.minY;
+          if (ob.maxX > uiMaxX) uiMaxX = ob.maxX;
+          if (ob.maxY > uiMaxY) uiMaxY = ob.maxY;
+        }
+        if (!Number.isFinite(uiMinX)) {
+          uiMinX = cluster.minX;
+          uiMinY = cluster.minY;
+          uiMaxX = cluster.maxX;
+          uiMaxY = cluster.maxY;
+        }
+      }
 
       recognizedChars.push({
         char: top.char,
         confidence: top.score,
         candidates,
         strokeCount: cluster.boxes.length,
-        minX: cluster.minX,
-        minY: cluster.minY,
-        maxX: cluster.maxX,
-        maxY: cluster.maxY,
+        minX: uiMinX,
+        minY: uiMinY,
+        maxX: uiMaxX,
+        maxY: uiMaxY,
         rowIndex: rowId,
         isSpaceBefore,
         strokeTopChar: strokeBestChar,
@@ -2869,6 +3019,7 @@ export function recognizeHandwriting(
         rulingLabel: clusterRuling.zoneLabel,
         normTop: Math.round(clusterRuling.normTop * 100) / 100,
         normBot: Math.round(clusterRuling.normBot * 100) / 100,
+        strokeIndices,
       });
       textParts.push(top.char);
       strokeParts.push(strokeBestChar);
@@ -2884,7 +3035,10 @@ export function recognizeHandwriting(
   ): WholeShapeScannedChar | null => {
     if (sliceStrokes.length === 0) return null;
     const effectiveRow = adaptiveRowMap.get(row.index) || row;
-    const boxes = sliceStrokes.map((st, idx) => computeStrokeBox(st, idx, [effectiveRow]));
+    const rowDeskew = deskewByRow.get(row.index);
+    const workingSlice =
+      rowDeskew && rowDeskew.applied ? applyDeskewToStrokes(sliceStrokes, rowDeskew) : sliceStrokes;
+    const boxes = workingSlice.map((st, idx) => computeStrokeBox(st, idx, [effectiveRow]));
     const cluster = makeCluster(boxes, row.index);
     const candidates = classifyCluster(cluster, effectiveRow, templates, allowPunctuation);
     const top = candidates[0] || {
@@ -2977,6 +3131,7 @@ export function recognizeHandwriting(
           rulingLabel: sc.rulingLabel,
           normTop: sc.normTop,
           normBot: sc.normBot,
+          strokeIndices: sc.strokeIndices,
         }))
       : recognizedChars;
 
@@ -3034,12 +3189,16 @@ export function recognizeHandwriting(
     durationMs: Math.round((end - start) * 10) / 10,
     hasStrokes: true,
     wholeShape,
+    deskewMeta: primaryDeskewMeta,
     engineSummary: {
       strokeText: (wholeShape?.shouldOverrideText ? finalStrokeParts : strokeParts).join('').trim(),
       deepText: (wholeShape?.shouldOverrideText ? finalDeepParts : deepParts).join('').trim(),
       deepTrained: deepStatus.trained,
       deepClassCount: deepStatus.classCount,
       deepTrainAccuracy: deepStatus.trainAccuracy,
+      deepValAccuracy: deepStatus.valAccuracy,
+      deepPairSpecialists: deepStatus.pairSpecialistCount,
+      deepUsedRawSamples: deepStatus.usedRawSamples,
       strokeScore: Math.round(avgStrokeScore * 1000) / 1000,
       deepScore: avgDeepScore !== undefined ? Math.round(avgDeepScore * 1000) / 1000 : undefined,
       scanScore: Math.round(avgScanScore * 1000) / 1000,

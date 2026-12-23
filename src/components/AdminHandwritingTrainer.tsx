@@ -47,6 +47,7 @@ import {
   loadCompiledModel,
   purgeSyntheticSamples,
   summarizeTrainerData,
+  syncDeepModelWithRawSamples,
   toggleCustomModelEnabled,
 } from '../utils/handwritingTrainer';
 import {
@@ -73,12 +74,8 @@ import {
   syncSamplesDeletedToGas,
 } from '../utils/handwritingSheets';
 import {
-  autoPushModelToFirestore,
-  deleteSamplesFromFirestore,
-  getFirestoreSyncPrefs,
   isCurrentUserFirestoreAdmin,
   pullSamplesFromFirestore,
-  pushSampleToFirestore,
 } from '../utils/handwritingFirestore';
 import { auth } from '../firebase';
 
@@ -143,6 +140,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       ]);
       setSamples(loadedSamples);
       setModel(loadedModel);
+      syncDeepModelWithRawSamples(loadedSamples);
     } catch (err) {
       flash('err', err instanceof Error ? err.message : '学習データの読み込みに失敗しました');
     } finally {
@@ -236,14 +234,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setPendingManualDirty(true);
       setSheetDirty(true);
       setStrokes([]);
-      if (auth.currentUser?.emailVerified) {
-        void pushSampleToFirestore(saved).catch(err =>
-          console.warn('Firestore sample sync failed:', err)
-        );
-      }
-      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-        void syncSampleAddedToGas(saved);
-      }
+      void syncSampleAddedToGas(saved);
       if (collectMode !== 'single') {
         const idx = targetList.indexOf(targetChar);
         const nextIdx = idx < 0 ? 0 : (idx + 1) % targetList.length;
@@ -262,14 +253,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => s.id !== id));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        if (auth.currentUser?.emailVerified) {
-          void deleteSamplesFromFirestore([id]).catch(err =>
-            console.warn('Firestore sample delete failed:', err)
-          );
-        }
-        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-          void syncSamplesDeletedToGas([id]);
-        }
+        void syncSamplesDeletedToGas([id]);
         flash('ok', 'サンプルを削除しました（「変更をモデルへ反映」で認識モデルを更新できます）');
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '削除に失敗しました');
@@ -287,14 +271,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
         setSamples(prev => prev.filter(s => !idSet.has(s.id)));
         setPendingManualDirty(true);
         setSheetDirty(true);
-        if (auth.currentUser?.emailVerified) {
-          void deleteSamplesFromFirestore(ids).catch(err =>
-            console.warn('Firestore batch delete failed:', err)
-          );
-        }
-        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-          void syncSamplesDeletedToGas(ids);
-        }
+        void syncSamplesDeletedToGas(ids);
         flash('ok', `${ids.length.toLocaleString()}件のサンプルを削除しました`);
       } catch (err) {
         flash('err', err instanceof Error ? err.message : '一括削除に失敗しました');
@@ -315,14 +292,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setSamples(nextSamples);
       setPendingManualDirty(true);
       setSheetDirty(true);
-      if (auth.currentUser?.emailVerified) {
-        void deleteSamplesFromFirestore(deletedIds).catch(err =>
-          console.warn('Firestore synthetic delete failed:', err)
-        );
-      }
-      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-        void syncSamplesDeletedToGas(deletedIds);
-      }
+      void syncSamplesDeletedToGas(deletedIds);
       flash(
         'ok',
         `合成データ ${deletedCount.toLocaleString()}件 を削除しました。「変更をモデルへ反映」で自作データのみのモデルを再作成できます`
@@ -346,11 +316,9 @@ export const AdminHandwritingTrainer: React.FC = () => {
       setModel(compiled);
       setPendingManualDirty(false);
       setSheetDirty(true);
-      if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-        void autoPushModelToGas(compiled, samples.length).then(pushed => {
-          if (pushed) setSheetDirty(false);
-        });
-      }
+      void autoPushModelToGas(compiled, samples.length).then(pushed => {
+        if (pushed) setSheetDirty(false);
+      });
       flash(
         'ok',
         `全${samples.length.toLocaleString()}件の学習データから「①認識モデル・②ディープラーニング」を更新しました。続いて下の「ステップ3」で公開できます。`
@@ -428,12 +396,7 @@ export const AdminHandwritingTrainer: React.FC = () => {
       const updated = await toggleCustomModelEnabled(!model.enabled);
       setModel(updated);
       if (updated) {
-        if (auth.currentUser?.emailVerified) {
-          void autoPushModelToFirestore(updated, samples.length);
-        }
-        if (getFirestoreSyncPrefs().dualWriteSheets || !auth.currentUser?.emailVerified) {
-          void autoPushModelToGas(updated, samples.length);
-        }
+        void autoPushModelToGas(updated, samples.length);
       }
       flash(
         'ok',
@@ -706,8 +669,8 @@ export const AdminHandwritingTrainer: React.FC = () => {
                 ステップ1：データを集める
               </div>
               <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
-                <strong>自分で書く場合:</strong> 文字を書いて「保存して次の文字へ」<br />
-                <strong>学習者が書いた場合:</strong> 「1-B」でFirebaseまたはシートからサンプル受信
+                <strong>自分で書く場合:</strong> 文字を書いて「保存して次の文字へ」（スプレッドシートへ自動保存）<br />
+                <strong>学習者が書いた場合:</strong> 「1-B」でスプレッドシートからサンプル受信
               </p>
             </div>
             <div className="rounded-lg bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 p-2.5 space-y-1">
@@ -715,15 +678,15 @@ export const AdminHandwritingTrainer: React.FC = () => {
                 ステップ2：モデル学習（必須）
               </div>
               <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
-                「モデルに反映（①形状＋②DLを一括学習）」を押します。形状モデルとディープラーニングが同時に最新化されます。
+                「モデルに反映（①形状＋②DLを一括学習）」を押します。20×20 MLP・ペア専門分類器も同時に更新されます。
               </p>
             </div>
             <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/50 p-2.5 space-y-1">
               <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
-                ステップ3：全端末へ公開
+                ステップ3：公開・Firebase移行
               </div>
               <p className="text-[#4B3A69] dark:text-purple-200/85 leading-relaxed">
-                「モデルのみFirestore公開」または「モデルのみ即時反映」を押して全学習者へ配信（必要なら下で認識率テスト）。
+                データは自動ですべてスプレッドシートに保存されます。必要時に管理者がボタンでFirebaseへ一括移行できます。
               </p>
             </div>
           </div>
@@ -1034,12 +997,25 @@ export const AdminHandwritingTrainer: React.FC = () => {
           {deepExpanded && (
             <div className="space-y-2.5">
               {/* Hyperparameter & metric grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-[11px]">
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
                   <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">訓練正解率</div>
                   <div className="text-sm font-extrabold text-indigo-700 dark:text-indigo-200 tabular-nums mt-0.5">
                     {deepStatus.trained ? `${(deepStatus.trainAccuracy * 100).toFixed(1)}%` : '—'}
                   </div>
+                </div>
+                <div className="rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/50 px-2.5 py-2">
+                  <div className="text-[10px] text-emerald-700 dark:text-emerald-300 font-bold">検証正解率 (Val)</div>
+                  <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-200 tabular-nums mt-0.5">
+                    {deepStatus.trained && deepStatus.valSampleCount > 0
+                      ? `${(deepStatus.valAccuracy * 100).toFixed(1)}%`
+                      : '—'}
+                  </div>
+                  {deepStatus.trained && deepStatus.valSampleCount > 0 && (
+                    <div className="text-[9px] text-emerald-700/80 dark:text-emerald-300/70 tabular-nums">
+                      Loss {deepStatus.valLoss.toFixed(3)} · {deepStatus.valSampleCount}件
+                    </div>
+                  )}
                 </div>
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
                   <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">最終 Loss</div>
@@ -1048,15 +1024,21 @@ export const AdminHandwritingTrainer: React.FC = () => {
                   </div>
                 </div>
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習時間</div>
-                  <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained ? `${deepStatus.trainingMs}ms` : '—'}
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">ペア専門分類器</div>
+                  <div className="text-sm font-extrabold text-purple-700 dark:text-purple-200 tabular-nums mt-0.5">
+                    {deepStatus.trained ? `${deepStatus.pairSpecialistCount}組` : '—'}
                   </div>
                 </div>
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">Epochs</div>
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">温度校正 (T)</div>
+                  <div className="text-sm font-extrabold font-mono text-[#241738] dark:text-white tabular-nums mt-0.5">
+                    {deepStatus.trained ? deepStatus.temperature.toFixed(2) : '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習時間</div>
                   <div className="text-sm font-extrabold text-[#241738] dark:text-white tabular-nums mt-0.5">
-                    {deepStatus.trained ? `${deepStatus.epochs}回` : '—'}
+                    {deepStatus.trained ? `${deepStatus.trainingMs}ms` : '—'}
                   </div>
                 </div>
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
@@ -1068,12 +1050,12 @@ export const AdminHandwritingTrainer: React.FC = () => {
                   </div>
                   {deepStatus.trained && (
                     <div className="text-[9px] text-[#6E5B8C] dark:text-purple-300/60 tabular-nums">
-                      元 {deepStatus.sampleCount}件
+                      元 {deepStatus.sampleCount}件{deepStatus.usedRawSamples ? ' (生データ)' : ''}
                     </div>
                   )}
                 </div>
                 <div className="rounded-lg bg-purple-50/50 dark:bg-[#1C1632] border border-indigo-100 dark:border-indigo-900/60 px-2.5 py-2">
-                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">学習率 / L2</div>
+                  <div className="text-[10px] text-[#6E5B8C] dark:text-purple-300/70 font-bold">Adam LR / L2</div>
                   <div className="text-xs font-extrabold font-mono text-[#241738] dark:text-white mt-0.5 leading-snug">
                     {deepStatus.baseLr} / {deepStatus.weightDecay}
                   </div>
@@ -1129,10 +1111,10 @@ export const AdminHandwritingTrainer: React.FC = () => {
               {/* Fusion explanation */}
               <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/75 flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-indigo-100/80 dark:border-indigo-900/50">
                 <span>
-                  特徴量: 10×10インク密度(100) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線位置(4)
+                  特徴量: 20×20インク密度(400) + 4×4×4 HOGエッジ方向(64) + 比率/穴/罫線/点/横棒(6)
                 </span>
                 <span>
-                  判定統合: ①学習データ 60% + ②DL 20% + ③全体スキャン 20%（AI-OCR押下時はさらに精密照合）
+                  最適化: Adam + Cosine LR + Dropout + 温度校正 + 混同ペア専門分類器
                 </span>
               </div>
               {deepStatus.trained && deepStatus.lastTrainedAt > 0 && (
@@ -1145,14 +1127,14 @@ export const AdminHandwritingTrainer: React.FC = () => {
         </div>
       </section>
 
-      {/* STEP 3: Publish & Cloud Sync (Firebase + Google Sheets) */}
+      {/* STEP 3: Publish & Cloud Sync (Google Sheets primary + Admin Firebase migration) */}
       <div className="space-y-3">
         <div className="px-1">
           <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
-            ステップ3：更新したモデルを全学習者へ公開・同期
+            ステップ3：スプレッドシート保存（主）＆ Firebase 移行（管理者ボタン）
           </h4>
           <p className="text-xs text-[#6E5B8C] dark:text-purple-300/75 mt-0.5">
-            ステップ2でモデルを更新したあと、「③ モデルのみFirestore公開」または「③ モデルのみ即時反映」を押すと他の端末・学習者にも反映されます。
+            手書きデータ・モデル更新はすべてGoogleスプレッドシートへ自動保存されます。準備ができたら下の管理者ボタンでFirebaseへ移行できます。
           </p>
         </div>
 
@@ -1215,18 +1197,56 @@ export const AdminHandwritingTrainer: React.FC = () => {
         </div>
 
         {report && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 tabular-nums">
-            <span>全体: {(report.overallAccuracy * 100).toFixed(1)}%</span>
-            <span className="opacity-60">|</span>
-            <span>標準モデル: {(report.baselineAccuracy * 100).toFixed(1)}%</span>
-            <span className="opacity-60">|</span>
-            <span>
-              検証 {report.usedValidationSamples}件 + 実データ {report.usedRealSamples}件
-            </span>
-            <span className="opacity-60">|</span>
-            <span className="text-rose-600 dark:text-rose-300">
-              苦手文字: {report.weakChars.length}文字
-            </span>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-purple-50/70 dark:bg-[#271B42] border border-purple-200/70 dark:border-purple-800/60 px-3.5 py-2.5 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 tabular-nums">
+              <span>全体: {(report.overallAccuracy * 100).toFixed(1)}%</span>
+              <span className="opacity-60">|</span>
+              <span>標準モデル: {(report.baselineAccuracy * 100).toFixed(1)}%</span>
+              <span className="opacity-60">|</span>
+              <span>
+                検証 {report.usedValidationSamples}件 + 実データ {report.usedRealSamples}件
+              </span>
+              {report.deepValSampleCount > 0 && (
+                <>
+                  <span className="opacity-60">|</span>
+                  <span className="text-emerald-700 dark:text-emerald-300">
+                    DL検証: {(report.deepValAccuracy * 100).toFixed(1)}% ({report.pairSpecialistCount}ペア)
+                  </span>
+                </>
+              )}
+              <span className="opacity-60">|</span>
+              <span className="text-rose-600 dark:text-rose-300">
+                苦手文字: {report.weakChars.length}文字
+              </span>
+            </div>
+
+            {report.topConfusions && report.topConfusions.length > 0 && (
+              <div className="rounded-xl bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200/80 dark:border-rose-800/50 px-3.5 py-2.5 space-y-1.5">
+                <div className="text-[11px] font-extrabold text-rose-800 dark:text-rose-200">
+                  よく誤認されるペア上位（クリックでステップ1の正解文字へ移動）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {report.topConfusions.map(item => (
+                    <button
+                      key={`${item.expected}-${item.predicted}`}
+                      type="button"
+                      onClick={() => {
+                        setTargetChar(item.expected);
+                        setCollectMode('single');
+                        setStrokes([]);
+                      }}
+                      className="px-2 py-1 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] hover:bg-rose-100/70 dark:hover:bg-rose-900/30 text-[11px] font-mono font-bold text-rose-800 dark:text-rose-200 inline-flex items-center gap-1 cursor-pointer transition"
+                      title={`正解「${item.expected}」を「${item.predicted}」と誤認 (${item.count}回)`}
+                    >
+                      <span>{item.expected}</span>
+                      <span className="opacity-60">→</span>
+                      <span className="text-purple-700 dark:text-purple-300">{item.predicted}</span>
+                      <span className="text-[10px] opacity-70 tabular-nums">({item.count})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

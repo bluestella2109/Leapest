@@ -22,6 +22,7 @@ export interface AiOcrResult {
   candidates: AiOcrCandidate[];
   notes?: string;
   durationMs: number;
+  thinkingLevelUsed?: 'minimal' | 'medium';
 }
 
 export interface HybridRecognitionVerdict {
@@ -154,40 +155,86 @@ export function renderStrokesToCleanPngBase64(
   return dataUrl.replace(/^data:image\/png;base64,/, '');
 }
 
-export async function recognizeWithAiOcr(
+/**
+ * Renders only crisp black ink strokes onto pure white with NO ruling lines
+ * so AI-OCR can inspect dots, crossbars, and closed loops without line interference.
+ */
+export function renderStrokesToInkOnlyPngBase64(strokes: HandwritingStroke[]): string | null {
+  return renderStrokesToCleanPngBase64(strokes, []);
+}
+
+/**
+ * Splits multi-row handwriting into up to 4 zoomed per-row 4-line PNG crops.
+ * Returns an empty array if all strokes occupy a single row.
+ */
+export function renderRowCropsToPngBase64(
   strokes: HandwritingStroke[],
-  options: {
+  rows?: RulingRowGeometry[]
+): string[] {
+  if (typeof document === 'undefined' || !rows || rows.length < 2) return [];
+  const inkStrokes = strokes.filter(s => s.tool !== 'marker' && s.points.length > 0);
+  if (inkStrokes.length === 0) return [];
+
+  const buckets = new Map<number, HandwritingStroke[]>();
+  for (const s of inkStrokes) {
+    let sumY = 0;
+    for (const p of s.points) sumY += p.y;
+    const cy = sumY / s.points.length;
+
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const mid = (r.top + r.bottom) * 0.5;
+      const dist = cy >= r.top && cy <= r.bottom ? 0 : Math.abs(cy - mid);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    const list = buckets.get(bestIdx);
+    if (list) list.push(s);
+    else buckets.set(bestIdx, [s]);
+  }
+
+  if (buckets.size < 2) return [];
+  const sortedIndices = Array.from(buckets.keys()).sort((a, b) => a - b).slice(0, 4);
+  const crops: string[] = [];
+  for (const rowIdx of sortedIndices) {
+    const b64 = renderStrokesToCleanPngBase64(buckets.get(rowIdx)!, [rows[rowIdx]]);
+    if (b64) crops.push(b64);
+  }
+  return crops;
+}
+
+async function callOcrEndpoint(
+  body: {
+    imageBase64: string;
+    inkOnlyBase64?: string | null;
+    rowImagesBase64?: string[];
+    mimeType: string;
     mode: 'single_char' | 'text';
-    rows?: RulingRowGeometry[];
-    allowPunctuation?: boolean;
-    signal?: AbortSignal;
-  }
-): Promise<AiOcrResult> {
-  const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const base64 = renderStrokesToCleanPngBase64(strokes, options.rows);
-  if (!base64) {
-    throw new Error('手書きストロークが見つかりません');
-  }
-
-  const allowPunctuation = options.allowPunctuation ?? true;
-  const rulingHint =
-    options.rows && options.rows.length > 0
-      ? options.mode === 'single_char'
-        ? describeFourLinePlacementForOcr(strokes, options.rows)
-        : describeWholeShapeForOcr(strokes, options.rows)
-      : undefined;
-
+    allowPunctuation: boolean;
+    rulingHint?: string;
+    thinkingLevel: 'minimal' | 'medium';
+  },
+  sanitizeWordMode: (s: string) => string,
+  signal?: AbortSignal
+): Promise<Omit<AiOcrResult, 'durationMs'>> {
   const res = await fetch('/api/ocr-handwriting', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      imageBase64: base64,
-      mimeType: 'image/png',
-      mode: options.mode,
-      allowPunctuation,
-      rulingHint,
+      imageBase64: body.imageBase64,
+      inkOnlyBase64: body.inkOnlyBase64 || undefined,
+      rowImagesBase64: body.rowImagesBase64 && body.rowImagesBase64.length > 0 ? body.rowImagesBase64 : undefined,
+      mimeType: body.mimeType,
+      mode: body.mode,
+      allowPunctuation: body.allowPunctuation,
+      rulingHint: body.rulingHint,
+      thinkingLevel: body.thinkingLevel,
     }),
-    signal: options.signal,
+    signal,
   });
 
   const payload = await res.json().catch(() => ({}));
@@ -195,10 +242,6 @@ export async function recognizeWithAiOcr(
     throw new Error(payload?.error || `AI-OCR判定に失敗しました (HTTP ${res.status})`);
   }
 
-  const sanitizeWordMode = (s: string) =>
-    allowPunctuation ? s.trim() : s.replace(/['’\-`.,!?]/g, '').trim();
-
-  const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return {
     text: sanitizeWordMode(String(payload.text ?? '')),
     confidence: Math.max(0, Math.min(1, Number(payload.confidence) || 0)),
@@ -209,13 +252,247 @@ export async function recognizeWithAiOcr(
         }))
       : [],
     notes: typeof payload.notes === 'string' ? payload.notes : undefined,
+    thinkingLevelUsed: payload.thinkingLevelUsed === 'medium' ? 'medium' : 'minimal',
+  };
+}
+
+export async function recognizeWithAiOcr(
+  strokes: HandwritingStroke[],
+  options: {
+    mode: 'single_char' | 'text';
+    rows?: RulingRowGeometry[];
+    allowPunctuation?: boolean;
+    localText?: string;
+    escalateIfLowConfidence?: boolean;
+    signal?: AbortSignal;
+  }
+): Promise<AiOcrResult> {
+  const started = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const base64 = renderStrokesToCleanPngBase64(strokes, options.rows);
+  if (!base64) {
+    throw new Error('手書きストロークが見つかりません');
+  }
+
+  const inkOnlyBase64 = renderStrokesToInkOnlyPngBase64(strokes);
+  const rowImagesBase64 =
+    options.mode === 'text' ? renderRowCropsToPngBase64(strokes, options.rows) : [];
+
+  const allowPunctuation = options.allowPunctuation ?? true;
+  const rulingHint =
+    options.rows && options.rows.length > 0
+      ? options.mode === 'single_char'
+        ? describeFourLinePlacementForOcr(strokes, options.rows)
+        : describeWholeShapeForOcr(strokes, options.rows)
+      : undefined;
+
+  const sanitizeWordMode = (s: string) =>
+    allowPunctuation ? s.trim() : s.replace(/['’\-`.,!?]/g, '').trim();
+
+  const fastPass = await callOcrEndpoint(
+    {
+      imageBase64: base64,
+      inkOnlyBase64,
+      rowImagesBase64,
+      mimeType: 'image/png',
+      mode: options.mode,
+      allowPunctuation,
+      rulingHint,
+      thinkingLevel: 'minimal',
+    },
+    sanitizeWordMode,
+    options.signal
+  );
+
+  let chosen = fastPass;
+  const localNorm = (options.localText || '').replace(/\s+/g, '').toLowerCase();
+  const fastNorm = fastPass.text.replace(/\s+/g, '').toLowerCase();
+  const disagreesWithLocal = Boolean(localNorm && fastNorm && localNorm !== fastNorm);
+  const shouldEscalate =
+    options.escalateIfLowConfidence !== false &&
+    (fastPass.confidence < 0.72 || disagreesWithLocal);
+
+  if (shouldEscalate && !options.signal?.aborted) {
+    try {
+      const deepPass = await callOcrEndpoint(
+        {
+          imageBase64: base64,
+          inkOnlyBase64,
+          rowImagesBase64,
+          mimeType: 'image/png',
+          mode: options.mode,
+          allowPunctuation,
+          rulingHint,
+          thinkingLevel: 'medium',
+        },
+        sanitizeWordMode,
+        options.signal
+      );
+      if (deepPass.text && deepPass.confidence >= fastPass.confidence - 0.03) {
+        chosen = { ...deepPass, thinkingLevelUsed: 'medium' };
+      }
+    } catch {
+      // Fall back gracefully to fastPass if escalation fails or times out
+    }
+  }
+
+  const ended = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return {
+    ...chosen,
     durationMs: Math.round(ended - started),
+  };
+}
+
+interface LocalCharSlot {
+  char: string;
+  confidence: number;
+  isSpace: boolean;
+  zone?: string;
+}
+
+/**
+ * Character-level Needleman-Wunsch alignment between local recognized character slots
+ * and AI-OCR text. Used to resolve single-character disagreements by calibrated confidence
+ * and 4-line zone consistency without blindly discarding the entire string.
+ */
+function alignAndMergeChars(
+  localChars: LocalCharSlot[],
+  aiText: string,
+  aiConfidence: number
+): { mergedText: string; avgConf: number; matchedRatio: number } | null {
+  const cleanAi = aiText.trim();
+  const lc = localChars.filter(c => !c.isSpace);
+  const ac = cleanAi.split('').filter(ch => !/\s/.test(ch));
+  if (lc.length === 0 || ac.length === 0) return null;
+
+  // Avoid aligning wildly different length strings
+  if (Math.abs(lc.length - ac.length) > Math.max(2, Math.floor(Math.max(lc.length, ac.length) * 0.45))) {
+    return null;
+  }
+
+  const m = lc.length;
+  const n = ac.length;
+  const GAP = -1.1;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  const ptr: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(n + 1).fill(0));
+  // 1 = diag, 2 = up (gap in ai), 3 = left (gap in local)
+  for (let i = 1; i <= m; i++) {
+    dp[i][0] = i * GAP;
+    ptr[i][0] = 2;
+  }
+  for (let j = 1; j <= n; j++) {
+    dp[0][j] = j * GAP;
+    ptr[0][j] = 3;
+  }
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const a = lc[i - 1].char;
+      const b = ac[j - 1];
+      const subScore = a === b ? 2.2 : a.toLowerCase() === b.toLowerCase() ? 1.5 : -0.6;
+      const diag = dp[i - 1][j - 1] + subScore;
+      const up = dp[i - 1][j] + GAP;
+      const left = dp[i][j - 1] + GAP;
+      if (diag >= up && diag >= left) {
+        dp[i][j] = diag;
+        ptr[i][j] = 1;
+      } else if (up >= left) {
+        dp[i][j] = up;
+        ptr[i][j] = 2;
+      } else {
+        dp[i][j] = left;
+        ptr[i][j] = 3;
+      }
+    }
+  }
+
+  const aligned: Array<{ l: LocalCharSlot | null; a: string | null }> = [];
+  let i = m;
+  let j = n;
+  while (i > 0 || j > 0) {
+    const step = ptr[i][j];
+    if (step === 1 && i > 0 && j > 0) {
+      aligned.push({ l: lc[i - 1], a: ac[j - 1] });
+      i--;
+      j--;
+    } else if (step === 2 && i > 0) {
+      aligned.push({ l: lc[i - 1], a: null });
+      i--;
+    } else {
+      aligned.push({ l: null, a: ac[j - 1] });
+      j--;
+    }
+  }
+  aligned.reverse();
+
+  // Preserve original word spaces from AI-OCR if present, otherwise from local spacing
+  const aiWords = cleanAi.split(/\s+/).filter(Boolean);
+  const spaceAfterAiIdx = new Set<number>();
+  if (aiWords.length > 1) {
+    let cursor = 0;
+    for (let w = 0; w < aiWords.length - 1; w++) {
+      cursor += aiWords[w].length;
+      spaceAfterAiIdx.add(cursor - 1);
+    }
+  }
+
+  const out: string[] = [];
+  let confSum = 0;
+  let exactMatches = 0;
+  let aiCursor = -1;
+
+  for (const pair of aligned) {
+    if (pair.a !== null) aiCursor++;
+    if (pair.l && pair.a !== null) {
+      if (pair.l.char === pair.a) {
+        exactMatches++;
+        out.push(pair.a);
+        confSum += Math.min(0.99, Math.max(pair.l.confidence, aiConfidence) * 0.72 + 0.28);
+      } else if (pair.l.char.toLowerCase() === pair.a.toLowerCase()) {
+        // Case-only difference: trust measured 4-line zone if strong
+        const localHasStrongZone =
+          pair.l.confidence >= 0.74 &&
+          (pair.l.zone === 'upper_base' ||
+            pair.l.zone === 'mid_base' ||
+            pair.l.zone === 'mid_desc' ||
+            pair.l.zone === 'full_desc');
+        const pickLocal = localHasStrongZone && pair.l.confidence >= aiConfidence - 0.04;
+        out.push(pickLocal ? pair.l.char : pair.a);
+        confSum += Math.min(0.95, (pair.l.confidence + aiConfidence) * 0.5 + 0.08);
+      } else {
+        // Single-character disagreement: compare calibrated scores
+        const localScore = pair.l.confidence * 0.96;
+        const aiScore = aiConfidence * 1.1;
+        const pickLocal = localScore > aiScore && pair.l.confidence >= 0.8;
+        out.push(pickLocal ? pair.l.char : pair.a);
+        confSum += pickLocal ? pair.l.confidence * 0.88 : Math.max(0.55, aiConfidence * 0.92);
+      }
+    } else if (pair.a !== null) {
+      // Extra char seen by AI-OCR (e.g. missed thin stroke or split)
+      out.push(pair.a);
+      confSum += Math.max(0.52, aiConfidence * 0.86);
+    } else if (pair.l && pair.l.confidence >= 0.82) {
+      // Very high-confidence local char missed by AI-OCR
+      out.push(pair.l.char);
+      confSum += pair.l.confidence * 0.8;
+    }
+
+    if (pair.a !== null && spaceAfterAiIdx.has(aiCursor)) {
+      out.push(' ');
+    }
+  }
+
+  const mergedText = out.join('').replace(/\s+/g, ' ').trim();
+  const denom = Math.max(m, n);
+  return {
+    mergedText,
+    avgConf: out.filter(c => c !== ' ').length > 0 ? confSum / out.filter(c => c !== ' ').length : aiConfidence,
+    matchedRatio: denom > 0 ? exactMatches / denom : 0,
   };
 }
 
 /**
  * Combines ① Custom stroke/shape model + ②a Deep Learning MLP + ②b Gemini AI-OCR
- * into a single transparent final verdict.
+ * into a single transparent final verdict using character-level alignment.
  */
 export function buildHybridVerdict(
   local: HandwritingRecognitionResult | null,
@@ -257,11 +534,20 @@ export function buildHybridVerdict(
   }
 
   if (normLocal && normLocal === normAi) {
-    // Case-only difference: trust custom ruling zone when strong, else AI-OCR
+    // Case-only difference: align per char so strong 4-line zones decide case accurately
+    const localSlots: LocalCharSlot[] = (local?.chars || []).map(c => ({
+      char: c.char,
+      confidence: c.confidence,
+      isSpace: c.char === ' ',
+      zone: c.rulingZone,
+    }));
+    const aligned = localSlots.length > 0 ? alignAndMergeChars(localSlots, aiOcr.text, aiOcr.confidence) : null;
     const useAi = aiOcr.confidence >= localConf + 0.08;
     return {
-      finalText: useAi ? aiOcr.text.trim() : localText.trim(),
-      finalConfidence: Math.min(0.95, (localConf + aiOcr.confidence) / 2 + 0.08),
+      finalText: aligned?.mergedText || (useAi ? aiOcr.text.trim() : localText.trim()),
+      finalConfidence: aligned
+        ? Math.min(0.95, aligned.avgConf)
+        : Math.min(0.95, (localConf + aiOcr.confidence) / 2 + 0.08),
       agreement: 'partial',
       strokeText,
       deepText,
@@ -270,7 +556,31 @@ export function buildHybridVerdict(
     };
   }
 
-  // Disagreement: weigh AI-OCR + Deep Learning + custom stroke confidence transparently
+  // Character-level alignment when both produced reasonably close transcriptions
+  if (local && local.chars.length > 0) {
+    const localSlots: LocalCharSlot[] = local.chars.map(c => ({
+      char: c.char,
+      confidence: c.confidence,
+      isSpace: c.char === ' ',
+      zone: c.rulingZone,
+    }));
+    const aligned = alignAndMergeChars(localSlots, aiOcr.text, aiOcr.confidence);
+    if (aligned && aligned.mergedText && aligned.matchedRatio >= 0.35) {
+      const agreedWithAi = aligned.mergedText === aiOcr.text.trim();
+      const agreedWithLocal = aligned.mergedText === localText.trim();
+      return {
+        finalText: aligned.mergedText,
+        finalConfidence: Math.min(0.96, aligned.avgConf),
+        agreement: agreedWithLocal ? 'custom_preferred' : agreedWithAi ? 'ai_preferred' : 'partial',
+        strokeText,
+        deepText,
+        aiOcrText: aiOcr.text,
+        aiOcrConfidence: aiOcr.confidence,
+      };
+    }
+  }
+
+  // Fallback disagreement verdict
   const aiWeighted = aiOcr.confidence * 1.12;
   const customWeighted = localConf * 0.96;
   if (localText && customWeighted > aiWeighted && localConf >= 0.78) {

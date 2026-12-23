@@ -135,7 +135,7 @@ const LearnerHandwritingCollectModal = lazy(() =>
   }))
 );
 import { autoSyncLeaderboardToSheet, getStoredUsername } from './utils/rankingService';
-import { startHandwritingDualAutoSync } from './utils/handwritingFirestore';
+import { startHandwritingGasAutoSync } from './utils/handwritingSheets';
 import { getExamGoal, getUserProfile, getLearnerRankInfo } from './utils/history';
 import {
   getWordOverrides,
@@ -346,14 +346,13 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Start Firestore-first handwriting model & pending-queue sync only after verified sign-in
+  // Start Google Sheets handwriting model & pending-queue sync (no automatic Firestore writes)
   useEffect(() => {
-    if (!authUser || !emailVerified) return;
-    const stopHwSync = startHandwritingDualAutoSync();
+    const stopHwSync = startHandwritingGasAutoSync();
     return () => {
       stopHwSync();
     };
-  }, [authUser, emailVerified]);
+  }, []);
 
   // Per-word overrides
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());

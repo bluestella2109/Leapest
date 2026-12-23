@@ -13,6 +13,7 @@
  *      wrote with pre-registered words.
  */
 import { HandwritingStroke } from './handwritingStorage';
+import { splitConnectedStrokesForLattice, SubStrokeMeta } from './handwritingPreprocess';
 
 export interface WholeShapeRulingRow {
   index: number;
@@ -73,6 +74,7 @@ export interface WholeShapeScannedChar {
   rulingLabel: string;
   normTop: number;
   normBot: number;
+  strokeIndices?: number[];
 }
 
 export type SliceClassifierFn = (
@@ -123,6 +125,9 @@ const MAX_SCAN_IMG_W = 440;
 interface RowStrokeItem {
   stroke: HandwritingStroke;
   orderIndex: number;
+  subPartIndex: number;
+  wasSplit: boolean;
+  penLiftBeforeMs: number;
   minX: number;
   minY: number;
   maxX: number;
@@ -156,10 +161,10 @@ function mapYToLandmark(y: number, row: WholeShapeRulingRow): number {
 }
 
 function buildRowStrokeItem(
-  stroke: HandwritingStroke,
-  orderIndex: number,
+  meta: SubStrokeMeta,
   row: WholeShapeRulingRow
 ): RowStrokeItem {
+  const { stroke, originalOrderIndex: orderIndex, subPartIndex, wasSplit, penLiftBeforeMs } = meta;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -176,6 +181,9 @@ function buildRowStrokeItem(
   return {
     stroke,
     orderIndex,
+    subPartIndex,
+    wasSplit,
+    penLiftBeforeMs,
     minX,
     minY,
     maxX,
@@ -185,8 +193,8 @@ function buildRowStrokeItem(
     cx: (minX + maxX) / 2,
     cy: (minY + maxY) / 2,
     isMicroSpeck: stroke.points.length <= 2 && width < 4 && height < 4,
-    isDot: width < xHeight * 0.48 && height < xHeight * 0.48,
-    isHBar: width > height * 1.9 && width >= xHeight * 0.22 && height < xHeight * 0.56,
+    isDot: !wasSplit && width < xHeight * 0.48 && height < xHeight * 0.48,
+    isHBar: !wasSplit && width > height * 1.9 && width >= xHeight * 0.22 && height < xHeight * 0.56,
   };
 }
 
@@ -457,33 +465,18 @@ interface RowScanResult {
   scannedPixelWidth: number;
 }
 
-function scanSingleRowViaDp(
-  rowStrokes: Array<{ stroke: HandwritingStroke; orderIndex: number }>,
+function scanChunkViaDp(
+  sorted: RowStrokeItem[],
+  rowBuf: ScannedRowBuffer,
   row: WholeShapeRulingRow,
   classifySlice: SliceClassifierFn,
-  allowPunctuation = true
+  allowPunctuation: boolean
 ): RowScanResult | null {
-  if (rowStrokes.length === 0) return null;
-  const xHeight = Math.max(12, row.base - row.mid);
-  const items = rowStrokes
-    .map(s => buildRowStrokeItem(s.stroke, s.orderIndex, row))
-    .filter(b => !b.isMicroSpeck || b.cy < row.mid + xHeight * 0.35);
-  const working = items.length > 0 ? items : rowStrokes.map(s => buildRowStrokeItem(s.stroke, s.orderIndex, row));
-
-  const rowBuf = rasterizeWholeRowImage(
-    working.map(w => w.stroke),
-    row
-  );
-  if (!rowBuf) return null;
-
-  // Sort strokes left-to-right by horizontal center (X) while retaining chronological orderIndex inside each item
-  const sorted = [...working].sort((a, b) => a.cx - b.cx || a.minX - b.minX || a.orderIndex - b.orderIndex);
   const N = sorted.length;
+  if (N === 0) return null;
+  const xHeight = Math.max(12, row.base - row.mid);
 
-  // Skip lattice DP on huge paragraphs (>90 strokes in a single row) to guarantee sub-15ms UI latency
-  if (N > 90) return null;
-
-  const MAX_GROUP = 4;
+  const MAX_GROUP = 5;
   const dp = new Array<number>(N + 1).fill(-Infinity);
   const backIdx = new Array<number>(N + 1).fill(-1);
   const backChar = new Array<WholeShapeScannedChar | null>(N + 1).fill(null);
@@ -506,8 +499,8 @@ function scanSingleRowViaDp(
         const looksLikeHelper =
           only.isDot ||
           only.isHBar ||
-          (only.width < xHeight * 0.42 && only.height < xHeight * 0.42) ||
-          (only.width > only.height * 1.75 && only.height < xHeight * 0.48);
+          (!only.wasSplit && only.width < xHeight * 0.42 && only.height < xHeight * 0.42) ||
+          (!only.wasSplit && only.width > only.height * 1.75 && only.height < xHeight * 0.48);
         if (looksLikeHelper) {
           const prevNeighbor = i > 0 ? sorted[i - 1] : null;
           const nextNeighbor = i + 1 < N ? sorted[i + 1] : null;
@@ -519,7 +512,7 @@ function scanSingleRowViaDp(
         }
       }
 
-      if (k > 1 && groupW > xHeight * (hasHBar ? 2.15 : 1.85)) {
+      if (k > 1 && groupW > xHeight * (hasHBar ? 2.2 : 1.9)) {
         break;
       }
 
@@ -527,6 +520,7 @@ function scanSingleRowViaDp(
       let maxInternalGap = 0;
       let maxEmptyRatio = 0;
       let anyInkBridge = false;
+      let maxInternalLiftMs = 0;
       if (k > 1) {
         const byMinX = [...slice].sort((a, b) => a.minX - b.minX);
         let curMaxX = byMinX[0].maxX;
@@ -539,6 +533,7 @@ function scanSingleRowViaDp(
             if (gapPx > maxInternalGap) maxInternalGap = gapPx;
             const imgGap = measureImageGap(rowBuf, curMaxX, next.minX);
             if (imgGap.valleyRatio > maxEmptyRatio) maxEmptyRatio = imgGap.valleyRatio;
+            if (next.penLiftBeforeMs > maxInternalLiftMs) maxInternalLiftMs = next.penLiftBeforeMs;
           } else {
             const imgGap = measureImageGap(rowBuf, Math.min(curMaxX, next.minX), Math.max(curMaxX, next.minX));
             if (imgGap.isInkBridged) anyInkBridge = true;
@@ -552,9 +547,9 @@ function scanSingleRowViaDp(
         continue;
       }
 
-      // Sort chosen strokes back into EXACT chronological writing order for Engine ① order/direction check
+      // Sort chosen strokes back into EXACT chronological writing order (and sub-part order if split)
       const chronoStrokes = [...slice]
-        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .sort((a, b) => a.orderIndex - b.orderIndex || a.subPartIndex - b.subPartIndex)
         .map(s => s.stroke);
 
       const classified = classifySlice(chronoStrokes, row);
@@ -566,7 +561,7 @@ function scanSingleRowViaDp(
       let rowScanQuality = charScanBase;
 
       // Incorporate row-wide 2D pixel image scan evidence into the 20% scan slot
-      if (k === 1 && (hasDot || (slice[0].width < xHeight * 0.24 && slice[0].height < xHeight * 0.34)) && classified.confidence < 0.78) {
+      if (k === 1 && (hasDot || (!slice[0].wasSplit && slice[0].width < xHeight * 0.24 && slice[0].height < xHeight * 0.34)) && classified.confidence < 0.78) {
         rowScanQuality -= 0.45;
       }
       if (k === 1 && (classified.char === "'" || classified.char === '-')) {
@@ -578,9 +573,18 @@ function scanSingleRowViaDp(
         if (!allowPunctuation) {
           rowScanQuality -= 0.75;
         } else if (Math.max(overlapPrev, overlapNext) > -xHeight * 0.16) {
-          // Overlaps or nearly touches a letter stem -> almost certainly i/j dot or t/f crossbar, not punctuation
           rowScanQuality -= 0.58;
         }
+      }
+      // Subtle bonus for re-merging consecutive split parts of the same stroke only when shape agrees
+      const sameOrigStroke =
+        k > 1 && slice.every(s => s.orderIndex === slice[0].orderIndex && s.wasSplit);
+      if (sameOrigStroke && classified.confidence >= 0.58) {
+        rowScanQuality += 0.08;
+      }
+      // Gentle penalty if a long pen-lift pause separates two non-overlapping parts inside one candidate
+      if (k > 1 && maxInternalLiftMs > 950 && maxInternalGap > xHeight * 0.12) {
+        rowScanQuality -= 0.12;
       }
       if (k > 1 && (anyInkBridge || hasHBar || hasDot) && classified.confidence >= 0.52) {
         rowScanQuality += 0.22;
@@ -615,11 +619,13 @@ function scanSingleRowViaDp(
       if (candidateTotal > dp[i + k]) {
         dp[i + k] = candidateTotal;
         backIdx[i + k] = i;
+        const origIndices = Array.from(new Set(slice.map(s => s.orderIndex))).sort((a, b) => a - b);
         backChar[i + k] = {
           ...classified,
           confidence: Math.max(0, Math.min(1, segUtility)),
           minX,
           maxX,
+          strokeIndices: origIndices,
         };
       }
     }
@@ -639,7 +645,92 @@ function scanSingleRowViaDp(
   const seq = reversed.reverse();
   if (seq.length === 0) return null;
 
-  // Holistic whole-row word space calibration using the scanned 2D pixel valleys & character widths
+  return {
+    scannedChars: seq,
+    text: '',
+    avgUtility: dp[N] / N,
+    scannedPixelWidth: rowBuf.imgW,
+  };
+}
+
+/**
+ * Safely splits very long rows (>75 sub-strokes) at the widest horizontal gaps so
+ * Viterbi DP runs reliably even on full handwritten sentences with cursive splits.
+ */
+function splitSortedItemsIntoChunks(sorted: RowStrokeItem[], maxChunk = 75): RowStrokeItem[][] {
+  if (sorted.length <= maxChunk) return [sorted];
+  const chunks: RowStrokeItem[][] = [];
+  let start = 0;
+  while (start < sorted.length) {
+    if (sorted.length - start <= maxChunk) {
+      chunks.push(sorted.slice(start));
+      break;
+    }
+    const minCut = start + Math.floor(maxChunk * 0.45);
+    const maxCut = start + maxChunk;
+    let bestCut = maxCut;
+    let bestGap = -Infinity;
+    for (let i = minCut; i < maxCut; i++) {
+      const gap = sorted[i].minX - sorted[i - 1].maxX;
+      const bonus = sorted[i].penLiftBeforeMs > 450 ? 6 : 0;
+      if (gap + bonus > bestGap) {
+        bestGap = gap + bonus;
+        bestCut = i;
+      }
+    }
+    chunks.push(sorted.slice(start, bestCut));
+    start = bestCut;
+  }
+  return chunks;
+}
+
+function scanSingleRowViaDp(
+  rowStrokes: Array<{ stroke: HandwritingStroke; orderIndex: number }>,
+  row: WholeShapeRulingRow,
+  classifySlice: SliceClassifierFn,
+  allowPunctuation = true
+): RowScanResult | null {
+  if (rowStrokes.length === 0) return null;
+  const xHeight = Math.max(12, row.base - row.mid);
+  const subMetas = splitConnectedStrokesForLattice(rowStrokes, row);
+  const items = subMetas
+    .map(m => buildRowStrokeItem(m, row))
+    .filter(b => !b.isMicroSpeck || b.cy < row.mid + xHeight * 0.35);
+  const working = items.length > 0 ? items : subMetas.map(m => buildRowStrokeItem(m, row));
+
+  const rowBuf = rasterizeWholeRowImage(
+    working.map(w => w.stroke),
+    row
+  );
+  if (!rowBuf) return null;
+
+  // Sort sub-strokes left-to-right by X while retaining chronological orderIndex & subPartIndex
+  const sorted = [...working].sort(
+    (a, b) => a.cx - b.cx || a.minX - b.minX || a.orderIndex - b.orderIndex || a.subPartIndex - b.subPartIndex
+  );
+
+  // Build lift-gap lookup by original stroke index to help space calibration
+  const liftByOrigIdx = new Map<number, number>();
+  for (const it of sorted) {
+    if (it.penLiftBeforeMs > (liftByOrigIdx.get(it.orderIndex) ?? 0)) {
+      liftByOrigIdx.set(it.orderIndex, it.penLiftBeforeMs);
+    }
+  }
+
+  const chunks = splitSortedItemsIntoChunks(sorted, 75);
+  const seq: WholeShapeScannedChar[] = [];
+  let utilSum = 0;
+  let utilW = 0;
+  for (const chunk of chunks) {
+    const res = scanChunkViaDp(chunk, rowBuf, row, classifySlice, allowPunctuation);
+    if (!res) return null;
+    seq.push(...res.scannedChars);
+    utilSum += res.avgUtility * chunk.length;
+    utilW += chunk.length;
+  }
+  if (seq.length === 0) return null;
+
+  // Holistic whole-row word space calibration using 2D pixel valleys, widths & pen-lift pauses
   const charWidths = seq
     .map(c => Math.max(4, c.maxX - c.minX))
     .sort((a, b) => a - b);
@@ -654,7 +745,12 @@ function scanSingleRowViaDp(
     } else {
       const gap = item.minX - seq[i - 1].maxX;
       const imgGap = measureImageGap(rowBuf, seq[i - 1].maxX, item.minX);
-      const isSpace = gap > spaceThreshold && (imgGap.valleyRatio >= 0.55 || gap > xHeight * 0.82);
+      const firstOrigIdx = item.strokeIndices?.[0];
+      const liftMs = firstOrigIdx !== undefined ? liftByOrigIdx.get(firstOrigIdx) ?? 0 : 0;
+      const pauseNudgedSpace = gap > spaceThreshold * 0.82 && liftMs > 650 && imgGap.valleyRatio >= 0.45;
+      const isSpace =
+        (gap > spaceThreshold && (imgGap.valleyRatio >= 0.55 || gap > xHeight * 0.82)) ||
+        pauseNudgedSpace;
       item.isSpaceBefore = isSpace;
       if (isSpace) outText.push(' ');
     }
@@ -664,7 +760,7 @@ function scanSingleRowViaDp(
   return {
     scannedChars: seq,
     text: outText.join(''),
-    avgUtility: dp[N] / N,
+    avgUtility: utilW > 0 ? utilSum / utilW : 0,
     scannedPixelWidth: rowBuf.imgW,
   };
 }

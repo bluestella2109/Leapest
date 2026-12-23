@@ -183,6 +183,39 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
         })}
       </div>
 
+      {/* Deskew & Deep Validation Readout */}
+      {(recognition.deskewMeta?.applied ||
+        (summary.deepTrained &&
+          (summary.deepValAccuracy !== undefined || summary.deepPairSpecialists))) && (
+        <div className="pt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-[#5D4B7A] dark:text-purple-200/85 border-t border-purple-100/70 dark:border-purple-900/40">
+          {recognition.deskewMeta?.applied && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 font-mono tabular-nums text-amber-800 dark:text-amber-200">
+              傾き補正: ベース{recognition.deskewMeta.baselineAngleDeg >= 0 ? '+' : ''}
+              {recognition.deskewMeta.baselineAngleDeg.toFixed(1)}° / 斜体
+              {recognition.deskewMeta.slantAngleDeg >= 0 ? '+' : ''}
+              {recognition.deskewMeta.slantAngleDeg.toFixed(1)}°
+            </span>
+          )}
+          {summary.deepTrained && summary.deepValAccuracy !== undefined && (
+            <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 font-mono tabular-nums text-sky-800 dark:text-sky-200">
+              DL検証: {Math.round(summary.deepValAccuracy * 100)}%
+            </span>
+          )}
+          {summary.deepTrained &&
+            summary.deepPairSpecialists !== undefined &&
+            summary.deepPairSpecialists > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/50 border border-purple-200 dark:border-purple-800/60 font-mono tabular-nums text-purple-800 dark:text-purple-200">
+                専門ペア: {summary.deepPairSpecialists}組
+              </span>
+            )}
+          {summary.deepTrained && summary.deepUsedRawSamples && (
+            <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 font-bold">
+              生データ学習
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Optional AI-OCR & Error Line */}
       {(aiOcr || aiOcrError) && (
         <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-purple-100/80 dark:border-purple-900/40">
@@ -194,6 +227,11 @@ export const HandwritingEngineBreakdown: React.FC<HandwritingEngineBreakdownProp
               <span className="font-mono text-[10px] opacity-80 tabular-nums">
                 ({Math.round(aiOcr.confidence * 100)}%)
               </span>
+              {aiOcr.thinkingLevelUsed === 'medium' && (
+                <span className="px-1 py-0.2 rounded bg-indigo-100 dark:bg-indigo-900/60 text-[9px] font-bold">
+                  精査
+                </span>
+              )}
             </div>
           )}
           {aiOcrError && (

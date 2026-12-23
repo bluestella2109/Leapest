@@ -19,8 +19,10 @@ import {
   extractFeaturesFromStrokes,
   getCustomHandwritingModel,
   setCustomHandwritingModel,
+  setRawTrainingSamplesForDeepModel,
   vectorNorm,
 } from './handwritingRecognizer';
+import { DeepModelPrototypeInput, getDeepModelStatus } from './handwritingDeepModel';
 
 export const ALPHABET_LOWER = 'abcdefghijklmnopqrstuvwxyz'.split('');
 export const ALPHABET_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -69,6 +71,11 @@ export interface AccuracyReport {
   usedValidationSamples: number;
   byChar: Record<string, LetterAccuracyStat>;
   weakChars: string[];
+  topConfusions: Array<{ expected: string; predicted: string; count: number }>;
+  deepValAccuracy: number;
+  deepValLoss: number;
+  deepValSampleCount: number;
+  pairSpecialistCount: number;
 }
 
 export interface TrainerDatasetSummary {
@@ -555,8 +562,34 @@ export async function compileAndActivateModel(
     strokeCountStatsByChar,
   };
 
+  syncDeepModelWithRawSamples(samples);
   await saveCompiledModel(model);
   return model;
+}
+
+/**
+ * Feeds raw user/imported samples directly into Engine ②a (deep MLP + pair specialists)
+ * so it trains on true sample variance rather than only k-centers prototypes.
+ */
+export function syncDeepModelWithRawSamples(samples: TrainingSample[]): number {
+  const realSamples = samples.filter(
+    s => s.source !== 'synthetic' && s.label && s.label.length === 1 && s.aspectVec.length > 0
+  );
+  const inputs: DeepModelPrototypeInput[] = realSamples.map(s => ({
+    id: s.id,
+    char: s.label,
+    aspectVec: Float32Array.from(s.aspectVec),
+    hogVec: Float32Array.from(s.hogVec),
+    aspectRatio: s.aspectRatio,
+    holes: s.holes,
+    hasAscender: ASCENDER_CHARS.has(s.label),
+    hasDescender: DESCENDER_CHARS.has(s.label),
+    hasUpperDot: Boolean(s.hasUpperDot),
+    hasCrossbar: Boolean(s.hasCrossbar),
+    weight: s.source === 'manual' ? 1.25 : 1.0,
+  }));
+  setRawTrainingSamplesForDeepModel(inputs);
+  return inputs.length;
 }
 
 /**
@@ -1029,6 +1062,13 @@ export async function evaluateRecognizerAccuracy(
   let baselineCorrect = 0;
   let usedValidationSamples = 0;
   let usedRealSamples = 0;
+  const confusionMap = new Map<string, number>();
+
+  const recordConfusion = (expected: string, predicted?: string) => {
+    if (!predicted || predicted === expected) return;
+    const key = `${expected}\t${predicted}`;
+    confusionMap.set(key, (confusionMap.get(key) || 0) + 1);
+  };
 
   // 1. Evaluate on held-out noisy/slanted synthetic samples (4 per letter = 208 tests)
   const TESTS_PER_CHAR = 4;
@@ -1065,6 +1105,8 @@ export async function evaluateRecognizerAccuracy(
       if (customTop?.char === ch) {
         stat.correct++;
         totalCorrect++;
+      } else {
+        recordConfusion(ch, customTop?.char);
       }
       if (baseTop?.char === ch) {
         stat.baselineAccuracy++;
@@ -1116,6 +1158,8 @@ export async function evaluateRecognizerAccuracy(
     if (customTop?.char === ms.label) {
       stat.correct++;
       totalCorrect++;
+    } else {
+      recordConfusion(ms.label, customTop?.char);
     }
     if (baseTop?.char === ms.label) {
       stat.baselineAccuracy++;
@@ -1136,6 +1180,16 @@ export async function evaluateRecognizerAccuracy(
   // Sort weakest first
   weakChars.sort((a, b) => byChar[a].accuracy - byChar[b].accuracy);
 
+  const topConfusions = Array.from(confusionMap.entries())
+    .map(([key, count]) => {
+      const [expected, predicted] = key.split('\t');
+      return { expected, predicted, count };
+    })
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 12);
+
+  const deepStatus = getDeepModelStatus();
+
   return {
     measuredAt: Date.now(),
     totalTested,
@@ -1146,6 +1200,11 @@ export async function evaluateRecognizerAccuracy(
     usedValidationSamples,
     byChar,
     weakChars,
+    topConfusions,
+    deepValAccuracy: deepStatus.valAccuracy,
+    deepValLoss: deepStatus.valLoss,
+    deepValSampleCount: deepStatus.valSampleCount,
+    pairSpecialistCount: deepStatus.pairSpecialistCount,
   };
 }
 

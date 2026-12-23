@@ -29,11 +29,17 @@ import {
 } from '../utils/handwritingFirestore';
 import { CompiledHandwritingModel, RESAMPLE_N } from '../utils/handwritingRecognizer';
 import { TrainingProgress, TrainingSample } from '../utils/handwritingTrainer';
-import { getCachedGasSheetInfo } from '../utils/handwritingSheets';
+import { getCachedGasSheetInfo, migrateSheetsToFirestore } from '../utils/handwritingSheets';
 import { auth } from '../firebase';
 import { FirestoreMigrationPanel } from './FirestoreMigrationPanel';
 
-type FsConfirmAction = 'push_full' | 'push_model' | 'pull_samples' | 'reset_model' | null;
+type FsConfirmAction =
+  | 'migrate_from_sheets'
+  | 'push_full'
+  | 'push_model'
+  | 'pull_samples'
+  | 'reset_model'
+  | null;
 
 interface HandwritingFirestoreSyncPanelProps {
   samples: TrainingSample[];
@@ -156,6 +162,30 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
     const next = setFirestoreSyncPrefs(patch);
     setPrefs(next);
   }, []);
+
+  const executeMigrateFromSheets = useCallback(async () => {
+    setConfirmAction(null);
+    setBusyAction('migrate_from_sheets');
+    setNotice(null);
+    try {
+      const res = await migrateSheetsToFirestore({
+        onProgress: setProgressBoth,
+      });
+      await refreshStatus(true);
+      const srcLabel = res.sourceUsed === 'gas' ? 'GAS' : '公開CSV';
+      const msg = `スプレッドシート(${srcLabel}) → Firebase移行完了：サンプル新規${res.uploadedSamples.toLocaleString()}件送信（既同期${res.skippedSamples.toLocaleString()}件省略 / シート読込${res.pulledSamples.toLocaleString()}件）・モデル${res.prototypeCount.toLocaleString()}個（変更${res.writtenModelShards}文字書込）`;
+      setNotice({ type: 'ok', text: msg });
+      await onSyncComplete({ pulled: true, pulledSamples: true, message: msg });
+    } catch (err) {
+      setNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'スプレッドシート → Firebase移行に失敗しました',
+      });
+    } finally {
+      setBusyAction(null);
+      setProgressBoth(null);
+    }
+  }, [setProgressBoth, refreshStatus, onSyncComplete]);
 
   const executePushFull = useCallback(async () => {
     setConfirmAction(null);
@@ -309,10 +339,10 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         <div className="min-w-0">
           <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
             <Database className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
-            <span>Firebase Firestore 同期（主保存先・1画{RESAMPLE_N}点対応）</span>
+            <span>Firebase Firestore 移行・同期（管理者ボタンで移行）</span>
           </h4>
           <p className="text-[11px] text-[#5D4B7A] dark:text-purple-300/80 mt-0.5">
-            セル文字数上限なしで32点ストロークを完全保存。Googleスプレッドシートとも併用して比較確認できます。
+            手書きデータの自動保存先はすべて<strong>Googleスプレッドシート（主保存先）</strong>です。Firestoreへの書き込みは下の管理者ボタン押下時のみ実行されます。
           </p>
         </div>
 
@@ -378,7 +408,7 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
 
         <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-indigo-300/90 dark:border-indigo-700/70 p-3 space-y-1">
           <div className="text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300">
-            Firebase Firestore（主）
+            Firebase Firestore（移行先）
           </div>
           <div className="font-bold tabular-nums text-[#241738] dark:text-purple-50">
             サンプル {remoteSampleCount !== null ? `${remoteSampleCount.toLocaleString()}件` : '—'}
@@ -392,9 +422,9 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
           </div>
         </div>
 
-        <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-emerald-200/90 dark:border-emerald-800/60 p-3 space-y-1">
+        <div className="rounded-xl bg-white dark:bg-[#1B142B] border border-emerald-300/90 dark:border-emerald-700/70 p-3 space-y-1">
           <div className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
-            スプレッドシート（併用検証）
+            スプレッドシート（主・自動保存）
           </div>
           <div className="font-bold tabular-nums text-[#241738] dark:text-purple-50">
             サンプル {sheetCache?.meta ? `${sheetCache.meta.sampleCount.toLocaleString()}件` : '未確認'}
@@ -408,39 +438,46 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
         </div>
       </div>
 
-      {/* Dual-mode Switches */}
+      {/* Prominent Admin Migration Callout */}
+      <div className="rounded-xl bg-gradient-to-r from-emerald-500/10 via-indigo-500/10 to-purple-500/10 dark:from-emerald-950/40 dark:via-indigo-950/40 dark:to-purple-950/40 border border-indigo-300/90 dark:border-indigo-700/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="text-xs font-extrabold text-[#241738] dark:text-indigo-100">
+            管理者専用：スプレッドシート → Firebase 一括移行
+          </div>
+          <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/80 mt-0.5">
+            スプレッドシートに蓄積された全サンプル・最新モデルを取得し、差分のみFirebaseへ安全に移行します。
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={isBusy || !isAdminUser}
+          onClick={() => setConfirmAction('migrate_from_sheets')}
+          title={!isAdminUser ? '管理者アカウントでのログインが必要です' : undefined}
+          className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-40 cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          <Upload className="w-4 h-4" />
+          <span>スプレッドシート → Firebase へデータ移行</span>
+        </button>
+      </div>
+
+      {/* Optional pull preferences */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-white/80 dark:bg-[#1B142B]/80 border border-indigo-200/70 dark:border-indigo-800/50 px-3 py-2 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200">
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={prefs.dualWriteSheets}
-            onChange={e => updatePref({ dualWriteSheets: e.target.checked })}
-            className="accent-indigo-600"
-          />
-          <span>スプレッドシートにも併用送信する</span>
-        </label>
-        <label className="flex items-center gap-1.5 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={prefs.autoPullFirestore}
-            onChange={e => updatePref({ autoPullFirestore: e.target.checked })}
-            className="accent-indigo-600"
-          />
-          <span>起動時にFirestoreから最新モデルを自動取得</span>
-        </label>
-        <div className="flex items-center gap-1.5">
-          <span>優先読取:</span>
+        <span className="text-emerald-700 dark:text-emerald-300">
+          保存先: Googleスプレッドシート固定（自動書込はFirestoreへ送信しません）
+        </span>
+        <div className="flex items-center gap-1.5 ml-auto">
+          <span>参照先:</span>
           <select
             value={prefs.primaryPullSource}
             onChange={e =>
               updatePref({
-                primaryPullSource: e.target.value === 'sheets' ? 'sheets' : 'firestore',
+                primaryPullSource: e.target.value === 'firestore' ? 'firestore' : 'sheets',
               })
             }
             className="px-2 py-0.5 rounded-lg border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-[#23193A] text-[11px]"
           >
-            <option value="firestore">Firestore（推奨）</option>
-            <option value="sheets">スプレッドシートCSV</option>
+            <option value="sheets">スプレッドシートCSV（推奨）</option>
+            <option value="firestore">Firestore（移行後）</option>
           </select>
         </div>
       </div>
@@ -546,6 +583,8 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
       {confirmAction && (
         <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-bold text-amber-900 dark:text-amber-100">
+            {confirmAction === 'migrate_from_sheets' &&
+              'スプレッドシートの全サンプルと最新モデルを取得し、差分のみFirebase Firestoreへ移行しますか？'}
             {confirmAction === 'push_full' &&
               `端末のサンプル ${samples.length.toLocaleString()}件 のうち未同期分のみ（既同期は自動スキップ）と変更モデルをFirestoreへ送信しますか？`}
             {confirmAction === 'push_model' &&
@@ -559,7 +598,8 @@ export const HandwritingFirestoreSyncPanel: React.FC<HandwritingFirestoreSyncPan
             <button
               type="button"
               onClick={() => {
-                if (confirmAction === 'push_full') void executePushFull();
+                if (confirmAction === 'migrate_from_sheets') void executeMigrateFromSheets();
+                else if (confirmAction === 'push_full') void executePushFull();
                 else if (confirmAction === 'push_model') void executePushModel();
                 else if (confirmAction === 'pull_samples') void executePullSamples();
                 else if (confirmAction === 'reset_model') void executeResetModel();

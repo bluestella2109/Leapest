@@ -69,6 +69,7 @@ import {
 import { submitLearnerWordSamples } from '../utils/handwritingSheets';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
 import { HandwritingEngineBreakdown } from './HandwritingEngineBreakdown';
+import { HandwritingInlineCorrectionBar } from './HandwritingInlineCorrectionBar';
 import { LearnerHandwritingCollectModal } from './LearnerHandwritingCollectModal';
 
 function datasetLabel(ds: StudyDataset): string {
@@ -679,6 +680,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const [isCollectModalOpen, setIsCollectModalOpen] = useState(false);
   const [focusSendStatus, setFocusSendStatus] = useState<string | null>(null);
   const [focusIsSending, setFocusIsSending] = useState(false);
+  const [showFocusDebugOverlay, setShowFocusDebugOverlay] = useState(false);
 
   useEffect(() => {
     setFocusSendStatus(null);
@@ -726,6 +728,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         mode: 'text',
         rows: effectiveRows,
         allowPunctuation: dataset !== 'words',
+        localText: focusRecognition?.text,
       });
       setFocusAiOcr(res);
     } catch (err) {
@@ -733,7 +736,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     } finally {
       setFocusAiOcrLoading(false);
     }
-  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset]);
+  }, [focusStrokes, focusAiOcrLoading, focusRowCount, focusSavedMeta.rowHeight, penSettings.rulingSpacing, dataset, focusRecognition?.text]);
 
   const focusEvaluation = useMemo(() => {
     if (!focusItem || !focusRecognition || !focusRecognition.text) return null;
@@ -1255,17 +1258,11 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                         />
 
                         {focusRecognition.chars.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1">
-                            {focusRecognition.chars.map((rc, idx) => (
-                              <div
-                                key={idx}
-                                className="px-1.5 py-0.5 rounded bg-white/80 dark:bg-[#19122B] border border-purple-200/70 dark:border-purple-800/60 font-mono text-[10px] text-center"
-                              >
-                                <span className="font-extrabold">{rc.char}</span>
-                                <span className="opacity-70 ml-0.5">{Math.round(rc.confidence * 100)}%</span>
-                              </div>
-                            ))}
-                          </div>
+                          <HandwritingInlineCorrectionBar
+                            chars={focusRecognition.chars}
+                            strokes={focusStrokes}
+                            resetKey={`${dataset}-${focusItem.id}`}
+                          />
                         )}
 
                         {focusSendStatus && (
@@ -1351,6 +1348,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   onCommitMetadata={handleFocusCommitMetadata}
                   onRecognized={setFocusRecognition}
                   allowPunctuation={dataset !== 'words'}
+                  showDebugOverlay={showFocusDebugOverlay}
+                  onToggleDebugOverlay={setShowFocusDebugOverlay}
+                  debugRecognition={focusRecognition}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
                 />
               </div>
