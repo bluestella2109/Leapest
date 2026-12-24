@@ -850,3 +850,17 @@ html[data-style='stylish'] .rounded-3xl {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-pixel-confetti,
+  .animate-verdict-ring,
+  .animate-verdict-correct-stamp,
+  .animate-verdict-wrong-stamp,
+  .animate-card-shake,
+  .animate-card-correct-pop,
+  .animate-alphabet-fall,
+  .animate-sun-drift,
+  .animate-rune-spin {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

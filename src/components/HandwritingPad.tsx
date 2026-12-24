@@ -29,6 +29,7 @@ import {
   buildRulingRows,
   resolveStrokeColor,
 } from '../utils/handwritingStorage';
+import type { SegmentedCharBox } from '../utils/handwritingSegmentation';
 
 /**
  * Shared module-level stylus detection timestamp so palm rejection works instantly
@@ -41,6 +42,190 @@ let globalStylusSeen = false;
 function hash01(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
+}
+
+interface TrailPoint {
+  x: number;
+  y: number;
+  bornAt: number;
+}
+
+interface TrailStroke {
+  points: TrailPoint[];
+  glowColor: string;
+  coreColor: string;
+  baseWidth: number;
+  finishedAt: number | null;
+}
+
+interface InkSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  bornAt: number;
+  lifeMs: number;
+}
+
+const TRAIL_ACTIVE_TAIL_MS = 520;
+const TRAIL_FINISH_FADE_MS = 950;
+const TRAIL_TAP_FADE_MS = 650;
+const MAX_INK_SPARKS = 60;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function resolveNeonTrailColors(
+  colorId: string,
+  isDark: boolean
+): { glowColor: string; coreColor: string } {
+  if (colorId === 'black') {
+    return isDark
+      ? { glowColor: '#A78BFA', coreColor: '#F5F3FF' }
+      : { glowColor: '#7C3AED', coreColor: '#EDE9FE' };
+  }
+  const resolved = resolveStrokeColor(colorId, isDark);
+  return {
+    glowColor: resolved,
+    coreColor: '#FFFFFF',
+  };
+}
+
+function drawSmoothTrailPath(
+  ctx: CanvasRenderingContext2D,
+  pts: TrailPoint[],
+  scale: number
+): void {
+  if (pts.length === 0) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x * scale, pts[0].y * scale);
+  if (pts.length === 2) {
+    ctx.lineTo(pts[1].x * scale, pts[1].y * scale);
+    return;
+  }
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) * 0.5 * scale;
+    const my = (pts[i].y + pts[i + 1].y) * 0.5 * scale;
+    ctx.quadraticCurveTo(pts[i].x * scale, pts[i].y * scale, mx, my);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last.x * scale, last.y * scale);
+}
+
+function renderTrailStroke(
+  ctx: CanvasRenderingContext2D,
+  trail: TrailStroke,
+  now: number,
+  isDark: boolean,
+  scale: number
+): boolean {
+  const pts = trail.points;
+  if (pts.length === 0) return false;
+  const baseW = Math.max(1.5, trail.baseWidth * scale);
+
+  // Single-point tap (dot on i / j): expanding luminous ring
+  if (pts.length === 1) {
+    const elapsed = now - (trail.finishedAt ?? pts[0].bornAt);
+    if (elapsed >= TRAIL_TAP_FADE_MS) return false;
+    const p = Math.max(0, Math.min(1, elapsed / TRAIL_TAP_FADE_MS));
+    const fade = (1 - p) * (1 - p);
+    const px = pts[0].x * scale;
+    const py = pts[0].y * scale;
+    const r = baseW * (0.9 + p * 2.5);
+
+    ctx.save();
+    if (isDark) ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = trail.glowColor;
+    ctx.lineWidth = Math.max(1.2, baseW * (0.9 - p * 0.45));
+    ctx.globalAlpha = fade * (isDark ? 0.65 : 0.45);
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return true;
+  }
+
+  let alpha = 1;
+  let visiblePts = pts;
+
+  if (trail.finishedAt !== null) {
+    const elapsed = now - trail.finishedAt;
+    if (elapsed >= TRAIL_FINISH_FADE_MS) return false;
+    const t = Math.max(0, Math.min(1, elapsed / TRAIL_FINISH_FADE_MS));
+    alpha = Math.pow(1 - t, 2.1);
+  } else {
+    const cutoff = now - TRAIL_ACTIVE_TAIL_MS;
+    let firstIdx = 0;
+    while (firstIdx < pts.length - 2 && pts[firstIdx].bornAt < cutoff) {
+      firstIdx++;
+    }
+    visiblePts = firstIdx > 0 ? pts.slice(firstIdx) : pts;
+  }
+
+  if (visiblePts.length < 2) return trail.finishedAt === null;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (isDark) ctx.globalCompositeOperation = 'lighter';
+
+  const drawRibbonSegment = (seg: TrailPoint[], segAlpha: number) => {
+    if (seg.length < 2 || segAlpha <= 0.01) return;
+    ctx.strokeStyle = trail.glowColor;
+    ctx.lineWidth = baseW * (isDark ? 4.0 : 3.2);
+    ctx.globalAlpha = segAlpha * (isDark ? 0.22 : 0.14);
+    drawSmoothTrailPath(ctx, seg, scale);
+    ctx.stroke();
+
+    ctx.strokeStyle = trail.glowColor;
+    ctx.lineWidth = baseW * (isDark ? 2.2 : 1.9);
+    ctx.globalAlpha = segAlpha * (isDark ? 0.5 : 0.34);
+    drawSmoothTrailPath(ctx, seg, scale);
+    ctx.stroke();
+
+    ctx.strokeStyle = trail.coreColor;
+    ctx.lineWidth = Math.max(1.1, baseW * 0.68);
+    ctx.globalAlpha = segAlpha * (isDark ? 0.88 : 0.62);
+    drawSmoothTrailPath(ctx, seg, scale);
+    ctx.stroke();
+  };
+
+  if (trail.finishedAt !== null) {
+    drawRibbonSegment(visiblePts, alpha);
+  } else {
+    if (visiblePts.length <= 6) {
+      drawRibbonSegment(visiblePts, 0.95);
+    } else {
+      const len = visiblePts.length;
+      for (let c = 0; c < 3; c++) {
+        const start = Math.floor((c * (len - 1)) / 3);
+        const end = Math.min(len, Math.floor(((c + 1) * (len - 1)) / 3) + 2);
+        const seg = visiblePts.slice(start, end);
+        drawRibbonSegment(seg, c === 0 ? 0.35 : c === 1 ? 0.68 : 1);
+      }
+    }
+
+    const tip = visiblePts[visiblePts.length - 1];
+    const tx = tip.x * scale;
+    const ty = tip.y * scale;
+    const r = Math.max(3.5, baseW * 2.2);
+    const grad = ctx.createRadialGradient(tx, ty, 0, tx, ty, r);
+    grad.addColorStop(0, trail.coreColor);
+    grad.addColorStop(0.38, trail.glowColor);
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.globalAlpha = isDark ? 0.85 : 0.58;
+    ctx.beginPath();
+    ctx.arc(tx, ty, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+  return true;
 }
 
 function renderStroke(
@@ -709,6 +894,9 @@ export interface HandwritingPadProps {
   sourceRowCount?: number;
   /** Called only when drawing creates/modifies strokes so parent saves exact coordinate metadata */
   onCommitMetadata?: (meta: { width: number; height: number; rowHeight: number }) => void;
+  /** Optional segmentation boxes for visual debugging overlay (off by default) */
+  segmentationBoxes?: SegmentedCharBox[];
+  showSegmentationOverlay?: boolean;
   placeholder?: string;
   className?: string;
 }
@@ -733,18 +921,26 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   sourceCanvasHeight,
   sourceRowCount,
   onCommitMetadata,
+  segmentationBoxes,
+  showSegmentationOverlay = false,
   placeholder,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const inkCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [containerWidth, setContainerWidth] = useState<number>(520);
   const [redoStack, setRedoStack] = useState<HandwritingStroke[][]>([]);
   const [undoStack, setUndoStack] = useState<HandwritingStroke[][]>([]);
 
   const activeStrokeRef = useRef<HandwritingStroke | null>(null);
+  const activeTrailRef = useRef<TrailStroke | null>(null);
+  const trailsRef = useRef<TrailStroke[]>([]);
+  const sparksRef = useRef<InkSpark[]>([]);
+  const fxRafRef = useRef<number | null>(null);
+  const lastSparkPtRef = useRef<{ x: number; y: number } | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const activePointerTypeRef = useRef<string | null>(null);
   const lastTouchStrokeRef = useRef<{ id: string; at: number; prevStrokes: HandwritingStroke[] } | null>(null);
@@ -854,6 +1050,114 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     redrawInkLayer(strokes, activeStrokeRef.current);
   }, [strokes, redrawInkLayer]);
 
+  const stopFxLoop = useCallback(() => {
+    if (fxRafRef.current !== null) {
+      window.cancelAnimationFrame(fxRafRef.current);
+      fxRafRef.current = null;
+    }
+  }, []);
+
+  const clearFxCanvas = useCallback(() => {
+    trailsRef.current = [];
+    activeTrailRef.current = null;
+    sparksRef.current = [];
+    lastSparkPtRef.current = null;
+    stopFxLoop();
+    const canvas = fxCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }, [stopFxLoop]);
+
+  const runFxFrame = useCallback(() => {
+    fxRafRef.current = null;
+    const canvas = fxCanvasRef.current;
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const targetW = Math.floor(containerWidth * dpr);
+    const targetH = Math.floor(logicalHeight * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, containerWidth, logicalHeight);
+
+    const now = performance.now();
+    const nextTrails: TrailStroke[] = [];
+    for (const trail of trailsRef.current) {
+      if (renderTrailStroke(ctx, trail, now, isDark, uniformScale)) {
+        nextTrails.push(trail);
+      }
+    }
+    trailsRef.current = nextTrails;
+
+    const nextSparks: InkSpark[] = [];
+    if (sparksRef.current.length > 0) {
+      ctx.save();
+      if (isDark) ctx.globalCompositeOperation = 'lighter';
+      for (const s of sparksRef.current) {
+        const elapsed = now - s.bornAt;
+        if (elapsed >= s.lifeMs) continue;
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.93;
+        s.vy *= 0.93;
+        const p = elapsed / s.lifeMs;
+        const a = (1 - p) * (1 - p);
+        ctx.fillStyle = s.color;
+        ctx.globalAlpha = a * (isDark ? 0.85 : 0.58);
+        ctx.beginPath();
+        ctx.arc(s.x * uniformScale, s.y * uniformScale, Math.max(0.8, s.size * (1 - p * 0.45)), 0, Math.PI * 2);
+        ctx.fill();
+        nextSparks.push(s);
+      }
+      ctx.restore();
+      sparksRef.current = nextSparks;
+    }
+
+    if (trailsRef.current.length > 0 || sparksRef.current.length > 0) {
+      fxRafRef.current = window.requestAnimationFrame(runFxFrame);
+    }
+  }, [containerWidth, logicalHeight, isDark, uniformScale]);
+
+  const ensureFxLoop = useCallback(() => {
+    if (prefersReducedMotion()) return;
+    if (fxRafRef.current === null) {
+      fxRafRef.current = window.requestAnimationFrame(runFxFrame);
+    }
+  }, [runFxFrame]);
+
+  const spawnSparks = useCallback((x: number, y: number, color: string, count: number) => {
+    if (prefersReducedMotion()) return;
+    const now = performance.now();
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 0.28 + Math.random() * 0.85;
+      sparksRef.current.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 0.15,
+        size: 1.5 + Math.random() * 2.1,
+        color,
+        bornAt: now,
+        lifeMs: 360 + Math.random() * 280,
+      });
+    }
+    if (sparksRef.current.length > MAX_INK_SPARKS) {
+      sparksRef.current = sparksRef.current.slice(-MAX_INK_SPARKS);
+    }
+  }, []);
+
+  useEffect(() => stopFxLoop, [stopFxLoop]);
+
   /**
    * Smart Apple Pencil / Palm Rejection filter.
    * Rejects pinky/palm resting contacts reliably on iPad Safari and stylus tablets.
@@ -926,6 +1230,10 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
       // If a stray pinky touch stroke is currently in progress, throw it away!
       if (activePointerTypeRef.current === 'touch' && activeStrokeRef.current) {
+        if (activeTrailRef.current) {
+          trailsRef.current = trailsRef.current.filter(t => t !== activeTrailRef.current);
+          activeTrailRef.current = null;
+        }
         activeStrokeRef.current = null;
         activePointerIdRef.current = null;
         activePointerTypeRef.current = null;
@@ -981,6 +1289,22 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       points: [pt],
     };
     activeStrokeRef.current = newStroke;
+
+    if (!prefersReducedMotion()) {
+      const { glowColor, coreColor } = resolveNeonTrailColors(penSettings.colorId, isDark);
+      const trail: TrailStroke = {
+        points: [{ x: pt.x, y: pt.y, bornAt: performance.now() }],
+        glowColor,
+        coreColor,
+        baseWidth: newStroke.width,
+        finishedAt: null,
+      };
+      activeTrailRef.current = trail;
+      trailsRef.current.push(trail);
+      lastSparkPtRef.current = { x: pt.x, y: pt.y };
+      ensureFxLoop();
+    }
+
     redrawInkLayer(strokesRef.current, newStroke);
   };
 
@@ -989,6 +1313,10 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     if (e.pointerType === 'pen') {
       globalLastPenEventAt = Date.now();
     } else if (e.pointerType === 'touch' && shouldRejectTouch(e)) {
+      if (activeTrailRef.current) {
+        trailsRef.current = trailsRef.current.filter(t => t !== activeTrailRef.current);
+        activeTrailRef.current = null;
+      }
       activeStrokeRef.current = null;
       activePointerIdRef.current = null;
       activePointerTypeRef.current = null;
@@ -1013,6 +1341,9 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     const active = activeStrokeRef.current;
     if (!active) return;
 
+    const nowFx = performance.now();
+    const activeTrail = activeTrailRef.current;
+
     const native = e.nativeEvent as PointerEvent & { getCoalescedEvents?: () => PointerEvent[] };
     if (typeof native.getCoalescedEvents === 'function') {
       const rect = e.currentTarget.getBoundingClientRect();
@@ -1020,18 +1351,32 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
       const coalesced = native.getCoalescedEvents();
       if (coalesced.length > 0) {
         for (const ce of coalesced) {
+          const cx = (ce.clientX - rect.left) * inv;
+          const cy = (ce.clientY - rect.top) * inv;
           active.points.push({
-            x: (ce.clientX - rect.left) * inv,
-            y: (ce.clientY - rect.top) * inv,
+            x: cx,
+            y: cy,
             p: ce.pointerType === 'pen' ? ce.pressure : 0.5,
             t: Date.now(),
           });
+          activeTrail?.points.push({ x: cx, y: cy, bornAt: nowFx });
         }
       } else {
         active.points.push(pt);
+        activeTrail?.points.push({ x: pt.x, y: pt.y, bornAt: nowFx });
       }
     } else {
       active.points.push(pt);
+      activeTrail?.points.push({ x: pt.x, y: pt.y, bornAt: nowFx });
+    }
+
+    if (activeTrail) {
+      const lastSpark = lastSparkPtRef.current;
+      if (!lastSpark || Math.hypot(pt.x - lastSpark.x, pt.y - lastSpark.y) >= 10) {
+        spawnSparks(pt.x, pt.y, activeTrail.glowColor, 1);
+        lastSparkPtRef.current = { x: pt.x, y: pt.y };
+      }
+      ensureFxLoop();
     }
 
     redrawInkLayer(strokesRef.current, active);
@@ -1064,6 +1409,16 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
     const active = activeStrokeRef.current;
     if (!active) return;
     activeStrokeRef.current = null;
+
+    const finishedTrail = activeTrailRef.current;
+    activeTrailRef.current = null;
+    if (finishedTrail) {
+      finishedTrail.finishedAt = performance.now();
+      const lastPt = finishedTrail.points[finishedTrail.points.length - 1];
+      if (lastPt) spawnSparks(lastPt.x, lastPt.y, finishedTrail.glowColor, 3);
+      ensureFxLoop();
+    }
+    lastSparkPtRef.current = null;
 
     const prevStrokes = strokesRef.current;
     const nextStrokes = [...prevStrokes, active];
@@ -1103,10 +1458,11 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
   const handleClear = useCallback(() => {
     if (strokesRef.current.length === 0) return;
+    clearFxCanvas();
     setUndoStack(prev => [...prev.slice(-29), strokesRef.current]);
     setRedoStack([]);
     onStrokesChange([]);
-  }, [onStrokesChange]);
+  }, [clearFxCanvas, onStrokesChange]);
 
   const canUndo = undoStack.length > 0 || strokes.length > 0;
   const canRedo = redoStack.length > 0;
@@ -1161,6 +1517,62 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
           style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
           aria-label="英語4本線の手書き入力欄"
         />
+        <canvas
+          ref={fxCanvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none select-none"
+          aria-hidden="true"
+        />
+        {showSegmentationOverlay && segmentationBoxes && segmentationBoxes.length > 0 && (
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none select-none"
+            viewBox={`0 0 ${containerWidth} ${logicalHeight}`}
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {segmentationBoxes.map(box => {
+              const x = Math.max(0, box.minX * uniformScale - 2);
+              const y = Math.max(0, box.minY * uniformScale - 2);
+              const w = Math.max(6, (box.maxX - box.minX) * uniformScale + 4);
+              const h = Math.max(6, (box.maxY - box.minY) * uniformScale + 4);
+              const strokeCol =
+                box.regime === 'wide'
+                  ? '#F59E0B'
+                  : box.regime === 'narrow'
+                  ? '#0EA5E9'
+                  : '#8B5CF6';
+              const tagParts = [String(box.index + 1)];
+              if (box.hasDot) tagParts.push('•');
+              if (box.hasCrossbar) tagParts.push('─');
+              if (box.intersectionTypes.includes('x_cross')) tagParts.push('×');
+              return (
+                <g key={box.index}>
+                  <rect
+                    x={x}
+                    y={y}
+                    width={w}
+                    height={h}
+                    rx={3}
+                    fill="none"
+                    stroke={strokeCol}
+                    strokeWidth={1.2}
+                    strokeDasharray="3 2"
+                    opacity={0.85}
+                  />
+                  <text
+                    x={x + 2}
+                    y={Math.max(10, y - 2)}
+                    fill={strokeCol}
+                    fontSize={9}
+                    fontWeight={700}
+                    fontFamily="monospace"
+                  >
+                    {tagParts.join('')}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        )}
 
         {strokes.length === 0 && placeholder && (
           <div className="pointer-events-none absolute inset-x-0 top-1.5 flex justify-end px-3">

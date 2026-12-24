@@ -22,6 +22,9 @@ import {
   NotebookPen,
   Layers,
   Zap,
+  ScanLine,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   WordItem,
@@ -47,6 +50,7 @@ import {
   PenSettings,
   HandwritingStroke,
   RULING_HEIGHT_PX,
+  buildRulingRows,
   loadPenSettings,
   savePenSettings,
   loadNotebookEntry,
@@ -54,6 +58,18 @@ import {
   getSavedNotebookItemIds,
   clearNotebookDataset,
 } from '../utils/handwritingStorage';
+import {
+  preloadHandwritingOcrWorker,
+  recognizeHandwritingOnDevice,
+  evaluateRecognizedText,
+  subscribeOcrStatus,
+  OcrWorkerStatus,
+} from '../utils/handwritingOcr';
+import { segmentHandwriting } from '../utils/handwritingSegmentation';
+import {
+  recordDailyHandwritingPractice,
+  DailyMissionBonusResult,
+} from '../utils/dailyMissions';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
 
 function datasetLabel(ds: StudyDataset): string {
@@ -116,6 +132,10 @@ interface NotebookRowProps {
   onToggleBookmark: (id: number) => void;
   onFocusItem: (item: WordItem) => void;
   onHasStrokeChange: (id: number, hasStrokes: boolean) => void;
+  onPracticeRecorded: (bonus: DailyMissionBonusResult) => void;
+  showSegOverlay: boolean;
+  ocrStatus: OcrWorkerStatus;
+  ocrProgress: number;
 }
 
 const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
@@ -132,6 +152,10 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     onToggleBookmark,
     onFocusItem,
     onHasStrokeChange,
+    onPracticeRecorded,
+    showSegOverlay,
+    ocrStatus,
+    ocrProgress,
   }) => {
     const saved = useMemo(() => loadNotebookEntry(dataset, item.id), [dataset, item.id]);
     const [strokes, setStrokes] = useState<HandwritingStroke[]>(() => saved?.strokes ?? []);
@@ -152,6 +176,9 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     });
     const [peekWord, setPeekWord] = useState(false);
     const [peekMeaning, setPeekMeaning] = useState(false);
+    const [ocrChecking, setOcrChecking] = useState(false);
+    const [ocrVerdict, setOcrVerdict] = useState<{ text: string; isMatch: boolean } | null>(null);
+    const [ocrError, setOcrError] = useState<string | null>(null);
 
     const saveTimerRef = useRef<number | null>(null);
     const cleanWord = useMemo(() => getCleanWritableWord(item), [item]);
@@ -177,11 +204,15 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
       });
       setPeekWord(false);
       setPeekMeaning(false);
+      setOcrVerdict(null);
+      setOcrError(null);
     }, [dataset, item.id]);
 
     const handleStrokesChange = useCallback(
       (next: HandwritingStroke[]) => {
         setStrokes(next);
+        setOcrVerdict(null);
+        setOcrError(null);
         onHasStrokeChange(item.id, next.length > 0);
         if (next.length === 0) {
           setSourceMeta({});
@@ -196,10 +227,41 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             rowHeight: metaRef.current.rowHeight,
             rowCount: 2,
           });
-        }, 220);
+          if (next.length > 0) {
+            const bonus = recordDailyHandwritingPractice(`${dataset}:${item.id}`);
+            if (bonus) onPracticeRecorded(bonus);
+          }
+        }, 280);
       },
-      [dataset, item.id, onHasStrokeChange]
+      [dataset, item.id, onHasStrokeChange, onPracticeRecorded]
     );
+
+    const handleRowOcrCheck = useCallback(async () => {
+      if (ocrChecking || strokes.length === 0) return;
+      setOcrError(null);
+      setOcrChecking(true);
+      try {
+        const rows = buildRulingRows(2, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
+        const res = await recognizeHandwritingOnDevice(strokes, rows, {
+          allowPunctuation: cleanWord.includes("'") || cleanWord.includes('-'),
+        });
+        const recognized = res.text.trim();
+        const evalRes = evaluateRecognizedText(recognized, cleanWord);
+        setOcrVerdict({ text: recognized, isMatch: evalRes.isExact });
+        const bonus = recordDailyHandwritingPractice(`${dataset}:${item.id}`);
+        if (bonus) onPracticeRecorded(bonus);
+      } catch {
+        setOcrError('OCRの読込に失敗しました。もう一度お試しください。');
+      } finally {
+        setOcrChecking(false);
+      }
+    }, [ocrChecking, strokes, penSettings.rulingSpacing, cleanWord, dataset, item.id, onPracticeRecorded]);
+
+    const rowSegBoxes = useMemo(() => {
+      if (!showSegOverlay || strokes.length === 0) return undefined;
+      const rows = buildRulingRows(2, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
+      return segmentHandwriting(strokes, rows).chars;
+    }, [showSegOverlay, strokes, penSettings.rulingSpacing]);
 
     useEffect(() => {
       return () => {
@@ -349,7 +411,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
         </div>
 
         {/* Right Notebook Page: English 4-Line Handwriting Field */}
-        <div className="p-2.5 sm:p-3 bg-[#FFFBF2]/70 dark:bg-[#140F22]/75 flex flex-col justify-center">
+        <div className="p-2.5 sm:p-3 bg-[#FFFBF2]/70 dark:bg-[#140F22]/75 flex flex-col justify-center gap-2">
           <HandwritingPad
             strokes={strokes}
             onStrokesChange={handleStrokesChange}
@@ -362,8 +424,69 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             sourceCanvasHeight={sourceMeta.canvasHeight}
             sourceRowCount={sourceMeta.rowCount}
             onCommitMetadata={handleCommitMetadata}
+            segmentationBoxes={rowSegBoxes}
+            showSegmentationOverlay={showSegOverlay}
             placeholder="4本線に書いて練習"
           />
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {ocrError ? (
+              <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                {ocrError}
+              </span>
+            ) : ocrVerdict ? (
+              <div className="grid grid-cols-2 gap-1.5 flex-1 max-w-xs">
+                <div
+                  className={`rounded-lg border px-2 py-1 text-center ${
+                    ocrVerdict.isMatch
+                      ? 'border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40'
+                      : 'border-rose-400 bg-rose-50/80 dark:bg-rose-950/40'
+                  }`}
+                >
+                  <div className="text-[9px] font-bold text-[#6D5B8A] dark:text-purple-300">判定した文字</div>
+                  <div
+                    className={`font-mono text-xs font-extrabold truncate ${
+                      ocrVerdict.isMatch
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-rose-700 dark:text-rose-300'
+                    }`}
+                  >
+                    {ocrVerdict.text || '—'}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 px-2 py-1 text-center">
+                  <div className="text-[9px] font-bold text-emerald-700 dark:text-emerald-300">正解</div>
+                  <div className="font-mono text-xs font-extrabold text-emerald-700 dark:text-emerald-300 truncate">
+                    {cleanWord}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <span className="text-[10px] text-[#7D6B99] dark:text-purple-300/70 tabular-nums">
+                {strokes.length > 0 ? `${strokes.length}画 · 端末内OCRで確認できます` : ''}
+              </span>
+            )}
+
+            <button
+              type="button"
+              disabled={strokes.length === 0 || ocrChecking}
+              onClick={handleRowOcrCheck}
+              className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-white/90 dark:bg-[#23193A] hover:border-purple-400 disabled:opacity-40 text-[11px] font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0 ml-auto"
+            >
+              {ocrChecking ? (
+                <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+              ) : (
+                <ScanLine className="w-3 h-3 shrink-0" />
+              )}
+              <span>
+                {ocrChecking
+                  ? ocrStatus === 'loading'
+                    ? `準備中 ${Math.round(ocrProgress * 100)}%`
+                    : '判定中...'
+                  : 'OCR確認'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -395,12 +518,40 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
   const [hideWord, setHideWord] = useState(false);
   const [hideMeaning, setHideMeaning] = useState(false);
+  const [showSegOverlay, setShowSegOverlay] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<OcrWorkerStatus>('idle');
+  const [ocrProgress, setOcrProgress] = useState(0);
+  const [missionToast, setMissionToast] = useState<string | null>(null);
+  const [focusOcrChecking, setFocusOcrChecking] = useState(false);
+  const [focusOcrVerdict, setFocusOcrVerdict] = useState<{ text: string; isMatch: boolean } | null>(null);
+  const [focusOcrError, setFocusOcrError] = useState<string | null>(null);
 
   const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
   const updatePenSettings = useCallback((next: PenSettings) => {
     setPenSettings(next);
     savePenSettings(next);
   }, []);
+
+  // Warm up the on-device Tesseract.js WASM worker in the background on mount
+  useEffect(() => {
+    preloadHandwritingOcrWorker();
+    return subscribeOcrStatus((status, progress) => {
+      setOcrStatus(status);
+      setOcrProgress(progress);
+    });
+  }, []);
+
+  const handlePracticeRecorded = useCallback((bonus: DailyMissionBonusResult) => {
+    if (bonus.totalXpAwarded <= 0) return;
+    const msg = bonus.allClearTriggered
+      ? `今日の目標を全達成！ +${bonus.totalXpAwarded} XP`
+      : `目標達成「${bonus.newlyCompleted[0]?.label ?? '手書き'}」 +${bonus.totalXpAwarded} XP`;
+    setMissionToast(msg);
+    onMasteryChanged?.();
+    window.setTimeout(() => {
+      setMissionToast(prev => (prev === msg ? null : prev));
+    }, 3400);
+  }, [onMasteryChanged]);
 
   // Track mastery & saved strokes
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords(initialDataset));
@@ -520,12 +671,16 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       canvasHeight: saved?.canvasHeight,
       rowCount: saved?.rowCount,
     });
+    setFocusOcrVerdict(null);
+    setFocusOcrError(null);
   }, [dataset, focusItem, layout]);
 
   const handleFocusStrokesChange = useCallback(
     (next: HandwritingStroke[]) => {
       if (!focusItem) return;
       setFocusStrokes(next);
+      setFocusOcrVerdict(null);
+      setFocusOcrError(null);
       if (next.length === 0) {
         setFocusSavedMeta({});
         focusMetaRef.current.rowHeight = undefined;
@@ -545,10 +700,36 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           rowHeight: focusMetaRef.current.rowHeight,
           rowCount: focusRowCount,
         });
-      }, 220);
+        if (next.length > 0) {
+          const bonus = recordDailyHandwritingPractice(`${dataset}:${focusItem.id}`);
+          if (bonus) handlePracticeRecorded(bonus);
+        }
+      }, 280);
     },
-    [dataset, focusItem, focusRowCount]
+    [dataset, focusItem, focusRowCount, handlePracticeRecorded]
   );
+
+  const handleFocusOcrCheck = useCallback(async () => {
+    if (!focusItem || focusOcrChecking || focusStrokes.length === 0) return;
+    const clean = getCleanWritableWord(focusItem);
+    setFocusOcrError(null);
+    setFocusOcrChecking(true);
+    try {
+      const rows = buildRulingRows(focusRowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
+      const res = await recognizeHandwritingOnDevice(focusStrokes, rows, {
+        allowPunctuation: clean.includes("'") || clean.includes('-'),
+      });
+      const recognized = res.text.trim();
+      const evalRes = evaluateRecognizedText(recognized, clean);
+      setFocusOcrVerdict({ text: recognized, isMatch: evalRes.isExact });
+      const bonus = recordDailyHandwritingPractice(`${dataset}:${focusItem.id}`);
+      if (bonus) handlePracticeRecorded(bonus);
+    } catch {
+      setFocusOcrError('OCRの読込に失敗しました。もう一度お試しください。');
+    } finally {
+      setFocusOcrChecking(false);
+    }
+  }, [focusItem, focusOcrChecking, focusStrokes, focusRowCount, penSettings.rulingSpacing, dataset, handlePracticeRecorded]);
 
   const handleFocusCommitMetadata = useCallback(
     (meta: { width: number; height: number; rowHeight: number }) => {
@@ -757,12 +938,24 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
               })}
             </div>
 
-            {/* Red-sheet Hide Toggles + Clear dataset */}
+            {/* Red-sheet Hide Toggles + Segmentation Overlay Toggle */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
+                onClick={() => setShowSegOverlay(v => !v)}
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+                  showSegOverlay
+                    ? 'bg-violet-600 border-violet-600 text-white'
+                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200'
+                }`}
+              >
+                <ScanLine className="w-3.5 h-3.5 shrink-0" />
+                <span>切り出し枠</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setHideWord(v => !v)}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
                   hideWord
                     ? 'bg-purple-600 border-purple-600 text-white'
                     : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200'
@@ -774,7 +967,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
               <button
                 type="button"
                 onClick={() => setHideMeaning(v => !v)}
-                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
                   hideMeaning
                     ? 'bg-rose-600 border-rose-600 text-white'
                     : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200'
@@ -950,6 +1143,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 onToggleBookmark={handleToggleBookmark}
                 onFocusItem={handleFocusItem}
                 onHasStrokeChange={handleHasStrokeChange}
+                onPracticeRecorded={handlePracticeRecorded}
+                showSegOverlay={showSegOverlay}
+                ocrStatus={ocrStatus}
+                ocrProgress={ocrProgress}
               />
             ))}
 
@@ -1151,13 +1348,94 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   sourceCanvasHeight={focusSavedMeta.canvasHeight}
                   sourceRowCount={focusSavedMeta.rowCount}
                   onCommitMetadata={handleFocusCommitMetadata}
+                  segmentationBoxes={
+                    showSegOverlay && focusStrokes.length > 0
+                      ? segmentHandwriting(
+                          focusStrokes,
+                          buildRulingRows(focusRowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4)
+                        ).chars
+                      : undefined
+                  }
+                  showSegmentationOverlay={showSegOverlay}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
                 />
+
+                {/* Focus Mode On-Device OCR Check Bar (side-by-side ONLY: 判定した文字 | 正解) */}
+                <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1E1533] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                  {focusOcrError ? (
+                    <span className="text-xs font-semibold text-rose-600 dark:text-rose-300">
+                      {focusOcrError}
+                    </span>
+                  ) : focusOcrVerdict ? (
+                    <div className="grid grid-cols-2 gap-2 flex-1 max-w-sm">
+                      <div
+                        className={`rounded-xl border-2 px-3 py-1.5 text-center ${
+                          focusOcrVerdict.isMatch
+                            ? 'border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40'
+                            : 'border-rose-400 bg-rose-50/80 dark:bg-rose-950/40'
+                        }`}
+                      >
+                        <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">
+                          判定した文字
+                        </div>
+                        <div
+                          className={`font-mono text-base font-extrabold truncate ${
+                            focusOcrVerdict.isMatch
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {focusOcrVerdict.text || '—'}
+                        </div>
+                      </div>
+                      <div className="rounded-xl border-2 border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 px-3 py-1.5 text-center">
+                        <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                          正解
+                        </div>
+                        <div className="font-mono text-base font-extrabold text-emerald-700 dark:text-emerald-300 truncate">
+                          {getCleanWritableWord(focusItem)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300 tabular-nums">
+                      {ocrStatus === 'loading'
+                        ? `端末内OCR準備中 ${Math.round(ocrProgress * 100)}%`
+                        : focusStrokes.length > 0
+                        ? `${focusStrokes.length}画 · 端末内OCRで綴りを確認できます`
+                        : '4本線に書いてから「OCR確認」を押してください'}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={focusStrokes.length === 0 || focusOcrChecking}
+                    onClick={handleFocusOcrCheck}
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-45 text-white font-extrabold text-xs inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 ml-auto"
+                  >
+                    {focusOcrChecking ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <ScanLine className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{focusOcrChecking ? '判定中...' : 'OCR確認'}</span>
+                  </button>
+                </div>
               </div>
             </section>
           )
         )}
       </main>
+
+      {missionToast && (
+        <div
+          role="status"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-emerald-600 text-white border border-emerald-300 shadow-xl flex items-center gap-2 text-xs sm:text-sm font-extrabold animate-pop-spring whitespace-nowrap"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{missionToast}</span>
+        </div>
+      )}
     </div>
   );
 };

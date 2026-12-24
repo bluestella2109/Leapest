@@ -1051,14 +1051,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   id: 'all',
                   label: 'すべて',
                   count: quickTabCounts.all,
-                  active: selectedPart !== 'bookmarked' && statusFilter === 'all',
+                  active: selectedPart !== 'bookmarked' && !selectedPart.startsWith('custom:') && statusFilter === 'all',
                   activeCls: 'bg-[#2D1F4B] dark:bg-purple-400 border-[#2D1F4B] dark:border-purple-300 text-purple-50 dark:text-[#170F29] shadow-sm',
                   idleCls: 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400',
                   countActiveCls: 'bg-white/20 dark:bg-[#170F29]/15 text-purple-50 dark:text-[#170F29]',
                   countIdleCls: 'bg-purple-200/60 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300',
                   Icon: null,
                   onClick: () => {
-                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    if (selectedPart === 'bookmarked' || selectedPart.startsWith('custom:')) setSelectedPart('all');
                     setStatusFilter('all');
                     setDisplayLimit(viewMode === 'list' ? 150 : 80);
                   },
@@ -1143,6 +1143,50 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          {/* One-Tap Custom Word List Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 -mx-1 px-1">
+            <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/80 whitespace-nowrap shrink-0 flex items-center gap-1 pr-0.5">
+              <FolderPlus className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+              <span>マイリスト:</span>
+            </span>
+            {customLists.map(list => {
+              const listKey = `custom:${list.id}`;
+              const active = selectedPart === listKey;
+              return (
+                <button
+                  key={list.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedPart(active ? 'all' : listKey);
+                    setStatusFilter('all');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  }}
+                  className={`h-7 px-2.5 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'bg-violet-600 border-violet-500 text-white shadow-xs'
+                      : 'bg-white/85 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                  }`}
+                >
+                  <span>{list.name}</span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums ${
+                      active ? 'text-violet-100' : 'text-[#7A6699] dark:text-purple-300/80'
+                    }`}
+                  >
+                    {list.wordIds.length}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setIsListManagerOpen(true)}
+              className="h-7 px-2.5 rounded-lg border border-dashed border-purple-300 dark:border-purple-700 bg-purple-50/60 dark:bg-[#1E1535] hover:border-purple-500 text-[11px] font-bold text-purple-700 dark:text-purple-300 inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>{customLists.length === 0 ? '+ リストを作成' : '+ 管理'}</span>
+            </button>
           </div>
 
           {/* Mobile-Only Expandable Sheet & Tools Drawer */}
