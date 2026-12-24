@@ -581,49 +581,193 @@ html[data-style='stylish'] .rounded-3xl {
 @keyframes pixelConfetti {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1) rotate(0deg);
+    transform: translate(-50%, -50%) scale(1.25) rotate(0deg);
   }
-  70% {
+  72% {
     opacity: 1;
   }
   100% {
     opacity: 0;
     transform: translate(
-        calc(-50% + cos(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px)),
-        calc(-50% + sin(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px) + 40px)
+        calc(-50% + cos(var(--confetti-angle, 0deg)) * var(--confetti-dist, 160px)),
+        calc(-50% + sin(var(--confetti-angle, 0deg)) * var(--confetti-dist, 160px) + 56px)
       )
-      scale(0.3)
-      rotate(240deg);
+      scale(0.35)
+      rotate(320deg);
   }
 }
 
 @keyframes comboFloat {
   0% {
     opacity: 0;
-    transform: translate(-50%, -40%) scale(0.7);
+    transform: translate(-50%, -40%) scale(0.65);
   }
-  18% {
+  16% {
     opacity: 1;
-    transform: translate(-50%, -65%) scale(1.14);
+    transform: translate(-50%, -70%) scale(1.22);
   }
-  40% {
+  42% {
     opacity: 1;
-    transform: translate(-50%, -85%) scale(1);
+    transform: translate(-50%, -92%) scale(1.04);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -145%) scale(0.95);
+    transform: translate(-50%, -165%) scale(0.96);
+  }
+}
+
+@keyframes verdictRingExpand {
+  0% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(0.35);
+    border-width: 14px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.85);
+    border-width: 2px;
+  }
+}
+
+@keyframes verdictCorrectStamp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35) rotate(-8deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.22) rotate(2deg);
+  }
+  32% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.0) rotate(0deg);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -54%) scale(1.02) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -68%) scale(1.08) rotate(0deg);
+  }
+}
+
+@keyframes verdictWrongFlash {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes verdictWrongStamp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(-50% - 14px), -50%) scale(1.12);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(calc(-50% + 12px), -50%) scale(1.04);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(calc(-50% - 6px), -50%) scale(1.0);
+  }
+  52% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.0);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%) scale(0.95);
+  }
+}
+
+@keyframes cardCorrectPop {
+  0% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(1.018);
+  }
+  65% {
+    transform: scale(0.996);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cardShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  16% {
+    transform: translateX(-10px);
+  }
+  34% {
+    transform: translateX(9px);
+  }
+  52% {
+    transform: translateX(-6px);
+  }
+  70% {
+    transform: translateX(4px);
+  }
+  86% {
+    transform: translateX(-2px);
   }
 }
 
 .animate-pixel-confetti {
-  animation: pixelConfetti 0.85s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+  animation: pixelConfetti 1.05s cubic-bezier(0.14, 0.85, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
 .animate-combo-float {
-  animation: comboFloat 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: comboFloat 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
+}
+
+.animate-verdict-ring {
+  animation: verdictRingExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-verdict-correct-stamp {
+  animation: verdictCorrectStamp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-verdict-wrong-flash {
+  animation: verdictWrongFlash 0.55s ease-out forwards;
+  will-change: opacity;
+}
+
+.animate-verdict-wrong-stamp {
+  animation: verdictWrongStamp 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-card-correct-pop {
+  animation: cardCorrectPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-card-shake {
+  animation: cardShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
 

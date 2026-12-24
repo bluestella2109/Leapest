@@ -491,6 +491,23 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     };
   }, [partBaseWords, mastered, vague, missCounts, dataset]);
 
+  const quickTabCounts = useMemo(() => {
+    const scopeWords = selectedPart === 'bookmarked' ? words : partBaseWords;
+    let unmemOnly = 0;
+    let weak = 0;
+    for (let i = 0; i < scopeWords.length; i++) {
+      const id = scopeWords[i].id;
+      if (!mastered.has(id) && !vague.has(id)) unmemOnly++;
+      if (isWeakWord(id, vague, missCounts, mastered, dataset)) weak++;
+    }
+    return {
+      all: scopeWords.length,
+      unmemorized: unmemOnly,
+      weak,
+      bookmarked: bookmarks.size,
+    };
+  }, [selectedPart, words, partBaseWords, mastered, vague, missCounts, dataset, bookmarks]);
+
   const filteredWords = useMemo(() => {
     let list = partBaseWords;
 
@@ -1020,6 +1037,112 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 })}
               </div>
             </div>
+          </div>
+
+          {/* One-Tap Quick Filter Tabs: すべて / 未暗記 / 弱点単語 / お気に入り */}
+          <div
+            className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 -mx-1 px-1"
+            role="tablist"
+            aria-label="クイック絞り込み"
+          >
+            {(
+              [
+                {
+                  id: 'all',
+                  label: 'すべて',
+                  count: quickTabCounts.all,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'all',
+                  activeCls: 'bg-[#2D1F4B] dark:bg-purple-400 border-[#2D1F4B] dark:border-purple-300 text-purple-50 dark:text-[#170F29] shadow-sm',
+                  idleCls: 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400',
+                  countActiveCls: 'bg-white/20 dark:bg-[#170F29]/15 text-purple-50 dark:text-[#170F29]',
+                  countIdleCls: 'bg-purple-200/60 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300',
+                  Icon: null,
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter('all');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'unmemorized',
+                  label: '未暗記',
+                  count: quickTabCounts.unmemorized,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'unmemorized',
+                  activeCls: 'bg-purple-600 border-purple-500 text-white shadow-sm',
+                  idleCls: 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400',
+                  countActiveCls: 'bg-white/25 text-white',
+                  countIdleCls: 'bg-purple-200/60 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300',
+                  Icon: X,
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter('unmemorized');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'weak',
+                  label: '弱点単語',
+                  count: quickTabCounts.weak,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'weak',
+                  activeCls: 'bg-rose-600 border-rose-600 text-white shadow-sm',
+                  idleCls: 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200/90 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 hover:border-rose-400',
+                  countActiveCls: 'bg-white/25 text-white',
+                  countIdleCls: 'bg-rose-200/70 dark:bg-rose-900/60 text-rose-700 dark:text-rose-200',
+                  Icon: Target,
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter('weak');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'bookmarked',
+                  label: 'お気に入り',
+                  count: quickTabCounts.bookmarked,
+                  active: selectedPart === 'bookmarked',
+                  activeCls: 'bg-amber-500 border-amber-500 text-white shadow-sm',
+                  idleCls: 'bg-amber-50/80 dark:bg-amber-950/30 border-amber-200/90 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 hover:border-amber-400',
+                  countActiveCls: 'bg-white/25 text-white',
+                  countIdleCls: 'bg-amber-200/70 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200',
+                  Icon: Star,
+                  onClick: () => {
+                    setSelectedPart('bookmarked');
+                    setStatusFilter('all');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+              ] as const
+            ).map(tab => {
+              const Icon = tab.Icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.active}
+                  onClick={tab.onClick}
+                  className={`h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    tab.active ? tab.activeCls : tab.idleCls
+                  }`}
+                >
+                  {Icon && (
+                    <Icon
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        tab.id === 'bookmarked' ? 'fill-current' : ''
+                      }`}
+                    />
+                  )}
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[10px] sm:text-[11px] font-bold px-1.5 py-0.5 rounded-md tabular-nums leading-none ${
+                      tab.active ? tab.countActiveCls : tab.countIdleCls
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Mobile-Only Expandable Sheet & Tools Drawer */}
