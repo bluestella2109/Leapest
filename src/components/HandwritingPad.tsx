@@ -847,7 +847,11 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         if (s.tool !== 'marker') renderStroke(ctx, s, isDark, uniformScale);
       }
       if (active && active.tool !== 'marker') {
+        ctx.save();
+        ctx.shadowColor = isDark ? '#A78BFA' : '#7C3AED';
+        ctx.shadowBlur = isDark ? 14 : 9;
         renderStroke(ctx, active, isDark, uniformScale);
+        ctx.restore();
       }
     },
     [containerWidth, logicalHeight, uniformScale, isDark]

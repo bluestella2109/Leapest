@@ -44,6 +44,7 @@ import {
   buildBoxRowGeometry,
   buildCharBoxLayout,
 } from './HandwritingCharBoxPad';
+import { ListeningSpeedToggle } from './ListeningSpeedToggle';
 import {
   PenSettings,
   DEFAULT_PEN_SETTINGS,
@@ -749,6 +750,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   );
   const [hwBoxStrokes, setHwBoxStrokes] = useState<HandwritingStroke[][]>([]);
   const [hwBoxVerdicts, setHwBoxVerdicts] = useState<Array<'correct' | 'wrong' | null>>([]);
+  const [hwJudgedLetters, setHwJudgedLetters] = useState<string[] | null>(null);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
   const [hwIsJudging, setHwIsJudging] = useState<boolean>(false);
   const hwBoxHeightRef = useRef<number>(74);
@@ -1212,6 +1214,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
+    setHwJudgedLetters(null);
     setHwSubmitted(false);
     setHwIsJudging(false);
     setIsCorrectAnswer(null);
@@ -1321,6 +1324,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
+    setHwJudgedLetters(null);
     setHwSubmitted(false);
     setHwIsJudging(false);
     setSentenceChosen([]);
@@ -1554,6 +1558,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         const isRight = verdicts.every(v => v === 'correct');
 
         setHwBoxVerdicts(verdicts);
+        setHwJudgedLetters(decoded.letters.map((ch, i) => (hasFilled[i] ? ch : '_')));
         setHwSubmitted(true);
         speakWord(currentQuestion.target.word);
 
@@ -1637,6 +1642,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     hwSubmittedRef.current = false;
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
+    setHwJudgedLetters(null);
     setHwSubmitted(false);
     setHwIsJudging(false);
     setIsCorrectAnswer(null);
@@ -1903,6 +1909,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     hwSubmittedRef.current = false;
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
+    setHwJudgedLetters(null);
     setHwSubmitted(false);
     setHwIsJudging(false);
     setSentenceChosen([]);
@@ -3148,6 +3155,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </button>
                     )}
                   </div>
+                  <div className="flex justify-center pt-1">
+                    <ListeningSpeedToggle />
+                  </div>
                 </div>
               )}
 
@@ -3510,13 +3520,64 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                 <span>不正解</span>
                               </div>
                             )}
-                            <div className="inline-flex items-baseline gap-2">
-                              <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
-                                正解:
-                              </span>
-                              <strong className="font-mono text-2xl sm:text-3xl font-black tracking-wide text-emerald-700 dark:text-emerald-300 break-all">
-                                {targetClean}
-                              </strong>
+                            <div className="grid grid-cols-2 gap-2.5 pt-1 max-w-lg">
+                              {/* Left: what it judged */}
+                              <div
+                                className={`rounded-xl border px-3 py-2 ${
+                                  isCorrectAnswer === true
+                                    ? 'bg-emerald-100/70 dark:bg-emerald-900/35 border-emerald-400/60'
+                                    : hwJudgedLetters
+                                    ? 'bg-rose-100/70 dark:bg-rose-900/35 border-rose-400/60'
+                                    : 'bg-white/70 dark:bg-[#19122B] border-purple-200/70 dark:border-purple-800/60'
+                                }`}
+                              >
+                                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300 mb-0.5">
+                                  判定
+                                </div>
+                                <div className="font-mono text-xl sm:text-2xl font-black tracking-wide break-all">
+                                  {hwJudgedLetters ? (() => {
+                                    let li = 0;
+                                    return targetClean.split('').map((ch, idx) => {
+                                      if (!/[a-zA-Z]/.test(ch)) {
+                                        return (
+                                          <span key={idx} className="text-[#6D5B8A] dark:text-purple-300">
+                                            {ch}
+                                          </span>
+                                        );
+                                      }
+                                      const judged = hwJudgedLetters[li] ?? '_';
+                                      const isMatch = hwBoxVerdicts[li] === 'correct';
+                                      li++;
+                                      return (
+                                        <span
+                                          key={idx}
+                                          className={
+                                            isMatch
+                                              ? 'text-emerald-700 dark:text-emerald-300'
+                                              : 'text-rose-600 dark:text-rose-300 underline decoration-2 underline-offset-4'
+                                          }
+                                        >
+                                          {judged}
+                                        </span>
+                                      );
+                                    });
+                                  })() : (
+                                    <span className="text-sm font-bold text-[#6D5B8A] dark:text-purple-300">
+                                      —
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Right: correct answer */}
+                              <div className="rounded-xl border border-emerald-400/60 bg-emerald-100/65 dark:bg-emerald-900/30 px-3 py-2">
+                                <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mb-0.5">
+                                  正解
+                                </div>
+                                <div className="font-mono text-xl sm:text-2xl font-black tracking-wide text-emerald-700 dark:text-emerald-300 break-all">
+                                  {targetClean}
+                                </div>
+                              </div>
                             </div>
                           </>
                         )}

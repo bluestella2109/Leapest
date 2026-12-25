@@ -42,6 +42,7 @@ import { getMasteredWords, getWeakWords } from '../utils/wordbook';
 import { speakWord } from '../utils/audio';
 import { PublishedWordTip, WORD_TIP_CATEGORY_LABELS } from '../utils/wordTipsService';
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
+import { HomeCalendarWidget } from './HomeCalendarWidget';
 import {
   RpgPalaceColumns,
   RpgClassicalDivider,
@@ -85,6 +86,7 @@ interface HomeScreenProps {
   onOpenWordTips?: () => void;
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
+  onOpenCalendar?: () => void;
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
   onDisplayModeChange: (mode: ScreenDisplayMode) => void;
@@ -130,6 +132,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenWordTips,
   examGoal,
   onOpenExamCountdown,
+  onOpenCalendar,
   masteryVersion = 0,
   isSyncingSheet = false,
   onSyncSheet,
@@ -334,8 +337,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           />
           <RpgArcaneRing className="hidden md:flex absolute -right-14 -bottom-16 opacity-65" />
 
-          <div className="relative z-10 p-5 sm:p-9 lg:p-11 flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6">
-            <div className="space-y-3 sm:space-y-4 max-w-xl">
+          <div className="relative z-10 p-5 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
+            {/* Left ~2/3: Title, CTAs, and Compact Status Pills */}
+            <div className="flex-1 min-w-0 lg:w-2/3 space-y-3 sm:space-y-4">
               <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-black/35 border border-[#C9A45C]/55 text-[10px] sm:text-[11px] font-mono font-bold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-[#F4E6C8] whitespace-nowrap">
                 <span>LEAPEST</span>
                 <span className="opacity-50">•</span>
@@ -344,7 +348,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <h1 className="text-[22px] sm:text-4xl font-black tracking-tight leading-tight text-white drop-shadow-sm">
                 言葉を磨き、確かな記憶へ。
               </h1>
-              <p className="hidden sm:block text-sm text-purple-100/90 leading-relaxed">
+              <p className="hidden sm:block text-sm text-purple-100/90 leading-relaxed max-w-xl">
                 1/100秒精密タイマー・4線罫線手書きノート・クエスト演習・配信メモをひとつに集約した英語学習スタジオ。
               </p>
 
@@ -378,33 +382,40 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </button>
                 )}
               </div>
+
+              {/* Compact Status Pills */}
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={onOpenLeaderboard}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/55 backdrop-blur-xs border border-amber-400/50 text-amber-200 text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
+                >
+                  <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span className="tabular-nums">連続 {streakInfo.currentStreak}日</span>
+                  <span className="hidden sm:inline text-[10px] text-amber-100/75">ランキング →</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenExamCountdown}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-xs border border-[#C9A45C]/45 text-[#F4E6C8] text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                >
+                  <CalendarClock className="w-3.5 h-3.5 text-[#E4C988] shrink-0" />
+                  <span className="tabular-nums truncate max-w-[180px] sm:max-w-none">
+                    {examGoal && examDaysLeft !== null
+                      ? `${examGoal.title} あと${examDaysLeft}日`
+                      : '試験日を設定'}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            {/* Right Hero Compact Status Pills */}
-            <div className="flex flex-wrap lg:flex-col items-center lg:items-end gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={onOpenLeaderboard}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl bg-black/40 hover:bg-black/55 backdrop-blur-xs border border-amber-400/50 text-amber-200 text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
-              >
-                <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
-                <span className="tabular-nums">連続 {streakInfo.currentStreak}日</span>
-                <span className="hidden sm:inline text-[10px] text-amber-100/75">ランキング →</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenExamCountdown}
-                className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl bg-black/35 hover:bg-black/50 backdrop-blur-xs border border-[#C9A45C]/45 text-[#F4E6C8] text-xs font-bold transition cursor-pointer whitespace-nowrap"
-              >
-                <CalendarClock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#E4C988] shrink-0" />
-                <span className="tabular-nums truncate max-w-[160px] sm:max-w-none">
-                  {examGoal && examDaysLeft !== null
-                    ? `${examGoal.title} あと${examDaysLeft}日`
-                    : '試験日を設定'}
-                </span>
-              </button>
-            </div>
+            {/* Right ~1/3: Compact Calendar Widget */}
+            {onOpenCalendar && (
+              <div className="w-full lg:w-1/3 lg:max-w-[310px] shrink-0">
+                <HomeCalendarWidget examGoal={examGoal} onOpenCalendar={onOpenCalendar} />
+              </div>
+            )}
           </div>
         </section>
 

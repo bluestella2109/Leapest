@@ -12,7 +12,18 @@ import {
   ChevronDown,
   Volume2,
 } from 'lucide-react';
-import { speakWord, speakJapanese, stopSpeech, estimateShadowingPauseMs } from '../utils/audio';
+import {
+  speakWord,
+  speakJapanese,
+  stopSpeech,
+  estimateShadowingPauseMs,
+  SPEECH_SPEED_RATES,
+  SPEECH_SPEED_LABELS,
+  SpeechSpeedPreset,
+  getSpeechSpeedRate,
+  setSpeechSpeedPreset,
+  subscribeSpeechSpeed,
+} from '../utils/audio';
 
 export interface AudioPlayableItem {
   id: number;
@@ -35,7 +46,7 @@ interface ContinuousAudioPlayerProps {
   onStartFromBeginning?: () => void;
 }
 
-const SPEEDS = [0.75, 0.9, 1.0, 1.15, 1.25] as const;
+const PRESET_KEYS: SpeechSpeedPreset[] = ['slow', 'normal', 'fast'];
 
 export const ContinuousAudioPlayer: React.FC<ContinuousAudioPlayerProps> = ({
   items,
@@ -49,8 +60,10 @@ export const ContinuousAudioPlayer: React.FC<ContinuousAudioPlayerProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const [practiceMode, setPracticeMode] = useState<AudioPracticeMode>('listening');
   const [sequenceMode, setSequenceMode] = useState<AudioSequenceMode>('en_jp');
-  const [speed, setSpeed] = useState<number>(1.0);
+  const [speed, setSpeed] = useState<number>(() => getSpeechSpeedRate());
   const [repeatCount, setRepeatCount] = useState<1 | 2 | 3>(1);
+
+  useEffect(() => subscribeSpeechSpeed(preset => setSpeed(SPEECH_SPEED_RATES[preset])), []);
   const [loopAll, setLoopAll] = useState<boolean>(false);
   const [includeExample, setIncludeExample] = useState<boolean>(false);
   const [isExpanded, setIsExpanded] = useState<boolean>(true);
@@ -192,7 +205,7 @@ export const ContinuousAudioPlayer: React.FC<ContinuousAudioPlayerProps> = ({
             finish();
           },
           true,
-          Math.min(1.3, Math.max(0.85, speed))
+          Math.min(1.4, Math.max(0.65, speed))
         );
       });
 
@@ -488,18 +501,31 @@ export const ContinuousAudioPlayer: React.FC<ContinuousAudioPlayerProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="inline-flex items-center gap-1">
               <Volume2 className="w-3 h-3 text-purple-300 shrink-0" />
-              {SPEEDS.map(sp => (
-                <button
-                  key={sp}
-                  type="button"
-                  onClick={() => setSpeed(sp)}
-                  className={`px-1.5 py-0.5 rounded font-mono font-bold cursor-pointer transition ${
-                    speed === sp ? 'bg-purple-600 text-white' : 'bg-white/10 text-purple-200 hover:bg-white/20'
-                  }`}
-                >
-                  {sp}x
-                </button>
-              ))}
+              {PRESET_KEYS.map(preset => {
+                const rate = SPEECH_SPEED_RATES[preset];
+                const active = Math.abs(speed - rate) < 0.05;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => {
+                      setSpeed(rate);
+                      setSpeechSpeedPreset(preset);
+                    }}
+                    className={`px-2 py-0.5 rounded font-bold cursor-pointer transition whitespace-nowrap ${
+                      active
+                        ? preset === 'slow'
+                          ? 'bg-sky-600 text-white'
+                          : preset === 'fast'
+                          ? 'bg-amber-600 text-white'
+                          : 'bg-purple-600 text-white'
+                        : 'bg-white/10 text-purple-200 hover:bg-white/20'
+                    }`}
+                  >
+                    {SPEECH_SPEED_LABELS[preset]}
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex items-center gap-1">

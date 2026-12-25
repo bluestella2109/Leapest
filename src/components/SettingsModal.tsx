@@ -43,6 +43,7 @@ import {
   FONT_SCALE_PRESETS,
 } from '../utils/appearance';
 import { playAlertSound } from '../utils/audio';
+import { ListeningSpeedToggle } from './ListeningSpeedToggle';
 
 type SettingsTabId = 'appearance' | 'display' | 'time' | 'range' | 'audio';
 
@@ -1195,6 +1196,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                 )}
+              </div>
+
+              <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h3 className="font-semibold text-[#241738] dark:text-white text-base">リスニング再生速度（全機能共通）</h3>
+                  <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-0.5">すべての画面・クイズ・単語詳細の音声速度を一括で切り替え</p>
+                </div>
+                <ListeningSpeedToggle />
               </div>
 
               <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 flex items-center justify-between">

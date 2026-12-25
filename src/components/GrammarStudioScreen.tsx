@@ -55,6 +55,7 @@ import {
   playRedSheetSlideSound,
   playSheetModeSound,
 } from '../utils/audio';
+import { ListeningSpeedToggle } from './ListeningSpeedToggle';
 import {
   getGrammarBookmarks,
   toggleGrammarBookmark,
@@ -2157,14 +2158,17 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     </div>
 
                     {currentAnswered && (
-                      <button
-                        type="button"
-                        onClick={() => speakWord(currentQuestion.targetPlainEn)}
-                        className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#241A3B] text-purple-700 dark:text-purple-300 cursor-pointer"
-                        title="英文を読み上げ"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <ListeningSpeedToggle compact includeNormal={false} />
+                        <button
+                          type="button"
+                          onClick={() => speakWord(currentQuestion.targetPlainEn)}
+                          className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#241A3B] text-purple-700 dark:text-purple-300 cursor-pointer"
+                          title="英文を読み上げ"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
 

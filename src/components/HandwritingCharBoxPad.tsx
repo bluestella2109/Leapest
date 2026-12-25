@@ -146,40 +146,88 @@ function drawBoxRuling(
 function renderBoxStroke(
   ctx: CanvasRenderingContext2D,
   stroke: HandwritingStroke,
-  isDark: boolean
+  isDark: boolean,
+  options?: {
+    glowAlpha?: number;
+    inkAlpha?: number;
+    neonTint?: string;
+    isActive?: boolean;
+  }
 ): void {
   const pts = stroke.points;
   if (pts.length === 0) return;
 
-  const color = resolveStrokeColor(stroke.colorId, isDark);
-  const lineW = Math.max(1.8, Math.min(4.2, stroke.width));
+  const baseColor = resolveStrokeColor(stroke.colorId, isDark);
+  const glowColor = options?.neonTint ?? (isDark ? '#A78BFA' : '#7C3AED');
+  const coreColor = options?.isActive
+    ? isDark
+      ? '#E9D5FF'
+      : '#5B21B6'
+    : options?.neonTint ?? baseColor;
+  const lineW = Math.max(2.0, Math.min(4.2, stroke.width));
+  const inkAlpha = options?.inkAlpha ?? 0.96;
+  const glowAlpha = options?.glowAlpha ?? 0;
+
+  if (inkAlpha <= 0.01 && glowAlpha <= 0.01) return;
+
+  const tracePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    if (pts.length === 1) {
+      ctx.arc(pts[0].x, pts[0].y, lineW * 0.58, 0, Math.PI * 2);
+      return;
+    }
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const last = pts[pts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  };
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.globalAlpha = 0.96;
 
-  if (pts.length === 1) {
-    ctx.beginPath();
-    ctx.arc(pts[0].x, pts[0].y, lineW * 0.62, 0, Math.PI * 2);
-    ctx.fill();
+  // Luminous neon brush aura / trailing wake
+  if (glowAlpha > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, glowAlpha * (isDark ? 0.82 : 0.55));
+    ctx.strokeStyle = glowColor;
+    ctx.fillStyle = glowColor;
+    ctx.shadowColor = glowColor;
+    ctx.shadowBlur = isDark ? 16 : 11;
+    ctx.lineWidth = lineW * 1.9;
+    tracePath();
+    if (pts.length === 1) ctx.fill();
+    else ctx.stroke();
+
+    // Inner cyan-tinted bright halo when actively writing
+    if (options?.isActive) {
+      const accent = isDark ? '#38BDF8' : '#A855F7';
+      ctx.globalAlpha = Math.min(1, glowAlpha * 0.6);
+      ctx.strokeStyle = accent;
+      ctx.shadowColor = accent;
+      ctx.shadowBlur = 9;
+      ctx.lineWidth = lineW * 1.15;
+      tracePath();
+      if (pts.length > 1) ctx.stroke();
+    }
     ctx.restore();
-    return;
   }
 
-  ctx.lineWidth = lineW;
-  ctx.beginPath();
-  ctx.moveTo(pts[0].x, pts[0].y);
-  for (let i = 1; i < pts.length - 1; i++) {
-    const mx = (pts[i].x + pts[i + 1].x) * 0.5;
-    const my = (pts[i].y + pts[i + 1].y) * 0.5;
-    ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+  // Crisp ink core
+  if (inkAlpha > 0.01) {
+    ctx.globalAlpha = inkAlpha;
+    ctx.strokeStyle = coreColor;
+    ctx.fillStyle = coreColor;
+    ctx.lineWidth = lineW;
+    tracePath();
+    if (pts.length === 1) ctx.fill();
+    else ctx.stroke();
   }
-  const last = pts[pts.length - 1];
-  ctx.lineTo(last.x, last.y);
-  ctx.stroke();
+
   ctx.restore();
 }
 
@@ -229,6 +277,11 @@ const SingleCharBoxCanvas: React.FC<SingleCharBoxCanvasProps> = ({
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
 
+  const rafRef = useRef<number | null>(null);
+  const strokeGlowTimesRef = useRef<Map<string, number>>(new Map());
+  const verdictFadeStartRef = useRef<number | null>(null);
+  const prevVerdictRef = useRef<'correct' | 'wrong' | null>(null);
+
   const row = useMemo(() => buildBoxRowGeometry(height), [height]);
 
   useEffect(() => {
@@ -258,15 +311,89 @@ const SingleCharBoxCanvas: React.FC<SingleCharBoxCanvasProps> = ({
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      for (const s of list) renderBoxStroke(ctx, s, isDark);
-      if (active) renderBoxStroke(ctx, active, isDark);
+
+      const now = performance.now();
+      const reduceMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+      let needsMoreFrames = false;
+      let fadeInkAlpha = 0.96;
+      let verdictGlowAlpha = 0;
+      let verdictTint: string | undefined;
+
+      if (verdict && verdictFadeStartRef.current !== null && !reduceMotion) {
+        const elapsed = now - verdictFadeStartRef.current;
+        const duration = 900;
+        const p = Math.min(1, elapsed / duration);
+        // Bright neon flash first, then graceful ink fade-out down to soft trace
+        verdictTint = verdict === 'correct' ? '#10B981' : '#F43F5E';
+        verdictGlowAlpha = Math.max(0, 1 - p * 1.15);
+        fadeInkAlpha = Math.max(0.14, 1 - p * 0.86);
+        if (p < 1) needsMoreFrames = true;
+      } else if (verdict) {
+        verdictTint = verdict === 'correct' ? '#10B981' : '#F43F5E';
+        fadeInkAlpha = 0.22;
+      }
+
+      for (const s of list) {
+        let glowAlpha = verdictGlowAlpha;
+        if (!verdict && !reduceMotion) {
+          const endedAt = strokeGlowTimesRef.current.get(s.id);
+          if (endedAt !== undefined) {
+            const elapsed = now - endedAt;
+            if (elapsed < 650) {
+              glowAlpha = Math.max(0, 1 - elapsed / 650) * 0.9;
+              needsMoreFrames = true;
+            } else {
+              strokeGlowTimesRef.current.delete(s.id);
+            }
+          }
+        }
+        renderBoxStroke(ctx, s, isDark, {
+          glowAlpha,
+          inkAlpha: fadeInkAlpha,
+          neonTint: verdictTint,
+        });
+      }
+
+      if (active) {
+        renderBoxStroke(ctx, active, isDark, {
+          glowAlpha: reduceMotion ? 0.25 : 1.0,
+          inkAlpha: 1.0,
+          isActive: true,
+        });
+      }
+
+      if (needsMoreFrames) {
+        if (rafRef.current !== null) window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = window.requestAnimationFrame(() => {
+          rafRef.current = null;
+          redrawInk(strokesRef.current, activeStrokeRef.current);
+        });
+      }
     },
-    [width, height, isDark]
+    [width, height, isDark, verdict]
   );
 
   useEffect(() => {
+    if (verdict && verdict !== prevVerdictRef.current) {
+      verdictFadeStartRef.current = performance.now();
+    } else if (!verdict) {
+      verdictFadeStartRef.current = null;
+    }
+    prevVerdictRef.current = verdict;
     redrawInk(strokes, activeStrokeRef.current);
-  }, [strokes, redrawInk]);
+  }, [strokes, verdict, redrawInk]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
 
   const shouldRejectTouch = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>): boolean => {
@@ -409,6 +536,7 @@ const SingleCharBoxCanvas: React.FC<SingleCharBoxCanvasProps> = ({
     const active = activeStrokeRef.current;
     if (!active) return;
     activeStrokeRef.current = null;
+    strokeGlowTimesRef.current.set(active.id, performance.now());
 
     const nextStrokes = [...strokesRef.current, active];
     if (endedType === 'touch') {

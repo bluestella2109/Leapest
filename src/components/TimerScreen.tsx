@@ -41,6 +41,7 @@ import {
   SavedTimerSnapshot,
 } from '../types';
 import { playAlertSound, speakWord, speakJapanese, stopSpeech, playRedSheetSlideSound } from '../utils/audio';
+import { ListeningSpeedToggle } from './ListeningSpeedToggle';
 import { recordLearningSession, formatDurationHuman, awardLearningXp } from '../utils/history';
 import { persistSavedTimerSnapshot, clearSavedTimerSnapshot } from '../utils/timer';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
@@ -1077,6 +1078,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                         <span>日</span>
                       </button>
                     )}
+
+                    <ListeningSpeedToggle compact includeNormal={false} />
 
                     <button
                       type="button"

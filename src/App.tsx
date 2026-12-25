@@ -92,6 +92,9 @@ const LearnerProfileModal = lazy(() =>
 const ExamCountdownModal = lazy(() =>
   import('./components/ExamCountdownModal').then(m => ({ default: m.ExamCountdownModal }))
 );
+const SchoolCalendarModal = lazy(() =>
+  import('./components/SchoolCalendarModal').then(m => ({ default: m.SchoolCalendarModal }))
+);
 const OnboardingGuideModal = lazy(() =>
   import('./components/OnboardingGuideModal').then(m => ({ default: m.OnboardingGuideModal }))
 );
@@ -284,6 +287,7 @@ export default function App() {
   const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isExamCountdownOpen, setIsExamCountdownOpen] = useState(false);
+  const [isSchoolCalendarOpen, setIsSchoolCalendarOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
@@ -700,6 +704,7 @@ export default function App() {
       isLeaderboardOpen ||
       isProfileOpen ||
       isExamCountdownOpen ||
+      isSchoolCalendarOpen ||
       isGuideOpen ||
       isMenuOpen ||
       isQuickSearchOpen ||
@@ -754,6 +759,7 @@ export default function App() {
     isLeaderboardOpen,
     isProfileOpen,
     isExamCountdownOpen,
+    isSchoolCalendarOpen,
     isGuideOpen,
     isMenuOpen,
     isQuickSearchOpen,
@@ -924,6 +930,7 @@ export default function App() {
             onOpenWordTips={() => setIsWordTipsOpen(true)}
             examGoal={examGoal}
             onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
+            onOpenCalendar={() => setIsSchoolCalendarOpen(true)}
             onQuickIntervalChange={handleQuickIntervalChange}
             onQuickRangeChange={handleQuickRangeChange}
             onDisplayModeChange={handleDisplayModeChange}
@@ -1315,6 +1322,18 @@ export default function App() {
             onClose={() => setIsExamCountdownOpen(false)}
             currentGoal={examGoal}
             onGoalChanged={goal => setExamGoal(goal)}
+          />
+        </Suspense>
+      )}
+
+      {/* School & Study Calendar Modal */}
+      {isSchoolCalendarOpen && (
+        <Suspense fallback={null}>
+          <SchoolCalendarModal
+            isOpen={isSchoolCalendarOpen}
+            onClose={() => setIsSchoolCalendarOpen(false)}
+            examGoal={examGoal}
+            onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
           />
         </Suspense>
       )}

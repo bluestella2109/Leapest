@@ -1,6 +1,54 @@
 import { SoundType } from '../types';
 import { stripWordMarkup } from './wordFormat';
 
+export type SpeechSpeedPreset = 'slow' | 'normal' | 'fast';
+
+export const SPEECH_SPEED_RATES: Record<SpeechSpeedPreset, number> = {
+  slow: 0.68,
+  normal: 1.0,
+  fast: 1.32,
+};
+
+export const SPEECH_SPEED_LABELS: Record<SpeechSpeedPreset, string> = {
+  slow: 'スロー',
+  normal: '標準',
+  fast: 'ファスト',
+};
+
+const SPEECH_SPEED_KEY = 'leapest_speech_speed_v1';
+const speechSpeedListeners = new Set<(preset: SpeechSpeedPreset) => void>();
+
+export function getSpeechSpeedPreset(): SpeechSpeedPreset {
+  if (typeof window === 'undefined') return 'normal';
+  try {
+    const raw = window.localStorage.getItem(SPEECH_SPEED_KEY);
+    if (raw === 'slow' || raw === 'normal' || raw === 'fast') return raw;
+  } catch {}
+  return 'normal';
+}
+
+export function getSpeechSpeedRate(): number {
+  return SPEECH_SPEED_RATES[getSpeechSpeedPreset()];
+}
+
+export function setSpeechSpeedPreset(preset: SpeechSpeedPreset): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(SPEECH_SPEED_KEY, preset);
+    } catch {}
+  }
+  for (const listener of speechSpeedListeners) {
+    listener(preset);
+  }
+}
+
+export function subscribeSpeechSpeed(listener: (preset: SpeechSpeedPreset) => void): () => void {
+  speechSpeedListeners.add(listener);
+  return () => {
+    speechSpeedListeners.delete(listener);
+  };
+}
+
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
@@ -266,7 +314,7 @@ export function speakWord(
     const utterance = new SpeechSynthesisUtterance(cleanWord);
     utterance.lang = 'en-US';
     const baseRate = cleanWord.includes(' ') ? 0.92 : 0.95;
-    const rateMult = options?.rate ?? 1.0;
+    const rateMult = options?.rate ?? getSpeechSpeedRate();
     utterance.rate = Math.max(0.5, Math.min(1.6, baseRate * rateMult));
     utterance.pitch = 1.0;
 
@@ -317,7 +365,7 @@ export function speakJapanese(
   text: string,
   onEnd?: () => void,
   cancelPrevious = true,
-  rate = 1.0
+  rate?: number
 ) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     onEnd?.();
@@ -341,7 +389,8 @@ export function speakJapanese(
 
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = 'ja-JP';
-    utterance.rate = Math.max(0.6, Math.min(1.6, rate));
+    const effectiveRate = rate ?? getSpeechSpeedRate();
+    utterance.rate = Math.max(0.6, Math.min(1.6, effectiveRate));
     utterance.pitch = 1.0;
 
     const voices = window.speechSynthesis.getVoices();

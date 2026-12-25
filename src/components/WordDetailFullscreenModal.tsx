@@ -29,6 +29,7 @@ import { getIdiomInsights, findRelatedIdiomsInDeck, findIdiomIdByPhrase } from '
 import { getSyntaxInsights, findRelatedSyntaxInDeck, findSyntaxIdByPhrase } from '../utils/syntaxInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
+import { ListeningSpeedToggle } from './ListeningSpeedToggle';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordPriorityControl } from './WordPriorityControl';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
@@ -244,6 +245,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <ListeningSpeedToggle compact includeNormal={false} className="hidden sm:inline-flex" />
             <button
               type="button"
               onClick={() => speakWord(word.word)}
