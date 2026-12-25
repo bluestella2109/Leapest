@@ -880,6 +880,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   // 5-choice ('NONE' or option id string) / Spelling states
   const [selectedChoiceKey, setSelectedChoiceKey] = useState<string | null>(null);
   const [pendingChoiceKey, setPendingChoiceKey] = useState<string | null>(null);
+  const [exitingDeckCard, setExitingDeckCard] = useState<{
+    uid: number;
+    kind: 'flashcard' | 'word' | 'listening';
+    word: string;
+    wordId: number;
+    phonetic: string;
+    meaning: string;
+    wasFlipped: boolean;
+    borderTone: 'default' | 'correct' | 'wrong';
+    correctCount: number;
+    missCount: number;
+  } | null>(null);
+  const deckTransitionUidRef = useRef(0);
+  const deckTransitionTimerRef = useRef<number | null>(null);
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
@@ -1600,6 +1614,39 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     };
   }, [stage, onUpdateQuizActive]);
 
+  useEffect(() => {
+    return () => {
+      if (deckTransitionTimerRef.current !== null) {
+        window.clearTimeout(deckTransitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerDeckAdvance = useCallback(
+    (payload: {
+      kind: 'flashcard' | 'word' | 'listening';
+      word: string;
+      wordId: number;
+      phonetic: string;
+      meaning: string;
+      wasFlipped: boolean;
+      borderTone: 'default' | 'correct' | 'wrong';
+      correctCount: number;
+      missCount: number;
+    }) => {
+      if (deckTransitionTimerRef.current !== null) {
+        window.clearTimeout(deckTransitionTimerRef.current);
+      }
+      deckTransitionUidRef.current += 1;
+      setExitingDeckCard({ ...payload, uid: deckTransitionUidRef.current });
+      deckTransitionTimerRef.current = window.setTimeout(() => {
+        setExitingDeckCard(null);
+        deckTransitionTimerRef.current = null;
+      }, 430);
+    },
+    []
+  );
+
   const finishQuiz = useCallback(
     (finalScore: number, practicedCount: number) => {
       persistSavedQuizSnapshot(null);
@@ -2020,6 +2067,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       }
 
       const nextIdx = currentIdx + 1;
+      triggerDeckAdvance({
+        kind: 'flashcard',
+        word: currentQuestion.target.word,
+        wordId: currentQuestion.target.id,
+        phonetic: !isIdiom && !isSyntax ? getWordPhonetic(currentQuestion.target) : '',
+        meaning: currentQuestion.primaryMeaning,
+        wasFlipped: isCardFlipped,
+        borderTone: verdict === 'mastered' ? 'correct' : verdict === 'unmemorized' ? 'wrong' : 'default',
+        correctCount: wordCorrectCounts[currentQuestion.target.id] || 0,
+        missCount: missCounts[currentQuestion.target.id] || 0,
+      });
       setCurrentIdx(nextIdx);
       setIsCardFlipped(false);
       if (questions[nextIdx]) {
@@ -2038,6 +2096,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       triggerArcadeCelebration,
       triggerWrongFeedback,
       finishQuiz,
+      triggerDeckAdvance,
+      isIdiom,
+      isSyntax,
+      isCardFlipped,
+      wordCorrectCounts,
+      missCounts,
     ]
   );
 
@@ -2126,6 +2190,23 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     }
 
     const nextIdx = currentIdx + 1;
+    if (
+      currentQuestion &&
+      (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening')
+    ) {
+      triggerDeckAdvance({
+        kind: mode === 'listening' ? 'listening' : 'word',
+        word: currentQuestion.target.word,
+        wordId: currentQuestion.target.id,
+        phonetic: !isIdiom && !isSyntax ? getWordPhonetic(currentQuestion.target) : '',
+        meaning: currentQuestion.primaryMeaning,
+        wasFlipped: false,
+        borderTone:
+          isCorrectAnswer === true ? 'correct' : isCorrectAnswer === false ? 'wrong' : 'default',
+        correctCount: wordCorrectCounts[currentQuestion.target.id] || 0,
+        missCount: missCounts[currentQuestion.target.id] || 0,
+      });
+    }
     setCurrentIdx(nextIdx);
     setSelectedChoiceKey(null);
     setPendingChoiceKey(null);
@@ -2161,8 +2242,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     score,
     currentIdx,
     questions,
+    currentQuestion,
     setupScrambleForWord,
     setupSentenceOrderForQuestion,
+    triggerDeckAdvance,
+    isIdiom,
+    isSyntax,
+    isCorrectAnswer,
+    wordCorrectCounts,
+    missCounts,
   ]);
 
   // Flashcard keyboard shortcuts
@@ -3048,10 +3136,56 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
 
             {/* Stacked 3D Flip Card */}
-            <div className="flex-1 flex flex-col justify-center py-2">
-              <div className="quest-deck-stack pt-2">
+            <div className="flex-1 flex flex-col justify-center py-2 overflow-x-clip">
+              <div
+                className="quest-deck-stack pt-2"
+                data-deck-depth={Math.min(2, Math.max(0, questions.length - 1 - currentIdx))}
+                data-deck-advancing={exitingDeckCard?.kind === 'flashcard' ? 'true' : undefined}
+              >
+                {exitingDeckCard?.kind === 'flashcard' && (
+                  <div
+                    key={`exit-fc-${exitingDeckCard.uid}`}
+                    aria-hidden="true"
+                    className={`quest-deck-exit-right absolute inset-x-0 top-2 bottom-0 z-20 pointer-events-none rounded-3xl bg-white dark:bg-[#231B42] border-2 border-b-[5px] shadow-xl p-5 sm:p-7 flex flex-col justify-between ${
+                      exitingDeckCard.borderTone === 'correct'
+                        ? 'border-emerald-400 border-b-emerald-500'
+                        : exitingDeckCard.borderTone === 'wrong'
+                        ? 'border-rose-400 border-b-rose-500'
+                        : 'border-[#E4DDF7] border-b-[#CFC1EE] dark:border-[#493882] dark:border-b-[#32245C]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#6F628B] dark:text-purple-300 tabular-nums">
+                      <span>No. {exitingDeckCard.wordId}</span>
+                      <span className="inline-flex items-center gap-2">
+                        <span className="text-emerald-600 dark:text-emerald-400">○ {exitingDeckCard.correctCount}</span>
+                        <span className="text-rose-600 dark:text-rose-400">× {exitingDeckCard.missCount}</span>
+                      </span>
+                    </div>
+                    <div className="text-center space-y-2 my-auto">
+                      <div className="text-2xl sm:text-4xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words">
+                        {stripWordMarkup(exitingDeckCard.word)}
+                      </div>
+                      {exitingDeckCard.wasFlipped ? (
+                        <div className="text-base sm:text-lg font-bold text-purple-700 dark:text-purple-300">
+                          {exitingDeckCard.meaning}
+                        </div>
+                      ) : (
+                        exitingDeckCard.phonetic && (
+                          <div className="font-ipa text-sm text-purple-700/80 dark:text-purple-300/85">
+                            {exitingDeckCard.phonetic}
+                          </div>
+                        )
+                      )}
+                    </div>
+                    <div className="h-4" />
+                  </div>
+                )}
+
                 <div
-                  className="perspective-1200 w-full cursor-pointer relative z-10"
+                  key={`fc-card-${currentIdx}-${currentQuestion.target.id}`}
+                  className={`perspective-1200 w-full cursor-pointer relative z-10 ${
+                    exitingDeckCard?.kind === 'flashcard' ? 'quest-deck-promote' : ''
+                  }`}
                   onClick={() => setIsCardFlipped(f => !f)}
                 >
                   <div
@@ -3502,10 +3636,43 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {/* QUESTION STEM AREA — Tailored per Quest Format */}
               {/* 1) EN→JP & SURVIVAL: Stacked Layered Deck Card (IMG_3669) */}
               {(mode === 'en_to_jp' || mode === 'survival') && (
-                <div className="py-2 sm:py-3">
-                  <div className="quest-deck-stack max-w-sm mx-auto pt-3">
+                <div className="py-2 sm:py-3 overflow-x-clip">
+                  <div
+                    className="quest-deck-stack max-w-sm mx-auto pt-3"
+                    data-deck-depth={Math.min(2, Math.max(0, questions.length - 1 - currentIdx))}
+                    data-deck-advancing={exitingDeckCard?.kind === 'word' ? 'true' : undefined}
+                  >
+                    {exitingDeckCard?.kind === 'word' && (
+                      <div
+                        key={`exit-word-${exitingDeckCard.uid}`}
+                        aria-hidden="true"
+                        className={`quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-3xl px-5 py-7 sm:py-9 bg-white dark:bg-[#231B42] border-2 border-b-[5px] text-center flex flex-col items-center justify-center space-y-2 shadow-xl ${
+                          exitingDeckCard.borderTone === 'correct'
+                            ? 'border-emerald-400 border-b-emerald-500'
+                            : exitingDeckCard.borderTone === 'wrong'
+                            ? 'border-rose-400 border-b-rose-500'
+                            : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                        }`}
+                      >
+                        <div className="w-12 h-12 rounded-2xl bg-purple-100/90 dark:bg-purple-900/50 text-purple-600 dark:text-purple-200 flex items-center justify-center">
+                          <Volume2 className="w-6 h-6" />
+                        </div>
+                        <div className="text-3xl sm:text-4xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words pt-1">
+                          {stripWordMarkup(exitingDeckCard.word)}
+                        </div>
+                        {exitingDeckCard.phonetic && (
+                          <div className="font-ipa text-sm font-medium text-[#7D6B99] dark:text-purple-300/85">
+                            {exitingDeckCard.phonetic}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div
+                      key={`word-card-${currentIdx}-${currentQuestion.target.id}`}
                       className={`relative z-10 rounded-3xl px-5 py-7 sm:py-9 bg-white dark:bg-[#231B42] border-2 border-b-[5px] text-center space-y-2 transition-colors ${
+                        exitingDeckCard?.kind === 'word' ? 'quest-deck-promote' : ''
+                      } ${
                         hasAnsweredCurrent && isCorrectAnswer
                           ? 'border-emerald-400 border-b-emerald-500'
                           : hasAnsweredCurrent && isCorrectAnswer === false
@@ -3540,9 +3707,45 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {/* 2) LISTENING: Stacked Audio Card Deck */}
               {mode === 'listening' && (
-                <div className="py-2 sm:py-3">
-                  <div className="quest-deck-stack max-w-sm mx-auto pt-3">
-                    <div className="relative z-10 rounded-3xl px-5 py-7 sm:py-8 bg-white dark:bg-[#231B42] border-2 border-b-[5px] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C] flex flex-col items-center gap-4">
+                <div className="py-2 sm:py-3 overflow-x-clip">
+                  <div
+                    className="quest-deck-stack max-w-sm mx-auto pt-3"
+                    data-deck-depth={Math.min(2, Math.max(0, questions.length - 1 - currentIdx))}
+                    data-deck-advancing={exitingDeckCard?.kind === 'listening' ? 'true' : undefined}
+                  >
+                    {exitingDeckCard?.kind === 'listening' && (
+                      <div
+                        key={`exit-listen-${exitingDeckCard.uid}`}
+                        aria-hidden="true"
+                        className={`quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-3xl px-5 py-7 sm:py-8 bg-white dark:bg-[#231B42] border-2 border-b-[5px] flex flex-col items-center justify-center gap-3 shadow-xl ${
+                          exitingDeckCard.borderTone === 'correct'
+                            ? 'border-emerald-400 border-b-emerald-500'
+                            : exitingDeckCard.borderTone === 'wrong'
+                            ? 'border-rose-400 border-b-rose-500'
+                            : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                        }`}
+                      >
+                        <div className="w-12 h-12 rounded-2xl bg-purple-100/90 dark:bg-purple-900/50 text-purple-600 dark:text-purple-200 flex items-center justify-center">
+                          <Volume2 className="w-6 h-6" />
+                        </div>
+                        <div className="text-xl font-extrabold text-[#1E1638] dark:text-white tracking-tight text-center">
+                          {stripWordMarkup(exitingDeckCard.word)}
+                        </div>
+                      </div>
+                    )}
+
+                    <div
+                      key={`listen-card-${currentIdx}-${currentQuestion.target.id}`}
+                      className={`relative z-10 rounded-3xl px-5 py-7 sm:py-8 bg-white dark:bg-[#231B42] border-2 border-b-[5px] flex flex-col items-center gap-4 transition-colors ${
+                        exitingDeckCard?.kind === 'listening' ? 'quest-deck-promote' : ''
+                      } ${
+                        hasAnsweredCurrent && isCorrectAnswer
+                          ? 'border-emerald-400 border-b-emerald-500'
+                          : hasAnsweredCurrent && isCorrectAnswer === false
+                          ? 'border-rose-400 border-b-rose-500 animate-shake-gentle'
+                          : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                      }`}
+                    >
                       <div className="flex items-center justify-center gap-3">
                         <button
                           type="button"
@@ -3573,7 +3776,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {/* 3) JP → EN: Academy Crest + Speech Bubble (IMG_3673) */}
               {mode === 'jp_to_en' && (
                 <div className="flex items-center gap-3.5 sm:gap-4 py-1">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-1 shadow-md border border-[#F3D58A]/40 shrink-0">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-1 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0">
                     <img
                       src="/assets/aistudio/IMG_0088_76d3f81d.png"
                       alt="Leapest"
@@ -3628,7 +3831,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {mode === 'sentence_order' && (
                 <div className="space-y-4">
                   <div className="flex items-start gap-3 sm:gap-4">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-0.5 shadow-md border border-[#F3D58A]/40 shrink-0 mt-0.5">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-0.5 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0 mt-0.5">
                       <img
                         src="/assets/aistudio/IMG_0088_76d3f81d.png"
                         alt="Leapest"
@@ -3793,7 +3996,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
                 <div className="space-y-4">
                   <div className="flex items-center gap-3.5 sm:gap-4">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-0.5 shadow-md border border-[#F3D58A]/40 shrink-0">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-0.5 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0">
                       <img
                         src="/assets/aistudio/IMG_0088_76d3f81d.png"
                         alt="Leapest"

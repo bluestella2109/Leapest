@@ -301,15 +301,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className={`relative w-[280px] max-w-[85vw] h-dvh leapest-sidebar text-white shadow-2xl flex flex-col overflow-hidden ${
+        className={`relative w-[280px] max-w-[85vw] h-dvh leapest-sidebar text-[#2B1F4A] dark:text-white shadow-2xl flex flex-col overflow-hidden ${
           isClosing ? 'animate-drawer-slide-out-left' : 'animate-drawer-slide-in-left'
         }`}
       >
-        {/* Top Brand Lockup matching velvet RPG LeapestSidebar */}
+        {/* Top Brand Lockup matching white & pale-lavender LeapestSidebar */}
         <div className="px-4 pt-5 pb-3 shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full overflow-hidden shadow-[0_0_16px_rgba(228,201,136,0.28)] ring-1 ring-[#E4C988]/60 bg-[#231B42] p-0.5 shrink-0">
+              <div className="w-9 h-9 rounded-full overflow-hidden shadow-[0_6px_16px_-6px_rgba(124,90,224,0.3)] ring-2 ring-purple-200 dark:ring-[#E4C988]/60 bg-white dark:bg-[#231B42] p-0.5 shrink-0">
                 <img
                   src="/assets/aistudio/IMG_0088_76d3f81d.png"
                   alt="LEAPEST"
@@ -317,10 +317,10 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 />
               </div>
               <div className="min-w-0 leading-tight">
-                <div className="font-display-serif text-xl font-bold tracking-[0.12em] text-white truncate">
+                <div className="font-display-serif text-xl font-bold tracking-[0.12em] text-[#2B1F4A] dark:text-white truncate">
                   LEAPEST
                 </div>
-                <div className="text-[10px] italic font-medium text-[#E4C988]/85 truncate tabular-nums">
+                <div className="text-[10px] italic font-semibold text-purple-500 dark:text-[#E4C988]/85 truncate tabular-nums">
                   Lv.{level} · {masteredCount}/{totalWordsCount}
                 </div>
               </div>
@@ -330,15 +330,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close menu"
-              className="w-8 h-8 rounded-xl border border-white/15 bg-white/8 hover:bg-white/16 flex items-center justify-center text-purple-100 transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-xl border border-purple-200/80 dark:border-white/15 bg-white/80 dark:bg-white/8 hover:bg-purple-50 dark:hover:bg-white/16 flex items-center justify-center text-purple-600 dark:text-purple-100 transition cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="mt-3.5 flex items-center gap-2 text-[#E4C988]/60">
-            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+          <div className="mt-3.5 flex items-center gap-2 text-purple-400/70 dark:text-[#E4C988]/60">
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-purple-300/70 dark:via-[#E4C988]/45 to-transparent" />
             <StarAccent />
-            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-purple-300/70 dark:via-[#E4C988]/45 to-transparent" />
           </div>
         </div>
 
@@ -358,25 +358,25 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                   aria-expanded={hasChildren ? isOpenGroup : undefined}
                   className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-[13px] transition-all cursor-pointer whitespace-nowrap ${
                     group.active
-                      ? 'bg-gradient-to-r from-white/24 via-purple-200/20 to-white/10 text-white font-bold shadow-[0_0_0_1px_rgba(228,201,136,0.34)_inset]'
-                      : 'text-purple-100/82 hover:bg-white/10 hover:text-white font-medium'
+                      ? 'bg-gradient-to-r from-purple-100 via-[#F2ECFF] to-white dark:from-white/24 dark:via-purple-200/20 dark:to-white/10 text-purple-800 dark:text-white font-bold shadow-[0_0_0_1px_rgba(196,181,253,0.65)_inset] dark:shadow-[0_0_0_1px_rgba(228,201,136,0.34)_inset]'
+                      : 'text-[#4D3D70] dark:text-purple-100/82 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white font-medium'
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
-                    <Icon className={`w-[17px] h-[17px] shrink-0 ${group.active ? 'text-[#F6E4B0]' : 'text-purple-200/75'}`} />
+                    <Icon className={`w-[17px] h-[17px] shrink-0 ${group.active ? 'text-purple-600 dark:text-[#F6E4B0]' : 'text-purple-400 dark:text-purple-200/75'}`} />
                     <span className="truncate tracking-wide">{group.label}</span>
                   </span>
                   {hasChildren && (
                     <ChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 text-purple-200/65 transition-transform duration-200 ${
-                        isOpenGroup ? 'rotate-180 text-[#F6E4B0]' : ''
+                      className={`w-3.5 h-3.5 shrink-0 text-purple-400/80 dark:text-purple-200/65 transition-transform duration-200 ${
+                        isOpenGroup ? 'rotate-180 text-purple-600 dark:text-[#F6E4B0]' : ''
                       }`}
                     />
                   )}
                 </button>
 
                 {hasChildren && isOpenGroup && (
-                  <div className="ml-5 pl-3 border-l border-[#E4C988]/25 space-y-0.5 py-0.5">
+                  <div className="ml-5 pl-3 border-l border-purple-200/80 dark:border-[#E4C988]/25 space-y-0.5 py-0.5">
                     {group.children!.map(sub => {
                       const SubIcon = sub.icon;
                       return (
@@ -387,8 +387,8 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                           aria-current={sub.active ? 'page' : undefined}
                           className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[12px] transition cursor-pointer whitespace-nowrap ${
                             sub.active
-                              ? 'bg-white/16 text-[#F6E4B0] font-bold'
-                              : 'text-purple-100/75 hover:bg-white/8 hover:text-white font-medium'
+                              ? 'bg-purple-100/85 dark:bg-white/16 text-purple-800 dark:text-[#F6E4B0] font-bold'
+                              : 'text-[#625285] dark:text-purple-100/75 hover:bg-purple-50/90 dark:hover:bg-white/8 hover:text-purple-800 dark:hover:text-white font-medium'
                           }`}
                         >
                           <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
@@ -404,12 +404,12 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
         </nav>
 
         {/* Bottom Utility Links */}
-        <div className="px-3 pt-2.5 pb-4 border-t border-white/12 space-y-1 shrink-0">
+        <div className="px-3 pt-2.5 pb-4 border-t border-purple-200/55 dark:border-white/12 space-y-1 shrink-0">
           <div className="flex items-center gap-1.5 px-1">
             <button
               type="button"
               onClick={onToggleTheme}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-xs font-bold text-purple-50 transition cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50/90 dark:bg-white/10 hover:bg-purple-100/90 dark:hover:bg-white/16 border border-purple-200/60 dark:border-transparent text-xs font-bold text-purple-800 dark:text-purple-50 transition cursor-pointer"
             >
               {theme === 'dark' ? (
                 <>
@@ -418,7 +418,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 </>
               ) : (
                 <>
-                  <Moon className="w-3.5 h-3.5 text-purple-200" />
+                  <Moon className="w-3.5 h-3.5 text-purple-600" />
                   <span>Dark</span>
                 </>
               )}
@@ -428,7 +428,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-xs font-bold text-purple-50 transition cursor-pointer disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50/90 dark:bg-white/10 hover:bg-purple-100/90 dark:hover:bg-white/16 border border-purple-200/60 dark:border-transparent text-xs font-bold text-purple-800 dark:text-purple-50 transition cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
                 <span>Sync</span>
@@ -439,9 +439,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigate(() => onOpenSettings('appearance'))}
-            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-purple-100/82 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-[#4D3D70] dark:text-purple-100/82 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white transition cursor-pointer"
           >
-            <Settings className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+            <Settings className="w-[17px] h-[17px] text-purple-400 dark:text-purple-200/80 shrink-0" />
             <span>Settings</span>
           </button>
 
@@ -449,9 +449,9 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             <button
               type="button"
               onClick={() => navigate(onOpenGuide)}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-purple-100/82 hover:bg-white/10 hover:text-white transition cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-[#4D3D70] dark:text-purple-100/82 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white transition cursor-pointer"
             >
-              <HelpCircle className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+              <HelpCircle className="w-[17px] h-[17px] text-purple-400 dark:text-purple-200/80 shrink-0" />
               <span>Help</span>
             </button>
           )}
@@ -460,7 +460,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             <button
               type="button"
               onClick={() => navigate(onSignOut)}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold text-rose-600 dark:text-rose-200 hover:bg-rose-50 dark:hover:bg-rose-500/20 transition cursor-pointer"
             >
               <LogOut className="w-4 h-4 shrink-0" />
               <span className="truncate">{rankTitle} · {xp.toLocaleString()} XP · Sign Out</span>

@@ -511,33 +511,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {/* Dark Velvet RPG Crystal Spotlight Card (100% Real Data — Zero AI!) */}
-            <div className="xl:col-span-4 leapest-spotlight-card rounded-[26px] p-5 sm:p-6 flex items-center justify-between gap-4 relative overflow-hidden text-white">
-              {/* Atmospheric Arcane Crystal Gem + Golden Ring (Pure CSS/SVG, ultra-crisp) */}
+            {/* Pale-Lavender Pearl Crystal Spotlight Card (100% Real Data — Zero AI!) */}
+            <div className="xl:col-span-4 leapest-spotlight-card rounded-[26px] p-5 sm:p-6 flex items-center justify-between gap-4 relative overflow-hidden text-[#2B1F4A] dark:text-white">
+              {/* Atmospheric Arcane Crystal Gem + Soft Lavender Ring */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-4 top-1/2 -translate-y-1/2 w-44 h-44 flex items-center justify-center opacity-95"
               >
-                <div className="absolute w-36 h-16 rounded-full border border-[#E4C988]/40 -rotate-[18deg]" />
-                <div className="absolute w-28 h-28 rounded-full bg-purple-400/25 blur-2xl" />
-                <div className="relative w-20 h-20 rounded-[26px] rotate-45 bg-gradient-to-br from-white/50 via-purple-200/35 to-violet-700/45 border border-white/45 shadow-[0_0_40px_rgba(196,181,253,0.55),inset_0_0_20px_rgba(255,255,255,0.45)] flex items-center justify-center backdrop-blur-sm">
-                  <StarGlyph className="w-8 h-8 -rotate-45 text-[#F6E4B0] drop-shadow-[0_0_12px_rgba(246,228,176,0.9)]" />
+                <div className="absolute w-36 h-16 rounded-full border border-purple-300/70 dark:border-[#E4C988]/40 -rotate-[18deg]" />
+                <div className="absolute w-28 h-28 rounded-full bg-purple-300/35 dark:bg-purple-400/25 blur-2xl" />
+                <div className="relative w-20 h-20 rounded-[26px] rotate-45 bg-gradient-to-br from-white via-purple-100 to-purple-300/75 dark:from-white/50 dark:via-purple-200/35 dark:to-violet-700/45 border border-white dark:border-white/45 shadow-[0_10px_28px_rgba(124,90,224,0.28),inset_0_0_20px_rgba(255,255,255,0.85)] dark:shadow-[0_0_40px_rgba(196,181,253,0.55),inset_0_0_20px_rgba(255,255,255,0.45)] flex items-center justify-center backdrop-blur-sm">
+                  <StarGlyph className="w-8 h-8 -rotate-45 text-purple-600 dark:text-[#F6E4B0] drop-shadow-[0_0_10px_rgba(167,139,250,0.65)] dark:drop-shadow-[0_0_12px_rgba(246,228,176,0.9)]" />
                 </div>
-                <StarGlyph className="absolute top-3 right-6 w-3 h-3 text-[#F6E4B0]/90" />
-                <StarGlyph className="absolute bottom-4 left-4 w-2.5 h-2.5 text-white/75" />
+                <StarGlyph className="absolute top-3 right-6 w-3 h-3 text-purple-400 dark:text-[#F6E4B0]/90" />
+                <StarGlyph className="absolute bottom-4 left-4 w-2.5 h-2.5 text-purple-300 dark:text-white/75" />
               </div>
 
               <div className="relative z-10 flex flex-col justify-between h-full gap-4 max-w-[66%] sm:max-w-[64%]">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#F6E4B0]">
+                <div className="flex items-center gap-2 text-xs font-bold text-purple-600 dark:text-[#F6E4B0]">
                   <StarGlyph className="w-3.5 h-3.5" />
                   <span className="tracking-wide">{focusQuest.label}</span>
                 </div>
 
                 <div className="space-y-1.5">
-                  <h2 className="font-display-serif italic text-3xl sm:text-[36px] font-bold leading-none text-white">
+                  <h2 className="font-display-serif italic text-3xl sm:text-[36px] font-bold leading-none text-[#241748] dark:text-white">
                     {focusQuest.title}
                   </h2>
-                  <p className="text-xs font-medium text-purple-100/85 leading-relaxed">
+                  <p className="text-xs font-medium text-[#5A4B80] dark:text-purple-100/85 leading-relaxed">
                     {focusQuest.desc}
                   </p>
                 </div>
@@ -546,7 +546,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     type="button"
                     onClick={focusQuest.onClick}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/14 hover:bg-white/24 border border-[#E4C988]/45 text-white text-xs font-bold backdrop-blur-md transition cursor-pointer active:scale-[0.98]"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-500 dark:bg-white/14 dark:hover:bg-white/24 border border-purple-500/40 dark:border-[#E4C988]/45 text-white text-xs font-bold shadow-sm backdrop-blur-md transition cursor-pointer active:scale-[0.98]"
                   >
                     <span>{focusQuest.cta}</span>
                     <ArrowRight className="w-3.5 h-3.5" />

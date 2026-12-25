@@ -225,7 +225,7 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
 
   return (
     <aside
-      className={`hidden lg:flex lg:flex-col lg:shrink-0 sticky top-0 h-screen leapest-sidebar z-30 select-none text-white transition-[width] duration-200 ease-out ${
+      className={`hidden lg:flex lg:flex-col lg:shrink-0 sticky top-0 h-screen leapest-sidebar z-30 select-none text-[#2B1F4A] dark:text-white transition-[width] duration-200 ease-out ${
         isCollapsed ? 'lg:w-[76px]' : 'lg:w-[232px] xl:w-[244px]'
       }`}
     >
@@ -248,7 +248,7 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
               isCollapsed ? 'flex-col justify-center' : 'text-left'
             }`}
           >
-            <div className="relative w-10 h-10 rounded-full overflow-hidden shadow-[0_0_18px_rgba(228,201,136,0.28)] ring-1 ring-[#E4C988]/60 bg-[#231B42] p-0.5 group-hover:scale-[1.04] transition-transform shrink-0">
+            <div className="relative w-10 h-10 rounded-full overflow-hidden shadow-[0_6px_16px_-6px_rgba(124,90,224,0.32)] ring-2 ring-purple-200 dark:ring-[#E4C988]/60 bg-white dark:bg-[#231B42] p-0.5 group-hover:scale-[1.04] transition-transform shrink-0">
               <img
                 src="/assets/aistudio/IMG_0088_76d3f81d.png"
                 alt="LEAPEST"
@@ -257,10 +257,10 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
             </div>
             {!isCollapsed && (
               <div className="leading-none min-w-0">
-                <div className="font-display-serif text-[21px] font-bold tracking-[0.14em] text-white truncate">
+                <div className="font-display-serif text-[21px] font-bold tracking-[0.14em] text-[#2B1F4A] dark:text-white truncate">
                   LEAPEST
                 </div>
-                <div className="text-[9px] italic font-medium text-[#E4C988]/85 mt-1 tracking-[0.06em] truncate">
+                <div className="text-[9px] italic font-semibold text-purple-500 dark:text-[#E4C988]/85 mt-1 tracking-[0.06em] truncate">
                   Royal Academy
                 </div>
               </div>
@@ -274,7 +274,7 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-expanded={!isCollapsed}
               title={isCollapsed ? 'Expand Menu' : 'Collapse Menu'}
-              className="w-8 h-8 rounded-xl border border-white/15 bg-white/8 hover:bg-white/16 text-purple-100 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-xl border border-purple-200/80 dark:border-white/15 bg-white/80 dark:bg-white/8 hover:bg-purple-50 dark:hover:bg-white/16 text-purple-600 dark:text-purple-100 hover:text-purple-800 dark:hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
             >
               {isCollapsed ? (
                 <PanelLeftOpen className="w-4 h-4" />
@@ -285,12 +285,12 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
           )}
         </div>
 
-        {/* Subtle RPG Champagne Hairline */}
+        {/* Subtle Lavender Hairline */}
         {!isCollapsed && (
-          <div className="mt-4 flex items-center gap-2 text-[#E4C988]/60">
-            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+          <div className="mt-4 flex items-center gap-2 text-purple-400/70 dark:text-[#E4C988]/60">
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-purple-300/70 dark:via-[#E4C988]/45 to-transparent" />
             <StarAccent className="w-2.5 h-2.5" />
-            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-purple-300/70 dark:via-[#E4C988]/45 to-transparent" />
           </div>
         )}
       </div>
@@ -330,22 +330,22 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
                   isCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between gap-2 px-3.5 py-2.5'
                 } ${
                   group.active
-                    ? 'bg-gradient-to-r from-white/24 via-purple-200/20 to-white/10 text-white font-bold shadow-[0_6px_18px_-8px_rgba(196,181,253,0.65),0_0_0_1px_rgba(228,201,136,0.34)_inset]'
-                    : 'text-purple-100/80 hover:bg-white/10 hover:text-white font-medium'
+                    ? 'bg-gradient-to-r from-purple-100 via-[#F2ECFF] to-white dark:from-white/24 dark:via-purple-200/20 dark:to-white/10 text-purple-800 dark:text-white font-bold shadow-[0_4px_14px_-8px_rgba(124,58,237,0.35),0_0_0_1px_rgba(196,181,253,0.65)_inset] dark:shadow-[0_6px_18px_-8px_rgba(196,181,253,0.65),0_0_0_1px_rgba(228,201,136,0.34)_inset]'
+                    : 'text-[#4D3D70] dark:text-purple-100/80 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white font-medium'
                 }`}
               >
                 <span className={`flex items-center min-w-0 ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
                   <Icon
                     className={`w-[17px] h-[17px] shrink-0 ${
-                      group.active ? 'text-[#F6E4B0]' : 'text-purple-200/75'
+                      group.active ? 'text-purple-600 dark:text-[#F6E4B0]' : 'text-purple-400 dark:text-purple-200/75'
                     }`}
                   />
                   {!isCollapsed && <span className="truncate tracking-wide">{group.label}</span>}
                 </span>
                 {hasChildren && !isCollapsed && (
                   <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 text-purple-200/65 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-[#F6E4B0]' : ''
+                    className={`w-3.5 h-3.5 shrink-0 text-purple-400/80 dark:text-purple-200/65 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-purple-600 dark:text-[#F6E4B0]' : ''
                     }`}
                   />
                 )}
@@ -353,7 +353,7 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
 
               {/* Hierarchical Sub-items */}
               {hasChildren && !isCollapsed && isOpen && (
-                <div className="ml-5 pl-3 border-l border-[#E4C988]/25 space-y-0.5 py-0.5">
+                <div className="ml-5 pl-3 border-l border-purple-200/80 dark:border-[#E4C988]/25 space-y-0.5 py-0.5">
                   {group.children!.map(sub => {
                     const SubIcon = sub.icon;
                     return (
@@ -364,8 +364,8 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
                         aria-current={sub.active ? 'page' : undefined}
                         className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[12px] transition cursor-pointer whitespace-nowrap ${
                           sub.active
-                            ? 'bg-white/16 text-[#F6E4B0] font-bold'
-                            : 'text-purple-100/72 hover:bg-white/8 hover:text-white font-medium'
+                            ? 'bg-purple-100/85 dark:bg-white/16 text-purple-800 dark:text-[#F6E4B0] font-bold'
+                            : 'text-[#625285] dark:text-purple-100/72 hover:bg-purple-50/90 dark:hover:bg-white/8 hover:text-purple-800 dark:hover:text-white font-medium'
                         }`}
                       >
                         <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
@@ -380,9 +380,9 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
         })}
       </nav>
 
-      {/* Bottom Utility Links & RPG Motto */}
+      {/* Bottom Utility Links & Motto */}
       <div
-        className={`pt-3 pb-5 border-t border-white/12 space-y-0.5 shrink-0 ${
+        className={`pt-3 pb-5 border-t border-purple-200/55 dark:border-white/12 space-y-0.5 shrink-0 ${
           isCollapsed ? 'px-2.5' : 'px-3'
         }`}
       >
@@ -396,11 +396,11 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
             isCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2'
           } ${
             activeView === 'settings'
-              ? 'bg-white/18 text-white font-bold'
-              : 'text-purple-100/78 hover:bg-white/10 hover:text-white font-medium'
+              ? 'bg-purple-100/90 dark:bg-white/18 text-purple-800 dark:text-white font-bold'
+              : 'text-[#4D3D70] dark:text-purple-100/78 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white font-medium'
           }`}
         >
-          <Settings className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+          <Settings className="w-[17px] h-[17px] text-purple-400 dark:text-purple-200/80 shrink-0" />
           {!isCollapsed && <span>Settings</span>}
         </button>
         <button
@@ -413,18 +413,18 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
             isCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2'
           } ${
             activeView === 'guide'
-              ? 'bg-white/18 text-white font-bold'
-              : 'text-purple-100/78 hover:bg-white/10 hover:text-white font-medium'
+              ? 'bg-purple-100/90 dark:bg-white/18 text-purple-800 dark:text-white font-bold'
+              : 'text-[#4D3D70] dark:text-purple-100/78 hover:bg-purple-50/90 dark:hover:bg-white/10 hover:text-purple-800 dark:hover:text-white font-medium'
           }`}
         >
-          <HelpCircle className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+          <HelpCircle className="w-[17px] h-[17px] text-purple-400 dark:text-purple-200/80 shrink-0" />
           {!isCollapsed && <span>Help</span>}
         </button>
 
         {!isCollapsed && (
           <div className="pt-4 flex flex-col items-center gap-1.5 text-center">
-            <Sparkles className="w-3.5 h-3.5 text-[#E4C988]/70" />
-            <p className="font-display-serif italic text-[13px] text-purple-100/78 leading-tight tracking-wide">
+            <Sparkles className="w-3.5 h-3.5 text-purple-400/80 dark:text-[#E4C988]/70" />
+            <p className="font-display-serif italic text-[13px] text-[#6B5B92] dark:text-purple-100/78 leading-tight tracking-wide">
               Learn today.
               <br />
               Leap tomorrow.

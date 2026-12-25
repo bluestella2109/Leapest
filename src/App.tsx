@@ -1474,8 +1474,8 @@ export default function App() {
 
       {/* Sync Feedback Toast */}
       {syncFeedback && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#1F183B] dark:bg-[#261F47] border border-purple-400/35 text-purple-50 text-xs px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2 backdrop-blur-md">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-white/95 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/35 text-[#2B1F4A] dark:text-purple-50 text-xs px-4 py-2.5 rounded-2xl shadow-lg dark:shadow-2xl flex items-center gap-2 backdrop-blur-md">
+          <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
           <span className="font-medium">{syncFeedback}</span>
         </div>
       )}

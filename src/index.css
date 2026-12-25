@@ -136,14 +136,14 @@ html[data-accent='amber'] {
   letter-spacing: 0.015em;
 }
 
-/* Base Canvas Atmospheres — Airy Pearl-Lavender (Light) & Deep Royal Indigo (Dark) */
+/* Base Canvas Atmospheres — Luminous White & Pale Lavender (Light) / Deep Royal Indigo (Dark) */
 .warm-canvas-bg,
 .luxury-canvas-bg {
-  background-color: #F4F2FA;
+  background-color: #faf9ff;
   background-image:
-    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(196, 181, 253, 0.28), transparent 62%),
-    radial-gradient(ellipse 68% 48% at 96% 12%, rgba(221, 214, 254, 0.34), transparent 62%),
-    radial-gradient(ellipse 70% 42% at 50% 100%, rgba(167, 139, 250, 0.14), transparent 68%);
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(221, 214, 254, 0.36), transparent 62%),
+    radial-gradient(ellipse 68% 48% at 96% 12%, rgba(237, 233, 254, 0.44), transparent 62%),
+    radial-gradient(ellipse 70% 42% at 50% 100%, rgba(216, 206, 255, 0.2), transparent 68%);
 }
 
 html[data-accent='blue'] .warm-canvas-bg,
@@ -219,14 +219,13 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
     radial-gradient(ellipse 70% 50% at 88% 10%, rgba(180, 83, 9, 0.14), transparent 58%);
 }
 
-/* LEAPEST Royal Academy RPG Glass & Velvet Surface System */
+/* LEAPEST Royal Academy — Luminous White & Pale Lavender Surface System */
 .leapest-card {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(247, 244, 255, 0.82) 100%);
-  border: 1px solid rgba(196, 181, 253, 0.36);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 245, 255, 0.92) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.42);
   box-shadow:
-    0 12px 34px -14px rgba(56, 36, 118, 0.14),
-    0 1px 0 rgba(255, 255, 255, 0.95) inset,
-    0 0 0 0.5px rgba(228, 201, 136, 0.16) inset;
+    0 12px 32px -14px rgba(109, 82, 188, 0.13),
+    0 1px 0 rgba(255, 255, 255, 1) inset;
   backdrop-filter: blur(18px);
 }
 
@@ -242,6 +241,18 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
 
 .leapest-spotlight-card {
   background:
+    radial-gradient(ellipse 75% 95% at 88% 45%, rgba(196, 181, 253, 0.48), transparent 62%),
+    radial-gradient(ellipse 55% 65% at 12% 12%, rgba(243, 232, 255, 0.72), transparent 58%),
+    linear-gradient(135deg, #ffffff 0%, #f4eeff 52%, #ebe2ff 100%);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  box-shadow:
+    0 16px 38px -14px rgba(109, 76, 204, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.95) inset;
+  backdrop-filter: blur(16px);
+}
+
+.dark .leapest-spotlight-card {
+  background:
     radial-gradient(ellipse 75% 90% at 88% 45%, rgba(168, 139, 250, 0.42), transparent 62%),
     radial-gradient(ellipse 55% 65% at 15% 15%, rgba(228, 201, 136, 0.18), transparent 58%),
     linear-gradient(135deg, #271B4D 0%, #3F2C7A 52%, #59419B 100%);
@@ -254,11 +265,11 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
 
 .leapest-sidebar {
   background:
-    radial-gradient(ellipse 110% 42% at 50% 0%, rgba(196, 181, 253, 0.22), transparent 65%),
-    radial-gradient(ellipse 100% 38% at 50% 100%, rgba(167, 139, 250, 0.26), transparent 70%),
-    linear-gradient(180deg, rgba(44, 33, 84, 0.94) 0%, rgba(62, 47, 108, 0.91) 52%, rgba(49, 36, 90, 0.95) 100%);
-  border-right: 1px solid rgba(228, 201, 136, 0.22);
-  box-shadow: 6px 0 32px -16px rgba(32, 18, 72, 0.35);
+    radial-gradient(ellipse 115% 42% at 50% 0%, rgba(233, 224, 255, 0.65), transparent 68%),
+    radial-gradient(ellipse 105% 38% at 50% 100%, rgba(221, 214, 254, 0.55), transparent 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(250, 247, 255, 0.95) 55%, rgba(244, 239, 255, 0.97) 100%);
+  border-right: 1px solid rgba(196, 181, 253, 0.42);
+  box-shadow: 6px 0 28px -18px rgba(109, 82, 188, 0.18);
   backdrop-filter: blur(22px);
 }
 
@@ -273,8 +284,8 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
 }
 
 .leapest-header {
-  background-color: rgba(255, 255, 255, 0.84);
-  border-bottom: 1px solid rgba(167, 139, 250, 0.2);
+  background-color: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(196, 181, 253, 0.32);
   backdrop-filter: blur(18px);
 }
 
@@ -285,9 +296,9 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
 }
 
 .leapest-modal {
-  background-color: #F4F2FA;
-  border: 1px solid rgba(167, 139, 250, 0.26);
-  box-shadow: 0 24px 64px -16px rgba(45, 26, 98, 0.24);
+  background-color: #faf9ff;
+  border: 1px solid rgba(196, 181, 253, 0.38);
+  box-shadow: 0 24px 64px -16px rgba(96, 68, 176, 0.18);
 }
 
 .dark .leapest-modal {
@@ -1137,29 +1148,94 @@ html[data-style='stylish'] .rounded-3xl {
   transform: translateX(-50%);
   border-radius: 1.5rem;
   border: 2px solid rgba(196, 181, 253, 0.5);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.88);
   pointer-events: none;
+  transition: opacity 220ms ease;
 }
 
 .quest-deck-stack::before {
   top: -8px;
   width: 90%;
-  height: 100%;
+  height: calc(100% - 4px);
   z-index: 0;
 }
 
 .quest-deck-stack::after {
-  top: -15px;
-  width: 80%;
-  height: 100%;
+  top: -16px;
+  width: 81%;
+  height: calc(100% - 4px);
   z-index: -1;
   opacity: 0.65;
+}
+
+.quest-deck-stack[data-deck-depth='1']::after {
+  opacity: 0;
+}
+
+.quest-deck-stack[data-deck-depth='0']::before,
+.quest-deck-stack[data-deck-depth='0']::after {
+  opacity: 0;
 }
 
 .dark .quest-deck-stack::before,
 .dark .quest-deck-stack::after {
   border-color: rgba(139, 92, 246, 0.28);
   background: rgba(31, 24, 59, 0.85);
+}
+
+@keyframes questDeckExitRight {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(105%, 18px, 0) rotate(10deg) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@keyframes questDeckPromote {
+  0% {
+    transform: translate3d(0, -14px, 0) scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes questDeckBackStep {
+  0% {
+    transform: translateX(-50%) translate3d(0, -7px, 0) scale(0.9);
+    opacity: 0.65;
+  }
+  100% {
+    transform: translateX(-50%) translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.quest-deck-exit-right {
+  animation: questDeckExitRight 420ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.quest-deck-promote {
+  animation: questDeckPromote 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.quest-deck-stack[data-deck-advancing='true']::before {
+  animation: questDeckBackStep 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quest-deck-exit-right,
+  .quest-deck-promote,
+  .quest-deck-stack[data-deck-advancing='true']::before {
+    animation-duration: 1ms;
+  }
 }
 
 .quest-word-lines {
