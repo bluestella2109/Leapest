@@ -4,6 +4,10 @@ import {
   RulingRowGeometry,
   buildRulingRows,
 } from './handwritingStorage';
+import {
+  LineSegmentationResult,
+  segmentLineIntoCharacters,
+} from './handwritingSegmentation';
 
 export interface WordSpanGeometry {
   minX: number;
@@ -38,6 +42,8 @@ export interface LineGeometryProfile {
   wordSpans: WordSpanGeometry[];
   /** Coarse shape signature across active ink slices */
   lineSlicePattern: string;
+  /** Segmented characters and stroke topology features */
+  segmentation: LineSegmentationResult;
 }
 
 export interface PreprocessedLine {
@@ -280,6 +286,7 @@ function analyzeLineGeometry(
   const startsWithCapital = wordSpans[0]?.startsWithTallStroke ?? lineTopRatio < 0.24;
   const isLikelyAllCaps =
     wordSpans.length > 0 && wordSpans.every(ws => ws.isLikelyAllCaps);
+  const segmentation = segmentLineIntoCharacters(strokes, row);
 
   return {
     rowIndex,
@@ -295,6 +302,7 @@ function analyzeLineGeometry(
     isLikelyAllCaps,
     wordSpans,
     lineSlicePattern: buildSlicePattern(0, sliceCount - 1),
+    segmentation,
   };
 }
 
@@ -432,7 +440,16 @@ export function preprocessHandwritingLines(
       }
     }
 
-    const geometry = analyzeLineGeometry(rowIndex, row, rowStrokes, slantRad);
+    const deskewedStrokeObjects: HandwritingStroke[] = deskewedStrokes.map(ds => ({
+      ...ds.orig,
+      points: ds.points.map((p, idx) => ({
+        x: p.x,
+        y: p.y,
+        p: ds.orig.points[idx]?.p,
+        t: ds.orig.points[idx]?.t,
+      })),
+    }));
+    const geometry = analyzeLineGeometry(rowIndex, row, deskewedStrokeObjects, slantRad);
 
     result.push({
       rowIndex,

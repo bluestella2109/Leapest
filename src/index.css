@@ -581,49 +581,153 @@ html[data-style='stylish'] .rounded-3xl {
 @keyframes pixelConfetti {
   0% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1) rotate(0deg);
+    transform: translate(-50%, -50%) scale(1.25) rotate(0deg);
   }
-  70% {
+  72% {
     opacity: 1;
   }
   100% {
     opacity: 0;
     transform: translate(
-        calc(-50% + cos(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px)),
-        calc(-50% + sin(var(--confetti-angle, 0deg)) * var(--confetti-dist, 120px) + 40px)
+        calc(-50% + cos(var(--confetti-angle, 0deg)) * var(--confetti-dist, 220px)),
+        calc(-50% + sin(var(--confetti-angle, 0deg)) * var(--confetti-dist, 220px) + 70px)
       )
-      scale(0.3)
-      rotate(240deg);
+      scale(0.35)
+      rotate(320deg);
   }
 }
 
 @keyframes comboFloat {
   0% {
     opacity: 0;
-    transform: translate(-50%, -40%) scale(0.7);
+    transform: translate(-50%, -30%) scale(0.65);
   }
-  18% {
+  16% {
     opacity: 1;
-    transform: translate(-50%, -65%) scale(1.14);
+    transform: translate(-50%, -70%) scale(1.22);
   }
-  40% {
+  38% {
     opacity: 1;
-    transform: translate(-50%, -85%) scale(1);
+    transform: translate(-50%, -95%) scale(1.04);
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -145%) scale(0.95);
+    transform: translate(-50%, -175%) scale(0.96);
+  }
+}
+
+@keyframes verdictPopCorrect {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.32);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.16);
+  }
+  36% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+@keyframes verdictPopWrong {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.42);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12) translateX(-8px);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) translateX(8px);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) translateX(-5px);
+  }
+  52% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1) translateX(0);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+}
+
+@keyframes verdictRingExpand {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.35);
+  }
+}
+
+@keyframes verdictScreenFlash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }
 
 .animate-pixel-confetti {
-  animation: pixelConfetti 0.85s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+  animation: pixelConfetti 1.05s cubic-bezier(0.14, 0.85, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
 .animate-combo-float {
-  animation: comboFloat 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: comboFloat 1.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
+}
+
+.animate-verdict-correct {
+  animation: verdictPopCorrect 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-verdict-wrong {
+  animation: verdictPopWrong 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-verdict-ring {
+  animation: verdictRingExpand 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-verdict-flash {
+  animation: verdictScreenFlash 0.65s ease-out forwards;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pixel-confetti,
+  .animate-verdict-ring {
+    display: none;
+  }
 }
 
 /* Custom sleek scrollbars */

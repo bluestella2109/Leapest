@@ -3,6 +3,7 @@ import { LEAP_LEXICON_BY_ID } from '../data/leapLexicon';
 import { stripWordMarkup } from './wordFormat';
 import type { LineGeometryProfile } from './handwritingPreprocess';
 import type { HwCandidate, HwQuizVerdict } from './handwritingTypes';
+import { scoreWordTopologyCompatibility } from './handwritingTopology';
 
 interface VocabEntry {
   display: string;
@@ -401,6 +402,11 @@ function scoreGeometryAgreement(entry: VocabEntry, geometry?: LineGeometryProfil
     const dCount = (entry.shape.match(/d/g) || []).length;
     const gDCount = (geometry.lineSlicePattern.match(/d/g) || []).length;
     if (dCount > 0 && gDCount > 0) bonus += 0.03;
+  }
+
+  // Integrate full stroke topology & character segmentation compatibility
+  if (geometry.segmentation?.summary) {
+    bonus += scoreWordTopologyCompatibility(entry.display, geometry.segmentation.summary);
   }
   return bonus;
 }

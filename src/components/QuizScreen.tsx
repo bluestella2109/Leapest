@@ -52,9 +52,6 @@ import { recognizeHandwriting } from '../utils/handwritingEngine';
 import { evaluateQuizHandwriting } from '../utils/handwritingVocab';
 import {
   HwInferencePhase,
-  HwQuizVerdict,
-  HwRecognitionResult,
-  engineDisplayLabel,
 } from '../utils/handwritingTypes';
 import {
   WordItem,
@@ -108,6 +105,7 @@ import {
   RetroArcadeConfettiOverlay,
   ConfettiParticle,
   ComboNotification,
+  VerdictFlashEvent,
 } from './RetroArcadeConfettiOverlay';
 import { getWordPhonetic } from '../utils/phonetics';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
@@ -273,7 +271,7 @@ const DIFFICULTY_CONFIG: Record<
   },
   hard: {
     label: '上級',
-    shortDesc: '類似選択肢 · ライフ2 · 1.4xスコア',
+    shortDesc: '類似選択肢 · ライフ2',
     scoreMult: 1.4,
     noneRatio: 0.38,
     survivalLives: 2,
@@ -703,10 +701,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setCustomEndInput(String(Math.min(next === 'syntax' ? 50 : 100, poolLen)));
   }, [dataset, idioms, syntaxItems, leapWords]);
 
-  // Retro arcade confetti & combo animations
+  // Celebrations & unmistakable ○/× feedback overlay
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
   const [comboNotifs, setComboNotifs] = useState<ComboNotification[]>([]);
+  const [verdictFlash, setVerdictFlash] = useState<VerdictFlashEvent | null>(null);
   const arcadeUidRef = useRef<number>(1);
+  const verdictTimerRef = useRef<number | null>(null);
   const missedIdsRef = useRef<Set<number>>(new Set());
 
   // Common active gameplay states
@@ -747,8 +747,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   );
   const [hwStrokes, setHwStrokes] = useState<HandwritingStroke[]>([]);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
-  const [hwReading, setHwReading] = useState<HwRecognitionResult | null>(null);
-  const [hwVerdict, setHwVerdict] = useState<HwQuizVerdict | null>(null);
   const [hwIsJudging, setHwIsJudging] = useState<boolean>(false);
   const [hwJudgePhase, setHwJudgePhase] = useState<HwInferencePhase>('idle');
 
@@ -833,6 +831,25 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [words, mastered, vague, missCounts, dataset]);
 
+  const showVerdictFlash = useCallback((kind: 'correct' | 'wrong', label: string) => {
+    const id = arcadeUidRef.current++;
+    if (verdictTimerRef.current !== null) {
+      window.clearTimeout(verdictTimerRef.current);
+    }
+    setVerdictFlash({ id, kind, label });
+    verdictTimerRef.current = window.setTimeout(() => {
+      setVerdictFlash(prev => (prev?.id === id ? null : prev));
+    }, 950);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (verdictTimerRef.current !== null) {
+        window.clearTimeout(verdictTimerRef.current);
+      }
+    };
+  }, []);
+
   const triggerArcadeCelebration = useCallback(
     (nextCombo: number, originX?: number, originY?: number) => {
       const cx =
@@ -845,10 +862,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         originY && originY > 0
           ? originY
           : typeof window !== 'undefined'
-          ? window.innerHeight * 0.42
+          ? window.innerHeight * 0.45
           : 300;
 
-      const count = nextCombo >= 5 ? 36 : nextCombo >= 3 ? 28 : 20;
+      // Larger, unmistakable confetti burst
+      const count = nextCombo >= 5 ? 60 : nextCombo >= 3 ? 46 : 34;
       const newParticles: ConfettiParticle[] = [];
       for (let i = 0; i < count; i++) {
         newParticles.push({
@@ -856,39 +874,58 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           x: cx,
           y: cy,
           color: ARCADE_CONFETTI_COLORS[i % ARCADE_CONFETTI_COLORS.length],
-          angle: Math.random() * 360,
-          distance: 75 + Math.random() * (nextCombo >= 3 ? 220 : 165),
+          angle: (360 / count) * i + (Math.random() - 0.5) * 18,
+          distance: 115 + Math.random() * (nextCombo >= 3 ? 280 : 210),
         });
       }
 
-      const notifId = arcadeUidRef.current++;
-      const label =
-        nextCombo >= 5
-          ? `FEVER ${nextCombo}x!`
-          : nextCombo >= 2
-          ? `${nextCombo}x COMBO!`
-          : 'NICE! +1';
+      // Secondary center burst so celebration feels huge on wide tablets/desktops
+      const centerX = typeof window !== 'undefined' ? window.innerWidth * 0.5 : cx;
+      const centerY = typeof window !== 'undefined' ? window.innerHeight * 0.5 : cy;
+      if (Math.hypot(cx - centerX, cy - centerY) > 140) {
+        for (let i = 0; i < 18; i++) {
+          newParticles.push({
+            id: arcadeUidRef.current++,
+            x: centerX,
+            y: centerY,
+            color: ARCADE_CONFETTI_COLORS[i % ARCADE_CONFETTI_COLORS.length],
+            angle: (360 / 18) * i + Math.random() * 14,
+            distance: 130 + Math.random() * 190,
+          });
+        }
+      }
 
-      const newNotif: ComboNotification = {
-        id: notifId,
-        x: cx,
-        y: Math.max(72, cy - 28),
-        text: label,
-      };
+      setArcadeParticles(prev => [...prev.slice(-80), ...newParticles]);
+      showVerdictFlash(
+        'correct',
+        nextCombo >= 5 ? `${nextCombo}連続！` : nextCombo >= 2 ? `${nextCombo}連続！` : '正解！'
+      );
 
-      setArcadeParticles(prev => [...prev.slice(-60), ...newParticles]);
-      setComboNotifs(prev => [...prev.slice(-6), newNotif]);
+      if (nextCombo >= 2) {
+        const notifId = arcadeUidRef.current++;
+        const newNotif: ComboNotification = {
+          id: notifId,
+          x: centerX,
+          y: Math.max(88, centerY - 118),
+          text: nextCombo >= 5 ? `FEVER ${nextCombo}x!` : `${nextCombo}x COMBO!`,
+        };
+        setComboNotifs(prev => [...prev.slice(-4), newNotif]);
+        window.setTimeout(() => {
+          setComboNotifs(prev => prev.filter(n => n.id !== notifId));
+        }, 1250);
+      }
 
       const pIds = new Set(newParticles.map(p => p.id));
       window.setTimeout(() => {
         setArcadeParticles(prev => prev.filter(p => !pIds.has(p.id)));
-      }, 920);
-      window.setTimeout(() => {
-        setComboNotifs(prev => prev.filter(n => n.id !== notifId));
       }, 1150);
     },
-    []
+    [showVerdictFlash]
   );
+
+  const triggerWrongFeedback = useCallback(() => {
+    showVerdictFlash('wrong', '不正解');
+  }, [showVerdictFlash]);
 
   const parsedCustomRange = useMemo(() => {
     const maxId = Math.max(words.length, 1);
@@ -1168,8 +1205,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwReading(null);
-    setHwVerdict(null);
     setHwIsJudging(false);
     setHwJudgePhase('idle');
     setIsCorrectAnswer(null);
@@ -1279,8 +1314,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwReading(null);
-    setHwVerdict(null);
     setHwIsJudging(false);
     setHwJudgePhase('idle');
     setSentenceChosen([]);
@@ -1381,8 +1414,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       incrementWordMissCount(word.id, dataset);
       refreshWordStates();
       setMissedWords(prev => (prev.some(w => w.id === word.id) ? prev : [...prev, word]));
+      triggerWrongFeedback();
     },
-    [refreshWordStates, dataset]
+    [refreshWordStates, dataset, triggerWrongFeedback]
   );
 
   // Handlers for 5-choice modes ('NONE' or option.id)
@@ -1493,8 +1527,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (!res) return;
 
       const { verdict } = evaluateQuizHandwriting(res.text, targetClean);
-      setHwReading(res);
-      setHwVerdict(verdict);
       setHwSubmitted(true);
       setHwJudgePhase('done');
       speakWord(currentQuestion.target.word);
@@ -1531,32 +1563,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const handleHandwritingRevealAnswer = () => {
     if (!currentQuestion || hwSubmitted) return;
-    setHwReading(null);
-    setHwVerdict(null);
     setHwSubmitted(true);
     speakWord(currentQuestion.target.word);
-  };
-
-  const handleHandwritingPickCandidate = (chosen: string) => {
-    if (!currentQuestion || !hwReading) return;
-    const targetClean = getHwTargetClean(currentQuestion);
-    const { verdict } = evaluateQuizHandwriting(chosen, targetClean);
-    setHwReading(prev =>
-      prev
-        ? {
-            ...prev,
-            text: chosen,
-            wasSnapped: chosen.toLowerCase() !== prev.rawText.toLowerCase(),
-          }
-        : prev
-    );
-    setHwVerdict(verdict);
-    const shouldBeRight = verdict === 'exact' || verdict === 'case_diff';
-    if (shouldBeRight && isCorrectAnswer !== true) {
-      handleHandwritingMarkCorrect();
-    } else if (!shouldBeRight && isCorrectAnswer !== false) {
-      handleHandwritingMarkWrong();
-    }
   };
 
   const handleHandwritingMarkCorrect = (e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -1591,8 +1599,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (!currentQuestion) return;
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwReading(null);
-    setHwVerdict(null);
     setHwIsJudging(false);
     setHwJudgePhase('idle');
     setIsCorrectAnswer(null);
@@ -1737,6 +1743,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               : [...prev, currentQuestion.target]
           );
           playQuizSound('wrong', settings.soundVolume);
+          triggerWrongFeedback();
         }
         if (currentIdx + 1 >= questions.length) {
           finishQuiz(score, questions.length);
@@ -1761,6 +1768,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       settings.soundVolume,
       refreshWordStates,
       triggerArcadeCelebration,
+      triggerWrongFeedback,
       finishQuiz,
     ]
   );
@@ -1856,8 +1864,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwReading(null);
-    setHwVerdict(null);
     setHwIsJudging(false);
     setHwJudgePhase('idle');
     setSentenceChosen([]);
@@ -1989,14 +1995,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       title: 'スペル入力チャレンジ',
       desc: '意味と例文ヒントを見て正確な英単語をタイプする本格派。',
       icon: Keyboard,
-      badge: '高得点 1.5x',
+      badge: 'スペル',
     },
     {
       id: 'handwriting' as QuizMode,
       title: '手書き4本線クイズ',
-      desc: '英語の4本線に手書きでスペルを練習し、答えを見て自己採点できます。',
+      desc: '英語の4本線に手書きでスペルを記入し、端末内で正解／不正解を判定します。',
       icon: PenTool,
-      badge: '自己採点',
+      badge: '端末内判定',
     },
     {
       id: 'survival' as QuizMode,
@@ -2009,7 +2015,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
-      <RetroArcadeConfettiOverlay particles={arcadeParticles} notifications={comboNotifs} />
+      <RetroArcadeConfettiOverlay
+        particles={arcadeParticles}
+        notifications={comboNotifs}
+        verdictFlash={verdictFlash}
+      />
 
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
@@ -2985,8 +2995,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           {/* Prompt Card Centered Vertically */}
           <div className="flex-1 flex flex-col justify-center py-1">
             <div
-              className={`relative overflow-hidden rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter border ${
-                isRepeatedlyMissed(currentQuestion.target.id, missCounts)
+              className={`relative overflow-hidden rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter border-2 transition-colors duration-200 ${
+                hasAnsweredCurrent && isCorrectAnswer === true
+                  ? 'bg-emerald-50/60 dark:bg-[#102620]/95 border-emerald-500 ring-4 ring-emerald-400/25'
+                  : hasAnsweredCurrent && isCorrectAnswer === false
+                  ? 'bg-rose-50/60 dark:bg-[#2A111D]/95 border-rose-500 ring-4 ring-rose-400/25 animate-shake-gentle'
+                  : isRepeatedlyMissed(currentQuestion.target.id, missCounts)
                   ? 'bg-rose-50/45 dark:bg-[#241220]/95 border-rose-400/90 dark:border-rose-700'
                   : 'bg-white/95 dark:bg-[#1B142B] border-purple-200/90 dark:border-purple-800/60'
               }`}
@@ -3384,27 +3398,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </form>
             )}
 
-            {/* On-Device 4-Line Handwriting Input (Zero Cloud AI / Blind Vocabulary Recognition) */}
+            {/* On-Device 4-Line Handwriting Input (Silent blind judgment — never reveals recognized string) */}
             {mode === 'handwriting' && (() => {
               const targetClean = getHwTargetClean(currentQuestion);
               const hwRowCount = getHwRowCountForTarget(targetClean);
               const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
-
-              const verdictMeta =
-                hwVerdict === 'exact'
-                  ? { label: '正解', cls: 'text-emerald-700 dark:text-emerald-300', Icon: CheckCircle2 }
-                  : hwVerdict === 'case_diff'
-                  ? { label: '正解（大小文字のみ差）', cls: 'text-emerald-700 dark:text-emerald-300', Icon: CheckCircle2 }
-                  : hwVerdict === 'close'
-                  ? { label: '惜しいスペル', cls: 'text-amber-700 dark:text-amber-300', Icon: Sparkles }
-                  : hwVerdict === 'mismatch'
-                  ? { label: '不一致', cls: 'text-rose-700 dark:text-rose-300', Icon: XCircle }
-                  : null;
-
-              const altCandidates =
-                hwReading?.candidates.filter(
-                  c => c.text.toLowerCase() !== hwReading.text.toLowerCase()
-                ) ?? [];
 
               return (
                 <div className="relative z-10 space-y-3">
@@ -3440,7 +3438,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <HandwritingEngineBar compact />
 
                   {/* Judge & verdict bar */}
-                  <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-4 py-3 space-y-2.5">
+                  <div
+                    className={`rounded-2xl border-2 px-4 py-3 space-y-2.5 transition-colors ${
+                      hwSubmitted && isCorrectAnswer === true
+                        ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/45'
+                        : hwSubmitted && isCorrectAnswer === false
+                        ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/45'
+                        : 'border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A]'
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         {!hwSubmitted ? (
@@ -3451,32 +3457,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                               ? hwJudgePhase === 'preprocessing'
                                 ? '行を整形しています...'
                                 : hwJudgePhase === 'recognizing'
-                                ? '端末内で文字を認識しています...'
+                                ? '端末内で判定しています...'
                                 : '語彙と照合しています...'
-                              : '書けたら「判定する」で端末内チェックできます'}
+                              : '書けたら「判定する」を押してください'}
                           </span>
                         ) : (
                           <>
-                            {verdictMeta && hwReading && (
-                              <div className={`flex flex-wrap items-center gap-2 text-xs font-extrabold ${verdictMeta.cls}`}>
-                                <verdictMeta.Icon className="w-4 h-4 shrink-0" />
-                                <span>{verdictMeta.label}</span>
-                                <span className="text-[#8C7AA8] dark:text-purple-400/70 font-normal">·</span>
-                                <span className="font-mono text-sm text-[#241738] dark:text-white">
-                                  読取: {hwReading.text || '（判別不可）'}
-                                </span>
-                                <span className="text-[11px] font-normal text-[#6D5B8A] dark:text-purple-300/80 tabular-nums">
-                                  ({engineDisplayLabel(hwReading.engine)} · {Math.round(hwReading.confidence * 100)}%)
-                                </span>
+                            {isCorrectAnswer === true && (
+                              <div className="flex items-center gap-2 text-base font-black text-emerald-700 dark:text-emerald-300">
+                                <CheckCircle2 className="w-5 h-5 shrink-0" />
+                                <span>正解！</span>
                               </div>
                             )}
-
-                            {hwReading?.wasSnapped && hwReading.rawText && (
-                              <div className="text-[11px] text-[#6D5B8A] dark:text-purple-300/80">
-                                原文OCR: <span className="font-mono">{hwReading.rawText}</span> → 語彙補正済
+                            {isCorrectAnswer === false && (
+                              <div className="flex items-center gap-2 text-base font-black text-rose-700 dark:text-rose-300">
+                                <XCircle className="w-5 h-5 shrink-0" />
+                                <span>不正解</span>
                               </div>
                             )}
-
                             <div className="inline-flex items-baseline gap-2">
                               <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
                                 正解:
@@ -3542,24 +3540,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         </div>
                       )}
                     </div>
-
-                    {hwSubmitted && altCandidates.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-200/70 dark:border-purple-800/60">
-                        <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
-                          他の読取候補で再判定:
-                        </span>
-                        {altCandidates.map(cand => (
-                          <button
-                            key={cand.text}
-                            type="button"
-                            onClick={() => handleHandwritingPickCandidate(cand.text)}
-                            className="px-2.5 py-1 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142C] hover:border-purple-500 text-xs font-mono font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
-                          >
-                            {cand.text}
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </div>
               );
@@ -3662,27 +3642,27 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {hasAnsweredCurrent && (
               <div className="relative z-10 pt-4 border-t border-purple-200/80 dark:border-purple-900/50 space-y-3 animate-card-enter">
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-2 p-3 sm:p-3.5 rounded-2xl border ${
+                  className={`flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border-2 ${
                     isCorrectAnswer
-                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-                      : 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                      ? 'bg-emerald-500 text-white border-emerald-400 shadow-md shadow-emerald-500/20'
+                      : 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-500/20'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold text-xs sm:text-sm min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5 font-extrabold text-sm sm:text-base min-w-0 flex-1">
                     {isCorrectAnswer ? (
                       <>
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span>
-                            正解！
+                          <span className="text-base sm:text-lg font-black">
+                            ○ 正解！
                             {currentQuestion.isNoneCorrect && (
-                              <span className="font-normal ml-1.5 text-xs">
+                              <span className="font-semibold ml-1.5 text-xs sm:text-sm text-emerald-50">
                                 （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
                               </span>
                             )}
                           </span>
                           {autoMasteredWordId === currentQuestion.target.id && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/25 text-white text-[11px] font-extrabold">
                               3回正解で自動習得済み！
                             </span>
                           )}
@@ -3690,30 +3670,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </>
                     ) : (
                       <>
-                        <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
+                        <XCircle className="w-6 h-6 text-white shrink-0" />
                         <span className="break-words">
+                          <strong className="text-base sm:text-lg font-black mr-2">× 不正解</strong>
                           {mode === 'sentence_order' && currentQuestion.orderedWords ? (
-                            <>
+                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
                               正解:{' '}
                               <strong className="underline">
                                 {currentQuestion.orderedWords.join(' ')}
                                 {currentQuestion.sentencePunctuation || ''}
                               </strong>
-                            </>
+                            </span>
                           ) : currentQuestion.isNoneCorrect ? (
-                            <>
+                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
                               正解は <strong className="underline">「この中にはない」</strong>
                               （本来の答え: {stripWordMarkup(currentQuestion.target.word)} /{' '}
                               {currentQuestion.primaryMeaning}）
-                            </>
+                            </span>
                           ) : (
-                            <>
+                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
                               正解は{' '}
                               <strong className="underline">
                                 {stripWordMarkup(currentQuestion.target.word)}
                               </strong>{' '}
                               （{currentQuestion.primaryMeaning}）
-                            </>
+                            </span>
                           )}
                         </span>
                       </>
