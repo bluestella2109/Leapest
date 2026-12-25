@@ -182,24 +182,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <RpgPalaceColumns />
 
       {/* Top Palace Bar */}
-      <header className="sticky top-0 z-30 bg-[#FAF7FF]/90 dark:bg-[#120D1D]/90 backdrop-blur-md border-b border-[#C9A45C]/30 dark:border-[#C9A45C]/25">
-        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-30 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md border-b border-[#C9A45C]/30 dark:border-[#C9A45C]/25">
+        <div className="max-w-6xl mx-auto px-3.5 md:px-6 h-12 md:h-16 flex items-center justify-between gap-2 md:gap-4">
           {/* Brand */}
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2 sm:gap-2.5 shrink-0 cursor-pointer"
+            className="flex items-center gap-2 md:gap-2.5 shrink-0 cursor-pointer min-h-[40px]"
           >
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
               alt="Leapest"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-[#C9A45C]/60 shadow-xs"
+              className="w-7 h-7 md:w-9 md:h-9 rounded-xl object-cover border border-[#C9A45C]/60 shadow-xs"
             />
             <div className="text-left leading-tight">
-              <div className="text-base sm:text-lg font-black tracking-tight text-[#241738] dark:text-white whitespace-nowrap">
+              <div className="text-base md:text-lg font-black tracking-tight text-[#241738] dark:text-white whitespace-nowrap">
                 Leapest
               </div>
-              <div className="hidden sm:block text-[9px] font-mono font-bold tracking-[0.18em] uppercase text-[#8C6D32] dark:text-[#E4C988]">
+              <div className="hidden md:block text-[9px] font-mono font-bold tracking-[0.18em] uppercase text-[#8C6D32] dark:text-[#E4C988]">
                 Academy Studio
               </div>
             </div>
@@ -279,11 +279,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </nav>
 
           {/* Right Controls */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 md:gap-2 shrink-0">
             <button
               type="button"
               onClick={onOpenProfile}
-              className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100/90 dark:bg-purple-900/50 border border-[#C9A45C]/50 text-[11px] font-mono font-extrabold text-purple-900 dark:text-[#F4E6C8] hover:bg-purple-200/70 dark:hover:bg-purple-800/60 transition cursor-pointer whitespace-nowrap"
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100/90 dark:bg-purple-900/50 border border-[#C9A45C]/50 text-[11px] font-mono font-extrabold text-purple-900 dark:text-[#F4E6C8] hover:bg-purple-200/70 dark:hover:bg-purple-800/60 transition cursor-pointer whitespace-nowrap"
               title="プロフィール・戦績"
             >
               <span>Lv.{rankInfo.level}</span>
@@ -292,7 +292,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuickSearch}
-                className="p-2 rounded-xl text-[#4D3B6C] dark:text-purple-200 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 transition cursor-pointer"
+                className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-xl text-[#4D3B6C] dark:text-purple-200 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 transition cursor-pointer"
                 aria-label="単語を検索"
               >
                 <Search className="w-[18px] h-[18px]" />
@@ -301,7 +301,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl text-[#4D3B6C] dark:text-purple-200 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 transition cursor-pointer"
+              className="min-w-[44px] min-h-[44px] md:min-w-0 md:min-h-0 flex items-center justify-center p-2 rounded-xl text-[#4D3B6C] dark:text-purple-200 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 transition cursor-pointer"
               aria-label="テーマを切り替え"
             >
               {theme === 'dark' ? (
@@ -313,17 +313,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={openMenu}
-              className="flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1B132C]/90 hover:bg-purple-50 dark:hover:bg-[#261A3E] text-xs font-bold text-[#241738] dark:text-[#F5F0FF] shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[40px] px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1B132C]/90 hover:bg-purple-50 dark:hover:bg-[#261A3E] text-xs font-bold text-[#241738] dark:text-[#F5F0FF] shadow-xs transition cursor-pointer whitespace-nowrap"
               aria-label="メニューを開く"
             >
               <Menu className="w-4 h-4" />
-              <span className="hidden sm:inline">メニュー</span>
+              <span className="hidden md:inline">メニュー</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-8 space-y-5 sm:space-y-8 pb-14">
+      <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3.5 md:px-6 py-3.5 md:py-8 space-y-4 md:space-y-8 pb-6 md:pb-14">
         {/* Optional Admin Notice Banner */}
         {noticeText && (
           <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/85 dark:bg-[#1A122B]/85 border border-[#C9A45C]/45 shadow-xs text-xs text-[#3E2D5C] dark:text-purple-100">
@@ -332,6 +332,408 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         )}
 
+        {/* Smartphone-Only Focused Home Layout (< 768px) */}
+        <div className="md:hidden space-y-4">
+          {/* 1. Primary Action Hero (Clear #1 & #2 Entry Points) */}
+          <section className="relative rounded-2xl overflow-hidden border border-[#C9A45C]/50 dark:border-[#C9A45C]/35 shadow-lg bg-[#241738] p-4 space-y-3.5">
+            <img
+              src={academyPainting}
+              alt="アテナイの学堂"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-45 dark:opacity-40"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-br from-[#1A102E]/95 via-[#241738]/85 to-[#1A102E]/75"
+            />
+
+            <div className="relative z-10 space-y-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-200/85 tabular-nums whitespace-nowrap">
+                <span>必修 {words.length.toLocaleString()}語</span>
+                <span aria-hidden="true">·</span>
+                <span>暗記 {masteryPct}%</span>
+                <span aria-hidden="true">·</span>
+                <span>連続 {streakInfo.currentStreak}日</span>
+              </div>
+
+              <h1 className="text-xl font-black tracking-tight leading-snug text-white text-balance">
+                言葉を磨き、確かな記憶へ。
+              </h1>
+
+              {examGoal && examDaysLeft !== null && examDaysLeft >= 0 && (
+                <button
+                  type="button"
+                  onClick={onOpenExamCountdown}
+                  className="w-full flex items-center justify-between gap-2 text-left text-xs text-[#F4E6C8] hover:text-white transition cursor-pointer py-1"
+                >
+                  <span className="truncate font-bold">
+                    {examGoal.title} あと{examDaysLeft}日
+                    {dailyExamWords !== null ? ` · 1日約${dailyExamWords.toLocaleString()}語` : ''}
+                  </span>
+                  <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                </button>
+              )}
+
+              <div className="space-y-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={onStart}
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 active:scale-[0.99] border border-[#E4C988]/50 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap"
+                >
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  <span>タイマー学習をはじめる</span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenQuiz}
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-white/15 active:bg-white/25 backdrop-blur-xs border border-[#E4C988]/40 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  >
+                    <Gamepad2 className="w-4 h-4 shrink-0" />
+                    <span>クエスト演習</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenSpeedReview || onOpenWordbook}
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-black/30 active:bg-black/45 border border-white/25 text-purple-100 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                  >
+                    {onOpenSpeedReview ? (
+                      <>
+                        <Zap className="w-4 h-4 text-sky-300 shrink-0" />
+                        <span>10問復習</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen className="w-4 h-4 shrink-0" />
+                        <span>英単語帳</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 2. Purpose-Driven Navigation List (Zero Redundancy, Thumb-Friendly) */}
+          <section className="space-y-2">
+            <h2 className="text-xs font-extrabold text-[#6E5B8C] dark:text-purple-300 px-1">
+              学習メニュー
+            </h2>
+            <div className="rounded-2xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/75 dark:border-purple-800/60 divide-y divide-purple-100 dark:divide-purple-900/50 overflow-hidden shadow-xs">
+              <button
+                type="button"
+                onClick={onOpenWordbook}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left hover:bg-purple-50/70 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-black text-[#241738] dark:text-white">
+                    英単語帳
+                  </div>
+                  <div className="text-[11px] font-semibold text-[#6E5B8C] dark:text-purple-300/85 tabular-nums truncate">
+                    {masteredIds.size.toLocaleString()} / {words.length.toLocaleString()} 暗記 · 要復習 {weakWordsCount}語
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+              </button>
+
+              {onOpenNotebook && (
+                <button
+                  type="button"
+                  onClick={onOpenNotebook}
+                  className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left hover:bg-purple-50/70 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-full bg-violet-100 dark:bg-violet-900/45 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
+                    <NotebookPen className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-black text-[#241738] dark:text-white">
+                      手書きノート
+                    </div>
+                    <div className="text-[11px] font-medium text-[#6E5B8C] dark:text-purple-300/85 truncate">
+                      4線罫線で書いてスペル定着
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onOpenExam}
+                className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left hover:bg-purple-50/70 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <ClipboardCheck className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-black text-[#241738] dark:text-white">
+                    本番模試
+                  </div>
+                  <div className="text-[11px] font-medium text-[#6E5B8C] dark:text-purple-300/85 truncate">
+                    範囲指定テストで実力を確認
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+              </button>
+
+              {onOpenCalendar && (
+                <button
+                  type="button"
+                  onClick={onOpenCalendar}
+                  className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left hover:bg-purple-50/70 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0">
+                    <CalendarClock className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-black text-[#241738] dark:text-white">
+                      学校・学習カレンダー
+                    </div>
+                    <div className="text-[11px] font-medium text-[#6E5B8C] dark:text-purple-300/85 truncate">
+                      テスト日程と学習予定を確認
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+                </button>
+              )}
+
+              {onOpenWordTips && (
+                <button
+                  type="button"
+                  onClick={onOpenWordTips}
+                  className="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left hover:bg-purple-50/70 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+                >
+                  <div className="w-9 h-9 rounded-full bg-[#F4E6C8]/75 dark:bg-amber-900/35 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
+                    <BookMarked className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-black text-[#241738] dark:text-white">
+                      配信メモ・覚え方
+                    </div>
+                    <div className="text-[11px] font-medium text-[#6E5B8C] dark:text-purple-300/85 truncate">
+                      {latestTips.length > 0
+                        ? `${latestTips[0].word}（${latestTips[0].meaning}）ほか${publishedTips.length}件`
+                        : '覚え方のコツを確認'}
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+                </button>
+              )}
+            </div>
+
+            {/* Collapsible Extra Decks & Reference Library */}
+            <div className="rounded-2xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/75 dark:border-purple-800/60 overflow-hidden shadow-xs">
+              <button
+                type="button"
+                onClick={() => setIsMoreLibraryOpen(prev => !prev)}
+                className="w-full min-h-[52px] flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-purple-50/60 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+                aria-expanded={isMoreLibraryOpen}
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-[#241738] dark:text-white">
+                    その他の教材・資料室
+                  </div>
+                  <div className="text-[11px] font-medium text-[#6E5B8C] dark:text-purple-300/80 truncate">
+                    英熟語・英語構文・論表例文・語源など
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#6E5B8C] dark:text-purple-300 shrink-0 transition-transform duration-200 ${
+                    isMoreLibraryOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isMoreLibraryOpen && (
+                <div className="px-3.5 pb-3.5 pt-2 border-t border-purple-100 dark:border-purple-900/50 grid grid-cols-2 gap-2">
+                  {onOpenIdioms && (
+                    <button
+                      type="button"
+                      onClick={onOpenIdioms}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-amber-200/80 dark:border-amber-800/50 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Zap className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                          英熟語
+                        </div>
+                        <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                          {idiomMasteredCount}/{idiomsCount}
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                  {onOpenSyntax && (
+                    <button
+                      type="button"
+                      onClick={onOpenSyntax}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-indigo-200/80 dark:border-indigo-800/50 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                          英語構文
+                        </div>
+                        <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                          {syntaxMasteredCount}/{syntaxCount}
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                  {onOpenGrammar && (
+                    <button
+                      type="button"
+                      onClick={onOpenGrammar}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-emerald-200/80 dark:border-emerald-800/50 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <BookOpenCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-300 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                          論表例文
+                        </div>
+                        <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                          {grammarCount.toLocaleString()}文
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                  {onOpenEtymology && (
+                    <button
+                      type="button"
+                      onClick={onOpenEtymology}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Puzzle className="w-4 h-4 text-[#8C6D32] dark:text-[#E4C988] shrink-0" />
+                      <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                        語源・接辞
+                      </div>
+                    </button>
+                  )}
+                  {onOpenConfusable && (
+                    <button
+                      type="button"
+                      onClick={onOpenConfusable}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-4 h-4 text-[#8C6D32] dark:text-[#E4C988] shrink-0" />
+                      <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                        似た単語
+                      </div>
+                    </button>
+                  )}
+                  {onOpenIrregularVerbs && (
+                    <button
+                      type="button"
+                      onClick={onOpenIrregularVerbs}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Table2 className="w-4 h-4 text-[#8C6D32] dark:text-[#E4C988] shrink-0" />
+                      <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                        不規則動詞
+                      </div>
+                    </button>
+                  )}
+                  {onOpenPronouns && (
+                    <button
+                      type="button"
+                      onClick={onOpenPronouns}
+                      className="min-h-[44px] rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 p-2.5 text-left flex items-center gap-2 transition cursor-pointer"
+                    >
+                      <Users className="w-4 h-4 text-[#8C6D32] dark:text-[#E4C988] shrink-0" />
+                      <div className="text-xs font-black text-[#241738] dark:text-white truncate">
+                        人称代名詞
+                      </div>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 3. Compact Learning Status Summary */}
+          <section className="rounded-2xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/75 dark:border-purple-800/60 p-4 space-y-3 shadow-xs">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="text-xs font-black text-[#241738] dark:text-white truncate cursor-pointer text-left"
+                >
+                  Lv.{rankInfo.level} · {rankInfo.title}
+                </button>
+                <span className="text-[11px] font-semibold text-[#6E5B8C] dark:text-purple-300/85 tabular-nums shrink-0">
+                  次まで {xpToNext.toLocaleString()} XP
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] via-violet-500 to-[#C9A45C]"
+                  style={{ width: `${Math.min(100, Math.max(4, rankInfo.progressPct))}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-purple-100 dark:divide-purple-900/50 text-center tabular-nums py-0.5">
+              <div className="px-1">
+                <div className="text-[10px] font-bold text-[#7A6699] dark:text-purple-300/80">
+                  暗記率
+                </div>
+                <div className="text-base font-black text-[#241738] dark:text-white mt-0.5">
+                  {masteryPct}%
+                </div>
+              </div>
+              <div className="px-1">
+                <div className="text-[10px] font-bold text-[#7A6699] dark:text-purple-300/80">
+                  累計時間
+                </div>
+                <div className="text-sm font-black text-[#241738] dark:text-white mt-1">
+                  {formatDurationShort(profile.totalStudySeconds || 0)}
+                </div>
+              </div>
+              <div className="px-1">
+                <div className="text-[10px] font-bold text-[#7A6699] dark:text-purple-300/80">
+                  最長連続
+                </div>
+                <div className="text-base font-black text-[#241738] dark:text-white mt-0.5">
+                  {streakInfo.longestStreak}日
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 divide-x divide-purple-100 dark:divide-purple-900/50 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+              <button
+                type="button"
+                onClick={onOpenDashboard}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-bold text-[#4D3B6C] dark:text-purple-200 hover:text-purple-700 transition cursor-pointer whitespace-nowrap"
+              >
+                <BarChart3 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
+                <span>統計</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLeaderboard}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-bold text-[#4D3B6C] dark:text-purple-200 hover:text-purple-700 transition cursor-pointer whitespace-nowrap"
+              >
+                <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>ランキング</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenSettings('appearance')}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 text-xs font-bold text-[#4D3B6C] dark:text-purple-200 hover:text-purple-700 transition cursor-pointer whitespace-nowrap"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#6E5B8C] dark:text-purple-300 shrink-0" />
+                <span>設定</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* Tablet & Desktop Full Academy Layout (>= 768px) */}
+        <div className="hidden md:block space-y-8">
         {/* Framed Hero Painting Banner (School of Athens) */}
         <section className="relative rounded-3xl overflow-hidden border-2 border-[#C9A45C]/55 dark:border-[#C9A45C]/40 shadow-xl bg-[#241738]">
           <img
@@ -973,6 +1375,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
           </div>
         )}
+        </div>
       </main>
 
       {/* Fallback local drawer only if parent does not supply onOpenMenu */}
