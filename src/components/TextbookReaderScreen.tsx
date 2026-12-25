@@ -1031,6 +1031,15 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
               type="button"
+              onClick={onOpenMenu}
+              className="lg:hidden w-9 h-9 rounded-xl bg-white/85 dark:bg-[#231B42]/85 border border-purple-200/70 dark:border-purple-400/20 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 hover:border-purple-400/60 transition cursor-pointer shrink-0"
+              aria-label="メニューを開く"
+              title="メニューを開く"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 stopPlayback();
                 onBackToHome();
@@ -1253,14 +1262,6 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               aria-label="テーマ切替"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenMenu}
-              className="p-2 rounded-xl text-[#4D3B6C] dark:text-purple-200 hover:bg-purple-100/80 dark:hover:bg-purple-900/40 transition cursor-pointer"
-              aria-label="メニューを開く"
-            >
-              <Menu className="w-4 h-4" />
             </button>
           </div>
         </div>

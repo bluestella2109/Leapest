@@ -19,7 +19,6 @@ import {
   Triangle,
   Download,
   Upload,
-  QrCode,
   Lock,
 } from 'lucide-react';
 import { downloadBackupFile, restoreBackupFromJson } from '../utils/backup';
@@ -59,7 +58,6 @@ interface LearnerProfileModalProps {
   examGoal: ExamGoal | null;
   onOpenExamCountdown: () => void;
   onOpenDashboard: () => void;
-  onOpenTransfer?: () => void;
   onStartWeakTimer: () => void;
 }
 
@@ -72,7 +70,6 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
   examGoal,
   onOpenExamCountdown,
   onOpenDashboard,
-  onOpenTransfer,
   onStartWeakTimer,
 }) => {
   const [username, setUsername] = useState(() => getStoredUsername());
@@ -539,23 +536,13 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
-                  学習データのバックアップ・引き継ぎ
+                  Backup & Restore
                 </h3>
                 <p className="text-[11px] text-[#594E78] dark:text-purple-200/75 mt-0.5">
-                  暗記状況・メモ・マイリスト・XPをQRコードやファイルでPC・iPad・スマホ間に引き継げます。
+                  暗記状況・メモ・マイリスト・XPをJSONファイルで保存・復元できます。
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onOpenTransfer && (
-                  <button
-                    type="button"
-                    onClick={onOpenTransfer}
-                    className="px-3.5 py-2 rounded-xl bg-[#2F2657] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white dark:text-[#16122B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
-                  >
-                    <QrCode className="w-3.5 h-3.5" />
-                    <span>QR・コードで引き継ぐ</span>
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => {

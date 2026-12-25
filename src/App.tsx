@@ -70,25 +70,23 @@ const PAGE_MODAL_VIEWS = new Set<AppPageView>([
   'exam_countdown',
   'quick_search',
   'pdf_print',
-  'transfer',
   'word_tips',
   'guide',
 ]);
 
 const PAGE_VIEW_TITLES: Partial<Record<AppPageView, string>> = {
-  dashboard: '学習分析',
-  history: '学習履歴',
-  leaderboard: 'ランキング',
-  profile: 'プロフィール',
-  calendar: '学習スケジュール',
-  settings: '設定',
-  admin: '管理',
-  exam_countdown: '試験日カウントダウン',
-  quick_search: '単語検索',
-  pdf_print: 'PDF・小テスト作成',
-  transfer: 'データ引き継ぎ',
-  word_tips: '配信メモ・お知らせ',
-  guide: 'ヘルプ・使い方ガイド',
+  dashboard: 'Analytics',
+  history: 'Study Log',
+  leaderboard: 'Ranking',
+  profile: 'Profile',
+  calendar: 'Schedule',
+  settings: 'Settings',
+  admin: 'Admin',
+  exam_countdown: 'Exam Goal',
+  quick_search: 'Quick Search',
+  pdf_print: 'PDF & Quiz',
+  word_tips: 'Academy Notes',
+  guide: 'Help & Guide',
 };
 
 const TimerSetupScreen = lazy(() =>
@@ -163,9 +161,6 @@ const QuickDictionaryModal = lazy(() =>
 );
 const WordbookPrintModal = lazy(() =>
   import('./components/WordbookPrintModal').then(m => ({ default: m.WordbookPrintModal }))
-);
-const TransferSyncModal = lazy(() =>
-  import('./components/TransferSyncModal').then(m => ({ default: m.TransferSyncModal }))
 );
 const UsernameRegistrationModal = lazy(() =>
   import('./components/UsernameRegistrationModal').then(m => ({
@@ -322,11 +317,27 @@ export default function App() {
   } | null>(null);
   const [examScope, setExamScope] = useState<ExamScopeInitial | null>(null);
   const [isExamActive, setIsExamActive] = useState(false);
+  const [isQuizActive, setIsQuizActive] = useState(false);
   const [examGoal, setExamGoal] = useState<ExamGoal | null>(() => getExamGoal());
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'display' | 'time' | 'range' | 'audio'>('display');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('leapest_sidebar_collapsed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const handleToggleSidebarCollapse = useCallback(() => {
+    setIsSidebarCollapsed(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem('leapest_sidebar_collapsed_v1', next ? '1' : '0');
+      } catch {}
+      return next;
+    });
+  }, []);
   const [publishedTips, setPublishedTips] = useState<PublishedWordTip[]>([]);
-  const [incomingTransferCode, setIncomingTransferCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authReady || !authUser || !emailVerified) return;
@@ -358,7 +369,6 @@ export default function App() {
   const handleClosePage = useCallback(() => {
     const latest = getStoredUsername();
     if (latest && latest !== registeredUsername) setRegisteredUsername(latest);
-    if (viewRef.current === 'transfer') setIncomingTransferCode(null);
     const target = PAGE_MODAL_VIEWS.has(returnViewRef.current) ? 'home' : returnViewRef.current;
     setView(target);
   }, [registeredUsername]);
@@ -384,18 +394,10 @@ export default function App() {
     [masteryVersion, view]
   );
 
-  // Background auto-sync of stats to Google Sheets on start and check ?transfer= param
+  // Background auto-sync of stats to Google Sheets on start
   useEffect(() => {
     autoSyncLeaderboardToSheet();
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const t = params.get('transfer');
-      if (t && t.trim()) {
-        setIncomingTransferCode(t.trim());
-        navigateToView('transfer');
-      }
-    } catch {}
-  }, [navigateToView]);
+  }, []);
 
   // Per-word overrides
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
@@ -822,7 +824,9 @@ export default function App() {
 
   const isConvertedPage = PAGE_MODAL_VIEWS.has(view);
   const showMobileBottomNav =
-    view !== 'timer' && !(view === 'exam' && isExamActive);
+    view !== 'timer' &&
+    !(view === 'exam' && isExamActive) &&
+    !(view === 'quiz' && isQuizActive);
 
   const mobileNavActiveTab: MobileNavTab =
     view === 'timer_setup'
@@ -926,19 +930,18 @@ export default function App() {
         {/* Persistent Desktop Left Sidebar across the entire app */}
         <LeapestSidebar
           activeView={view}
-          onNavigate={next => {
-            if (next === 'transfer') setIncomingTransferCode(null);
-            navigateToView(next);
-          }}
+          onNavigate={navigateToView}
           onOpenSettings={() => handleOpenSettings('appearance')}
           onOpenGuide={() => navigateToView('guide')}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebarCollapse}
         />
 
         {/* Shared Workspace Column with Atmospheric Castle Sky Backdrop */}
         <div className="flex-1 min-w-0 relative flex flex-col">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-0 left-0 h-[310px] sm:h-[340px] overflow-hidden z-0"
+            className="pointer-events-none absolute top-0 right-0 left-0 h-[350px] sm:h-[410px] overflow-hidden z-0"
           >
             <img
               src={theme === 'dark' ? heroDarkImg : heroLightImg}
@@ -987,10 +990,6 @@ export default function App() {
                 onOpenMenu={() => setIsMenuOpen(true)}
                 onOpenQuickSearch={() => navigateToView('quick_search')}
                 onOpenSpeedReview={handleOpenSpeedReview}
-                onOpenTransfer={() => {
-                  setIncomingTransferCode(null);
-                  navigateToView('transfer');
-                }}
                 publishedTips={publishedTips}
                 onOpenWordTips={() => navigateToView('word_tips')}
                 examGoal={examGoal}
@@ -1028,11 +1027,11 @@ export default function App() {
                     >
                       <ArrowLeft className="w-4 h-4 shrink-0" />
                       <span className="hidden sm:inline">
-                        {returnView === 'home' ? 'ホームへ戻る' : '戻る'}
+                        {returnView === 'home' ? 'Home' : 'Back'}
                       </span>
                     </button>
-                    <h1 className="text-base sm:text-xl font-extrabold text-[#261B45] dark:text-white truncate">
-                      {PAGE_VIEW_TITLES[view] || 'LEAPEST'}
+                    <h1 className="font-display-serif text-xl sm:text-2xl font-bold text-[#241748] dark:text-white tracking-wide truncate">
+                      {PAGE_VIEW_TITLES[view] || 'Leapest'}
                     </h1>
                   </div>
 
@@ -1041,11 +1040,14 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigateToView('quick_search')}
-                        aria-label="単語を検索"
-                        className="h-10 px-3 sm:w-48 rounded-full bg-white/85 dark:bg-[#231B42]/85 backdrop-blur-md border border-purple-200/75 dark:border-purple-400/20 text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/60 transition flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-xs"
+                        aria-label="Quick search"
+                        className="h-10 px-3 sm:w-52 rounded-full bg-white/85 dark:bg-[#231B42]/85 backdrop-blur-md border border-purple-200/75 dark:border-purple-400/20 text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/60 transition flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-xs"
                       >
                         <Search className="w-4 h-4 shrink-0 text-purple-600/80 dark:text-purple-300" />
-                        <span className="hidden sm:inline truncate">検索... (Ctrl + K)</span>
+                        <span className="hidden sm:inline truncate">Search anything...</span>
+                        <span className="hidden md:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-100/80 dark:bg-white/10 text-purple-700/80 dark:text-purple-200">
+                          ⌘K
+                        </span>
                       </button>
                     )}
                     <button
@@ -1176,6 +1178,7 @@ export default function App() {
                   initialRangeEnd={quizRange?.end}
                   initialOnlyUnmemorized={quizRange?.onlyUnmemorized}
                   initialCustomListId={quizRange?.customListId}
+                  onUpdateQuizActive={setIsQuizActive}
                 />
               )}
 
@@ -1370,10 +1373,6 @@ export default function App() {
                       examGoal={examGoal}
                       onOpenExamCountdown={() => navigateToView('exam_countdown')}
                       onOpenDashboard={() => navigateToView('dashboard')}
-                      onOpenTransfer={() => {
-                        setIncomingTransferCode(null);
-                        navigateToView('transfer');
-                      }}
                       onStartWeakTimer={() => {
                         setActiveTimerResume(null);
                         setSettings(prev => ({
@@ -1445,18 +1444,6 @@ export default function App() {
                       initialScopeLabel={`全単語 (${masterWords.length}語)`}
                       initialMode="quiz"
                       allGrammarItems={grammarItems}
-                    />
-                  )}
-
-                  {view === 'transfer' && (
-                    <TransferSyncModal
-                      isOpen={true}
-                      onClose={() => {
-                        setIncomingTransferCode(null);
-                        handleClosePage();
-                      }}
-                      initialTab={incomingTransferCode ? 'receive' : 'send'}
-                      initialTransferInput={incomingTransferCode}
                     />
                   )}
 
@@ -1544,11 +1531,6 @@ export default function App() {
         onOpenPdfQuiz={() => {
           setIsMenuOpen(false);
           navigateToView('pdf_print');
-        }}
-        onOpenTransfer={() => {
-          setIsMenuOpen(false);
-          setIncomingTransferCode(null);
-          navigateToView('transfer');
         }}
         onOpenEtymology={() => {
           setIsMenuOpen(false);

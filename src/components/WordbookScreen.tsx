@@ -787,6 +787,17 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="lg:hidden w-9 h-9 rounded-xl bg-white/85 dark:bg-[#231B42]/85 border border-purple-200/70 dark:border-purple-400/20 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 hover:border-purple-400/60 transition cursor-pointer shrink-0"
+                aria-label="メニューを開く"
+                title="メニューを開く"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            )}
             <button
               onClick={onBackToHome}
               className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
@@ -873,18 +884,6 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <span className="sm:hidden">学習</span>
               <span className="hidden md:inline">タイマー</span>
             </button>
-
-            {onOpenMenu && (
-              <button
-                type="button"
-                onClick={onOpenMenu}
-                className="h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
-                aria-label="メニューを開く"
-              >
-                <Menu className="w-4 h-4 text-[#E4C988]" />
-                <span className="hidden sm:inline">メニュー</span>
-              </button>
-            )}
           </div>
         </div>
       </header>

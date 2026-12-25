@@ -117,6 +117,10 @@ html[data-accent='amber'] {
   letter-spacing: -0.02em;
 }
 
+.font-display-serif {
+  font-family: 'Cormorant Garamond', 'Charis SIL', Georgia, serif;
+}
+
 .font-mono-tech {
   font-family: 'JetBrains Mono', monospace;
 }
@@ -215,31 +219,57 @@ html[data-accent='amber'].dark .luxury-canvas-bg {
     radial-gradient(ellipse 70% 50% at 88% 10%, rgba(180, 83, 9, 0.14), transparent 58%);
 }
 
-/* LEAPEST Soft Frosted Bento Surface System */
+/* LEAPEST Royal Academy RPG Glass & Velvet Surface System */
 .leapest-card {
-  background-color: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(167, 139, 250, 0.22);
-  box-shadow: 0 10px 30px -12px rgba(76, 46, 150, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
-  backdrop-filter: blur(14px);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.9) 0%, rgba(247, 244, 255, 0.82) 100%);
+  border: 1px solid rgba(196, 181, 253, 0.36);
+  box-shadow:
+    0 12px 34px -14px rgba(56, 36, 118, 0.14),
+    0 1px 0 rgba(255, 255, 255, 0.95) inset,
+    0 0 0 0.5px rgba(228, 201, 136, 0.16) inset;
+  backdrop-filter: blur(18px);
 }
 
 .dark .leapest-card {
-  background-color: rgba(31, 24, 59, 0.88);
-  border: 1px solid rgba(167, 139, 250, 0.16);
-  box-shadow: 0 12px 32px -12px rgba(8, 5, 20, 0.5), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  backdrop-filter: blur(14px);
+  background: linear-gradient(155deg, rgba(38, 28, 72, 0.86) 0%, rgba(25, 19, 50, 0.9) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  box-shadow:
+    0 14px 36px -14px rgba(6, 3, 18, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 0 0 0.5px rgba(228, 201, 136, 0.12) inset;
+  backdrop-filter: blur(18px);
+}
+
+.leapest-spotlight-card {
+  background:
+    radial-gradient(ellipse 75% 90% at 88% 45%, rgba(168, 139, 250, 0.42), transparent 62%),
+    radial-gradient(ellipse 55% 65% at 15% 15%, rgba(228, 201, 136, 0.18), transparent 58%),
+    linear-gradient(135deg, #271B4D 0%, #3F2C7A 52%, #59419B 100%);
+  border: 1px solid rgba(228, 201, 136, 0.34);
+  box-shadow:
+    0 18px 42px -14px rgba(42, 24, 96, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.18) inset;
+  backdrop-filter: blur(16px);
 }
 
 .leapest-sidebar {
-  background-color: rgba(255, 255, 255, 0.82);
-  border-right: 1px solid rgba(167, 139, 250, 0.18);
-  backdrop-filter: blur(18px);
+  background:
+    radial-gradient(ellipse 110% 42% at 50% 0%, rgba(196, 181, 253, 0.22), transparent 65%),
+    radial-gradient(ellipse 100% 38% at 50% 100%, rgba(167, 139, 250, 0.26), transparent 70%),
+    linear-gradient(180deg, rgba(44, 33, 84, 0.94) 0%, rgba(62, 47, 108, 0.91) 52%, rgba(49, 36, 90, 0.95) 100%);
+  border-right: 1px solid rgba(228, 201, 136, 0.22);
+  box-shadow: 6px 0 32px -16px rgba(32, 18, 72, 0.35);
+  backdrop-filter: blur(22px);
 }
 
 .dark .leapest-sidebar {
-  background-color: rgba(25, 19, 48, 0.92);
-  border-right: 1px solid rgba(167, 139, 250, 0.14);
-  backdrop-filter: blur(18px);
+  background:
+    radial-gradient(ellipse 110% 42% at 50% 0%, rgba(139, 92, 246, 0.2), transparent 65%),
+    radial-gradient(ellipse 100% 38% at 50% 100%, rgba(124, 58, 237, 0.18), transparent 70%),
+    linear-gradient(180deg, rgba(24, 17, 48, 0.96) 0%, rgba(34, 24, 66, 0.95) 52%, rgba(20, 14, 40, 0.98) 100%);
+  border-right: 1px solid rgba(228, 201, 136, 0.18);
+  box-shadow: 6px 0 32px -12px rgba(4, 2, 14, 0.65);
+  backdrop-filter: blur(22px);
 }
 
 .leapest-header {
@@ -941,4 +971,216 @@ html[data-style='stylish'] .rounded-3xl {
     page-break-inside: avoid !important;
   }
 }
+
+/* Tactile Mobile Quest System (Leapest Royal Academy RPG Palette) */
+.quest-progress-gloss {
+  position: relative;
+  overflow: hidden;
+}
+
+.quest-progress-gloss::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 8px;
+  right: 8px;
+  height: 36%;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.38);
+  pointer-events: none;
+}
+
+.quest-dotted-word {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.quest-tile {
+  border-width: 2px;
+  border-bottom-width: 4px;
+  transition: transform 90ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.quest-tile:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.quest-tile-default {
+  background-color: #ffffff;
+  border-color: #e4ddf7;
+  border-bottom-color: #d2c6ef;
+  color: #1e1638;
+}
+
+.quest-tile-default:hover:not(:disabled) {
+  background-color: #faf8ff;
+  border-color: #c4b5fd;
+  border-bottom-color: #a78bfa;
+}
+
+.dark .quest-tile-default {
+  background-color: #231b42;
+  border-color: #3f3170;
+  border-bottom-color: #2c2054;
+  color: #f5f3ff;
+}
+
+.dark .quest-tile-default:hover:not(:disabled) {
+  background-color: #2a2050;
+  border-color: #6d55b8;
+  border-bottom-color: #543e96;
+}
+
+.quest-tile-selected {
+  background-color: #f3eeff;
+  border-color: #7c3aed;
+  border-bottom-color: #5b21b6;
+  color: #4c1d95;
+  box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.25);
+}
+
+.dark .quest-tile-selected {
+  background-color: rgba(124, 58, 237, 0.24);
+  border-color: #a78bfa;
+  border-bottom-color: #7c3aed;
+  color: #f5f3ff;
+}
+
+.quest-tile-correct {
+  background-color: #ecfdf5;
+  border-color: #10b981;
+  border-bottom-color: #059669;
+  color: #065f46;
+}
+
+.dark .quest-tile-correct {
+  background-color: rgba(16, 185, 129, 0.2);
+  border-color: #34d399;
+  border-bottom-color: #059669;
+  color: #d1fae5;
+}
+
+.quest-tile-wrong {
+  background-color: #fff1f2;
+  border-color: #f43f5e;
+  border-bottom-color: #e11d48;
+  color: #9f1239;
+}
+
+.dark .quest-tile-wrong {
+  background-color: rgba(244, 63, 94, 0.2);
+  border-color: #fb7185;
+  border-bottom-color: #e11d48;
+  color: #ffe4e6;
+}
+
+.quest-cta {
+  border-bottom-width: 4px;
+  transition: transform 90ms ease, background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.quest-cta:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+.quest-cta-primary {
+  background: linear-gradient(180deg, #7f5ae6 0%, #653ed0 100%);
+  border-color: #48239f;
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px rgba(101, 62, 208, 0.55);
+}
+
+.quest-cta-primary:hover:not(:disabled) {
+  filter: brightness(1.04);
+}
+
+.quest-cta-primary:disabled {
+  background: #e9e4f5;
+  border-color: #d9d1ec;
+  color: #9b90b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.dark .quest-cta-primary:disabled {
+  background: #2b224a;
+  border-color: #201939;
+  color: #6b5f8f;
+  box-shadow: none;
+}
+
+.quest-cta-emerald {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.quest-cta-rose {
+  background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%);
+  border-color: #be123c;
+  color: #ffffff;
+}
+
+.quest-deck-stack {
+  position: relative;
+}
+
+.quest-deck-stack::before,
+.quest-deck-stack::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 1.5rem;
+  border: 2px solid rgba(196, 181, 253, 0.5);
+  background: rgba(255, 255, 255, 0.85);
+  pointer-events: none;
+}
+
+.quest-deck-stack::before {
+  top: -8px;
+  width: 90%;
+  height: 100%;
+  z-index: 0;
+}
+
+.quest-deck-stack::after {
+  top: -15px;
+  width: 80%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.65;
+}
+
+.dark .quest-deck-stack::before,
+.dark .quest-deck-stack::after {
+  border-color: rgba(139, 92, 246, 0.28);
+  background: rgba(31, 24, 59, 0.85);
+}
+
+.quest-word-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 51px,
+    rgba(196, 181, 253, 0.55) 51px,
+    rgba(196, 181, 253, 0.55) 53px
+  );
+  background-position: 0 0;
+}
+
+.dark .quest-word-lines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 51px,
+    rgba(139, 92, 246, 0.28) 51px,
+    rgba(139, 92, 246, 0.28) 53px
+  );
+}
+
 

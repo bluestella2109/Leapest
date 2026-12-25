@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Home,
   Library,
@@ -18,7 +18,17 @@ import {
   ClipboardCheck,
   Shield,
   FileDown,
-  QrCode,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
+  BookOpen,
+  BookOpenCheck,
+  Puzzle,
+  ArrowLeftRight,
+  Table2,
+  Users,
+  Wrench,
+  Sparkles,
 } from 'lucide-react';
 
 export type AppPageView =
@@ -45,249 +55,382 @@ export type AppPageView =
   | 'exam_countdown'
   | 'quick_search'
   | 'pdf_print'
-  | 'transfer'
   | 'word_tips'
   | 'guide';
+
+interface NavSubItem {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  view: AppPageView;
+  active: boolean;
+}
+
+interface NavGroup {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  primaryView?: AppPageView;
+  active: boolean;
+  children?: NavSubItem[];
+}
 
 interface LeapestSidebarProps {
   activeView: AppPageView;
   onNavigate: (view: AppPageView) => void;
   onOpenSettings?: () => void;
   onOpenGuide?: () => void;
+  isCollapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
+
+const StarAccent: React.FC<{ className?: string }> = ({ className = 'w-3.5 h-3.5' }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M12 1.5l2.1 7.4 7.4 2.1-7.4 2.1L12 20.5l-2.1-7.4-7.4-2.1 7.4-2.1L12 1.5z" />
+  </svg>
+);
 
 export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
   activeView,
   onNavigate,
   onOpenSettings,
   onOpenGuide,
+  isCollapsed = false,
+  onToggleCollapse,
 }) => {
   const isLibraryActive =
     activeView === 'wordbook' ||
+    activeView === 'textbook' ||
+    activeView === 'grammar' ||
     activeView === 'etymology' ||
     activeView === 'confusable' ||
     activeView === 'irregular_verbs' ||
-    activeView === 'pronouns' ||
-    activeView === 'grammar';
+    activeView === 'pronouns';
 
-  const navItems: Array<{
-    id: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    active: boolean;
-    onClick: () => void;
-  }> = [
+  const isPracticeActive =
+    activeView === 'timer_setup' ||
+    activeView === 'timer' ||
+    activeView === 'quiz' ||
+    activeView === 'exam' ||
+    activeView === 'notebook';
+
+  const isAnalyticsActive =
+    activeView === 'dashboard' || activeView === 'history' || activeView === 'leaderboard';
+
+  const isToolsActive =
+    activeView === 'quick_search' ||
+    activeView === 'pdf_print' ||
+    activeView === 'word_tips' ||
+    activeView === 'admin';
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => ({
+    library: isLibraryActive,
+    practice: isPracticeActive,
+    analytics: isAnalyticsActive,
+    tools: false,
+  }));
+
+  useEffect(() => {
+    setOpenGroups(prev => {
+      const next = { ...prev };
+      if (isLibraryActive) next.library = true;
+      if (isPracticeActive) next.practice = true;
+      if (isAnalyticsActive) next.analytics = true;
+      if (isToolsActive) next.tools = true;
+      return next;
+    });
+  }, [isLibraryActive, isPracticeActive, isAnalyticsActive, isToolsActive]);
+
+  const toggleGroup = (id: string) => {
+    setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const navGroups: NavGroup[] = [
     {
       id: 'home',
-      label: 'ホーム',
+      label: 'Home',
       icon: Home,
+      primaryView: 'home',
       active: activeView === 'home',
-      onClick: () => onNavigate('home'),
     },
     {
-      id: 'wordbook',
-      label: '学習ライブラリ',
+      id: 'library',
+      label: 'Library',
       icon: Library,
+      primaryView: 'wordbook',
       active: isLibraryActive,
-      onClick: () => onNavigate('wordbook'),
+      children: [
+        { id: 'wordbook', label: 'Vocabulary', icon: BookOpen, view: 'wordbook', active: activeView === 'wordbook' },
+        { id: 'textbook', label: 'Textbook', icon: FileText, view: 'textbook', active: activeView === 'textbook' },
+        { id: 'grammar', label: 'Grammar', icon: BookOpenCheck, view: 'grammar', active: activeView === 'grammar' },
+        { id: 'etymology', label: 'Etymology', icon: Puzzle, view: 'etymology', active: activeView === 'etymology' },
+        { id: 'confusable', label: 'Confusable', icon: ArrowLeftRight, view: 'confusable', active: activeView === 'confusable' },
+        { id: 'irregular_verbs', label: 'Irregular Verbs', icon: Table2, view: 'irregular_verbs', active: activeView === 'irregular_verbs' },
+        { id: 'pronouns', label: 'Pronouns', icon: Users, view: 'pronouns', active: activeView === 'pronouns' },
+      ],
     },
     {
-      id: 'textbook',
-      label: '教科書リーダー',
-      icon: FileText,
-      active: activeView === 'textbook',
-      onClick: () => onNavigate('textbook'),
-    },
-    {
-      id: 'timer_setup',
-      label: 'トレーニング',
-      icon: Zap,
-      active: activeView === 'timer_setup' || activeView === 'timer',
-      onClick: () => onNavigate('timer_setup'),
-    },
-    {
-      id: 'quiz',
-      label: 'クエスト演習',
+      id: 'practice',
+      label: 'Practice',
       icon: Gamepad2,
-      active: activeView === 'quiz',
-      onClick: () => onNavigate('quiz'),
+      primaryView: 'quiz',
+      active: isPracticeActive,
+      children: [
+        { id: 'timer_setup', label: 'Timer Drill', icon: Zap, view: 'timer_setup', active: activeView === 'timer_setup' || activeView === 'timer' },
+        { id: 'quiz', label: 'Quest Arena', icon: Gamepad2, view: 'quiz', active: activeView === 'quiz' },
+        { id: 'exam', label: 'Mock Exam', icon: ClipboardCheck, view: 'exam', active: activeView === 'exam' },
+        { id: 'notebook', label: 'Handwriting', icon: NotebookPen, view: 'notebook', active: activeView === 'notebook' },
+      ],
     },
     {
-      id: 'exam',
-      label: '本番模試',
-      icon: ClipboardCheck,
-      active: activeView === 'exam',
-      onClick: () => onNavigate('exam'),
-    },
-    {
-      id: 'notebook',
-      label: '手書きノート',
-      icon: NotebookPen,
-      active: activeView === 'notebook',
-      onClick: () => onNavigate('notebook'),
-    },
-    {
-      id: 'dashboard',
-      label: '学習分析',
+      id: 'analytics',
+      label: 'Analytics',
       icon: BarChart3,
-      active: activeView === 'dashboard',
-      onClick: () => onNavigate('dashboard'),
-    },
-    {
-      id: 'history',
-      label: '学習履歴',
-      icon: History,
-      active: activeView === 'history',
-      onClick: () => onNavigate('history'),
+      primaryView: 'dashboard',
+      active: isAnalyticsActive,
+      children: [
+        { id: 'dashboard', label: 'Dashboard', icon: BarChart3, view: 'dashboard', active: activeView === 'dashboard' },
+        { id: 'history', label: 'Study Log', icon: History, view: 'history', active: activeView === 'history' },
+        { id: 'leaderboard', label: 'Ranking', icon: Trophy, view: 'leaderboard', active: activeView === 'leaderboard' },
+      ],
     },
     {
       id: 'calendar',
-      label: '学習スケジュール',
+      label: 'Schedule',
       icon: CalendarDays,
+      primaryView: 'calendar',
       active: activeView === 'calendar' || activeView === 'exam_countdown',
-      onClick: () => onNavigate('calendar'),
-    },
-    {
-      id: 'leaderboard',
-      label: 'ランキング',
-      icon: Trophy,
-      active: activeView === 'leaderboard',
-      onClick: () => onNavigate('leaderboard'),
     },
     {
       id: 'profile',
-      label: 'プロフィール',
+      label: 'Profile',
       icon: UserCircle2,
+      primaryView: 'profile',
       active: activeView === 'profile',
-      onClick: () => onNavigate('profile'),
     },
     {
-      id: 'quick_search',
-      label: '単語検索',
-      icon: Search,
-      active: activeView === 'quick_search',
-      onClick: () => onNavigate('quick_search'),
-    },
-    {
-      id: 'word_tips',
-      label: '配信メモ',
-      icon: BookMarked,
-      active: activeView === 'word_tips',
-      onClick: () => onNavigate('word_tips'),
-    },
-    {
-      id: 'pdf_print',
-      label: 'PDF・小テスト',
-      icon: FileDown,
-      active: activeView === 'pdf_print',
-      onClick: () => onNavigate('pdf_print'),
-    },
-    {
-      id: 'transfer',
-      label: 'データ引き継ぎ',
-      icon: QrCode,
-      active: activeView === 'transfer',
-      onClick: () => onNavigate('transfer'),
-    },
-    {
-      id: 'admin',
-      label: '管理',
-      icon: Shield,
-      active: activeView === 'admin',
-      onClick: () => onNavigate('admin'),
+      id: 'tools',
+      label: 'Tools',
+      icon: Wrench,
+      primaryView: 'quick_search',
+      active: isToolsActive,
+      children: [
+        { id: 'quick_search', label: 'Quick Search', icon: Search, view: 'quick_search', active: activeView === 'quick_search' },
+        { id: 'pdf_print', label: 'PDF & Quiz', icon: FileDown, view: 'pdf_print', active: activeView === 'pdf_print' },
+        { id: 'word_tips', label: 'Academy Notes', icon: BookMarked, view: 'word_tips', active: activeView === 'word_tips' },
+        { id: 'admin', label: 'Admin', icon: Shield, view: 'admin', active: activeView === 'admin' },
+      ],
     },
   ];
 
   return (
-    <aside className="hidden lg:flex lg:flex-col lg:w-[232px] xl:w-[244px] lg:shrink-0 sticky top-0 h-screen leapest-sidebar z-30 select-none">
-      {/* Brand Crest Lockup */}
-      <button
-        type="button"
-        onClick={() => onNavigate('home')}
-        className="px-5 pt-5 pb-4 flex flex-col items-center text-center gap-1.5 cursor-pointer group shrink-0"
+    <aside
+      className={`hidden lg:flex lg:flex-col lg:shrink-0 sticky top-0 h-screen leapest-sidebar z-30 select-none text-white transition-[width] duration-200 ease-out ${
+        isCollapsed ? 'lg:w-[76px]' : 'lg:w-[232px] xl:w-[244px]'
+      }`}
+    >
+      {/* Top Brand Crest Lockup + Collapse Toggle */}
+      <div
+        className={`shrink-0 pt-5 pb-4 ${
+          isCollapsed ? 'px-2 flex flex-col items-center gap-3' : 'px-4'
+        }`}
       >
-        <div className="w-11 h-11 rounded-2xl overflow-hidden shadow-sm ring-1 ring-purple-200/80 dark:ring-purple-400/30 bg-white dark:bg-[#231B42] p-0.5 group-hover:scale-[1.03] transition-transform">
-          <img
-            src="/assets/aistudio/IMG_0088_76d3f81d.png"
-            alt="LEAPEST"
-            className="w-full h-full object-cover rounded-[14px]"
-          />
-        </div>
-        <div className="leading-none mt-0.5">
-          <div className="text-[18px] font-extrabold tracking-[0.12em] text-[#281C4A] dark:text-white">
-            LEAPEST
-          </div>
-          <div className="text-[10px] italic font-medium text-purple-600/85 dark:text-purple-300/80 mt-0.5 tracking-wide">
-            Royal Academy of Learning
-          </div>
-        </div>
-      </button>
-
-      {/* Main Nav List */}
-      <nav
-        aria-label="メインナビゲーション"
-        className="flex-1 overflow-y-auto px-3 pb-2 space-y-0.5"
-      >
-        {navItems.map(item => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={item.onClick}
-              aria-current={item.active ? 'page' : undefined}
-              className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] transition-all cursor-pointer whitespace-nowrap ${
-                item.active
-                  ? 'bg-purple-100/95 dark:bg-purple-500/25 text-purple-700 dark:text-white font-extrabold shadow-[0_2px_10px_-4px_rgba(124,58,237,0.3)]'
-                  : 'text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 hover:text-[#1E1638] dark:hover:text-white font-semibold'
-              }`}
-            >
-              <Icon
-                className={`w-[17px] h-[17px] shrink-0 ${
-                  item.active
-                    ? 'text-purple-600 dark:text-purple-300'
-                    : 'text-[#7C6E9C] dark:text-[#988DBA]'
-                }`}
+        <div
+          className={`flex items-start ${
+            isCollapsed ? 'flex-col items-center gap-2.5' : 'justify-between gap-2'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            title="Leapest Home"
+            className={`flex items-center gap-2.5 cursor-pointer group min-w-0 ${
+              isCollapsed ? 'flex-col justify-center' : 'text-left'
+            }`}
+          >
+            <div className="relative w-10 h-10 rounded-full overflow-hidden shadow-[0_0_18px_rgba(228,201,136,0.28)] ring-1 ring-[#E4C988]/60 bg-[#231B42] p-0.5 group-hover:scale-[1.04] transition-transform shrink-0">
+              <img
+                src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                alt="LEAPEST"
+                className="w-full h-full object-cover rounded-full"
               />
-              <span className="truncate">{item.label}</span>
+            </div>
+            {!isCollapsed && (
+              <div className="leading-none min-w-0">
+                <div className="font-display-serif text-[21px] font-bold tracking-[0.14em] text-white truncate">
+                  LEAPEST
+                </div>
+                <div className="text-[9px] italic font-medium text-[#E4C988]/85 mt-1 tracking-[0.06em] truncate">
+                  Royal Academy
+                </div>
+              </div>
+            )}
+          </button>
+
+          {onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!isCollapsed}
+              title={isCollapsed ? 'Expand Menu' : 'Collapse Menu'}
+              className="w-8 h-8 rounded-xl border border-white/15 bg-white/8 hover:bg-white/16 text-purple-100 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+            >
+              {isCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
             </button>
+          )}
+        </div>
+
+        {/* Subtle RPG Champagne Hairline */}
+        {!isCollapsed && (
+          <div className="mt-4 flex items-center gap-2 text-[#E4C988]/60">
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+            <StarAccent className="w-2.5 h-2.5" />
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+          </div>
+        )}
+      </div>
+
+      {/* Hierarchical Main Nav */}
+      <nav
+        aria-label="Main navigation"
+        className={`flex-1 overflow-y-auto pb-2 space-y-1 no-scrollbar ${
+          isCollapsed ? 'px-2.5' : 'px-3'
+        }`}
+      >
+        {navGroups.map(group => {
+          const Icon = group.icon;
+          const hasChildren = Boolean(group.children && group.children.length > 0);
+          const isOpen = Boolean(openGroups[group.id]);
+
+          return (
+            <div key={group.id} className="space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasChildren) {
+                    if (group.primaryView) onNavigate(group.primaryView);
+                    return;
+                  }
+                  if (isCollapsed) {
+                    if (group.primaryView) onNavigate(group.primaryView);
+                  } else {
+                    toggleGroup(group.id);
+                  }
+                }}
+                aria-current={group.active && !hasChildren ? 'page' : undefined}
+                aria-expanded={hasChildren && !isCollapsed ? isOpen : undefined}
+                title={isCollapsed ? group.label : undefined}
+                aria-label={isCollapsed ? group.label : undefined}
+                className={`w-full flex items-center rounded-2xl text-[13px] transition-all cursor-pointer whitespace-nowrap ${
+                  isCollapsed ? 'justify-center px-0 py-2.5' : 'justify-between gap-2 px-3.5 py-2.5'
+                } ${
+                  group.active
+                    ? 'bg-gradient-to-r from-white/24 via-purple-200/20 to-white/10 text-white font-bold shadow-[0_6px_18px_-8px_rgba(196,181,253,0.65),0_0_0_1px_rgba(228,201,136,0.34)_inset]'
+                    : 'text-purple-100/80 hover:bg-white/10 hover:text-white font-medium'
+                }`}
+              >
+                <span className={`flex items-center min-w-0 ${isCollapsed ? 'justify-center' : 'gap-3'}`}>
+                  <Icon
+                    className={`w-[17px] h-[17px] shrink-0 ${
+                      group.active ? 'text-[#F6E4B0]' : 'text-purple-200/75'
+                    }`}
+                  />
+                  {!isCollapsed && <span className="truncate tracking-wide">{group.label}</span>}
+                </span>
+                {hasChildren && !isCollapsed && (
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 text-purple-200/65 transition-transform duration-200 ${
+                      isOpen ? 'rotate-180 text-[#F6E4B0]' : ''
+                    }`}
+                  />
+                )}
+              </button>
+
+              {/* Hierarchical Sub-items */}
+              {hasChildren && !isCollapsed && isOpen && (
+                <div className="ml-5 pl-3 border-l border-[#E4C988]/25 space-y-0.5 py-0.5">
+                  {group.children!.map(sub => {
+                    const SubIcon = sub.icon;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => onNavigate(sub.view)}
+                        aria-current={sub.active ? 'page' : undefined}
+                        className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-[12px] transition cursor-pointer whitespace-nowrap ${
+                          sub.active
+                            ? 'bg-white/16 text-[#F6E4B0] font-bold'
+                            : 'text-purple-100/72 hover:bg-white/8 hover:text-white font-medium'
+                        }`}
+                      >
+                        <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                        <span className="truncate">{sub.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
 
-      {/* Bottom Utility Links & Motto */}
-      <div className="px-3 pt-2.5 pb-4 border-t border-purple-200/55 dark:border-purple-400/15 space-y-0.5 shrink-0">
+      {/* Bottom Utility Links & RPG Motto */}
+      <div
+        className={`pt-3 pb-5 border-t border-white/12 space-y-0.5 shrink-0 ${
+          isCollapsed ? 'px-2.5' : 'px-3'
+        }`}
+      >
         <button
           type="button"
           onClick={() => (onOpenSettings ? onOpenSettings() : onNavigate('settings'))}
           aria-current={activeView === 'settings' ? 'page' : undefined}
-          className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] transition cursor-pointer whitespace-nowrap ${
+          title={isCollapsed ? 'Settings' : undefined}
+          aria-label={isCollapsed ? 'Settings' : undefined}
+          className={`w-full flex items-center rounded-2xl text-[13px] transition cursor-pointer whitespace-nowrap ${
+            isCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2'
+          } ${
             activeView === 'settings'
-              ? 'bg-purple-100/95 dark:bg-purple-500/25 text-purple-700 dark:text-white font-extrabold shadow-[0_2px_10px_-4px_rgba(124,58,237,0.3)]'
-              : 'text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 hover:text-[#1E1638] dark:hover:text-white font-semibold'
+              ? 'bg-white/18 text-white font-bold'
+              : 'text-purple-100/78 hover:bg-white/10 hover:text-white font-medium'
           }`}
         >
-          <Settings className="w-[17px] h-[17px] text-[#7C6E9C] dark:text-[#988DBA] shrink-0" />
-          <span>設定</span>
+          <Settings className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+          {!isCollapsed && <span>Settings</span>}
         </button>
         <button
           type="button"
           onClick={() => (onOpenGuide ? onOpenGuide() : onNavigate('guide'))}
           aria-current={activeView === 'guide' ? 'page' : undefined}
-          className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] transition cursor-pointer whitespace-nowrap ${
+          title={isCollapsed ? 'Help' : undefined}
+          aria-label={isCollapsed ? 'Help' : undefined}
+          className={`w-full flex items-center rounded-2xl text-[13px] transition cursor-pointer whitespace-nowrap ${
+            isCollapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2'
+          } ${
             activeView === 'guide'
-              ? 'bg-purple-100/95 dark:bg-purple-500/25 text-purple-700 dark:text-white font-extrabold shadow-[0_2px_10px_-4px_rgba(124,58,237,0.3)]'
-              : 'text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 hover:text-[#1E1638] dark:hover:text-white font-semibold'
+              ? 'bg-white/18 text-white font-bold'
+              : 'text-purple-100/78 hover:bg-white/10 hover:text-white font-medium'
           }`}
         >
-          <HelpCircle className="w-[17px] h-[17px] text-[#7C6E9C] dark:text-[#988DBA] shrink-0" />
-          <span>ヘルプ</span>
+          <HelpCircle className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+          {!isCollapsed && <span>Help</span>}
         </button>
-        <div className="pt-2.5 text-center">
-          <p className="text-[10px] italic font-medium text-purple-600/70 dark:text-purple-300/60 leading-snug">
-            Learn Today, Leap Tomorrow.
-          </p>
-        </div>
+
+        {!isCollapsed && (
+          <div className="pt-4 flex flex-col items-center gap-1.5 text-center">
+            <Sparkles className="w-3.5 h-3.5 text-[#E4C988]/70" />
+            <p className="font-display-serif italic text-[13px] text-purple-100/78 leading-tight tracking-wide">
+              Learn today.
+              <br />
+              Leap tomorrow.
+            </p>
+          </div>
+        )}
       </div>
     </aside>
   );

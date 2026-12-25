@@ -17,7 +17,6 @@ import {
   Search,
   BookMarked,
   FileDown,
-  QrCode,
   Shield,
   Settings,
   HelpCircle,
@@ -30,7 +29,10 @@ import {
   Table2,
   Users,
   Layers,
+  BookOpen,
   BookOpenCheck,
+  ChevronDown,
+  Wrench,
   Calendar,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
@@ -48,7 +50,6 @@ interface HamburgerMenuDrawerProps {
   onOpenQuickSearch?: () => void;
   onOpenSpeedReview?: () => void;
   onOpenPdfQuiz?: () => void;
-  onOpenTransfer?: () => void;
   onOpenEtymology?: () => void;
   onOpenConfusable?: () => void;
   onOpenIrregularVerbs?: () => void;
@@ -82,6 +83,12 @@ interface HamburgerMenuDrawerProps {
   onSignOut?: () => void;
 }
 
+const StarAccent: React.FC<{ className?: string }> = ({ className = 'w-2.5 h-2.5' }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+    <path d="M12 1.5l2.1 7.4 7.4 2.1-7.4 2.1L12 20.5l-2.1-7.4-7.4-2.1 7.4-2.1L12 1.5z" />
+  </svg>
+);
+
 export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   isOpen,
   onClose,
@@ -94,7 +101,6 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenSyntax,
   onOpenQuickSearch,
   onOpenPdfQuiz,
-  onOpenTransfer,
   onOpenEtymology,
   onOpenConfusable,
   onOpenIrregularVerbs,
@@ -129,6 +135,38 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isClosing, setIsClosing] = useState(false);
 
+  const isLibraryActive =
+    activeView === 'wordbook' ||
+    activeView === 'textbook' ||
+    activeView === 'grammar' ||
+    activeView === 'etymology' ||
+    activeView === 'confusable' ||
+    activeView === 'irregular_verbs' ||
+    activeView === 'pronouns';
+
+  const isPracticeActive =
+    activeView === 'timer_setup' ||
+    activeView === 'timer' ||
+    activeView === 'quiz' ||
+    activeView === 'exam' ||
+    activeView === 'notebook';
+
+  const isAnalyticsActive =
+    activeView === 'dashboard' || activeView === 'history' || activeView === 'leaderboard';
+
+  const isToolsActive =
+    activeView === 'quick_search' ||
+    activeView === 'pdf_print' ||
+    activeView === 'word_tips' ||
+    activeView === 'admin';
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    library: true,
+    practice: true,
+    analytics: false,
+    tools: false,
+  });
+
   useEffect(() => {
     if (isOpen) {
       setShouldRender(true);
@@ -159,174 +197,229 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     fn();
   };
 
-  const mainItems: Array<{
+  const toggleGroup = (id: string) => {
+    setOpenGroups(prev => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const groups: Array<{
     id: string;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    active?: boolean;
-    onClick: () => void;
+    active: boolean;
+    onClick?: () => void;
+    children?: Array<{
+      id: string;
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      active?: boolean;
+      onClick: () => void;
+    }>;
   }> = [
     ...(onSelectHome
-      ? [{ id: 'home', label: 'ホーム', icon: Home, active: activeView === 'home', onClick: () => navigate(onSelectHome) }]
+      ? [{ id: 'home', label: 'Home', icon: Home, active: activeView === 'home', onClick: () => navigate(onSelectHome) }]
       : []),
-    { id: 'wordbook', label: '学習ライブラリ', icon: Library, active: activeView === 'wordbook', onClick: () => navigate(onOpenWordbook) },
-    ...(onOpenTextbook
-      ? [{ id: 'textbook', label: '教科書リーダー', icon: FileText, active: activeView === 'textbook', onClick: () => navigate(onOpenTextbook) }]
-      : []),
-    { id: 'timer_setup', label: 'トレーニング', icon: Zap, active: activeView === 'timer_setup' || activeView === 'timer', onClick: () => navigate(onStartTimer) },
-    { id: 'quiz', label: 'クエスト演習', icon: Gamepad2, active: activeView === 'quiz', onClick: () => navigate(onOpenQuiz) },
-    { id: 'exam', label: '本番模試', icon: ClipboardCheck, active: activeView === 'exam', onClick: () => navigate(onOpenExam) },
-    ...(onOpenNotebook
-      ? [{ id: 'notebook', label: '手書きノート', icon: NotebookPen, active: activeView === 'notebook', onClick: () => navigate(onOpenNotebook) }]
-      : []),
-    { id: 'dashboard', label: '学習分析', icon: BarChart3, active: activeView === 'dashboard', onClick: () => navigate(onOpenDashboard) },
-    { id: 'history', label: '学習履歴', icon: History, active: activeView === 'history', onClick: () => navigate(onOpenHistory) },
+    {
+      id: 'library',
+      label: 'Library',
+      icon: Library,
+      active: isLibraryActive,
+      children: [
+        { id: 'wordbook', label: 'Vocabulary', icon: BookOpen, active: activeView === 'wordbook', onClick: () => navigate(onOpenWordbook) },
+        ...(onOpenIdioms ? [{ id: 'idioms', label: 'Idioms', icon: Zap, onClick: () => navigate(onOpenIdioms) }] : []),
+        ...(onOpenSyntax ? [{ id: 'syntax', label: 'Syntax', icon: Layers, onClick: () => navigate(onOpenSyntax) }] : []),
+        ...(onOpenTextbook ? [{ id: 'textbook', label: 'Textbook', icon: FileText, active: activeView === 'textbook', onClick: () => navigate(onOpenTextbook) }] : []),
+        ...(onOpenGrammar ? [{ id: 'grammar', label: 'Grammar', icon: BookOpenCheck, active: activeView === 'grammar', onClick: () => navigate(onOpenGrammar) }] : []),
+        ...(onOpenEtymology ? [{ id: 'etymology', label: 'Etymology', icon: Puzzle, active: activeView === 'etymology', onClick: () => navigate(onOpenEtymology) }] : []),
+        ...(onOpenConfusable ? [{ id: 'confusable', label: 'Confusable', icon: ArrowLeftRight, active: activeView === 'confusable', onClick: () => navigate(onOpenConfusable) }] : []),
+        ...(onOpenIrregularVerbs ? [{ id: 'irregular_verbs', label: 'Irregular Verbs', icon: Table2, active: activeView === 'irregular_verbs', onClick: () => navigate(onOpenIrregularVerbs) }] : []),
+        ...(onOpenPronouns ? [{ id: 'pronouns', label: 'Pronouns', icon: Users, active: activeView === 'pronouns', onClick: () => navigate(onOpenPronouns) }] : []),
+      ],
+    },
+    {
+      id: 'practice',
+      label: 'Practice',
+      icon: Gamepad2,
+      active: isPracticeActive,
+      children: [
+        { id: 'timer_setup', label: 'Timer Drill', icon: Zap, active: activeView === 'timer_setup' || activeView === 'timer', onClick: () => navigate(onStartTimer) },
+        { id: 'quiz', label: 'Quest Arena', icon: Gamepad2, active: activeView === 'quiz', onClick: () => navigate(onOpenQuiz) },
+        { id: 'exam', label: 'Mock Exam', icon: ClipboardCheck, active: activeView === 'exam', onClick: () => navigate(onOpenExam) },
+        ...(onOpenNotebook ? [{ id: 'notebook', label: 'Handwriting', icon: NotebookPen, active: activeView === 'notebook', onClick: () => navigate(onOpenNotebook) }] : []),
+      ],
+    },
+    {
+      id: 'analytics',
+      label: 'Analytics',
+      icon: BarChart3,
+      active: isAnalyticsActive,
+      children: [
+        { id: 'dashboard', label: 'Dashboard', icon: BarChart3, active: activeView === 'dashboard', onClick: () => navigate(onOpenDashboard) },
+        { id: 'history', label: 'Study Log', icon: History, active: activeView === 'history', onClick: () => navigate(onOpenHistory) },
+        { id: 'leaderboard', label: 'Ranking', icon: Trophy, active: activeView === 'leaderboard', onClick: () => navigate(onOpenLeaderboard) },
+      ],
+    },
     ...(onOpenSchoolCalendar
-      ? [{ id: 'calendar', label: '学習スケジュール', icon: CalendarDays, active: activeView === 'calendar', onClick: () => navigate(onOpenSchoolCalendar) }]
-      : []),
-    { id: 'leaderboard', label: 'ランキング', icon: Trophy, active: activeView === 'leaderboard', onClick: () => navigate(onOpenLeaderboard) },
-    { id: 'profile', label: 'プロフィール', icon: UserCircle2, active: activeView === 'profile', onClick: () => navigate(onOpenProfile) },
-    ...(onOpenQuickSearch
-      ? [{ id: 'quick_search', label: '単語検索', icon: Search, active: activeView === 'quick_search', onClick: () => navigate(onOpenQuickSearch) }]
-      : []),
-    ...(onOpenWordTips
-      ? [{ id: 'word_tips', label: '配信メモ', icon: BookMarked, active: activeView === 'word_tips', onClick: () => navigate(onOpenWordTips) }]
-      : []),
-    ...(onOpenPdfQuiz
-      ? [{ id: 'pdf_print', label: 'PDF・小テスト', icon: FileDown, active: activeView === 'pdf_print', onClick: () => navigate(onOpenPdfQuiz) }]
-      : []),
-    ...(onOpenTransfer
-      ? [{ id: 'transfer', label: 'データ引き継ぎ', icon: QrCode, active: activeView === 'transfer', onClick: () => navigate(onOpenTransfer) }]
-      : []),
-    { id: 'admin', label: '管理', icon: Shield, active: activeView === 'admin', onClick: () => navigate(onOpenAdmin) },
-  ];
-
-  const subDecks = [
-    ...(onOpenIdioms ? [{ label: '英熟語', icon: Zap, onClick: () => navigate(onOpenIdioms) }] : []),
-    ...(onOpenSyntax ? [{ label: '英語構文', icon: Layers, onClick: () => navigate(onOpenSyntax) }] : []),
-    ...(onOpenGrammar ? [{ label: '論表例文', icon: BookOpenCheck, onClick: () => navigate(onOpenGrammar) }] : []),
-    ...(onOpenEtymology ? [{ label: '語源・接辞', icon: Puzzle, onClick: () => navigate(onOpenEtymology) }] : []),
-    ...(onOpenConfusable ? [{ label: '似た単語', icon: ArrowLeftRight, onClick: () => navigate(onOpenConfusable) }] : []),
-    ...(onOpenIrregularVerbs ? [{ label: '不規則動詞', icon: Table2, onClick: () => navigate(onOpenIrregularVerbs) }] : []),
-    ...(onOpenPronouns ? [{ label: '人称代名詞', icon: Users, onClick: () => navigate(onOpenPronouns) }] : []),
-    { label: '試験日設定', icon: Calendar, onClick: () => navigate(onOpenExamCountdown) },
+      ? [{
+          id: 'calendar',
+          label: 'Schedule',
+          icon: CalendarDays,
+          active: activeView === 'calendar' || activeView === 'exam_countdown',
+          onClick: () => navigate(onOpenSchoolCalendar),
+        }]
+      : [{
+          id: 'exam_countdown',
+          label: 'Exam Goal',
+          icon: Calendar,
+          active: activeView === 'exam_countdown',
+          onClick: () => navigate(onOpenExamCountdown),
+        }]),
+    { id: 'profile', label: 'Profile', icon: UserCircle2, active: activeView === 'profile', onClick: () => navigate(onOpenProfile) },
+    {
+      id: 'tools',
+      label: 'Tools',
+      icon: Wrench,
+      active: isToolsActive,
+      children: [
+        ...(onOpenQuickSearch ? [{ id: 'quick_search', label: 'Quick Search', icon: Search, active: activeView === 'quick_search', onClick: () => navigate(onOpenQuickSearch) }] : []),
+        ...(onOpenPdfQuiz ? [{ id: 'pdf_print', label: 'PDF & Quiz', icon: FileDown, active: activeView === 'pdf_print', onClick: () => navigate(onOpenPdfQuiz) }] : []),
+        ...(onOpenWordTips ? [{ id: 'word_tips', label: 'Academy Notes', icon: BookMarked, active: activeView === 'word_tips', onClick: () => navigate(onOpenWordTips) }] : []),
+        { id: 'exam_countdown_tool', label: 'Exam Goal', icon: Calendar, active: activeView === 'exam_countdown', onClick: () => navigate(onOpenExamCountdown) },
+        { id: 'admin', label: 'Admin', icon: Shield, active: activeView === 'admin', onClick: () => navigate(onOpenAdmin) },
+      ],
+    },
   ];
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] flex justify-start bg-[#1E1638]/42 dark:bg-[#0B0816]/70 backdrop-blur-sm ${
+      className={`fixed inset-0 z-[70] flex justify-start bg-[#160F2E]/55 backdrop-blur-sm ${
         isClosing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
       }`}
       role="dialog"
       aria-modal="true"
-      aria-label="メインメニュー"
+      aria-label="Main menu"
       onClick={onClose}
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className={`relative w-[276px] max-w-[84vw] h-dvh leapest-sidebar border-r border-purple-200/60 dark:border-purple-400/18 shadow-2xl flex flex-col overflow-hidden ${
+        className={`relative w-[280px] max-w-[85vw] h-dvh leapest-sidebar text-white shadow-2xl flex flex-col overflow-hidden ${
           isClosing ? 'animate-drawer-slide-out-left' : 'animate-drawer-slide-in-left'
         }`}
       >
-        {/* Top Brand Lockup matching desktop LeapestSidebar */}
-        <div className="px-4 pt-4 pb-3 border-b border-purple-200/55 dark:border-purple-400/15 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl overflow-hidden shadow-xs ring-1 ring-purple-200/80 dark:ring-purple-400/30 bg-white dark:bg-[#231B42] p-0.5 shrink-0">
-              <img
-                src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                alt="LEAPEST"
-                className="w-full h-full object-cover rounded-[10px]"
-              />
-            </div>
-            <div className="min-w-0 leading-tight">
-              <div className="text-base font-extrabold tracking-[0.1em] text-[#281C4A] dark:text-white truncate">
-                LEAPEST
+        {/* Top Brand Lockup matching velvet RPG LeapestSidebar */}
+        <div className="px-4 pt-5 pb-3 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-full overflow-hidden shadow-[0_0_16px_rgba(228,201,136,0.28)] ring-1 ring-[#E4C988]/60 bg-[#231B42] p-0.5 shrink-0">
+                <img
+                  src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                  alt="LEAPEST"
+                  className="w-full h-full object-cover rounded-full"
+                />
               </div>
-              <div className="text-[10px] italic font-medium text-purple-600/85 dark:text-purple-300/80 truncate">
-                Lv.{level} · {masteredCount}/{totalWordsCount}
+              <div className="min-w-0 leading-tight">
+                <div className="font-display-serif text-xl font-bold tracking-[0.12em] text-white truncate">
+                  LEAPEST
+                </div>
+                <div className="text-[10px] italic font-medium text-[#E4C988]/85 truncate tabular-nums">
+                  Lv.{level} · {masteredCount}/{totalWordsCount}
+                </div>
               </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="メニューを閉じる"
-            className="w-8 h-8 rounded-xl flex items-center justify-center text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/70 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close menu"
+              className="w-8 h-8 rounded-xl border border-white/15 bg-white/8 hover:bg-white/16 flex items-center justify-center text-purple-100 transition cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-3.5 flex items-center gap-2 text-[#E4C988]/60">
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+            <StarAccent />
+            <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#E4C988]/45 to-transparent" />
+          </div>
         </div>
 
-        {/* Main Scrollable Vertical List */}
-        <nav aria-label="モバイル左メニュー" className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
-          {mainItems.map(item => {
-            const Icon = item.icon;
+        {/* Hierarchical Scrollable Vertical Menu */}
+        <nav aria-label="Mobile menu" className="flex-1 overflow-y-auto px-3 pb-3 space-y-1 no-scrollbar">
+          {groups.map(group => {
+            const Icon = group.icon;
+            const hasChildren = Boolean(group.children && group.children.length > 0);
+            const isOpenGroup = Boolean(openGroups[group.id]);
+
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={item.onClick}
-                aria-current={item.active ? 'page' : undefined}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-[13px] transition-all cursor-pointer whitespace-nowrap ${
-                  item.active
-                    ? 'bg-purple-100/95 dark:bg-purple-500/25 text-purple-700 dark:text-white font-extrabold'
-                    : 'text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 hover:text-[#1E1638] dark:hover:text-white font-semibold'
-                }`}
-              >
-                <Icon
-                  className={`w-[17px] h-[17px] shrink-0 ${
-                    item.active
-                      ? 'text-purple-600 dark:text-purple-300'
-                      : 'text-[#7C6E9C] dark:text-[#988DBA]'
+              <div key={group.id} className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => (hasChildren ? toggleGroup(group.id) : group.onClick?.())}
+                  aria-current={group.active && !hasChildren ? 'page' : undefined}
+                  aria-expanded={hasChildren ? isOpenGroup : undefined}
+                  className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-[13px] transition-all cursor-pointer whitespace-nowrap ${
+                    group.active
+                      ? 'bg-gradient-to-r from-white/24 via-purple-200/20 to-white/10 text-white font-bold shadow-[0_0_0_1px_rgba(228,201,136,0.34)_inset]'
+                      : 'text-purple-100/82 hover:bg-white/10 hover:text-white font-medium'
                   }`}
-                />
-                <span className="truncate">{item.label}</span>
-              </button>
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Icon className={`w-[17px] h-[17px] shrink-0 ${group.active ? 'text-[#F6E4B0]' : 'text-purple-200/75'}`} />
+                    <span className="truncate tracking-wide">{group.label}</span>
+                  </span>
+                  {hasChildren && (
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 text-purple-200/65 transition-transform duration-200 ${
+                        isOpenGroup ? 'rotate-180 text-[#F6E4B0]' : ''
+                      }`}
+                    />
+                  )}
+                </button>
+
+                {hasChildren && isOpenGroup && (
+                  <div className="ml-5 pl-3 border-l border-[#E4C988]/25 space-y-0.5 py-0.5">
+                    {group.children!.map(sub => {
+                      const SubIcon = sub.icon;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={sub.onClick}
+                          aria-current={sub.active ? 'page' : undefined}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[12px] transition cursor-pointer whitespace-nowrap ${
+                            sub.active
+                              ? 'bg-white/16 text-[#F6E4B0] font-bold'
+                              : 'text-purple-100/75 hover:bg-white/8 hover:text-white font-medium'
+                          }`}
+                        >
+                          <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" />
+                          <span className="truncate">{sub.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
-
-          {/* Secondary Decks & Reference */}
-          <div className="pt-3 mt-2 border-t border-purple-200/55 dark:border-purple-400/15">
-            <div className="px-3.5 pb-1.5 text-[10px] font-bold text-[#7C6E9C] dark:text-[#988DBA]">
-              教材・資料室
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 px-1">
-              {subDecks.map(item => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={item.onClick}
-                    className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50/70 dark:bg-white/5 hover:bg-purple-100/80 dark:hover:bg-white/10 text-[11px] font-bold text-[#4B3F6B] dark:text-[#D5CCE8] transition cursor-pointer whitespace-nowrap truncate"
-                  >
-                    <Icon className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </nav>
 
         {/* Bottom Utility Links */}
-        <div className="px-3 pt-2.5 pb-4 border-t border-purple-200/55 dark:border-purple-400/15 space-y-1 shrink-0">
+        <div className="px-3 pt-2.5 pb-4 border-t border-white/12 space-y-1 shrink-0">
           <div className="flex items-center gap-1.5 px-1">
             <button
               type="button"
               onClick={onToggleTheme}
-              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50/80 dark:bg-white/5 hover:bg-purple-100/80 dark:hover:bg-white/10 text-xs font-bold text-[#4B3F6B] dark:text-[#D5CCE8] transition cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-xs font-bold text-purple-50 transition cursor-pointer"
             >
               {theme === 'dark' ? (
                 <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400" />
-                  <span>ライト</span>
+                  <Sun className="w-3.5 h-3.5 text-[#F6E4B0]" />
+                  <span>Light</span>
                 </>
               ) : (
                 <>
-                  <Moon className="w-3.5 h-3.5 text-purple-600" />
-                  <span>ダーク</span>
+                  <Moon className="w-3.5 h-3.5 text-purple-200" />
+                  <span>Dark</span>
                 </>
               )}
             </button>
@@ -335,10 +428,10 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-purple-50/80 dark:bg-white/5 hover:bg-purple-100/80 dark:hover:bg-white/10 text-xs font-bold text-[#4B3F6B] dark:text-[#D5CCE8] transition cursor-pointer disabled:opacity-50"
+                className="flex-1 flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/16 text-xs font-bold text-purple-50 transition cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span>同期</span>
+                <span>Sync</span>
               </button>
             )}
           </div>
@@ -346,20 +439,20 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigate(() => onOpenSettings('appearance'))}
-            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-semibold text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 transition cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-purple-100/82 hover:bg-white/10 hover:text-white transition cursor-pointer"
           >
-            <Settings className="w-[17px] h-[17px] text-[#7C6E9C] dark:text-[#988DBA] shrink-0" />
-            <span>設定</span>
+            <Settings className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+            <span>Settings</span>
           </button>
 
           {onOpenGuide && (
             <button
               type="button"
               onClick={() => navigate(onOpenGuide)}
-              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-semibold text-[#594E78] dark:text-[#BFB5DB] hover:bg-purple-100/55 dark:hover:bg-white/5 transition cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-2xl text-[13px] font-medium text-purple-100/82 hover:bg-white/10 hover:text-white transition cursor-pointer"
             >
-              <HelpCircle className="w-[17px] h-[17px] text-[#7C6E9C] dark:text-[#988DBA] shrink-0" />
-              <span>ヘルプ</span>
+              <HelpCircle className="w-[17px] h-[17px] text-purple-200/80 shrink-0" />
+              <span>Help</span>
             </button>
           )}
 
@@ -367,12 +460,10 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             <button
               type="button"
               onClick={() => navigate(onSignOut)}
-              className="w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold text-rose-600 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition cursor-pointer"
             >
-              <span className="flex items-center gap-2.5 truncate">
-                <LogOut className="w-4 h-4 shrink-0" />
-                <span className="truncate">{rankTitle} · {xp.toLocaleString()} XP · ログアウト</span>
-              </span>
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className="truncate">{rankTitle} · {xp.toLocaleString()} XP · Sign Out</span>
             </button>
           )}
         </div>

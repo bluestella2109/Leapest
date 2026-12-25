@@ -272,6 +272,17 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
       <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
+            {onOpenMenu && (
+              <button
+                type="button"
+                onClick={onOpenMenu}
+                className="lg:hidden w-9 h-9 rounded-xl bg-white/85 dark:bg-[#231B42]/85 border border-purple-200/70 dark:border-purple-400/20 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 hover:border-purple-400/60 transition cursor-pointer shrink-0"
+                aria-label="メニューを開く"
+                title="メニューを開く"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onBackToHome}
@@ -324,17 +335,6 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
-            {onOpenMenu && (
-              <button
-                type="button"
-                onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                aria-label="メニューを開く"
-              >
-                <Menu className="w-4 h-4 text-[#E4C988]" />
-                <span className="hidden sm:inline">メニュー</span>
-              </button>
-            )}
           </div>
         </div>
       </header>

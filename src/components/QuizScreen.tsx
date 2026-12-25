@@ -184,6 +184,7 @@ interface QuizScreenProps {
   initialOnlyUnmemorized?: boolean;
   initialCustomListId?: string;
   onOpenMenu?: () => void;
+  onUpdateQuizActive?: (active: boolean) => void;
 }
 
 function pickPrimaryMeaningDisplay(item: WordItem): string {
@@ -766,6 +767,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   initialOnlyUnmemorized,
   initialCustomListId,
   onOpenMenu,
+  onUpdateQuizActive,
 }) => {
   const [dataset, setDataset] = useState<StudyDataset>(initialDataset);
   const isIdiom = dataset === 'idioms';
@@ -877,6 +879,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   // 5-choice ('NONE' or option id string) / Spelling states
   const [selectedChoiceKey, setSelectedChoiceKey] = useState<string | null>(null);
+  const [pendingChoiceKey, setPendingChoiceKey] = useState<string | null>(null);
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
@@ -1391,6 +1394,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     missedIdsRef.current = new Set(restoredMissed.map(w => w.id));
     setMissedWords(restoredMissed);
     setSelectedChoiceKey(null);
+    setPendingChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
     setHwBoxStrokes([]);
@@ -1511,6 +1515,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setCorrectCount(0);
     setMissedWords([]);
     setSelectedChoiceKey(null);
+    setPendingChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
     setHwBoxStrokes([]);
@@ -1587,6 +1592,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       spellingInputRef.current?.focus();
     }
   }, [stage, mode, currentIdx, spellingSubmitted]);
+
+  useEffect(() => {
+    onUpdateQuizActive?.(stage === 'playing');
+    return () => {
+      onUpdateQuizActive?.(false);
+    };
+  }, [stage, onUpdateQuizActive]);
 
   const finishQuiz = useCallback(
     (finalScore: number, practicedCount: number) => {
@@ -2116,6 +2128,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const nextIdx = currentIdx + 1;
     setCurrentIdx(nextIdx);
     setSelectedChoiceKey(null);
+    setPendingChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
     hwSubmittedRef.current = false;
@@ -2279,65 +2292,137 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         verdictFlash={verdictFlash}
       />
 
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
-        <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      {/* Top Header: Compact focused progress bar while playing (mobile-first), full Arena header otherwise */}
+      {stage === 'playing' ? (
+        <header className="sticky top-0 z-30 bg-white/90 dark:bg-[#191330]/92 backdrop-blur-xl border-b border-purple-200/45 dark:border-purple-400/12">
+          <div className="max-w-2xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center gap-2.5 sm:gap-3.5">
             <button
-              onClick={stage === 'playing' ? handlePauseAndExitToSetup : onBackToHome}
-              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
-              title={stage === 'playing' ? '中断して保存し戻る' : '戻る'}
+              type="button"
+              onClick={handlePauseAndExitToSetup}
+              className="w-11 h-11 -ml-1.5 rounded-2xl flex items-center justify-center text-[#7D6B99] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 active:scale-95 transition cursor-pointer shrink-0"
+              aria-label="中断して保存し戻る"
+              title="中断して保存し戻る"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <X className="w-6 h-6 stroke-[2.5]" />
             </button>
-            <div className="flex items-center gap-2 min-w-0">
-              <img
-                src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                alt="Leapest ロゴ"
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-sm border border-purple-300/70 shrink-0"
-              />
-              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
-                Leapest Quest Arena
-              </h1>
-            </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 text-xs font-mono font-bold text-purple-700 dark:text-purple-300">
-              <Award className="w-4 h-4 text-purple-500" />
-              <span>ベストスコア: {bestScore.toLocaleString()} pt</span>
+            <div className="flex-1 min-w-0">
+              <div
+                className="w-full h-3.5 sm:h-4 bg-purple-100/90 dark:bg-purple-950/75 rounded-full overflow-hidden p-0.5"
+                role="progressbar"
+                aria-valuenow={
+                  mode === 'match'
+                    ? matchTotalPairs > 0
+                      ? Math.round((correctCount / matchTotalPairs) * 100)
+                      : 0
+                    : questions.length > 0
+                    ? Math.round(((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100)
+                    : 0
+                }
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className={`h-full rounded-full quest-progress-gloss transition-all duration-300 ${
+                    combo >= 5
+                      ? 'bg-gradient-to-r from-[#D4A843] via-[#F2CA66] to-[#B78628]'
+                      : 'bg-gradient-to-r from-[#7C56E8] via-[#9B7AF2] to-[#653ED0]'
+                  }`}
+                  style={{
+                    width: `${Math.max(
+                      4,
+                      mode === 'match'
+                        ? matchTotalPairs > 0
+                          ? (correctCount / matchTotalPairs) * 100
+                          : 0
+                        : questions.length > 0
+                        ? ((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100
+                        : 0
+                    )}%`,
+                  }}
+                />
+              </div>
             </div>
-            {onOpenDashboard && (
-              <button
-                onClick={onOpenDashboard}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer"
-                title="統計グラフ"
-              >
-                <BarChart3 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-purple-600 dark:text-purple-300" />
-                <span className="hidden sm:inline">統計グラフ</span>
-              </button>
-            )}
-            <button
-              onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] text-purple-600 dark:text-purple-300 transition cursor-pointer"
-              title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
-            >
-              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-            </button>
-            {onOpenMenu && (
-              <button
-                type="button"
-                onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-400/60 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
-                aria-label="メニューを開く"
-              >
-                <Menu className="w-4 h-4 text-purple-100" />
-                <span className="hidden sm:inline">メニュー</span>
-              </button>
+
+            {mode === 'survival' ? (
+              <div className="flex items-center gap-0.5 shrink-0 px-1.5 py-1 rounded-xl bg-rose-50/80 dark:bg-rose-950/40">
+                {Array.from({ length: DIFFICULTY_CONFIG[difficulty].survivalLives }).map((_, i) => (
+                  <Heart
+                    key={i}
+                    className={`w-4 h-4 transition ${
+                      i < lives ? 'text-rose-500 fill-rose-500' : 'text-rose-200 dark:text-rose-900'
+                    }`}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 shrink-0 text-sm font-black tabular-nums text-[#7C3AED] dark:text-[#F3D58A] min-w-[44px] justify-end">
+                <Zap className="w-4 h-4 fill-current text-[#D4A843] dark:text-[#F3D58A]" />
+                <span>{combo > 0 ? combo : mode === 'match' ? `${matchedIds.size}` : `${currentIdx + 1}/${questions.length}`}</span>
+              </div>
             )}
           </div>
-        </div>
-      </header>
+        </header>
+      ) : (
+        <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
+          <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {onOpenMenu && (
+                <button
+                  type="button"
+                  onClick={onOpenMenu}
+                  className="lg:hidden w-9 h-9 rounded-xl bg-white/85 dark:bg-[#231B42]/85 border border-purple-200/70 dark:border-purple-400/20 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 hover:border-purple-400/60 transition cursor-pointer shrink-0"
+                  aria-label="メニューを開く"
+                  title="メニューを開く"
+                >
+                  <Menu className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                onClick={onBackToHome}
+                className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+                title="戻る"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <img
+                  src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                  alt="Leapest ロゴ"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-sm border border-purple-300/70 shrink-0"
+                />
+                <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
+                  Leapest Quest Arena
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <div className="hidden sm:flex items-center gap-1.5 text-xs font-mono font-bold text-purple-700 dark:text-purple-300">
+                <Award className="w-4 h-4 text-purple-500" />
+                <span>ベストスコア: {bestScore.toLocaleString()} pt</span>
+              </div>
+              {onOpenDashboard && (
+                <button
+                  onClick={onOpenDashboard}
+                  className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer"
+                  title="統計グラフ"
+                >
+                  <BarChart3 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-purple-600 dark:text-purple-300" />
+                  <span className="hidden sm:inline">統計グラフ</span>
+                </button>
+              )}
+              <button
+                onClick={onToggleTheme}
+                className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] text-purple-600 dark:text-purple-300 transition cursor-pointer"
+                title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
+              >
+                {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
 
       {/* STAGE 1: SETUP */}
       {stage === 'setup' && (
@@ -2943,158 +3028,154 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       {/* STAGE 2A: 3D FLASHCARD MODE */}
       {stage === 'playing' && mode === 'flashcard' && currentQuestion && (
-        <main key="quiz-flashcard" className="animate-view-slide-in flex-1 max-w-2xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
-          {/* HUD */}
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
-              Card {currentIdx + 1} / {questions.length}
-            </span>
-            <div className="flex items-center gap-3">
+        <main key="quiz-flashcard" className="animate-view-slide-in flex-1 flex flex-col w-full">
+          <div className="flex-1 max-w-xl w-full mx-auto px-4 sm:px-6 pt-5 sm:pt-8 pb-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E1638] dark:text-white tracking-tight">
+                  カードをタップして確認
+                </h2>
+                <p className="text-xs font-medium text-[#6F628B] dark:text-purple-300/80 tabular-nums">
+                  Card {currentIdx + 1} / {questions.length} · {score.toLocaleString()} pt
+                </p>
+              </div>
               {combo > 1 && (
-                <span className="flex items-center gap-1 text-xs font-extrabold text-purple-600 dark:text-purple-300 animate-pop-spring">
+                <span className="inline-flex items-center gap-1 text-xs font-black text-[#B78628] dark:text-[#F3D58A] animate-pop-spring shrink-0">
                   <Flame className="w-4 h-4" />
-                  <span>{combo} STREAK</span>
+                  <span>{combo}</span>
                 </span>
               )}
-              <span className="font-mono text-xs sm:text-sm font-extrabold text-purple-700 dark:text-purple-300">
-                {score.toLocaleString()} pt
-              </span>
             </div>
-          </div>
 
-          {/* 3D Flip Card (Vertically Centered) */}
-          <div className="flex-1 flex flex-col justify-center">
-            <div
-              className="perspective-1200 w-full cursor-pointer"
-              onClick={() => setIsCardFlipped(f => !f)}
-            >
-              <div
-                className={`relative grid w-full min-h-[320px] sm:min-h-[370px] preserve-3d transition-transform duration-500 ease-out ${
-                  isCardFlipped ? 'rotate-y-180' : ''
-                }`}
-              >
-                {/* Card Front */}
+            {/* Stacked 3D Flip Card */}
+            <div className="flex-1 flex flex-col justify-center py-2">
+              <div className="quest-deck-stack pt-2">
                 <div
-                  style={{
-                    transform: 'rotateY(0deg)',
-                    backfaceVisibility: 'hidden',
-                    WebkitBackfaceVisibility: 'hidden',
-                  }}
-                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1F183B] border-2 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
-                    isRepeatedlyMissed(currentQuestion.target.id, missCounts)
-                      ? 'border-rose-400 dark:border-rose-600'
-                      : 'border-purple-300/90 dark:border-purple-700/70'
-                  } ${
-                    isCardFlipped ? 'opacity-0 pointer-events-none' : 'opacity-100'
-                  }`}
+                  className="perspective-1200 w-full cursor-pointer relative z-10"
+                  onClick={() => setIsCardFlipped(f => !f)}
                 >
-                  <div className="relative w-full h-full min-h-[320px] sm:min-h-[370px] rounded-3xl p-5 sm:p-7 flex flex-col justify-between overflow-hidden">
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <RpgArcaneRing className="opacity-30 scale-75" />
-                    </div>
-
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                          No. {currentQuestion.target.id}
-                        </span>
-                        <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#594E78] dark:text-purple-300 tabular-nums">
-                          <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
-                            <Circle className="w-3 h-3" />
-                            <span>{wordCorrectCounts[currentQuestion.target.id] || 0}</span>
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
-                            <X className="w-3 h-3" />
-                            <span>{missCounts[currentQuestion.target.id] || 0}</span>
-                          </span>
-                        </span>
-                        {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
-                            要注意
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                        <WordPriorityControl
-                          wordId={currentQuestion.target.id}
-                          priority={priorities[currentQuestion.target.id] || 'none'}
-                          onChangePriority={handleChangeWordPriority}
-                          size="xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            speakWord(currentQuestion.target.word);
-                          }}
-                          className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer"
-                        >
-                          <Volume2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
-                      <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-500 dark:text-purple-400">
-                        {isSyntax ? 'ENGLISH SYNTAX' : isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD'}
-                      </div>
-                      <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#1E1638] dark:text-white tracking-tight break-words">
-                        <RichBoldText text={currentQuestion.target.word} />
-                      </h2>
-                      {!isIdiom && !isSyntax && (
-                        <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
-                          {getWordPhonetic(currentQuestion.target)}
+                  <div
+                    className={`relative grid w-full min-h-[300px] sm:min-h-[360px] preserve-3d transition-transform duration-500 ease-out ${
+                      isCardFlipped ? 'rotate-y-180' : ''
+                    }`}
+                  >
+                    {/* Card Front */}
+                    <div
+                      style={{
+                        transform: 'rotateY(0deg)',
+                        backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
+                      }}
+                      className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#231B42] border-2 border-b-[5px] rounded-3xl shadow-md transition-opacity duration-150 delay-150 ${
+                        isRepeatedlyMissed(currentQuestion.target.id, missCounts)
+                          ? 'border-rose-400 border-b-rose-500 dark:border-rose-500'
+                          : 'border-[#E4DDF7] border-b-[#CFC1EE] dark:border-[#493882] dark:border-b-[#32245C]'
+                      } ${
+                        isCardFlipped ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                      }`}
+                    >
+                      <div className="relative w-full h-full min-h-[300px] sm:min-h-[360px] rounded-3xl p-5 sm:p-7 flex flex-col justify-between overflow-hidden">
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                          <RpgArcaneRing className="opacity-20 scale-75" />
                         </div>
-                      )}
-                    </div>
 
-                    <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#645785] dark:text-purple-300/70">
-                      タップして意味・例文を確認
-                    </div>
-                  </div>
-                </div>
+                        <div className="relative z-10 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-[11px] font-mono font-bold text-[#6F628B] dark:text-purple-300 tabular-nums">
+                            <span>No. {currentQuestion.target.id}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+                              <Circle className="w-3 h-3" />
+                              <span>{wordCorrectCounts[currentQuestion.target.id] || 0}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400">
+                              <X className="w-3 h-3" />
+                              <span>{missCounts[currentQuestion.target.id] || 0}</span>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+                            <WordPriorityControl
+                              wordId={currentQuestion.target.id}
+                              priority={priorities[currentQuestion.target.id] || 'none'}
+                              onChangePriority={handleChangeWordPriority}
+                              size="xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                speakWord(currentQuestion.target.word);
+                              }}
+                              className="w-10 h-10 rounded-xl quest-tile quest-tile-default flex items-center justify-center text-purple-600 dark:text-purple-300 cursor-pointer"
+                              aria-label="発音を再生"
+                            >
+                              <Volume2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
 
-                {/* Card Back */}
-                <div
-                  style={{
-                    transform: 'rotateY(180deg)',
-                    backfaceVisibility: 'hidden',
-                    WebkitBackfaceVisibility: 'hidden',
-                  }}
-                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1F183B] border-2 border-purple-400 dark:border-purple-500 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
-                    isCardFlipped ? 'opacity-100' : 'opacity-0 pointer-events-none'
-                  }`}
-                >
-                  <div className="relative w-full h-full rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3">
-                    <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
-                      <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
-                        <span className="font-editorial text-lg sm:text-xl font-bold text-[#1E1638] dark:text-white truncate">
-                          {stripWordMarkup(currentQuestion.target.word)}
-                        </span>
-                        {!isIdiom && !isSyntax && (
-                          <span className="font-ipa text-xs sm:text-sm font-medium text-purple-600/90 dark:text-purple-300/90 truncate">
-                            {getWordPhonetic(currentQuestion.target)}
-                          </span>
-                        )}
+                        <div className="relative z-10 text-center space-y-2.5 sm:space-y-3 my-auto">
+                          <div className="text-[11px] font-semibold tracking-[0.14em] text-purple-500 dark:text-purple-300">
+                            {isSyntax ? 'Syntax' : isIdiom ? 'Idiom' : 'Vocabulary'}
+                          </div>
+                          <h3 className="text-3xl sm:text-5xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words">
+                            <RichBoldText text={currentQuestion.target.word} />
+                          </h3>
+                          {!isIdiom && !isSyntax && (
+                            <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/85 dark:text-purple-300/90">
+                              {getWordPhonetic(currentQuestion.target)}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="relative z-10 text-center text-xs font-semibold text-[#8A7DA8] dark:text-purple-300/70">
+                          タップして意味を確認
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          speakWord(currentQuestion.target.word);
-                        }}
-                        className="p-1.5 rounded-xl bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 cursor-pointer shrink-0"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
                     </div>
 
-                    <div className="relative z-10 my-auto py-1 max-h-[55vh] overflow-y-auto">
-                      <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
-                    </div>
+                    {/* Card Back */}
+                    <div
+                      style={{
+                        transform: 'rotateY(180deg)',
+                        backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
+                      }}
+                      className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#231B42] border-2 border-b-[5px] border-purple-400 border-b-purple-600 dark:border-purple-500 rounded-3xl shadow-md transition-opacity duration-150 delay-150 ${
+                        isCardFlipped ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                      }`}
+                    >
+                      <div className="relative w-full h-full rounded-3xl p-5 sm:p-6 flex flex-col justify-between gap-3">
+                        <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
+                          <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
+                            <span className="text-lg sm:text-xl font-extrabold text-[#1E1638] dark:text-white truncate">
+                              {stripWordMarkup(currentQuestion.target.word)}
+                            </span>
+                            {!isIdiom && !isSyntax && (
+                              <span className="font-ipa text-xs sm:text-sm font-medium text-purple-600/90 dark:text-purple-300/90 truncate">
+                                {getWordPhonetic(currentQuestion.target)}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={e => {
+                              e.stopPropagation();
+                              speakWord(currentQuestion.target.word);
+                            }}
+                            className="w-10 h-10 rounded-xl quest-tile quest-tile-default flex items-center justify-center text-purple-600 dark:text-purple-300 cursor-pointer shrink-0"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </button>
+                        </div>
 
-                    <div className="relative z-10 text-center text-[11px] text-[#645785] dark:text-purple-300/70 shrink-0">
-                      タップで表面に戻る
+                        <div className="relative z-10 my-auto py-1 max-h-[50vh] overflow-y-auto">
+                          <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
+                        </div>
+
+                        <div className="relative z-10 text-center text-xs text-[#8A7DA8] dark:text-purple-300/70 shrink-0">
+                          タップで表に戻る
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -3102,77 +3183,61 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          {/* 3-State Verdict Buttons */}
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={e => handleFlashcardVerdict('unmemorized', e)}
-              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#261F47] border-2 border-rose-300 dark:border-rose-700/80 hover:border-rose-500 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              <span>未暗記</span>
-              {(missCounts[currentQuestion.target.id] || 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/60 text-[10px] font-mono tabular-nums">
-                  {missCounts[currentQuestion.target.id]}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={e => handleFlashcardVerdict('vague', e)}
-              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#261F47] border-2 border-amber-300 dark:border-amber-700/80 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
-            >
-              <Triangle className="w-4 h-4" />
-              <span>微妙</span>
-            </button>
-            <button
-              type="button"
-              onClick={e => handleFlashcardVerdict('mastered', e)}
-              className="py-3 sm:py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer tabular-nums"
-            >
-              <Circle className="w-4 h-4" />
-              <span>習得！</span>
-              {(wordCorrectCounts[currentQuestion.target.id] || 0) > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-white/25 text-[10px] font-mono">
-                  {wordCorrectCounts[currentQuestion.target.id]}
-                </span>
-              )}
-            </button>
+          {/* Sticky Bottom 3-State Verdict Bar */}
+          <div className="sticky bottom-0 z-20 mt-auto bg-white/95 dark:bg-[#191330]/95 backdrop-blur-xl border-t border-purple-200/55 dark:border-purple-400/15 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)]">
+            <div className="max-w-xl mx-auto grid grid-cols-3 gap-2.5 sm:gap-3">
+              <button
+                type="button"
+                onClick={e => handleFlashcardVerdict('unmemorized', e)}
+                className="quest-tile min-h-[52px] rounded-2xl bg-white dark:bg-[#2A1A2C] border-rose-300 border-b-rose-400 dark:border-rose-700/80 dark:border-b-rose-900 text-rose-600 dark:text-rose-300 font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+                <span>未暗記</span>
+              </button>
+              <button
+                type="button"
+                onClick={e => handleFlashcardVerdict('vague', e)}
+                className="quest-tile min-h-[52px] rounded-2xl bg-white dark:bg-[#2D241C] border-amber-300 border-b-amber-400 dark:border-amber-700/80 dark:border-b-amber-900 text-amber-700 dark:text-amber-300 font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Triangle className="w-4 h-4" />
+                <span>微妙</span>
+              </button>
+              <button
+                type="button"
+                onClick={e => handleFlashcardVerdict('mastered', e)}
+                className="quest-cta quest-cta-emerald min-h-[52px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Circle className="w-4 h-4" />
+                <span>習得</span>
+              </button>
+            </div>
           </div>
         </main>
       )}
 
       {/* STAGE 2B: SPEED PAIR MATCH MODE */}
       {stage === 'playing' && mode === 'match' && currentMatchRound && (
-        <main key="quiz-match" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
-              Round {matchRoundIdx + 1}/{matchRounds.length} ({matchedIds.size}/{currentMatchRound.items.length})
-            </span>
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              {combo > 1 && (
-                <span className="flex items-center gap-1 text-xs font-extrabold text-purple-600 dark:text-purple-300 animate-pop-spring">
-                  <Flame className="w-4 h-4" />
-                  <span>{combo} COMBO</span>
-                </span>
-              )}
-              <span className="font-mono text-sm sm:text-base font-extrabold text-purple-700 dark:text-purple-300">
-                {score.toLocaleString()} pt
-              </span>
+        <main key="quiz-match" className="animate-view-slide-in flex-1 max-w-xl sm:max-w-3xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#1E1638] dark:text-white tracking-tight">
+                同じ意味のペアをタップしてください
+              </h2>
+              <p className="text-xs font-medium text-[#6F628B] dark:text-purple-300/80 tabular-nums mt-0.5">
+                Round {matchRoundIdx + 1}/{matchRounds.length} · {matchedIds.size}/{currentMatchRound.items.length} · {score.toLocaleString()} pt
+              </p>
             </div>
+            {combo > 1 && (
+              <span className="inline-flex items-center gap-1 text-xs font-black text-[#B78628] dark:text-[#F3D58A] animate-pop-spring shrink-0">
+                <Flame className="w-4 h-4" />
+                <span>{combo}</span>
+              </span>
+            )}
           </div>
 
-          <div className="flex-1 flex flex-col justify-center space-y-3 sm:space-y-4">
-            <div className="text-center text-xs font-semibold text-[#594E78] dark:text-purple-200/80">
-              英単語と意味をタップしてペアを揃えてください
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 sm:gap-4 items-stretch">
-              {/* Left Column: English Words (Always Left on Mobile & Desktop) */}
-              <div className="min-w-0 space-y-2">
-                <div className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 px-1">
-                  ENGLISH
-                </div>
+          <div className="flex-1 flex flex-col justify-center">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 items-stretch">
+              <div className="min-w-0 space-y-2.5 sm:space-y-3">
                 {currentMatchRound.leftWords.map(w => {
                   const isDone = matchedIds.has(w.id);
                   const isSelected = selectedLeftId === w.id;
@@ -3182,43 +3247,30 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       key={`l-${w.id}`}
                       disabled={isDone}
                       onClick={e => handleSelectLeftTile(w.id, e)}
-                      className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center justify-between gap-1.5 cursor-pointer ${
+                      className={`quest-tile w-full min-h-[72px] sm:min-h-[82px] px-3 sm:px-4 py-3 rounded-2xl text-center flex flex-col items-center justify-center cursor-pointer ${
                         isDone
-                          ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                          ? 'quest-tile-correct opacity-45'
                           : isWrong
-                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                          ? 'quest-tile-wrong animate-shake-gentle'
                           : isSelected
-                          ? 'bg-purple-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                          : 'bg-white dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-white'
+                          ? 'quest-tile-selected'
+                          : 'quest-tile-default'
                       }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <span className="font-editorial text-xs sm:text-lg font-bold block truncate">
-                          {stripWordMarkup(w.word)}
-                        </span>
-                        {!isIdiom && !isSyntax && (
-                          <span
-                            className={`font-ipa text-[10px] sm:text-xs block truncate ${
-                              isSelected ? 'text-purple-100/90' : 'text-purple-600/85 dark:text-purple-300/80'
-                            }`}
-                          >
-                            {getWordPhonetic(w)}
-                          </span>
-                        )}
-                      </div>
-                      <span className="hidden sm:inline font-mono text-[11px] opacity-70 shrink-0 ml-1">
-                        No.{w.id}
+                      <span className="text-sm sm:text-lg font-extrabold leading-tight break-words w-full">
+                        {stripWordMarkup(w.word)}
                       </span>
+                      {!isIdiom && !isSyntax && (
+                        <span className="font-ipa text-[10px] sm:text-xs opacity-70 truncate max-w-full mt-0.5">
+                          {getWordPhonetic(w)}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Right Column: Japanese Meanings (Always Right on Mobile & Desktop) */}
-              <div className="min-w-0 space-y-2">
-                <div className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 px-1">
-                  MEANING
-                </div>
+              <div className="min-w-0 space-y-2.5 sm:space-y-3">
                 {currentMatchRound.rightMeanings.map(w => {
                   const isDone = matchedIds.has(w.id);
                   const isSelected = selectedRightId === w.id;
@@ -3228,17 +3280,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       key={`r-${w.id}`}
                       disabled={isDone}
                       onClick={e => handleSelectRightTile(w.id, e)}
-                      className={`w-full min-h-[62px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-xl sm:rounded-2xl border-2 text-left transition flex items-center cursor-pointer ${
+                      className={`quest-tile w-full min-h-[72px] sm:min-h-[82px] px-3 sm:px-4 py-3 rounded-2xl text-center flex items-center justify-center cursor-pointer ${
                         isDone
-                          ? 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-400/50 text-emerald-700 dark:text-emerald-400 opacity-55'
+                          ? 'quest-tile-correct opacity-45'
                           : isWrong
-                          ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
+                          ? 'quest-tile-wrong animate-shake-gentle'
                           : isSelected
-                          ? 'bg-purple-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                          : 'bg-purple-50/60 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-purple-100'
+                          ? 'quest-tile-selected'
+                          : 'quest-tile-default'
                       }`}
                     >
-                      <span className="text-[11px] sm:text-sm font-semibold leading-snug line-clamp-3">
+                      <span className="text-xs sm:text-sm font-bold leading-snug line-clamp-3">
                         {pickPrimaryMeaningDisplay(w)}
                       </span>
                     </button>
@@ -3250,372 +3302,475 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         </main>
       )}
 
-      {/* STAGE 2C: STANDARD + SCRAMBLE + SENTENCE ORDER + LISTENING + SPELLING MODES */}
-      {stage === 'playing' && mode !== 'flashcard' && mode !== 'match' && currentQuestion && (
-        <main key="quiz-standard" className="animate-view-slide-in flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-3.5 sm:gap-4">
-          {/* Top HUD + Progress grouped cleanly */}
-          <div className="space-y-2.5 sm:space-y-3 shrink-0">
-            {/* HUD Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
-              <div className="flex items-center gap-3 sm:gap-4">
-                <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
-                  Q {currentIdx + 1} / {questions.length}
-                </span>
-                {mode === 'survival' && (
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: DIFFICULTY_CONFIG[difficulty].survivalLives }).map((_, i) => (
-                      <Heart
-                        key={i}
-                        className={`w-4 h-4 transition ${
-                          i < lives ? 'text-rose-500 fill-rose-500' : 'text-purple-200 dark:text-purple-900'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
+      {/* STAGE 2C: MOBILE-FIRST TACTILE QUEST FORMATS (2x2 Card Grid, Vertical Stack, Fill-in-Blank, Word Bank, Scramble, Listening, Spelling, Handwriting) */}
+      {stage === 'playing' && mode !== 'flashcard' && mode !== 'match' && currentQuestion && (() => {
+        const isChoiceMode =
+          mode === 'en_to_jp' ||
+          mode === 'jp_to_en' ||
+          mode === 'example_fill' ||
+          mode === 'listening' ||
+          mode === 'survival';
+        const isGrid2x2Mode =
+          mode === 'en_to_jp' || mode === 'listening' || mode === 'survival';
+        const isVerticalStackMode = mode === 'jp_to_en' || mode === 'example_fill';
 
-              <div className="flex items-center gap-4">
-                {combo > 1 && (
-                  <span className="flex items-center gap-1 text-xs font-extrabold text-purple-600 dark:text-purple-300 animate-pop-spring">
-                    <Flame className="w-4 h-4" />
-                    <span>{combo} COMBO</span>
-                  </span>
-                )}
-                <span className="font-mono text-base font-extrabold text-purple-700 dark:text-purple-300">
-                  {score.toLocaleString()} <span className="text-xs font-normal opacity-75">pt</span>
-                </span>
-              </div>
-            </div>
+        const expectedSentenceLen = currentQuestion.orderedWords?.length || 0;
+        const hasActiveExtraWord =
+          sentenceExtraWordMode && Boolean(currentQuestion.extraDistractorWord);
+        const canSubmitSentence =
+          expectedSentenceLen > 0 &&
+          (hasActiveExtraWord
+            ? sentenceChosen.length === expectedSentenceLen
+            : sentenceBank.length === 0);
 
-            {/* Progress Bar */}
-            <div className="w-full h-2 bg-purple-100 dark:bg-purple-950/70 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-purple-400 via-violet-500 to-indigo-500 transition-all duration-300"
-                style={{
-                  width: `${((currentIdx + (hasAnsweredCurrent ? 1 : 0)) / questions.length) * 100}%`,
-                }}
-              />
-            </div>
-          </div>
+        const activeChoicePreview =
+          pendingChoiceKey && pendingChoiceKey !== 'NONE'
+            ? currentQuestion.options.find(o => String(o.id) === pendingChoiceKey)
+            : null;
+        const answeredChoicePreview =
+          hasAnsweredCurrent
+            ? currentQuestion.target
+            : null;
 
-          {/* Prompt Card Centered Vertically */}
-          <div className="flex-1 flex flex-col justify-center py-1">
-            <div
-              className={`relative overflow-hidden rounded-3xl p-4 sm:p-8 shadow-lg space-y-4 sm:space-y-6 animate-card-enter border-2 transition-colors duration-200 ${
-                hasAnsweredCurrent && isCorrectAnswer === true
-                  ? 'bg-emerald-50/60 dark:bg-[#102620]/95 border-emerald-500 ring-4 ring-emerald-400/25'
-                  : hasAnsweredCurrent && isCorrectAnswer === false
-                  ? 'bg-rose-50/60 dark:bg-[#2A111D]/95 border-rose-500 ring-4 ring-rose-400/25 animate-shake-gentle'
-                  : isRepeatedlyMissed(currentQuestion.target.id, missCounts)
-                  ? 'bg-rose-50/45 dark:bg-[#241220]/95 border-rose-400/90 dark:border-rose-700'
-                  : 'bg-white/95 dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18'
-              }`}
-            >
-            <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-mono font-bold text-purple-600 dark:text-purple-400 tabular-nums">
-                  No. {currentQuestion.target.id}
-                </span>
-                {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white">
-                    <span>要注意</span>
-                    <X className="w-3 h-3" />
-                    <span>{missCounts[currentQuestion.target.id]}</span>
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <WordStatusButtons
-                  wordId={currentQuestion.target.id}
-                  status={getStatusForWord(currentQuestion.target.id)}
-                  missCount={missCounts[currentQuestion.target.id] || 0}
-                  correctCount={wordCorrectCounts[currentQuestion.target.id] || 0}
-                  onSelectStatus={handleSelectWordStatus}
-                  size="xs"
-                />
-                <WordPriorityControl
-                  wordId={currentQuestion.target.id}
-                  priority={priorities[currentQuestion.target.id] || 'none'}
-                  onChangePriority={handleChangeWordPriority}
-                  size="xs"
-                />
+        const headingText =
+          mode === 'en_to_jp' || mode === 'survival'
+            ? '同じ意味の単語をタップしてください'
+            : mode === 'listening'
+            ? '音声に一致する意味を選んでください'
+            : mode === 'jp_to_en'
+            ? '正しい翻訳を選んでください'
+            : mode === 'example_fill'
+            ? '空欄を埋めてください'
+            : mode === 'sentence_order'
+            ? 'これはどういう意味ですか？'
+            : mode === 'scramble'
+            ? '文字を並べて完成させてください'
+            : mode === 'handwriting'
+            ? 'スペルを手書きしてください'
+            : '正しい英単語を入力してください';
 
-                <button
-                  onClick={() => handleToggleBookmark(currentQuestion.target.id)}
-                  className={`p-1.5 rounded-xl border transition cursor-pointer ${
-                    bookmarks.has(currentQuestion.target.id)
-                      ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
-                      : 'border-purple-200 dark:border-purple-800 text-purple-400'
-                  }`}
-                  title="要復習ブックマーク"
-                >
-                  <Star
-                    className={`w-4 h-4 ${bookmarks.has(currentQuestion.target.id) ? 'fill-current' : ''}`}
-                  />
-                </button>
+        const modeKicker =
+          mode === 'en_to_jp' || mode === 'survival'
+            ? isSyntax ? 'Syntax' : isIdiom ? 'Idiom' : 'Vocabulary'
+            : mode === 'listening'
+            ? 'Listening'
+            : mode === 'jp_to_en'
+            ? 'Reverse Translation'
+            : mode === 'example_fill'
+            ? 'Fill in the Blank'
+            : mode === 'sentence_order'
+            ? 'Sentence Order'
+            : mode === 'scramble'
+            ? 'Word Scramble'
+            : mode === 'handwriting'
+            ? 'Handwriting'
+            : 'Spelling';
 
-                {(mode === 'en_to_jp' ||
-                  mode === 'survival' ||
-                  mode === 'listening' ||
-                  hasAnsweredCurrent) && (
-                  <button
-                    onClick={() => speakWord(currentQuestion.target.word)}
-                    className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
-                    title="英語発音を再生"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
+        const onTapChoiceCard = (key: string, e: React.MouseEvent<HTMLButtonElement>) => {
+          if (hasAnsweredCurrent) return;
+          if (pendingChoiceKey === key) {
+            handleAnswerMultipleChoice(key, e);
+          } else {
+            setPendingChoiceKey(key);
+            if (mode === 'jp_to_en' || mode === 'example_fill') {
+              const found = currentQuestion.options.find(o => String(o.id) === key);
+              if (found) speakWord(found.word);
+            }
+          }
+        };
 
-            {/* Question Stem */}
-            <div className="relative z-10 text-center space-y-3 py-2">
-              {(mode === 'en_to_jp' || mode === 'survival') && (
-                <>
-                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                    この{itemLabel}の意味を選んでください
-                  </div>
-                  <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#1E1638] dark:text-white tracking-tight break-words">
-                    <RichBoldText
-                      text={currentQuestion.target.word}
-                      boldClassName="font-extrabold underline decoration-purple-400 decoration-2 underline-offset-4"
-                    />
-                  </h2>
-                  {!isIdiom && !isSyntax && (
-                    <div className="font-ipa text-sm sm:text-lg font-medium text-purple-700/90 dark:text-purple-300/90">
-                      {getWordPhonetic(currentQuestion.target)}
-                    </div>
-                  )}
-                </>
-              )}
+        const renderBlankedSentenceWithSlot = (rawSentence: string) => {
+          const blankRegex = /_{2,}|（\s*）|\(\s*\)/;
+          const parts = rawSentence.split(blankRegex);
+          if (parts.length < 2) {
+            return <span>{rawSentence}</span>;
+          }
+          const previewWord =
+            hasAnsweredCurrent
+              ? stripWordMarkup(currentQuestion.target.word)
+              : activeChoicePreview
+              ? stripWordMarkup(activeChoicePreview.word)
+              : null;
 
-              {mode === 'listening' && (
-                <div className="space-y-4">
-                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                    英語の音声を聴いて、当てはまる意味を選んでください
-                  </div>
-                  <div className="flex items-center justify-center gap-3 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => speakWord(currentQuestion.target.word)}
-                      className="px-6 py-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm flex items-center gap-2.5 shadow-lg shadow-purple-500/20 cursor-pointer"
-                    >
-                      <Headphones className="w-5 h-5" />
-                      <span>{itemLabel}を発音する</span>
-                    </button>
-                    {currentQuestion.exampleSentenceEn && (
-                      <button
-                        type="button"
-                        onClick={() => speakWord(currentQuestion.exampleSentenceEn || '')}
-                        className="px-4 py-4 rounded-2xl border border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200 font-bold text-xs flex items-center gap-2 cursor-pointer"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                        <span>例文音声ヒント</span>
-                      </button>
+          return (
+            <>
+              <span>{parts[0]}</span>
+              <span
+                className={`inline-flex items-center justify-center min-w-[78px] px-2.5 mx-1 align-baseline font-extrabold transition-colors ${
+                  hasAnsweredCurrent
+                    ? isCorrectAnswer
+                      ? 'text-emerald-600 dark:text-emerald-300 border-b-[3px] border-emerald-500'
+                      : 'text-rose-600 dark:text-rose-300 border-b-[3px] border-rose-500'
+                    : previewWord
+                    ? 'text-purple-700 dark:text-purple-300 border-b-[3px] border-purple-500'
+                    : 'border-b-[3px] border-purple-300 dark:border-purple-600 text-transparent select-none'
+                }`}
+              >
+                {previewWord ?? '_____'}
+              </span>
+              <span>{parts.slice(1).join('_____')}</span>
+            </>
+          );
+        };
+
+        const filledHwCount = hwBoxStrokes.filter(b => b && b.length > 0).length;
+
+        const stickySubmitDisabled = isChoiceMode
+          ? pendingChoiceKey === null
+          : mode === 'sentence_order'
+          ? !canSubmitSentence
+          : mode === 'scramble'
+          ? scrambleBank.length > 0
+          : mode === 'spelling'
+          ? spellingInput.trim().length === 0
+          : mode === 'handwriting'
+          ? filledHwCount === 0 || hwIsJudging
+          : true;
+
+        const handleStickySubmit = (e: React.MouseEvent<HTMLButtonElement>) => {
+          if (isChoiceMode) {
+            if (pendingChoiceKey) {
+              handleAnswerMultipleChoice(pendingChoiceKey, e);
+            }
+          } else if (mode === 'sentence_order') {
+            handleCheckSentenceOrder(e);
+          } else if (mode === 'scramble') {
+            handleCheckScramble(e);
+          } else if (mode === 'spelling') {
+            const synthetic = { preventDefault: () => {} } as React.FormEvent;
+            handleSpellingSubmit(synthetic);
+          } else if (mode === 'handwriting') {
+            handleHandwritingJudge(e);
+          }
+        };
+
+        const extractPosHint = (opt: WordItem): string | null => {
+          if (isIdiom) return '熟語';
+          if (isSyntax) return '構文';
+          const entries = parseWordEntries(opt);
+          const pos = entries[0]?.posTag?.trim();
+          return pos || null;
+        };
+
+        const isLastQuestion =
+          (mode === 'survival' && lives <= 0) || currentIdx + 1 >= questions.length;
+
+        return (
+          <main key="quiz-standard" className="animate-view-slide-in flex-1 flex flex-col w-full">
+            <div className="flex-1 max-w-xl sm:max-w-2xl w-full mx-auto px-4 sm:px-6 pt-4 sm:pt-7 pb-6 flex flex-col gap-5 sm:gap-6">
+              {/* Top Prompt Heading + Quiet Inline Metadata */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-purple-600 dark:text-purple-300">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>{modeKicker}</span>
+                    <span className="text-[#A89CC2]" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums text-[#7D6B99] dark:text-purple-300/75">
+                      No.{currentQuestion.target.id}
+                    </span>
+                    {isRepeatedlyMissed(currentQuestion.target.id, missCounts) && (
+                      <span className="text-rose-600 dark:text-rose-400 font-extrabold">
+                        · 要注意×{missCounts[currentQuestion.target.id]}
+                      </span>
                     )}
                   </div>
-                  <div className="flex justify-center pt-1">
-                    <ListeningSpeedToggle />
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBookmark(currentQuestion.target.id)}
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                        bookmarks.has(currentQuestion.target.id)
+                          ? 'text-[#D4A843] dark:text-[#F3D58A] bg-amber-50 dark:bg-amber-950/35'
+                          : 'text-[#A89CC2] hover:text-purple-600 dark:hover:text-purple-300'
+                      }`}
+                      title="要復習ブックマーク"
+                      aria-label="要復習ブックマーク"
+                    >
+                      <Star
+                        className={`w-4 h-4 ${bookmarks.has(currentQuestion.target.id) ? 'fill-current' : ''}`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <h2 className="text-[22px] sm:text-[26px] font-extrabold text-[#1E1638] dark:text-white tracking-tight leading-snug">
+                  {headingText}
+                </h2>
+              </div>
+
+              {/* QUESTION STEM AREA — Tailored per Quest Format */}
+              {/* 1) EN→JP & SURVIVAL: Stacked Layered Deck Card (IMG_3669) */}
+              {(mode === 'en_to_jp' || mode === 'survival') && (
+                <div className="py-2 sm:py-3">
+                  <div className="quest-deck-stack max-w-sm mx-auto pt-3">
+                    <div
+                      className={`relative z-10 rounded-3xl px-5 py-7 sm:py-9 bg-white dark:bg-[#231B42] border-2 border-b-[5px] text-center space-y-2 transition-colors ${
+                        hasAnsweredCurrent && isCorrectAnswer
+                          ? 'border-emerald-400 border-b-emerald-500'
+                          : hasAnsweredCurrent && isCorrectAnswer === false
+                          ? 'border-rose-400 border-b-rose-500 animate-shake-gentle'
+                          : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => speakWord(currentQuestion.target.word)}
+                        className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-purple-100/90 dark:bg-purple-900/50 text-purple-600 dark:text-purple-200 hover:bg-purple-200/80 active:scale-95 transition cursor-pointer mx-auto"
+                        aria-label="英語発音を再生"
+                      >
+                        <Volume2 className="w-6 h-6" />
+                      </button>
+
+                      <div className="text-3xl sm:text-4xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words pt-1">
+                        <RichBoldText
+                          text={currentQuestion.target.word}
+                          boldClassName="text-purple-700 dark:text-purple-300 quest-dotted-word"
+                        />
+                      </div>
+                      {!isIdiom && !isSyntax && (
+                        <div className="font-ipa text-sm font-medium text-[#7D6B99] dark:text-purple-300/85">
+                          {getWordPhonetic(currentQuestion.target)}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
 
+              {/* 2) LISTENING: Stacked Audio Card Deck */}
+              {mode === 'listening' && (
+                <div className="py-2 sm:py-3">
+                  <div className="quest-deck-stack max-w-sm mx-auto pt-3">
+                    <div className="relative z-10 rounded-3xl px-5 py-7 sm:py-8 bg-white dark:bg-[#231B42] border-2 border-b-[5px] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C] flex flex-col items-center gap-4">
+                      <div className="flex items-center justify-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => speakWord(currentQuestion.target.word)}
+                          className="quest-cta quest-cta-primary min-h-[56px] px-7 rounded-2xl font-extrabold text-sm sm:text-base inline-flex items-center gap-2.5 cursor-pointer"
+                        >
+                          <Volume2 className="w-5 h-5" />
+                          <span>再生する</span>
+                        </button>
+                        {currentQuestion.exampleSentenceEn && (
+                          <button
+                            type="button"
+                            onClick={() => speakWord(currentQuestion.exampleSentenceEn || '')}
+                            className="quest-tile quest-tile-default min-h-[56px] px-4 rounded-2xl font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                            title="例文音声ヒント"
+                          >
+                            <Headphones className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+                            <span>例文</span>
+                          </button>
+                        )}
+                      </div>
+                      <ListeningSpeedToggle />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 3) JP → EN: Academy Crest + Speech Bubble (IMG_3673) */}
               {mode === 'jp_to_en' && (
-                <>
-                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                    この意味を表す{itemLabel}を選んでください
+                <div className="flex items-center gap-3.5 sm:gap-4 py-1">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-1 shadow-md border border-[#F3D58A]/40 shrink-0">
+                    <img
+                      src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                      alt="Leapest"
+                      className="w-full h-full rounded-[20px] object-cover"
+                    />
                   </div>
-                  <div className="text-xl sm:text-2xl font-bold text-[#1E1638] dark:text-white leading-relaxed">
-                    {currentQuestion.primaryMeaning}
+                  <div className="relative flex-1 min-w-0 rounded-2xl bg-white dark:bg-[#231B42] border-2 border-[#E4DDF7] dark:border-[#493882] px-4 py-3.5 sm:px-5 sm:py-4 shadow-xs">
+                    <div
+                      aria-hidden="true"
+                      className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-4 h-4 rotate-45 bg-white dark:bg-[#231B42] border-l-2 border-b-2 border-[#E4DDF7] dark:border-[#493882]"
+                    />
+                    <div className="relative text-lg sm:text-xl font-extrabold text-[#1E1638] dark:text-white leading-snug break-words">
+                      {currentQuestion.primaryMeaning}
+                    </div>
                   </div>
-                </>
+                </div>
               )}
 
+              {/* 4) EXAMPLE FILL: Grouped Sentence Comparison Card (IMG_3675) */}
               {mode === 'example_fill' && (
-                <>
-                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                    空欄に入る最も適切な{itemLabel}を選んでください
-                  </div>
-                  <div className="text-lg sm:text-2xl font-bold text-[#1E1638] dark:text-white leading-relaxed bg-purple-50/80 dark:bg-[#261F47] p-4 rounded-2xl border border-purple-200 dark:border-purple-400/15">
-                    {currentQuestion.blankedSentence || `______ : ${currentQuestion.primaryMeaning}`}
-                  </div>
+                <div className="rounded-2xl bg-white dark:bg-[#231B42] border-2 border-[#E4DDF7] dark:border-[#493882] overflow-hidden shadow-xs">
                   {currentQuestion.jpHint && (
-                    <p className="text-sm text-[#594E78] dark:text-purple-200/75">
-                      ヒント訳: {currentQuestion.jpHint}
-                    </p>
+                    <div className="px-4 sm:px-5 py-3.5 border-b border-[#EFE9FC] dark:border-[#392B68] text-sm sm:text-base font-medium text-[#594E78] dark:text-purple-200/85 leading-relaxed">
+                      {currentQuestion.jpHint}
+                    </div>
                   )}
-                </>
+                  <div className="px-4 sm:px-5 py-5 text-lg sm:text-[22px] font-bold text-[#1E1638] dark:text-white leading-relaxed flex items-start gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        speakWord(
+                          answeredChoicePreview
+                            ? currentQuestion.exampleSentenceEn || currentQuestion.target.word
+                            : currentQuestion.blankedSentence?.replace(/_{2,}/g, ' ') || ''
+                        )
+                      }
+                      className="mt-0.5 w-9 h-9 rounded-xl bg-purple-100/90 dark:bg-purple-900/50 text-purple-600 dark:text-purple-200 flex items-center justify-center shrink-0 cursor-pointer"
+                      aria-label="例文音声"
+                    >
+                      <Volume2 className="w-4 h-4" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      {renderBlankedSentenceWithSlot(
+                        currentQuestion.blankedSentence || `______ : ${currentQuestion.primaryMeaning}`
+                      )}
+                    </div>
+                  </div>
+                </div>
               )}
 
-              {mode === 'sentence_order' && (() => {
-                const expectedLen = currentQuestion.orderedWords?.length || 0;
-                const activeExtra =
-                  sentenceExtraWordMode && Boolean(currentQuestion.extraDistractorWord);
-                return (
-                <>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
+              {/* 5) SENTENCE ORDER: Speech Bubble + Ruled Answer Lines + Word Bank (IMG_3676 / IMG_3674) */}
+              {mode === 'sentence_order' && (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 sm:gap-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-0.5 shadow-md border border-[#F3D58A]/40 shrink-0 mt-0.5">
+                      <img
+                        src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                        alt="Leapest"
+                        className="w-full h-full rounded-[14px] object-cover"
+                      />
+                    </div>
+                    <div className="relative flex-1 min-w-0 rounded-2xl bg-white dark:bg-[#231B42] border-2 border-[#E4DDF7] dark:border-[#493882] px-4 py-3.5 shadow-xs space-y-1.5">
+                      <div
+                        aria-hidden="true"
+                        className="absolute -left-[9px] top-6 w-4 h-4 rotate-45 bg-white dark:bg-[#231B42] border-l-2 border-b-2 border-[#E4DDF7] dark:border-[#493882]"
+                      />
+                      <div className="relative flex items-start gap-2">
+                        {difficulty !== 'hard' && currentQuestion.orderedWords && currentQuestion.orderedWords.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speakWord(
+                                `${currentQuestion.orderedWords!.join(' ')}${currentQuestion.sentencePunctuation || ''}`
+                              )
+                            }
+                            className="mt-0.5 w-8 h-8 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-200 flex items-center justify-center shrink-0 cursor-pointer"
+                            aria-label="音声ヒント"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </button>
+                        )}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white leading-snug">
+                            {currentQuestion.jpHint || currentQuestion.primaryMeaning}
+                          </div>
+                          <div className="text-xs font-semibold text-[#6F628B] dark:text-purple-300/80">
+                            Keyword:{' '}
+                            <span className="text-purple-700 dark:text-purple-300 font-extrabold quest-dotted-word">
+                              {stripWordMarkup(currentQuestion.target.word)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Subtle Extra-Word Mode Switch */}
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <button
                       type="button"
                       role="switch"
                       aria-checked={sentenceExtraWordMode}
                       disabled={sentenceSubmitted}
                       onClick={handleToggleSentenceExtraWord}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                      className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer disabled:opacity-50 ${
                         sentenceExtraWordMode
-                          ? 'bg-purple-700 border-purple-700 text-white shadow-xs'
-                          : 'bg-purple-50 dark:bg-[#251B3D] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                          ? 'bg-amber-100 dark:bg-amber-950/55 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700'
+                          : 'text-[#6F628B] dark:text-purple-300/80 hover:text-purple-700 dark:hover:text-purple-200 underline underline-offset-4'
                       }`}
                     >
-                      <span>不要語1語モード: {sentenceExtraWordMode ? 'ON' : 'OFF'}</span>
+                      不要語1語モード: {sentenceExtraWordMode ? 'ON（1語余ります）' : 'OFF'}
                     </button>
-                  </div>
 
-                  {activeExtra ? (
-                    <div className="rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-300 dark:border-amber-700/70 px-3.5 py-2 text-center space-y-0.5">
-                      <div className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200">
-                        この中にいらない単語が一語あります
+                    {!sentenceSubmitted && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={sentenceChosen.length === 0}
+                          onClick={handleUndoSentenceTile}
+                          className="min-h-[36px] px-2.5 rounded-lg text-[#6F628B] dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 disabled:opacity-35 inline-flex items-center gap-1 font-bold cursor-pointer"
+                        >
+                          <Undo2 className="w-3.5 h-3.5" />
+                          <span>戻す</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setupSentenceOrderForQuestion(
+                              currentQuestion.orderedWords,
+                              currentQuestion.extraDistractorWord
+                            )
+                          }
+                          className="min-h-[36px] px-2.5 rounded-lg text-[#6F628B] dark:text-purple-300 hover:bg-purple-100/70 dark:hover:bg-purple-900/40 inline-flex items-center gap-1 font-bold cursor-pointer"
+                        >
+                          <Delete className="w-3.5 h-3.5" />
+                          <span>消す</span>
+                        </button>
                       </div>
-                      <div className="text-[11px] font-semibold text-amber-800/85 dark:text-amber-300/85">
-                        日本語訳に合うように、必要な {expectedLen}語 を正しい順番に並べてください（1語余ります）
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                      日本語訳に合うように、下の単語を正しい順番にすべて並べてください
-                    </div>
-                  )}
-
-                  <div className="text-base sm:text-xl font-bold text-[#1E1638] dark:text-white bg-purple-50/75 dark:bg-[#261F47] p-3.5 sm:p-4 rounded-2xl border border-purple-200 dark:border-purple-400/15 leading-relaxed">
-                    {currentQuestion.jpHint || currentQuestion.primaryMeaning}
-                  </div>
-                  <div className="text-xs text-[#594E78] dark:text-purple-300/80 flex items-center justify-center gap-2 flex-wrap">
-                    <span>
-                      キーワード:{' '}
-                      <strong className="text-purple-700 dark:text-purple-300">
-                        {stripWordMarkup(currentQuestion.target.word)}
-                      </strong>{' '}
-                      （{currentQuestion.primaryMeaning}）
-                    </span>
-                    {difficulty !== 'hard' && currentQuestion.orderedWords && currentQuestion.orderedWords.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          speakWord(
-                            `${currentQuestion.orderedWords!.join(' ')}${currentQuestion.sentencePunctuation || ''}`
-                          )
-                        }
-                        className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#251B3D] text-[11px] font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>音声ヒント</span>
-                      </button>
                     )}
                   </div>
-                </>
-                );
-              })()}
 
-              {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
-                <>
-                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
-                    {mode === 'scramble'
-                      ? '文字タイルをタップして正しい英単語を組み立ててください'
-                      : mode === 'handwriting'
-                      ? '意味とヒントから英語の4本線に手書きで書いてみましょう'
-                      : '意味とヒントから正しい英単語を入力してください'}
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold text-[#1E1638] dark:text-white">
-                    {currentQuestion.primaryMeaning}
-                  </div>
-                  {currentQuestion.blankedSentence && (
-                    <div className="text-sm text-[#3D2B5A] dark:text-purple-100/90 bg-purple-50/70 dark:bg-[#261F47] p-3 rounded-xl border border-purple-200 dark:border-purple-400/15">
-                      {currentQuestion.blankedSentence}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-
-            {/* Example Sentence Word-Ordering Builder UI */}
-            {mode === 'sentence_order' && (() => {
-              const expectedLen = currentQuestion.orderedWords?.length || 0;
-              const hasActiveExtra =
-                sentenceExtraWordMode && Boolean(currentQuestion.extraDistractorWord);
-              const canSubmitSentence =
-                expectedLen > 0 &&
-                (hasActiveExtra ? sentenceChosen.length === expectedLen : sentenceBank.length === 0);
-
-              return (
-              <div className="relative z-10 space-y-4">
-                {/* Answer Sentence Slots */}
-                <div
-                  onDragOver={e => e.preventDefault()}
-                  onDrop={handleDropToChosen}
-                  className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2"
-                >
-                  {sentenceChosen.length === 0 ? (
-                    <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
-                      {hasActiveExtra
-                        ? `下の単語から必要な${expectedLen}語を選んで並べてください（候補${sentenceBank.length}語のうち1語は不要）`
-                        : `下の単語タイルをタップまたはドラッグして英文を組み立ててください（全${sentenceBank.length}語）`}
-                    </span>
-                  ) : (
-                    <>
-                      {sentenceChosen.map(tile => (
-                        <button
-                          key={tile.uid}
-                          type="button"
-                          disabled={sentenceSubmitted}
-                          draggable={!sentenceSubmitted}
-                          onDragStart={() => handleDragStart(tile)}
-                          onClick={() => handleUnpickSentenceTile(tile)}
-                          className={`px-3 py-2 rounded-xl font-sans text-sm sm:text-base font-bold shadow-sm transition cursor-pointer animate-pop-spring ${
-                            sentenceSubmitted
-                              ? isCorrectAnswer
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-rose-600 text-white'
-                              : 'bg-purple-700 text-white hover:bg-purple-600'
-                          }`}
-                        >
-                          {tile.word}
-                        </button>
-                      ))}
-                      {currentQuestion.sentencePunctuation && (
-                        <span className="font-mono text-lg font-extrabold text-[#4B386B] dark:text-purple-200 pl-0.5">
-                          {currentQuestion.sentencePunctuation}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
-
-                {!sentenceSubmitted && hasActiveExtra && sentenceChosen.length > 0 && (
-                  <p
-                    className={`text-center text-[11px] font-bold ${
-                      sentenceChosen.length > expectedLen
-                        ? 'text-rose-600 dark:text-rose-300'
-                        : sentenceChosen.length === expectedLen
-                        ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-[#594E78] dark:text-purple-300/80'
-                    }`}
+                  {/* Ruled Answer Lines */}
+                  <div
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={handleDropToChosen}
+                    className="min-h-[156px] quest-word-lines py-2 flex flex-wrap content-start items-center gap-2"
                   >
-                    {sentenceChosen.length > expectedLen
-                      ? '1語多く選ばれています（いらない単語を1語下に残してください）'
-                      : sentenceChosen.length === expectedLen
-                      ? `選択完了（残りの1語「${sentenceBank[0]?.word ?? ''}」を不要語として除外）`
-                      : `あと ${expectedLen - sentenceChosen.length} 語選択してください（1語はいらない単語です）`}
-                  </p>
-                )}
+                    {sentenceChosen.map(tile => (
+                      <button
+                        key={tile.uid}
+                        type="button"
+                        disabled={sentenceSubmitted}
+                        draggable={!sentenceSubmitted}
+                        onDragStart={() => handleDragStart(tile)}
+                        onClick={() => handleUnpickSentenceTile(tile)}
+                        className={`quest-tile h-[42px] px-3.5 rounded-2xl text-sm sm:text-base font-bold cursor-pointer animate-pop-spring ${
+                          sentenceSubmitted
+                            ? isCorrectAnswer
+                              ? 'quest-tile-correct'
+                              : 'quest-tile-wrong'
+                            : 'quest-tile-selected'
+                        }`}
+                      >
+                        {tile.word}
+                      </button>
+                    ))}
+                    {sentenceChosen.length > 0 && currentQuestion.sentencePunctuation && (
+                      <span className="font-mono text-xl font-extrabold text-[#4B386B] dark:text-purple-200 pl-0.5 self-end mb-2">
+                        {currentQuestion.sentencePunctuation}
+                      </span>
+                    )}
+                  </div>
 
-                {/* Word Bank */}
-                {!sentenceSubmitted && (
-                  <>
+                  {!sentenceSubmitted && hasActiveExtraWord && sentenceChosen.length > 0 && (
+                    <p
+                      className={`text-xs font-bold text-center ${
+                        sentenceChosen.length > expectedSentenceLen
+                          ? 'text-rose-600 dark:text-rose-300'
+                          : sentenceChosen.length === expectedSentenceLen
+                          ? 'text-emerald-700 dark:text-emerald-300'
+                          : 'text-[#6F628B] dark:text-purple-300'
+                      }`}
+                    >
+                      {sentenceChosen.length > expectedSentenceLen
+                        ? '1語多く選ばれています'
+                        : sentenceChosen.length === expectedSentenceLen
+                        ? `選択完了（残り「${sentenceBank[0]?.word ?? ''}」を除外）`
+                        : `あと ${expectedSentenceLen - sentenceChosen.length} 語`}
+                    </p>
+                  )}
+
+                  {/* Centered Tactile Word Bank */}
+                  {!sentenceSubmitted && (
                     <div
                       onDragOver={e => e.preventDefault()}
                       onDrop={handleDropToBank}
-                      className="flex flex-wrap items-center justify-center gap-2 p-2.5 rounded-2xl border border-dashed border-purple-300 dark:border-purple-800"
+                      className="flex flex-wrap items-center justify-center gap-2 pt-2"
                     >
                       {sentenceBank.map(tile => (
                         <button
@@ -3624,329 +3779,231 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           draggable={!sentenceSubmitted}
                           onDragStart={() => handleDragStart(tile)}
                           onClick={() => handlePickSentenceTile(tile)}
-                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-600 text-[#1E1638] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
+                          className="quest-tile quest-tile-default min-h-[44px] px-4 rounded-2xl text-sm sm:text-base font-bold cursor-pointer"
                         >
                           {tile.word}
                         </button>
                       ))}
                     </div>
+                  )}
+                </div>
+              )}
 
-                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={sentenceChosen.length === 0}
-                        onClick={handleUndoSentenceTile}
-                        className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 disabled:opacity-40 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Undo2 className="w-4 h-4" />
-                        <span>1つ戻す</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setupSentenceOrderForQuestion(
-                            currentQuestion.orderedWords,
-                            currentQuestion.extraDistractorWord
-                          )
-                        }
-                        className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Delete className="w-4 h-4" />
-                        <span>リセット</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={!canSubmitSentence}
-                        onClick={e => handleCheckSentenceOrder(e)}
-                        className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
-                      >
-                        解答チェック
-                      </button>
+              {/* 6) SCRAMBLE / SPELLING / HANDWRITING PROMPT */}
+              {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3.5 sm:gap-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#3A286E] to-[#653ED0] p-0.5 shadow-md border border-[#F3D58A]/40 shrink-0">
+                      <img
+                        src="/assets/aistudio/IMG_0088_76d3f81d.png"
+                        alt="Leapest"
+                        className="w-full h-full rounded-[14px] object-cover"
+                      />
                     </div>
-                  </>
-                )}
-              </div>
-              );
-            })()}
+                    <div className="relative flex-1 min-w-0 rounded-2xl bg-white dark:bg-[#231B42] border-2 border-[#E4DDF7] dark:border-[#493882] px-4 py-3.5 shadow-xs">
+                      <div
+                        aria-hidden="true"
+                        className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-4 h-4 rotate-45 bg-white dark:bg-[#231B42] border-l-2 border-b-2 border-[#E4DDF7] dark:border-[#493882]"
+                      />
+                      <div className="relative text-lg sm:text-xl font-extrabold text-[#1E1638] dark:text-white leading-snug">
+                        {currentQuestion.primaryMeaning}
+                      </div>
+                    </div>
+                  </div>
+                  {currentQuestion.blankedSentence && (
+                    <div className="text-sm font-medium text-[#3D2B5A] dark:text-purple-100/90 bg-white/80 dark:bg-[#231B42]/80 px-4 py-3 rounded-2xl border border-[#E4DDF7] dark:border-[#493882]">
+                      {currentQuestion.blankedSentence}
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {/* Scramble Builder UI */}
-            {mode === 'scramble' && (
-              <div className="relative z-10 space-y-4">
-                {/* Answer Slots */}
-                <div className="min-h-14 p-3 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2">
-                  {scrambleChosen.length === 0 ? (
-                    <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
-                      下の文字タイルをタップして並べてください
-                    </span>
-                  ) : (
-                    scrambleChosen.map(tile => (
+              {/* SCRAMBLE BUILDER */}
+              {mode === 'scramble' && (
+                <div className="space-y-4">
+                  <div className="min-h-[104px] quest-word-lines py-2 flex flex-wrap content-start items-center justify-center gap-2">
+                    {scrambleChosen.map(tile => (
                       <button
                         key={tile.uid}
                         type="button"
                         disabled={scrambleSubmitted}
                         onClick={() => handleUnpickScrambleTile(tile)}
-                        className="w-10 h-10 rounded-xl bg-purple-600 text-white font-mono text-lg font-extrabold shadow-sm flex items-center justify-center cursor-pointer animate-pop-spring"
+                        className={`quest-tile w-11 h-11 rounded-2xl font-mono text-lg font-extrabold flex items-center justify-center cursor-pointer animate-pop-spring ${
+                          scrambleSubmitted
+                            ? isCorrectAnswer
+                              ? 'quest-tile-correct'
+                              : 'quest-tile-wrong'
+                            : 'quest-tile-selected'
+                        }`}
                       >
                         {tile.char}
                       </button>
-                    ))
-                  )}
-                </div>
+                    ))}
+                  </div>
 
-                {/* Letter Bank */}
-                {!scrambleSubmitted && (
-                  <>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      {scrambleBank.map(tile => (
+                  {!scrambleSubmitted && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        {scrambleBank.map(tile => (
+                          <button
+                            key={tile.uid}
+                            type="button"
+                            onClick={() => handlePickScrambleTile(tile)}
+                            className="quest-tile quest-tile-default w-11 h-11 rounded-2xl font-mono text-lg font-extrabold flex items-center justify-center cursor-pointer"
+                          >
+                            {tile.char}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex justify-center">
                         <button
-                          key={tile.uid}
                           type="button"
-                          onClick={() => handlePickScrambleTile(tile)}
-                          className="w-10 h-10 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#1E1638] dark:text-purple-100 font-mono text-lg font-bold shadow-xs transition cursor-pointer"
+                          onClick={() => setupScrambleForWord(currentQuestion.target.word)}
+                          className="min-h-[38px] px-3.5 rounded-xl text-xs font-bold text-[#6F628B] dark:text-purple-300 hover:bg-purple-100/60 dark:hover:bg-purple-900/35 inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          {tile.char}
+                          <Delete className="w-4 h-4" />
+                          <span>リセット</span>
                         </button>
-                      ))}
+                      </div>
                     </div>
-
-                    <div className="flex items-center justify-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => setupScrambleForWord(currentQuestion.target.word)}
-                        className="px-4 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Delete className="w-4 h-4" />
-                        <span>リセット</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={scrambleBank.length > 0}
-                        onClick={e => handleCheckScramble(e)}
-                        className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
-                      >
-                        解答チェック
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Spelling Form */}
-            {mode === 'spelling' && (
-              <form onSubmit={handleSpellingSubmit} className="relative z-10 space-y-3">
-                <div className="text-center text-xs font-mono text-[#594E78] dark:text-purple-300/75">
-                  {DIFFICULTY_CONFIG[difficulty].spellingPrefixLen > 0 ? (
-                    <>
-                      頭文字ヒント:{' '}
-                      <strong className="text-purple-700 dark:text-purple-300">
-                        {stripWordMarkup(currentQuestion.target.word).slice(
-                          0,
-                          DIFFICULTY_CONFIG[difficulty].spellingPrefixLen
-                        )}
-                        ...
-                      </strong>{' '}
-                      ({stripWordMarkup(currentQuestion.target.word).length}文字)
-                    </>
-                  ) : (
-                    <>文字数ヒントのみ: {stripWordMarkup(currentQuestion.target.word).length}文字</>
                   )}
                 </div>
-                <div className="flex gap-2">
+              )}
+
+              {/* SPELLING INPUT */}
+              {mode === 'spelling' && (
+                <form onSubmit={handleSpellingSubmit} className="space-y-3">
+                  <div className="text-center text-xs font-mono text-[#6F628B] dark:text-purple-300/80">
+                    {DIFFICULTY_CONFIG[difficulty].spellingPrefixLen > 0 ? (
+                      <>
+                        ヒント:{' '}
+                        <strong className="text-purple-700 dark:text-purple-300">
+                          {stripWordMarkup(currentQuestion.target.word).slice(
+                            0,
+                            DIFFICULTY_CONFIG[difficulty].spellingPrefixLen
+                          )}
+                          ...
+                        </strong>{' '}
+                        ({stripWordMarkup(currentQuestion.target.word).length}文字)
+                      </>
+                    ) : (
+                      <>{stripWordMarkup(currentQuestion.target.word).length}文字</>
+                    )}
+                  </div>
                   <input
                     ref={spellingInputRef}
                     type="text"
                     value={spellingInput}
                     onChange={e => setSpellingInput(e.target.value)}
                     disabled={spellingSubmitted}
-                    placeholder="英単語をタイプ..."
+                    placeholder="英単語を入力..."
                     autoComplete="off"
                     spellCheck={false}
-                    className="flex-1 min-w-0 px-3 sm:px-4 py-3 sm:py-3.5 rounded-2xl bg-purple-50/70 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 focus:border-purple-500 text-base sm:text-lg font-bold text-[#1E1638] dark:text-white outline-none transition"
+                    className="w-full min-h-[58px] px-5 py-3.5 rounded-2xl bg-white dark:bg-[#231B42] border-2 border-b-[4px] border-[#E4DDF7] focus:border-purple-500 text-xl font-bold text-center text-[#1E1638] dark:text-white outline-none transition"
                   />
-                  {!spellingSubmitted && (
-                    <button
-                      type="submit"
-                      className="px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs sm:text-sm transition cursor-pointer shrink-0"
-                    >
-                      解答
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
+                </form>
+              )}
 
-            {/* Instant On-Device One-Character-Per-Box Handwriting Input (Blind judgment — never reveals recognized string) */}
-            {mode === 'handwriting' && (() => {
-              const targetClean = getHwTargetClean(currentQuestion);
-              const { boxCount } = buildCharBoxLayout(targetClean);
-              const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
-              const filledCount = hwBoxStrokes.filter(b => b && b.length > 0).length;
+              {/* HANDWRITING INPUT */}
+              {mode === 'handwriting' && (() => {
+                const targetClean = getHwTargetClean(currentQuestion);
+                const { boxCount } = buildCharBoxLayout(targetClean);
+                const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
 
-              return (
-                <div className="relative z-10 space-y-3">
-                  <div className="text-center text-xs font-mono text-[#594E78] dark:text-purple-300/75">
-                    {prefixLen > 0 ? (
-                      <>
-                        頭文字ヒント:{' '}
-                        <strong className="text-purple-700 dark:text-purple-300">
-                          {targetClean.slice(0, prefixLen)}...
-                        </strong>{' '}
-                        ({boxCount}文字)
-                      </>
-                    ) : (
-                      <>文字数ヒントのみ: {boxCount}文字</>
-                    )}
-                  </div>
-
-                  <HandwritingCharBoxPad
-                    key={`quiz-hw-box-${currentIdx}-${currentQuestion.target.id}`}
-                    targetClean={targetClean}
-                    boxStrokes={hwBoxStrokes}
-                    onChangeBoxStrokes={setHwBoxStrokes}
-                    penSettings={quizPenSettings}
-                    isDark={theme === 'dark'}
-                    disabled={hwSubmitted || hwIsJudging}
-                    boxVerdicts={hwSubmitted ? hwBoxVerdicts : undefined}
-                    showRevealGhost={hwSubmitted}
-                    onAutoJudgeRequest={() => handleHandwritingJudge()}
-                    onBoxHeightChange={h => {
-                      hwBoxHeightRef.current = h;
-                    }}
-                  />
-
-                  {/* Instant judge & verdict bar */}
-                  <div
-                    className={`rounded-2xl border-2 px-4 py-3 space-y-2.5 transition-colors ${
-                      hwSubmitted && isCorrectAnswer === true
-                        ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/45'
-                        : hwSubmitted && isCorrectAnswer === false
-                        ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/45'
-                        : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#261F47]'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        {!hwSubmitted ? (
-                          <span className="text-xs font-bold text-[#645785] dark:text-purple-300">
-                            {filledCount === 0
-                              ? '各枠に1文字ずつ書いてください（最後の枠を書き終えるとすぐ判定）'
-                              : hwIsJudging
-                              ? '判定中...'
-                              : `あと ${Math.max(0, boxCount - filledCount)} 枠で自動判定`}
-                          </span>
-                        ) : (
-                          <>
-                            {isCorrectAnswer === true && (
-                              <div className="flex items-center gap-2 text-base font-black text-emerald-700 dark:text-emerald-300">
-                                <CheckCircle2 className="w-5 h-5 shrink-0" />
-                                <span>正解！</span>
-                              </div>
-                            )}
-                            {isCorrectAnswer === false && (
-                              <div className="flex items-center gap-2 text-base font-black text-rose-700 dark:text-rose-300">
-                                <XCircle className="w-5 h-5 shrink-0" />
-                                <span>不正解</span>
-                              </div>
-                            )}
-                            <div className="grid grid-cols-2 gap-2.5 pt-1 max-w-lg">
-                              {/* Left: what it judged */}
-                              <div
-                                className={`rounded-xl border px-3 py-2 ${
-                                  isCorrectAnswer === true
-                                    ? 'bg-emerald-100/70 dark:bg-emerald-900/35 border-emerald-400/60'
-                                    : hwJudgedLetters
-                                    ? 'bg-rose-100/70 dark:bg-rose-900/35 border-rose-400/60'
-                                    : 'bg-white/70 dark:bg-[#19122B] border-purple-200/70 dark:border-purple-400/18'
-                                }`}
-                              >
-                                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300 mb-0.5">
-                                  判定
-                                </div>
-                                <div className="font-mono text-xl sm:text-2xl font-black tracking-wide break-all">
-                                  {hwJudgedLetters ? (() => {
-                                    let li = 0;
-                                    return targetClean.split('').map((ch, idx) => {
-                                      if (!/[a-zA-Z]/.test(ch)) {
-                                        return (
-                                          <span key={idx} className="text-[#645785] dark:text-purple-300">
-                                            {ch}
-                                          </span>
-                                        );
-                                      }
-                                      const judged = hwJudgedLetters[li] ?? '_';
-                                      const isMatch = hwBoxVerdicts[li] === 'correct';
-                                      li++;
-                                      return (
-                                        <span
-                                          key={idx}
-                                          className={
-                                            isMatch
-                                              ? 'text-emerald-700 dark:text-emerald-300'
-                                              : 'text-rose-600 dark:text-rose-300 underline decoration-2 underline-offset-4'
-                                          }
-                                        >
-                                          {judged}
-                                        </span>
-                                      );
-                                    });
-                                  })() : (
-                                    <span className="text-sm font-bold text-[#645785] dark:text-purple-300">
-                                      —
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-
-                              {/* Right: correct answer */}
-                              <div className="rounded-xl border border-emerald-400/60 bg-emerald-100/65 dark:bg-emerald-900/30 px-3 py-2">
-                                <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mb-0.5">
-                                  正解
-                                </div>
-                                <div className="font-mono text-xl sm:text-2xl font-black tracking-wide text-emerald-700 dark:text-emerald-300 break-all">
-                                  {targetClean}
-                                </div>
-                              </div>
-                            </div>
-                          </>
-                        )}
-                      </div>
-
-                      {!hwSubmitted ? (
-                        <div className="flex flex-wrap items-center gap-2 ml-auto">
-                          <button
-                            type="button"
-                            onClick={handleHandwritingRevealAnswer}
-                            disabled={hwIsJudging}
-                            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] disabled:opacity-40 cursor-pointer whitespace-nowrap"
-                          >
-                            答えだけ見る
-                          </button>
-                          <button
-                            type="button"
-                            onClick={e => handleHandwritingJudge(e)}
-                            disabled={filledCount === 0 || hwIsJudging}
-                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
-                          >
-                            <span>{hwIsJudging ? '判定中...' : '今すぐ判定'}</span>
-                          </button>
-                        </div>
+                return (
+                  <div className="space-y-3">
+                    <div className="text-center text-xs font-mono text-[#6F628B] dark:text-purple-300/80">
+                      {prefixLen > 0 ? (
+                        <>
+                          ヒント:{' '}
+                          <strong className="text-purple-700 dark:text-purple-300">
+                            {targetClean.slice(0, prefixLen)}...
+                          </strong>{' '}
+                          ({boxCount}文字)
+                        </>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-2 ml-auto">
+                        <>{boxCount}文字</>
+                      )}
+                    </div>
+
+                    <HandwritingCharBoxPad
+                      key={`quiz-hw-box-${currentIdx}-${currentQuestion.target.id}`}
+                      targetClean={targetClean}
+                      boxStrokes={hwBoxStrokes}
+                      onChangeBoxStrokes={setHwBoxStrokes}
+                      penSettings={quizPenSettings}
+                      isDark={theme === 'dark'}
+                      disabled={hwSubmitted || hwIsJudging}
+                      boxVerdicts={hwSubmitted ? hwBoxVerdicts : undefined}
+                      showRevealGhost={hwSubmitted}
+                      onAutoJudgeRequest={() => handleHandwritingJudge()}
+                      onBoxHeightChange={h => {
+                        hwBoxHeightRef.current = h;
+                      }}
+                    />
+
+                    {hwSubmitted ? (
+                      <div
+                        className={`rounded-2xl border-2 px-4 py-3 space-y-2.5 ${
+                          isCorrectAnswer
+                            ? 'border-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40'
+                            : 'border-rose-400 bg-rose-50/80 dark:bg-rose-950/40'
+                        }`}
+                      >
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="rounded-xl border border-purple-200/70 dark:border-purple-400/20 bg-white/80 dark:bg-[#19122B] px-3 py-2">
+                            <div className="text-[10px] font-bold text-[#6F628B] dark:text-purple-300 mb-0.5">判定</div>
+                            <div className="font-mono text-lg sm:text-xl font-black tracking-wide break-all">
+                              {hwJudgedLetters ? (() => {
+                                let li = 0;
+                                return targetClean.split('').map((ch, idx) => {
+                                  if (!/[a-zA-Z]/.test(ch)) {
+                                    return <span key={idx} className="text-[#6F628B]">{ch}</span>;
+                                  }
+                                  const judged = hwJudgedLetters[li] ?? '_';
+                                  const isMatch = hwBoxVerdicts[li] === 'correct';
+                                  li++;
+                                  return (
+                                    <span
+                                      key={idx}
+                                      className={
+                                        isMatch
+                                          ? 'text-emerald-700 dark:text-emerald-300'
+                                          : 'text-rose-600 dark:text-rose-300 underline decoration-2 underline-offset-4'
+                                      }
+                                    >
+                                      {judged}
+                                    </span>
+                                  );
+                                });
+                              })() : (
+                                <span className="text-sm text-[#6F628B]">—</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="rounded-xl border border-emerald-400/60 bg-emerald-100/65 dark:bg-emerald-900/30 px-3 py-2">
+                            <div className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 mb-0.5">正解</div>
+                            <div className="font-mono text-lg sm:text-xl font-black text-emerald-700 dark:text-emerald-300 break-all">
+                              {targetClean}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={handleHandwritingRetry}
-                            className="min-h-[38px] px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer"
+                            className="min-h-[38px] px-3.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 cursor-pointer"
                           >
                             書き直す
                           </button>
                           <button
                             type="button"
                             onClick={handleHandwritingMarkWrong}
-                            className={`min-h-[38px] px-3.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                            className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-bold cursor-pointer ${
                               isCorrectAnswer === false
                                 ? 'bg-rose-600 border-rose-600 text-white'
-                                : 'border-rose-400/80 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-200'
+                                : 'border-rose-400/80 text-rose-700 dark:text-rose-200'
                             }`}
                           >
                             × もう一度
@@ -3954,243 +4011,296 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           <button
                             type="button"
                             onClick={e => handleHandwritingMarkCorrect(e)}
-                            className={`min-h-[38px] px-3.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                            className={`min-h-[38px] px-3.5 rounded-xl border text-xs font-bold cursor-pointer ${
                               isCorrectAnswer === true
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'border-emerald-500/80 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-200'
+                                : 'border-emerald-500/80 text-emerald-700 dark:text-emerald-200'
                             }`}
                           >
                             ○ 正解にする
                           </button>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Multiple Choice 5 Options (4 candidates + この中にはない) */}
-            {(mode === 'en_to_jp' ||
-              mode === 'jp_to_en' ||
-              mode === 'example_fill' ||
-              mode === 'listening' ||
-              mode === 'survival') && (
-              <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {currentQuestion.options.map((opt, idx) => {
-                  const isTarget = !currentQuestion.isNoneCorrect && opt.id === currentQuestion.target.id;
-                  const isChosen = selectedChoiceKey === String(opt.id);
-                  const label =
-                    currentQuestion.optionLabelOverrides?.[opt.id] ??
-                    (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
-                      ? formatWordMeaningOption(opt)
-                      : stripWordMarkup(opt.word));
-
-                  let btnStyle =
-                    'bg-purple-50/60 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-purple-100';
-
-                  if (hasAnsweredCurrent) {
-                    if (isTarget) {
-                      btnStyle =
-                        'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/35';
-                    } else if (isChosen) {
-                      btnStyle =
-                        'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200 animate-shake-gentle';
-                    } else {
-                      btnStyle =
-                        'bg-purple-50/30 dark:bg-[#19122A]/40 border-purple-200/40 dark:border-purple-900/30 opacity-55';
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={opt.id}
-                      disabled={hasAnsweredCurrent}
-                      onClick={e => handleAnswerMultipleChoice(String(opt.id), e)}
-                      className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-start gap-2.5 sm:gap-3 cursor-pointer ${btnStyle}`}
-                    >
-                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2F2657] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <span className="text-xs sm:text-base font-semibold leading-snug block">
-                          {label}
-                        </span>
-                        {(mode === 'jp_to_en' || mode === 'example_fill') && !isIdiom && !isSyntax && (
-                          <span className="font-ipa text-[11px] text-purple-700/80 dark:text-purple-300/80 font-normal block mt-0.5">
-                            {getWordPhonetic(opt)}
-                          </span>
-                        )}
                       </div>
-                    </button>
-                  );
-                })}
+                    ) : (
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#6F628B] dark:text-purple-300/80">
+                        <span>
+                          {filledHwCount === 0
+                            ? '各枠に1文字ずつ書いてください'
+                            : hwIsJudging
+                            ? '判定中...'
+                            : `あと ${Math.max(0, boxCount - filledHwCount)} 枠で自動判定`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleHandwritingRevealAnswer}
+                          disabled={hwIsJudging}
+                          className="font-bold text-purple-600 dark:text-purple-300 underline underline-offset-4 cursor-pointer disabled:opacity-40"
+                        >
+                          答えを見る
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
-                {/* 5th Option: この中にはない (Hidden on easy difficulty) */}
-                {DIFFICULTY_CONFIG[difficulty].noneRatio > 0 && (() => {
-                  const isNoneTarget = currentQuestion.isNoneCorrect;
-                  const isNoneChosen = selectedChoiceKey === 'NONE';
-                  let noneStyle =
-                    'bg-purple-100/50 dark:bg-[#2A224D] border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#3D2B5A] dark:text-purple-100';
-
-                  if (hasAnsweredCurrent) {
-                    if (isNoneTarget) {
-                      noneStyle =
-                        'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/35';
-                    } else if (isNoneChosen) {
-                      noneStyle =
-                        'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-900 dark:text-rose-200 animate-shake-gentle';
-                    } else {
-                      noneStyle =
-                        'bg-purple-50/30 dark:bg-[#19122A]/40 border-purple-200/40 dark:border-purple-900/30 opacity-55';
-                    }
-                  }
-
-                  return (
-                    <button
-                      type="button"
-                      disabled={hasAnsweredCurrent}
-                      onClick={e => handleAnswerMultipleChoice('NONE', e)}
-                      className={`sm:col-span-2 p-3 sm:p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer ${noneStyle}`}
-                    >
-                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2F2657] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 text-purple-700 dark:text-purple-300">
-                        5
-                      </span>
-                      <span className="text-xs sm:text-sm font-bold">この中にはない</span>
-                    </button>
-                  );
-                })()}
-              </div>
-            )}
-
-            {/* Explanation after answering (Compact verdict + on-demand detail toggle) */}
-            {hasAnsweredCurrent && (
-              <div className="relative z-10 pt-4 border-t border-purple-200/55 dark:border-purple-400/15 space-y-3 animate-card-enter">
+              {/* MULTIPLE CHOICE OPTIONS — 2×2 Tall Cards (IMG_3669 / IMG_3672) OR Full-Width Stack (IMG_3673 / IMG_3675) */}
+              {isChoiceMode && (
                 <div
-                  className={`flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border-2 ${
-                    isCorrectAnswer
-                      ? 'bg-emerald-500 text-white border-emerald-400 shadow-md shadow-emerald-500/20'
-                      : 'bg-rose-600 text-white border-rose-500 shadow-md shadow-rose-500/20'
-                  }`}
+                  className={
+                    isGrid2x2Mode
+                      ? 'grid grid-cols-2 gap-3 sm:gap-3.5 pt-1'
+                      : 'grid grid-cols-1 gap-3 pt-1'
+                  }
                 >
-                  <div className="flex items-center gap-2.5 font-extrabold text-sm sm:text-base min-w-0 flex-1">
-                    {isCorrectAnswer ? (
-                      <>
-                        <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-base sm:text-lg font-black">
-                            ○ 正解！
-                            {currentQuestion.isNoneCorrect && (
-                              <span className="font-semibold ml-1.5 text-xs sm:text-sm text-emerald-50">
-                                （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
+                  {currentQuestion.options.map((opt, idx) => {
+                    const key = String(opt.id);
+                    const isTarget = !currentQuestion.isNoneCorrect && opt.id === currentQuestion.target.id;
+                    const isChosen = selectedChoiceKey === key;
+                    const isPending = !hasAnsweredCurrent && pendingChoiceKey === key;
+                    const label =
+                      currentQuestion.optionLabelOverrides?.[opt.id] ??
+                      (isGrid2x2Mode
+                        ? formatWordMeaningOption(opt)
+                        : stripWordMarkup(opt.word));
+                    const posHint = isGrid2x2Mode ? extractPosHint(opt) : null;
+
+                    let tileState = 'quest-tile-default';
+                    if (hasAnsweredCurrent) {
+                      if (isTarget) {
+                        tileState = 'quest-tile-correct';
+                      } else if (isChosen) {
+                        tileState = 'quest-tile-wrong animate-shake-gentle';
+                      } else {
+                        tileState = 'quest-tile-default opacity-45';
+                      }
+                    } else if (isPending) {
+                      tileState = 'quest-tile-selected';
+                    }
+
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={hasAnsweredCurrent}
+                        onClick={e => onTapChoiceCard(key, e)}
+                        className={`quest-tile ${tileState} cursor-pointer ${
+                          isGrid2x2Mode
+                            ? 'min-h-[112px] sm:min-h-[124px] p-3.5 sm:p-4 rounded-2xl flex flex-col items-center justify-center text-center gap-1.5'
+                            : 'min-h-[56px] sm:min-h-[60px] px-5 py-3.5 rounded-2xl flex items-center justify-center text-center gap-2'
+                        }`}
+                      >
+                        {isGrid2x2Mode ? (
+                          <>
+                            <span
+                              className={`text-[10px] font-bold tracking-wider uppercase ${
+                                isPending
+                                  ? 'text-purple-600 dark:text-purple-300'
+                                  : hasAnsweredCurrent && isTarget
+                                  ? 'text-emerald-600 dark:text-emerald-300'
+                                  : 'text-[#A094BE] dark:text-purple-300/60'
+                              }`}
+                            >
+                              {posHint ? `${idx + 1} · ${posHint}` : `0${idx + 1}`}
+                            </span>
+                            <span className="text-sm sm:text-base font-extrabold leading-snug break-words line-clamp-3">
+                              {label}
+                            </span>
+                          </>
+                        ) : (
+                          <div className="min-w-0 flex items-baseline justify-center gap-2 flex-wrap">
+                            <span className="text-base sm:text-lg font-extrabold leading-snug">
+                              {label}
+                            </span>
+                            {isVerticalStackMode && !isIdiom && !isSyntax && (
+                              <span className="font-ipa text-xs opacity-65 font-normal">
+                                {getWordPhonetic(opt)}
                               </span>
                             )}
-                            {mode === 'sentence_order' &&
-                              sentenceExtraWordMode &&
-                              currentQuestion.extraDistractorWord && (
-                                <span className="font-semibold ml-1.5 text-xs sm:text-sm text-emerald-50">
-                                  （いらない単語: {currentQuestion.extraDistractorWord}）
-                                </span>
-                              )}
-                          </span>
-                          {autoMasteredWordId === currentQuestion.target.id && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/25 text-white text-[11px] font-extrabold">
-                              3回正解で自動習得済み！
-                            </span>
-                          )}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <XCircle className="w-6 h-6 text-white shrink-0" />
-                        <span className="break-words">
-                          <strong className="text-base sm:text-lg font-black mr-2">× 不正解</strong>
-                          {mode === 'sentence_order' && currentQuestion.orderedWords ? (
-                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
-                              正解:{' '}
-                              <strong className="underline">
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+
+                  {/* Optional 5th option: この中にはない */}
+                  {DIFFICULTY_CONFIG[difficulty].noneRatio > 0 && (() => {
+                    const isNoneTarget = currentQuestion.isNoneCorrect;
+                    const isNoneChosen = selectedChoiceKey === 'NONE';
+                    const isNonePending = !hasAnsweredCurrent && pendingChoiceKey === 'NONE';
+                    let noneState = 'quest-tile-default border-dashed';
+                    if (hasAnsweredCurrent) {
+                      if (isNoneTarget) {
+                        noneState = 'quest-tile-correct';
+                      } else if (isNoneChosen) {
+                        noneState = 'quest-tile-wrong animate-shake-gentle';
+                      } else {
+                        noneState = 'quest-tile-default border-dashed opacity-45';
+                      }
+                    } else if (isNonePending) {
+                      noneState = 'quest-tile-selected';
+                    }
+
+                    return (
+                      <button
+                        type="button"
+                        disabled={hasAnsweredCurrent}
+                        onClick={e => onTapChoiceCard('NONE', e)}
+                        className={`quest-tile ${noneState} ${
+                          isGrid2x2Mode ? 'col-span-2' : ''
+                        } min-h-[52px] px-4 py-3 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer`}
+                      >
+                        <span>この中にはない</span>
+                      </button>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {/* Optional expandable detail drawer after answering */}
+              {hasAnsweredCurrent && isExplanationOpen && (
+                <div className="animate-card-enter space-y-3 pt-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <WordStatusButtons
+                      wordId={currentQuestion.target.id}
+                      status={getStatusForWord(currentQuestion.target.id)}
+                      missCount={missCounts[currentQuestion.target.id] || 0}
+                      correctCount={wordCorrectCounts[currentQuestion.target.id] || 0}
+                      onSelectStatus={handleSelectWordStatus}
+                      size="xs"
+                    />
+                    <WordPriorityControl
+                      wordId={currentQuestion.target.id}
+                      priority={priorities[currentQuestion.target.id] || 'none'}
+                      onChangePriority={handleChangeWordPriority}
+                      size="xs"
+                    />
+                  </div>
+                  <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
+                </div>
+              )}
+            </div>
+
+            {/* STICKY BOTTOM SUBMIT / FEEDBACK SHEET */}
+            <div
+              className={`sticky bottom-0 z-20 mt-auto border-t transition-colors duration-200 px-4 pt-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] backdrop-blur-xl ${
+                hasAnsweredCurrent && isCorrectAnswer === true
+                  ? 'bg-emerald-50/98 dark:bg-[#0E261F]/98 border-emerald-300 dark:border-emerald-700/70'
+                  : hasAnsweredCurrent && isCorrectAnswer === false
+                  ? 'bg-rose-50/98 dark:bg-[#2B121D]/98 border-rose-300 dark:border-rose-700/70'
+                  : 'bg-white/95 dark:bg-[#191330]/95 border-purple-200/55 dark:border-purple-400/15'
+              }`}
+            >
+              <div className="max-w-xl sm:max-w-2xl mx-auto space-y-3">
+                {!hasAnsweredCurrent ? (
+                  <div className="flex items-center gap-2.5">
+                    {isChoiceMode && (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival') && (
+                      <button
+                        type="button"
+                        onClick={() => speakWord(currentQuestion.target.word)}
+                        className="quest-tile quest-tile-default w-[54px] h-[52px] rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-300 shrink-0 cursor-pointer"
+                        aria-label="音声を聴く"
+                      >
+                        <Volume2 className="w-5 h-5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={stickySubmitDisabled}
+                      onClick={handleStickySubmit}
+                      className="quest-cta quest-cta-primary flex-1 min-h-[52px] rounded-2xl font-extrabold text-base tracking-wide cursor-pointer"
+                    >
+                      {mode === 'handwriting'
+                        ? hwIsJudging
+                          ? '判定中...'
+                          : '判定する'
+                        : '送信する'}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        {isCorrectAnswer ? (
+                          <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <XCircle className="w-6 h-6 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 space-y-0.5">
+                          <div
+                            className={`text-base sm:text-lg font-black flex items-center gap-2 flex-wrap ${
+                              isCorrectAnswer
+                                ? 'text-emerald-700 dark:text-emerald-300'
+                                : 'text-rose-700 dark:text-rose-300'
+                            }`}
+                          >
+                            <span>{isCorrectAnswer ? '正解！' : '不正解'}</span>
+                            {autoMasteredWordId === currentQuestion.target.id && (
+                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-200">
+                                · 自動習得済み
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs sm:text-sm font-semibold text-[#3D2B5A] dark:text-purple-100 break-words">
+                            {mode === 'sentence_order' && currentQuestion.orderedWords ? (
+                              <>
                                 {currentQuestion.orderedWords.join(' ')}
                                 {currentQuestion.sentencePunctuation || ''}
-                              </strong>
-                              {sentenceExtraWordMode && currentQuestion.extraDistractorWord && (
-                                <span className="ml-2">
-                                  （いらない単語: <strong>{currentQuestion.extraDistractorWord}</strong>）
+                                {sentenceExtraWordMode && currentQuestion.extraDistractorWord && (
+                                  <span className="opacity-75">
+                                    {' '}（不要: {currentQuestion.extraDistractorWord}）
+                                  </span>
+                                )}
+                              </>
+                            ) : currentQuestion.isNoneCorrect ? (
+                              <>
+                                <strong>この中にはない</strong>
+                                <span className="opacity-80">
+                                  {' '}（{stripWordMarkup(currentQuestion.target.word)} — {currentQuestion.primaryMeaning}）
                                 </span>
-                              )}
-                            </span>
-                          ) : currentQuestion.isNoneCorrect ? (
-                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
-                              正解は <strong className="underline">「この中にはない」</strong>
-                              （本来の答え: {stripWordMarkup(currentQuestion.target.word)} /{' '}
-                              {currentQuestion.primaryMeaning}）
-                            </span>
-                          ) : (
-                            <span className="text-xs sm:text-sm font-semibold text-rose-50">
-                              正解は{' '}
-                              <strong className="underline">
-                                {stripWordMarkup(currentQuestion.target.word)}
-                              </strong>{' '}
-                              （{currentQuestion.primaryMeaning}）
-                            </span>
-                          )}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  <button
-                    onClick={handleNextQuestion}
-                    className="px-3.5 sm:px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
-                  >
-                    <span>
-                      {(mode === 'survival' && lives <= 0) || currentIdx + 1 >= questions.length
-                        ? '結果を見る'
-                        : '次の問題へ'}
-                    </span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                              </>
+                            ) : (
+                              <>
+                                <strong>{stripWordMarkup(currentQuestion.target.word)}</strong>
+                                <span className="mx-1.5 opacity-50">—</span>
+                                <span>{currentQuestion.primaryMeaning}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                  <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                    <span className="font-editorial text-lg font-extrabold text-[#1E1638] dark:text-white">
-                      {stripWordMarkup(currentQuestion.target.word)}
-                    </span>
-                    {!isIdiom && !isSyntax && (
-                      <span className="font-ipa text-xs sm:text-sm font-medium text-purple-700/90 dark:text-purple-300/90">
-                        {getWordPhonetic(currentQuestion.target)}
-                      </span>
-                    )}
-                    <span className="text-xs font-semibold text-[#594E78] dark:text-purple-200/85">
-                      {currentQuestion.primaryMeaning}
-                    </span>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsExplanationOpen(o => !o)}
+                        className={`min-h-[38px] px-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 shrink-0 cursor-pointer transition ${
+                          isCorrectAnswer
+                            ? 'text-emerald-700 dark:text-emerald-300 bg-emerald-100/80 dark:bg-emerald-900/40'
+                            : 'text-rose-700 dark:text-rose-300 bg-rose-100/80 dark:bg-rose-900/40'
+                        }`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>{isExplanationOpen ? '閉じる' : '解説'}</span>
+                      </button>
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setIsExplanationOpen(o => !o)}
-                    className="px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/20 bg-purple-50/70 dark:bg-[#261F47] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
-                  >
-                    <BookOpen className="w-3.5 h-3.5" />
-                    <span>{isExplanationOpen ? '詳細を閉じる' : '解説の詳細を表示'}</span>
-                    {isExplanationOpen ? (
-                      <ChevronUp className="w-3.5 h-3.5" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-
-                {isExplanationOpen && (
-                  <div className="animate-card-enter">
-                    <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
-                  </div>
+                    <button
+                      type="button"
+                      onClick={handleNextQuestion}
+                      className={`quest-cta w-full min-h-[52px] rounded-2xl font-extrabold text-base flex items-center justify-center gap-1.5 cursor-pointer ${
+                        isCorrectAnswer ? 'quest-cta-emerald' : 'quest-cta-rose'
+                      }`}
+                    >
+                      <span>{isLastQuestion ? '結果を見る' : '次へ'}</span>
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
                 )}
               </div>
-            )}
             </div>
-          </div>
-        </main>
-      )}
+          </main>
+        );
+      })()}
 
       {/* STAGE 3: RESULT */}
       {stage === 'result' && (

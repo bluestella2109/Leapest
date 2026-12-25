@@ -26,7 +26,21 @@ interface HomeCalendarWidgetProps {
   onOpenCalendar: () => void;
 }
 
-const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 function dotColorClass(category: CalendarEventCategory): string {
   if (category === 'test') return 'bg-rose-500';
@@ -83,9 +97,7 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
 
   const monthDays = useMemo(() => getMonthGridDays(viewYear, viewMonth), [viewYear, viewMonth]);
 
-  // Display compact 5-week or 6-week slice matching the month neatly
   const visibleDays = useMemo(() => {
-    // Trim trailing full next-month row if all 7 days are outside current month
     if (monthDays.length === 42) {
       const lastRow = monthDays.slice(35);
       if (lastRow.every(d => !d.inCurrentMonth)) {
@@ -130,46 +142,37 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
           onOpenCalendar();
         }
       }}
-      aria-label="学習カレンダーを開く"
+      aria-label="Open study schedule"
       className="leapest-card rounded-[26px] p-4 sm:p-5 h-full flex flex-col justify-between cursor-pointer group hover:border-purple-400/50 dark:hover:border-purple-400/40 transition-all"
     >
-      {/* Card Header */}
+      {/* Month Header */}
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-500/20 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
+          <span className="w-7 h-7 rounded-lg bg-purple-100/90 dark:bg-purple-500/20 text-purple-700 dark:text-purple-200 flex items-center justify-center shrink-0">
             <CalendarIcon className="w-4 h-4" />
           </span>
-          <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
-            学習カレンダー
+          <h3 className="font-display-serif text-[20px] font-bold text-[#241748] dark:text-white leading-none truncate tabular-nums">
+            {MONTH_NAMES[viewMonth]} {viewYear}
           </h3>
         </div>
-        <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-purple-600 dark:text-purple-300 group-hover:translate-x-0.5 transition shrink-0 whitespace-nowrap">
-          すべて見る
-          <ChevronRight className="w-3.5 h-3.5" />
-        </span>
-      </div>
-
-      {/* Month Switcher */}
-      <div className="flex items-center justify-between px-1 mb-2.5">
-        <button
-          type="button"
-          onClick={handlePrevMonth}
-          aria-label="前の月"
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <span className="text-sm font-extrabold text-[#1E1638] dark:text-white tabular-nums tracking-tight">
-          {viewYear}年 {viewMonth + 1}月
-        </span>
-        <button
-          type="button"
-          onClick={handleNextMonth}
-          aria-label="次の月"
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={handlePrevMonth}
+            aria-label="Previous month"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleNextMonth}
+            aria-label="Next month"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Weekday Headers */}
@@ -204,14 +207,11 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
             const dayEvents = allEvents.filter(ev => eventOccursOnDate(ev, day.ymd));
             const uniqueCats = Array.from(new Set(dayEvents.map(ev => ev.category))).slice(0, 3);
             return (
-              <div
-                key={day.ymd}
-                className="flex flex-col items-center justify-center py-0.5"
-              >
+              <div key={day.ymd} className="flex flex-col items-center justify-center py-0.5">
                 <span
                   className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums leading-none transition-colors ${
                     isToday
-                      ? 'bg-purple-600 text-white shadow-sm'
+                      ? 'bg-gradient-to-br from-purple-600 to-violet-700 text-white shadow-[0_4px_12px_-2px_rgba(124,58,237,0.55)] ring-1 ring-[#E4C988]/50'
                       : day.inCurrentMonth
                       ? 'text-[#2C214A] dark:text-[#EAE5FA]'
                       : 'text-[#B5ABCC] dark:text-[#5C517A]'
@@ -233,37 +233,40 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
         </div>
       )}
 
-      {/* Quiet Legend + Next Target Footer */}
+      {/* Legend + Next Target Footer */}
       <div className="mt-3 pt-2.5 border-t border-purple-200/50 dark:border-purple-400/15 space-y-1.5">
         <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#6F628B] dark:text-[#B4A9D4]">
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              テスト
+              Test
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-              学校
+              School
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
-              学習
+              Study
             </span>
           </div>
           {testTarget && (
             <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300 font-bold tabular-nums whitespace-nowrap">
               <Star className="w-3 h-3 fill-current" />
-              1日約{testTarget.wordsPerDay}語
+              {testTarget.wordsPerDay} w/day
             </span>
           )}
         </div>
 
         {nextEvent && !testTarget && (
-          <div className="flex items-center gap-1.5 text-[11px] min-w-0">
-            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColorClass(nextEvent.category)}`} />
-            <span className="font-bold text-[#2C214A] dark:text-[#EAE5FA] truncate">
-              {nextEvent.title}
+          <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColorClass(nextEvent.category)}`} />
+              <span className="font-bold text-[#2C214A] dark:text-[#EAE5FA] truncate">
+                {nextEvent.title}
+              </span>
             </span>
+            <ChevronRight className="w-3.5 h-3.5 text-purple-500 shrink-0 group-hover:translate-x-0.5 transition" />
           </div>
         )}
 
@@ -273,7 +276,7 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
               {testTarget.title}
             </span>
             <span className="font-extrabold text-[#1E1638] dark:text-white shrink-0 tabular-nums">
-              {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
+              {testTarget.daysLeft === 0 ? 'Today' : `${testTarget.daysLeft}d left`}
             </span>
           </div>
         )}
