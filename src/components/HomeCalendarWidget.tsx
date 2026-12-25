@@ -89,14 +89,14 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
     <button
       type="button"
       onClick={onOpenCalendar}
-      className="w-full text-left rounded-2xl bg-[#160E28]/78 hover:bg-[#1E1336]/88 backdrop-blur-md border border-[#C9A45C]/45 hover:border-[#E4C988]/75 p-3 shadow-lg transition cursor-pointer group"
+      className="w-full text-left rounded-2xl bg-purple-950/75 hover:bg-purple-900/85 backdrop-blur-md border border-purple-300/45 hover:border-purple-200/75 p-3 shadow-lg transition cursor-pointer group"
       aria-label="学校・学習カレンダーを開く"
     >
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <CalendarIcon className="w-3.5 h-3.5 text-[#E4C988] shrink-0" />
-          <span className="text-[11px] font-black text-[#F4E6C8] tracking-wide truncate tabular-nums">
+          <CalendarIcon className="w-3.5 h-3.5 text-purple-200 shrink-0" />
+          <span className="text-[11px] font-black text-white tracking-wide truncate tabular-nums">
             {today.getFullYear()}年{today.getMonth() + 1}月
           </span>
         </div>

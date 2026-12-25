@@ -182,7 +182,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <RpgPalaceColumns />
 
       {/* Top Palace Bar */}
-      <header className="sticky top-0 z-30 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md border-b border-[#C9A45C]/30 dark:border-[#C9A45C]/25">
+      <header className="sticky top-0 z-30 bg-purple-50/92 dark:bg-purple-950/92 backdrop-blur-md border-b border-purple-200/80 dark:border-purple-800/50">
         <div className="max-w-6xl mx-auto px-3.5 md:px-6 h-12 md:h-16 flex items-center justify-between gap-2 md:gap-4">
           {/* Brand */}
           <button
@@ -193,13 +193,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
               alt="Leapest"
-              className="w-7 h-7 md:w-9 md:h-9 rounded-xl object-cover border border-[#C9A45C]/60 shadow-xs"
+              className="w-7 h-7 md:w-9 md:h-9 rounded-xl object-cover border border-purple-300/80 dark:border-purple-700/70 shadow-xs"
             />
             <div className="text-left leading-tight">
               <div className="text-base md:text-lg font-black tracking-tight text-[#241738] dark:text-white whitespace-nowrap">
                 Leapest
               </div>
-              <div className="hidden md:block text-[9px] font-mono font-bold tracking-[0.18em] uppercase text-[#8C6D32] dark:text-[#E4C988]">
+              <div className="hidden md:block text-[9px] font-mono font-bold tracking-[0.18em] uppercase text-purple-700 dark:text-purple-300">
                 Academy Studio
               </div>
             </div>
@@ -283,7 +283,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100/90 dark:bg-purple-900/50 border border-[#C9A45C]/50 text-[11px] font-mono font-extrabold text-purple-900 dark:text-[#F4E6C8] hover:bg-purple-200/70 dark:hover:bg-purple-800/60 transition cursor-pointer whitespace-nowrap"
+              className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-purple-100/90 dark:bg-purple-900/50 border border-purple-300/70 dark:border-purple-700/60 text-[11px] font-mono font-extrabold text-purple-800 dark:text-purple-100 hover:bg-purple-200/70 dark:hover:bg-purple-800/60 transition cursor-pointer whitespace-nowrap"
               title="プロフィール・戦績"
             >
               <span>Lv.{rankInfo.level}</span>
@@ -313,7 +313,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={openMenu}
-              className="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[40px] px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl border border-[#C9A45C]/50 bg-white/85 dark:bg-[#1B132C]/90 hover:bg-purple-50 dark:hover:bg-[#261A3E] text-xs font-bold text-[#241738] dark:text-[#F5F0FF] shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[40px] px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl border border-purple-300/80 dark:border-purple-700/70 bg-white/90 dark:bg-purple-900/50 hover:bg-purple-100/70 dark:hover:bg-purple-800/70 text-xs font-bold text-[#241738] dark:text-[#F5F0FF] shadow-xs transition cursor-pointer whitespace-nowrap"
               aria-label="メニューを開く"
             >
               <Menu className="w-4 h-4" />
@@ -335,19 +335,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Smartphone-Only Focused Home Layout (< 768px) */}
         <div className="md:hidden space-y-4">
           {/* 1. Primary Action Hero (Clear #1 & #2 Entry Points) */}
-          <section className="relative rounded-2xl overflow-hidden border border-[#C9A45C]/50 dark:border-[#C9A45C]/35 shadow-lg bg-[#241738] p-4 space-y-3.5">
+          <section className="relative rounded-2xl overflow-hidden border border-purple-300/70 dark:border-purple-700/60 shadow-lg bg-purple-950 p-4 space-y-3.5">
             <img
               src={academyPainting}
               alt="アテナイの学堂"
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-45 dark:opacity-40"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-40 dark:opacity-35"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#1A102E]/95 via-[#241738]/85 to-[#1A102E]/75"
+              className="absolute inset-0 bg-gradient-to-br from-purple-950/94 via-purple-900/84 to-purple-950/75"
             />
 
             <div className="relative z-10 space-y-3">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-200/85 tabular-nums whitespace-nowrap">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-100/90 tabular-nums whitespace-nowrap">
                 <span>必修 {words.length.toLocaleString()}語</span>
                 <span aria-hidden="true">·</span>
                 <span>暗記 {masteryPct}%</span>
@@ -363,7 +363,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenExamCountdown}
-                  className="w-full flex items-center justify-between gap-2 text-left text-xs text-[#F4E6C8] hover:text-white transition cursor-pointer py-1"
+                  className="w-full flex items-center justify-between gap-2 text-left text-xs text-purple-100 hover:text-white transition cursor-pointer py-1"
                 >
                   <span className="truncate font-bold">
                     {examGoal.title} あと{examDaysLeft}日
@@ -377,7 +377,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onStart}
-                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 active:scale-[0.99] border border-[#E4C988]/50 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap"
+                  className="w-full min-h-[48px] px-4 py-3 rounded-xl bg-purple-700 hover:bg-purple-600 active:scale-[0.99] border border-purple-400/50 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-md transition cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-4 h-4 fill-current shrink-0" />
                   <span>タイマー学習をはじめる</span>
@@ -387,7 +387,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     type="button"
                     onClick={onOpenQuiz}
-                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-white/15 active:bg-white/25 backdrop-blur-xs border border-[#E4C988]/40 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-white/15 active:bg-white/25 backdrop-blur-xs border border-white/30 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
                     <Gamepad2 className="w-4 h-4 shrink-0" />
                     <span>クエスト演習</span>
@@ -395,11 +395,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     type="button"
                     onClick={onOpenSpeedReview || onOpenWordbook}
-                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-black/30 active:bg-black/45 border border-white/25 text-purple-100 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-black/25 active:bg-black/40 border border-white/25 text-purple-100 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
                     {onOpenSpeedReview ? (
                       <>
-                        <Zap className="w-4 h-4 text-sky-300 shrink-0" />
+                        <Zap className="w-4 h-4 text-purple-200 shrink-0" />
                         <span>10問復習</span>
                       </>
                     ) : (
@@ -735,22 +735,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* Tablet & Desktop Full Academy Layout (>= 768px) */}
         <div className="hidden md:block space-y-8">
         {/* Framed Hero Painting Banner (School of Athens) */}
-        <section className="relative rounded-3xl overflow-hidden border-2 border-[#C9A45C]/55 dark:border-[#C9A45C]/40 shadow-xl bg-[#241738]">
+        <section className="relative rounded-3xl overflow-hidden border border-purple-300/80 dark:border-purple-700/60 shadow-xl bg-purple-950">
           <img
             src={academyPainting}
             alt="アテナイの学堂"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-55 dark:opacity-45"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-45 dark:opacity-38"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#1A102E]/92 via-[#241738]/78 to-[#1A102E]/45"
+            className="absolute inset-0 bg-gradient-to-r from-purple-950/94 via-purple-900/82 to-purple-950/55"
           />
           <RpgArcaneRing className="hidden md:flex absolute -right-14 -bottom-16 opacity-65" />
 
           <div className="relative z-10 p-5 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
             {/* Left ~2/3: Title, CTAs, and Compact Status Pills */}
             <div className="flex-1 min-w-0 lg:w-2/3 space-y-3 sm:space-y-4">
-              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-black/35 border border-[#C9A45C]/55 text-[10px] sm:text-[11px] font-mono font-bold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-[#F4E6C8] whitespace-nowrap">
+              <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-black/30 border border-purple-300/45 text-[10px] sm:text-[11px] font-mono font-bold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-purple-100 whitespace-nowrap">
                 <span>LEAPEST</span>
                 <span className="opacity-50">•</span>
                 <span>必修 {words.length.toLocaleString()}語</span>
@@ -767,7 +767,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onStart}
-                  className="px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-500 hover:to-violet-500 border border-[#E4C988]/50 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 sm:gap-2 shadow-lg transition cursor-pointer whitespace-nowrap"
+                  className="px-3.5 sm:px-6 py-2.5 sm:py-3 rounded-2xl bg-purple-700 hover:bg-purple-600 border border-purple-300/50 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 sm:gap-2 shadow-lg transition cursor-pointer whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current shrink-0" />
                   <span className="sm:hidden">タイマー学習</span>
@@ -776,7 +776,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenQuiz}
-                  className="px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-[#E4C988]/45 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer whitespace-nowrap"
+                  className="px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-xs border border-white/35 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer whitespace-nowrap"
                 >
                   <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>クエスト</span>
@@ -785,7 +785,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     type="button"
                     onClick={onOpenNotebook}
-                    className="hidden sm:flex px-4 py-3 rounded-2xl bg-black/30 hover:bg-black/45 border border-white/25 text-purple-100 text-sm font-bold items-center gap-2 transition cursor-pointer whitespace-nowrap"
+                    className="hidden sm:flex px-4 py-3 rounded-2xl bg-black/25 hover:bg-black/40 border border-white/25 text-purple-100 text-sm font-bold items-center gap-2 transition cursor-pointer whitespace-nowrap"
                   >
                     <NotebookPen className="w-4 h-4" />
                     <span>手書きノート</span>
@@ -798,19 +798,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenLeaderboard}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/55 backdrop-blur-xs border border-amber-400/50 text-amber-200 text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 backdrop-blur-xs border border-purple-300/40 text-purple-100 text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
                 >
-                  <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span className="tabular-nums">連続 {streakInfo.currentStreak}日</span>
-                  <span className="hidden sm:inline text-[10px] text-amber-100/75">ランキング →</span>
+                  <span className="hidden sm:inline text-[10px] text-purple-200/80">ランキング →</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenExamCountdown}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/35 hover:bg-black/50 backdrop-blur-xs border border-[#C9A45C]/45 text-[#F4E6C8] text-xs font-bold transition cursor-pointer whitespace-nowrap"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/30 hover:bg-black/45 backdrop-blur-xs border border-purple-300/40 text-purple-100 text-xs font-bold transition cursor-pointer whitespace-nowrap"
                 >
-                  <CalendarClock className="w-3.5 h-3.5 text-[#E4C988] shrink-0" />
+                  <CalendarClock className="w-3.5 h-3.5 text-purple-200 shrink-0" />
                   <span className="tabular-nums truncate max-w-[180px] sm:max-w-none">
                     {examGoal && examDaysLeft !== null
                       ? `${examGoal.title} あと${examDaysLeft}日`
@@ -836,13 +836,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
 
         {/* Chronicle Card: Heraldic Crest + XP + Live Streak 7-Day Stamps */}
-        <section className="rounded-3xl bg-white/90 dark:bg-[#19112A]/90 backdrop-blur-xs border border-[#C9A45C]/40 dark:border-[#C9A45C]/30 shadow-md p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <section className="rounded-3xl bg-white/92 dark:bg-[#19112A]/92 backdrop-blur-xs border border-purple-200/80 dark:border-purple-800/55 shadow-sm p-4 sm:p-6 space-y-4 sm:space-y-5">
           <div className="flex flex-col md:flex-row md:items-center gap-4 sm:gap-5">
             <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
               <RpgHeraldicCrest level={rankInfo.level} />
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988] shrink-0">
+                  <span className="text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300 shrink-0">
                     Lv.{rankInfo.level}
                   </span>
                   <span className="text-sm sm:text-base font-black text-[#241738] dark:text-white truncate">
@@ -851,7 +851,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
                 <div className="h-2 sm:h-2.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden border border-purple-200/70 dark:border-purple-800/60">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#6D28D9] via-violet-500 to-[#C9A45C] transition-all duration-300"
+                    className="h-full rounded-full bg-gradient-to-r from-purple-700 via-purple-600 to-purple-500 transition-all duration-300"
                     style={{ width: `${Math.min(100, Math.max(4, rankInfo.progressPct))}%` }}
                   />
                 </div>
@@ -1013,13 +1013,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-purple-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/85 dark:border-purple-800/60 hover:border-purple-600 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center border border-purple-200 dark:border-purple-700/50">
                   <BookOpen className="w-5 h-5" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 group-hover:translate-x-0.5 transition" />
               </div>
               <div className="space-y-1.5">
                 <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
@@ -1030,7 +1030,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
                 <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-purple-600 dark:bg-purple-400"
+                    className="h-full rounded-full bg-purple-700 dark:bg-purple-400"
                     style={{ width: `${masteryPct}%` }}
                   />
                 </div>
@@ -1040,13 +1040,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onStart}
-              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-purple-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/85 dark:border-purple-800/60 hover:border-purple-600 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
               <div className="flex items-center justify-between">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-200 dark:border-indigo-700/50">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-700 dark:bg-purple-600 text-white flex items-center justify-center shadow-xs">
                   <Play className="w-5 h-5 fill-current" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 group-hover:translate-x-0.5 transition" />
               </div>
               <div className="space-y-1">
                 <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
@@ -1061,13 +1061,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenQuiz}
-              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-fuchsia-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/85 dark:border-purple-800/60 hover:border-purple-600 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
               <div className="flex items-center justify-between">
-                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-fuchsia-100 dark:bg-fuchsia-900/45 text-fuchsia-700 dark:text-fuchsia-300 flex items-center justify-center border border-fuchsia-200 dark:border-fuchsia-700/50">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center border border-purple-200 dark:border-purple-700/50">
                   <Gamepad2 className="w-5 h-5" />
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
+                <ChevronRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 group-hover:translate-x-0.5 transition" />
               </div>
               <div className="space-y-1">
                 <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
@@ -1083,13 +1083,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenNotebook}
-                className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-violet-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
+                className="group rounded-2xl sm:rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/85 dark:border-purple-800/60 hover:border-purple-600 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-violet-100 dark:bg-violet-900/45 text-violet-700 dark:text-violet-300 flex items-center justify-center border border-violet-200 dark:border-violet-700/50">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center border border-purple-200 dark:border-purple-700/50">
                     <NotebookPen className="w-5 h-5" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
+                  <ChevronRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 group-hover:translate-x-0.5 transition" />
                 </div>
                 <div className="space-y-1">
                   <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
@@ -1148,7 +1148,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
 
         {/* Collapsible Other Decks & Reference Library (keeps Home focused & uncluttered) */}
-        <section className="rounded-3xl bg-white/88 dark:bg-[#19112A]/88 border border-[#C9A45C]/35 shadow-sm overflow-hidden">
+        <section className="rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-purple-200/80 dark:border-purple-800/55 shadow-sm overflow-hidden">
           <button
             type="button"
             onClick={() => setIsMoreLibraryOpen(prev => !prev)}
@@ -1299,10 +1299,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
         {/* Compact Published Word Tips Strip (Admin -> Learners) */}
         {onOpenWordTips && (
-          <section className="rounded-3xl bg-white/90 dark:bg-[#19112A]/90 border border-[#C9A45C]/40 shadow-sm p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-[#C9A45C]/25">
+          <section className="rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-purple-200/80 dark:border-purple-800/55 shadow-sm p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2 pb-2.5 sm:pb-3 border-b border-purple-100 dark:border-purple-800/50">
               <div className="flex items-center gap-2 min-w-0">
-                <BookMarked className="w-4 h-4 text-[#9E7B34] dark:text-[#E4C988] shrink-0" />
+                <BookMarked className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
                 <h2 className="text-sm sm:text-base font-black text-[#241738] dark:text-white truncate">
                   配信メモ・覚え方
                 </h2>

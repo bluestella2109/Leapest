@@ -57,11 +57,11 @@ export const ACCENT_COLOR_PRESETS: Array<{
   label: string;
   swatchHex: string;
 }> = [
-  { id: 'purple', label: 'パープル', swatchHex: '#7C3AED' },
-  { id: 'blue', label: 'ブルー', swatchHex: '#2563EB' },
-  { id: 'pink', label: 'ピンク', swatchHex: '#DB2777' },
-  { id: 'emerald', label: 'グリーン', swatchHex: '#059669' },
-  { id: 'amber', label: 'ゴールド', swatchHex: '#B45309' },
+  { id: 'purple', label: 'パープル', swatchHex: '#5D2CC7' },
+  { id: 'blue', label: 'ブルー', swatchHex: '#1E52BD' },
+  { id: 'pink', label: 'ピンク', swatchHex: '#A62168' },
+  { id: 'emerald', label: 'グリーン', swatchHex: '#0B704C' },
+  { id: 'amber', label: 'ゴールド', swatchHex: '#8C540C' },
 ];
 
 export const FONT_FAMILY_PRESETS: Array<{

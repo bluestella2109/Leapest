@@ -24,19 +24,19 @@ export const RpgPalaceFrame: React.FC<{ className?: string }> = () => {
 export const RpgClassicalDivider: React.FC<{ label?: string }> = ({ label }) => {
   return (
     <div aria-hidden="true" className="flex items-center justify-center gap-2.5 sm:gap-4 py-0.5 select-none">
-      <svg className="w-12 sm:w-20 h-4 text-[#B89042]/75 dark:text-[#E4C988]/65 shrink-0" viewBox="0 0 80 16" fill="none">
+      <svg className="w-12 sm:w-20 h-4 text-purple-400/75 dark:text-purple-400/60 shrink-0" viewBox="0 0 80 16" fill="none">
         <path d="M0 8H62" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
         <path d="M64 8C67 4 71 4 74 8C71 12 67 12 64 8Z" stroke="currentColor" strokeWidth="1.2" fill="currentColor" fillOpacity="0.25" />
         <circle cx="54" cy="8" r="1.5" fill="currentColor" />
       </svg>
 
-      <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono font-extrabold uppercase tracking-[0.22em] text-[#8C6D32] dark:text-[#E4C988] whitespace-nowrap">
-        <span className="inline-block w-1.5 h-1.5 rotate-45 bg-[#C9A45C]" />
+      <div className="flex items-center gap-2 text-[10px] sm:text-[11px] font-mono font-extrabold uppercase tracking-[0.22em] text-purple-700 dark:text-purple-300 whitespace-nowrap">
+        <span className="inline-block w-1.5 h-1.5 rotate-45 bg-purple-600 dark:bg-purple-400" />
         {label && <span>{label}</span>}
-        <span className="inline-block w-1.5 h-1.5 rotate-45 bg-[#C9A45C]" />
+        <span className="inline-block w-1.5 h-1.5 rotate-45 bg-purple-600 dark:bg-purple-400" />
       </div>
 
-      <svg className="w-12 sm:w-20 h-4 text-[#B89042]/75 dark:text-[#E4C988]/65 shrink-0 -scale-x-100" viewBox="0 0 80 16" fill="none">
+      <svg className="w-12 sm:w-20 h-4 text-purple-400/75 dark:text-purple-400/60 shrink-0 -scale-x-100" viewBox="0 0 80 16" fill="none">
         <path d="M0 8H62" stroke="currentColor" strokeWidth="1" strokeOpacity="0.55" />
         <path d="M64 8C67 4 71 4 74 8C71 12 67 12 64 8Z" stroke="currentColor" strokeWidth="1.2" fill="currentColor" fillOpacity="0.25" />
         <circle cx="54" cy="8" r="1.5" fill="currentColor" />
@@ -57,30 +57,30 @@ export const RpgHeraldicCrest: React.FC<{ level: number }> = ({ level }) => {
         fill="none"
         className="w-full h-full drop-shadow-sm"
       >
-        {/* Golden Laurel Wreath Outer Arc */}
+        {/* Laurel Wreath Outer Arc */}
         <path
           d="M19 59C11 50 10 35 16 24"
-          stroke="#C9A45C"
+          stroke="var(--app-border-accent)"
           strokeWidth="2"
           strokeLinecap="round"
         />
         <path
           d="M65 59C73 50 74 35 68 24"
-          stroke="#C9A45C"
+          stroke="var(--app-border-accent)"
           strokeWidth="2"
           strokeLinecap="round"
         />
         {/* Laurel Leaves */}
-        <path d="M13 44L8 40L13 38" fill="#C9A45C" fillOpacity="0.7" />
-        <path d="M14 34L10 29L16 29" fill="#C9A45C" fillOpacity="0.7" />
-        <path d="M71 44L76 40L71 38" fill="#C9A45C" fillOpacity="0.7" />
-        <path d="M70 34L74 29L68 29" fill="#C9A45C" fillOpacity="0.7" />
+        <path d="M13 44L8 40L13 38" fill="var(--app-border-accent)" fillOpacity="0.75" />
+        <path d="M14 34L10 29L16 29" fill="var(--app-border-accent)" fillOpacity="0.75" />
+        <path d="M71 44L76 40L71 38" fill="var(--app-border-accent)" fillOpacity="0.75" />
+        <path d="M70 34L74 29L68 29" fill="var(--app-border-accent)" fillOpacity="0.75" />
 
         {/* Crown */}
         <path
           d="M31 19L35 11L42 16L49 11L53 19H31Z"
-          fill="#E4C988"
-          stroke="#9E7B34"
+          fill="var(--app-border-accent)"
+          stroke="var(--app-emphasis)"
           strokeWidth="1.4"
           strokeLinejoin="round"
         />
@@ -89,25 +89,25 @@ export const RpgHeraldicCrest: React.FC<{ level: number }> = ({ level }) => {
         <path
           d="M23 23H61V43C61 56 49 65 42 69C35 65 23 56 23 43V23Z"
           fill="url(#crestGrad)"
-          stroke="#C9A45C"
+          stroke="var(--app-border-accent)"
           strokeWidth="2.2"
         />
         <path
           d="M27 27H57V42.5C57 52.5 47.5 60 42 63.5C36.5 60 27 52.5 27 42.5V27Z"
-          stroke="#F4E6C8"
-          strokeOpacity="0.45"
+          stroke="#ffffff"
+          strokeOpacity="0.4"
           strokeWidth="1"
         />
         <defs>
           <linearGradient id="crestGrad" x1="23" y1="23" x2="61" y2="69" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#6D28D9" />
-            <stop offset="1" stopColor="#2D1F4B" />
+            <stop stopColor="var(--app-emphasis)" />
+            <stop offset="1" stopColor="var(--app-surface-deep)" />
           </linearGradient>
         </defs>
       </svg>
 
       <div className="absolute inset-0 flex flex-col items-center justify-center pt-2 text-white">
-        <span className="text-[8px] sm:text-[9px] font-mono uppercase tracking-widest text-[#F4E6C8] leading-none">
+        <span className="text-[8px] sm:text-[9px] font-mono uppercase tracking-widest text-purple-100 leading-none">
           RANK
         </span>
         <span className="text-sm sm:text-base font-black font-mono leading-tight">
@@ -123,11 +123,11 @@ export const RpgHeraldicCrest: React.FC<{ level: number }> = ({ level }) => {
  */
 export const RpgPalaceColumns: React.FC = () => {
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 hidden xl:flex justify-between px-4 opacity-50 dark:opacity-35">
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 hidden xl:flex justify-between px-4 opacity-45 dark:opacity-30">
       {[false, true].map((flip, i) => (
         <svg
           key={i}
-          className={`h-full w-10 text-[#C9A45C]/45 dark:text-[#C9A45C]/30 ${flip ? '-scale-x-100' : ''}`}
+          className={`h-full w-10 text-purple-300/70 dark:text-purple-700/50 ${flip ? '-scale-x-100' : ''}`}
           viewBox="0 0 40 800"
           preserveAspectRatio="none"
           fill="none"

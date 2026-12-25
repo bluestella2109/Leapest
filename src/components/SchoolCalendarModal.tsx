@@ -396,7 +396,7 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#1A102E]/70 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-purple-950/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="学校・学習カレンダー"
@@ -404,12 +404,12 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-5xl max-h-[92vh] flex flex-col bg-[#FAF7FF] dark:bg-[#161024] border border-[#C9A45C]/45 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter"
+        className="w-full max-w-5xl max-h-[92vh] flex flex-col bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200/90 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/60 bg-white/80 dark:bg-[#211638]/85 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/60 bg-white/85 dark:bg-[#211638]/85 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-700 border border-[#E4C988]/50 flex items-center justify-center text-white shadow-sm shrink-0">
+            <div className="w-9 h-9 rounded-2xl bg-purple-700 border border-purple-400/50 flex items-center justify-center text-white shadow-sm shrink-0">
               <CalendarIcon className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -431,7 +431,7 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
                 setFormError(null);
                 setIsAddFormOpen(prev => !prev);
               }}
-              className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">予定を追加</span>

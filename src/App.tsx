@@ -888,7 +888,7 @@ export default function App() {
       <div
         key={view}
         className={`animate-view-slide-in ${
-          showMobileBottomNav ? 'pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
+          showMobileBottomNav ? 'pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
         }`}
       >
         {view === 'home' && (

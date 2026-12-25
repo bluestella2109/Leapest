@@ -157,6 +157,7 @@ interface QuizQuestion {
   primaryMeaning: string;
   orderedWords?: string[];
   sentencePunctuation?: string;
+  extraDistractorWord?: string;
 }
 
 interface MatchPairRound {
@@ -229,6 +230,151 @@ function extractExampleSentencePuzzle(
   return { tokens, punctuation, cleanSentence: cleaned };
 }
 
+const CONFUSABLE_SENTENCE_PAIRS: Record<string, string[]> = {
+  to: ['for', 'of', 'at', 'with'],
+  for: ['to', 'of', 'during', 'since'],
+  of: ['for', 'from', 'to', 'about'],
+  in: ['on', 'at', 'into', 'within'],
+  on: ['in', 'at', 'upon', 'over'],
+  at: ['in', 'on', 'to', 'by'],
+  by: ['with', 'from', 'until', 'through'],
+  with: ['by', 'for', 'to', 'without'],
+  from: ['of', 'since', 'by', 'off'],
+  into: ['in', 'onto', 'to'],
+  during: ['while', 'for', 'since'],
+  despite: ['although', 'though', 'without'],
+  although: ['despite', 'though', 'but', 'however'],
+  though: ['although', 'despite', 'but'],
+  because: ['since', 'so', 'for', 'though'],
+  is: ['was', 'are', 'does', 'be'],
+  are: ['were', 'is', 'do', 'be'],
+  was: ['were', 'is', 'did', 'had'],
+  were: ['was', 'are', 'did', 'had'],
+  be: ['been', 'being', 'is'],
+  been: ['be', 'being', 'had'],
+  being: ['been', 'be', 'having'],
+  do: ['does', 'did', 'make'],
+  does: ['do', 'did', 'is'],
+  did: ['does', 'do', 'was'],
+  have: ['has', 'had', 'having'],
+  has: ['have', 'had', 'is'],
+  had: ['have', 'has', 'was'],
+  will: ['would', 'shall', 'can'],
+  would: ['will', 'should', 'could'],
+  can: ['could', 'may', 'will'],
+  could: ['can', 'would', 'might'],
+  should: ['would', 'must', 'might'],
+  must: ['should', 'have', 'ought'],
+  which: ['what', 'that', 'where', 'who'],
+  that: ['which', 'what', 'this', 'those'],
+  what: ['which', 'that', 'how'],
+  who: ['whom', 'whose', 'which'],
+  whom: ['who', 'whose', 'which'],
+  whose: ['who', 'whom', 'which'],
+  where: ['which', 'there', 'when'],
+  when: ['while', 'where', 'as'],
+  while: ['during', 'when', 'although'],
+  if: ['whether', 'unless', 'when'],
+  whether: ['if', 'unless', 'that'],
+  than: ['then', 'as', 'from'],
+  then: ['than', 'so', 'when'],
+  as: ['like', 'so', 'than'],
+  like: ['as', 'such', 'likely'],
+  so: ['such', 'very', 'too'],
+  such: ['so', 'very', 'too'],
+  it: ['there', 'this', 'that'],
+  there: ['it', 'here', 'where'],
+  this: ['that', 'these', 'it'],
+  these: ['those', 'this', 'they'],
+  many: ['much', 'more', 'most'],
+  much: ['many', 'very', 'more'],
+  some: ['any', 'several', 'few'],
+  any: ['some', 'every', 'no'],
+  a: ['an', 'the', 'one'],
+  an: ['a', 'the', 'one'],
+  the: ['a', 'an', 'this'],
+  not: ['no', 'never', 'nor'],
+  very: ['much', 'too', 'quite'],
+  more: ['most', 'much', 'better'],
+  make: ['do', 'take', 'made'],
+  take: ['make', 'get', 'took'],
+  say: ['tell', 'speak', 'talk'],
+  tell: ['say', 'speak', 'talk'],
+  see: ['look', 'watch', 'saw'],
+  look: ['see', 'watch', 'seem'],
+};
+
+function pickSimilarExtraWordForSentence(
+  orderedTokens: string[],
+  target: WordItem,
+  allWords: WordItem[]
+): string {
+  const cleanNormalized = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/^['"(\[]+|['",.;:!?)\]]+$/g, '')
+      .trim();
+
+  const existingLower = new Set(orderedTokens.map(cleanNormalized).filter(Boolean));
+  const poolCandidates: string[] = [];
+
+  // 1. Confusable grammatical / lexical pairs matching tokens present in the sentence
+  for (const token of orderedTokens) {
+    const key = cleanNormalized(token);
+    const alts = CONFUSABLE_SENTENCE_PAIRS[key];
+    if (alts) {
+      for (const alt of alts) {
+        if (!existingLower.has(alt.toLowerCase())) {
+          poolCandidates.push(alt);
+        }
+      }
+    }
+  }
+
+  // 2. Orthographically / semantically similar words from vocabulary tricky distractors
+  const tricky = pickTrickyWordDistractors(target, allWords, 'example_fill', 6, 'hard');
+  for (const w of tricky) {
+    const cleaned = stripWordMarkup(w.word)
+      .replace(/[～〜~]/g, '')
+      .trim();
+    if (/^[a-zA-Z]{2,14}$/.test(cleaned)) {
+      const lower = cleaned.toLowerCase();
+      if (!existingLower.has(lower)) {
+        poolCandidates.push(lower);
+      }
+    }
+  }
+
+  // 3. Inflectional / morphological decoy of target word
+  const targetClean = stripWordMarkup(target.word)
+    .replace(/[～〜~]/g, '')
+    .trim();
+  if (/^[a-zA-Z]{4,14}$/.test(targetClean)) {
+    const base = targetClean.toLowerCase();
+    const morphs = [
+      base.endsWith('s') ? base.slice(0, -1) : `${base}s`,
+      base.endsWith('ed') ? base.slice(0, -2) : base.endsWith('e') ? `${base}d` : `${base}ed`,
+      base.endsWith('ing') ? base.slice(0, -3) : `${base}ing`,
+      base.endsWith('ly') ? base.slice(0, -2) : `${base}ly`,
+    ];
+    for (const m of morphs) {
+      if (m.length >= 3 && !existingLower.has(m)) {
+        poolCandidates.push(m);
+      }
+    }
+  }
+
+  // Deduplicate while preserving priority diversity
+  const unique = Array.from(new Set(poolCandidates));
+  if (unique.length > 0) {
+    return unique[Math.floor(Math.random() * unique.length)];
+  }
+
+  const fallbacks = ['though', 'would', 'since', 'between', 'for', 'into', 'which', 'than'];
+  const validFallback = fallbacks.find(f => !existingLower.has(f));
+  return validFallback || 'though';
+}
+
 type RangePresetType =
   | 'current'
   | 'custom'
@@ -244,6 +390,7 @@ type RangePresetType =
   | 'custom_list';
 
 const QUIZ_RESUME_STORAGE_KEY = 'leapest_quiz_resume_v1';
+const SENTENCE_EXTRA_WORD_STORAGE_KEY = 'leapest_quiz_sentence_extra_word_v1';
 
 const DIFFICULTY_CONFIG: Record<
   QuizDifficulty,
@@ -303,6 +450,7 @@ interface SavedQuizQuestionData {
   primaryMeaning: string;
   orderedWords?: string[];
   sentencePunctuation?: string;
+  extraDistractorWord?: string;
 }
 
 interface SavedQuizSnapshot {
@@ -313,6 +461,7 @@ interface SavedQuizSnapshot {
   rangePreset: RangePresetType;
   questionCount: number;
   onlyUnmemorized: boolean;
+  sentenceExtraWordMode?: boolean;
   questionsData: SavedQuizQuestionData[];
   matchRoundsData: {
     itemIds: number[];
@@ -502,6 +651,7 @@ function buildQuestionList(
       entries[0];
     let orderedWords: string[] | undefined;
     let sentencePunctuation: string | undefined;
+    let extraDistractorWord: string | undefined;
 
     if (mode === 'sentence_order') {
       const orderableEntries = entries
@@ -515,6 +665,7 @@ function buildQuestionList(
         entryWithEx = bestOrderable.entry;
         orderedWords = bestOrderable.puzzle.tokens;
         sentencePunctuation = bestOrderable.puzzle.punctuation;
+        extraDistractorWord = pickSimilarExtraWordForSentence(orderedWords, target, distractorSource);
       }
     }
 
@@ -537,6 +688,7 @@ function buildQuestionList(
       primaryMeaning: pickPrimaryMeaningDisplay(target),
       orderedWords,
       sentencePunctuation,
+      extraDistractorWord,
     };
   });
 }
@@ -593,6 +745,7 @@ interface ScrambleTile {
 interface SentenceWordTile {
   uid: number;
   word: string;
+  isExtra?: boolean;
 }
 
 export const QuizScreen: React.FC<QuizScreenProps> = ({
@@ -768,6 +921,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [scrambleSubmitted, setScrambleSubmitted] = useState(false);
 
   // Example Sentence Word-Ordering states
+  const [sentenceExtraWordMode, setSentenceExtraWordMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(SENTENCE_EXTRA_WORD_STORAGE_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [sentenceBank, setSentenceBank] = useState<SentenceWordTile[]>([]);
   const [sentenceChosen, setSentenceChosen] = useState<SentenceWordTile[]>([]);
   const [sentenceSubmitted, setSentenceSubmitted] = useState(false);
@@ -1060,25 +1221,37 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setIsCorrectAnswer(null);
   }, []);
 
-  const setupSentenceOrderForQuestion = useCallback((orderedTokens?: string[]) => {
-    const tokens = orderedTokens && orderedTokens.length > 0 ? orderedTokens : [];
-    const tiles: SentenceWordTile[] = tokens.map((word, idx) => ({
-      uid: idx,
-      word,
-    }));
-    let shuffled = shuffleArray(tiles);
-    if (tiles.length > 1) {
-      const targetStr = tokens.join(' ');
-      for (let attempt = 0; attempt < 8; attempt++) {
-        if (shuffled.map(t => t.word).join(' ') !== targetStr) break;
-        shuffled = shuffleArray(tiles);
+  const setupSentenceOrderForQuestion = useCallback(
+    (orderedTokens?: string[], extraWord?: string, includeExtraOverride?: boolean) => {
+      const tokens = orderedTokens && orderedTokens.length > 0 ? orderedTokens : [];
+      const tiles: SentenceWordTile[] = tokens.map((word, idx) => ({
+        uid: idx,
+        word,
+        isExtra: false,
+      }));
+      const useExtra = includeExtraOverride ?? sentenceExtraWordMode;
+      if (useExtra && extraWord && tokens.length > 0) {
+        tiles.push({
+          uid: tokens.length,
+          word: extraWord,
+          isExtra: true,
+        });
       }
-    }
-    setSentenceBank(shuffled);
-    setSentenceChosen([]);
-    setSentenceSubmitted(false);
-    setIsCorrectAnswer(null);
-  }, []);
+      let shuffled = shuffleArray(tiles);
+      if (tiles.length > 1) {
+        const targetStr = tokens.join(' ');
+        for (let attempt = 0; attempt < 8; attempt++) {
+          if (shuffled.map(t => t.word).join(' ') !== targetStr) break;
+          shuffled = shuffleArray(tiles);
+        }
+      }
+      setSentenceBank(shuffled);
+      setSentenceChosen([]);
+      setSentenceSubmitted(false);
+      setIsCorrectAnswer(null);
+    },
+    [sentenceExtraWordMode]
+  );
 
   const buildSnapshotFromState = useCallback((): SavedQuizSnapshot | null => {
     if (stage !== 'playing') return null;
@@ -1094,6 +1267,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       rangePreset,
       questionCount,
       onlyUnmemorized,
+      sentenceExtraWordMode,
       questionsData: questions.map(q => ({
         targetId: q.target.id,
         optionIds: q.options.map(o => o.id),
@@ -1105,6 +1279,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         primaryMeaning: q.primaryMeaning,
         orderedWords: q.orderedWords,
         sentencePunctuation: q.sentencePunctuation,
+        extraDistractorWord: q.extraDistractorWord,
       })),
       matchRoundsData: matchRounds.map(r => ({
         itemIds: r.items.map(i => i.id),
@@ -1132,6 +1307,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     rangePreset,
     questionCount,
     onlyUnmemorized,
+    sentenceExtraWordMode,
     questions,
     matchRounds,
     matchRoundIdx,
@@ -1198,6 +1374,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setRangePreset(savedResume.rangePreset);
     setQuestionCount(savedResume.questionCount);
     setOnlyUnmemorized(savedResume.onlyUnmemorized);
+    const restoredExtraMode =
+      typeof savedResume.sentenceExtraWordMode === 'boolean'
+        ? savedResume.sentenceExtraWordMode
+        : sentenceExtraWordMode;
+    setSentenceExtraWordMode(restoredExtraMode);
     setCurrentIdx(savedResume.currentIdx);
     setScore(savedResume.score);
     setCombo(savedResume.combo);
@@ -1253,6 +1434,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         const options = qd.optionIds
           .map(id => wordMap.get(id))
           .filter((w): w is WordItem => Boolean(w));
+        const extraDistractorWord =
+          qd.extraDistractorWord ||
+          (qd.orderedWords && qd.orderedWords.length > 0
+            ? pickSimilarExtraWordForSentence(qd.orderedWords, target, snapPool)
+            : undefined);
         return {
           target,
           options,
@@ -1264,6 +1450,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           primaryMeaning: qd.primaryMeaning,
           orderedWords: qd.orderedWords,
           sentencePunctuation: qd.sentencePunctuation,
+          extraDistractorWord,
         } as QuizQuestion;
       })
       .filter((q): q is QuizQuestion => Boolean(q));
@@ -1283,7 +1470,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (savedResume.mode === 'scramble') {
         setupScrambleForWord(activeQ.target.word);
       } else if (savedResume.mode === 'sentence_order') {
-        setupSentenceOrderForQuestion(activeQ.orderedWords);
+        setupSentenceOrderForQuestion(
+          activeQ.orderedWords,
+          activeQ.extraDistractorWord,
+          restoredExtraMode
+        );
       } else if (
         savedResume.mode === 'en_to_jp' ||
         savedResume.mode === 'survival' ||
@@ -1356,7 +1547,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (effectiveMode === 'scramble') {
         setupScrambleForWord(list[0].target.word);
       } else if (effectiveMode === 'sentence_order') {
-        setupSentenceOrderForQuestion(list[0].orderedWords);
+        setupSentenceOrderForQuestion(list[0].orderedWords, list[0].extraDistractorWord);
       } else if (
         effectiveMode === 'en_to_jp' ||
         effectiveMode === 'survival' ||
@@ -1369,6 +1560,27 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   };
 
   const currentQuestion = questions[currentIdx];
+
+  const handleToggleSentenceExtraWord = useCallback(() => {
+    setSentenceExtraWordMode(prev => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SENTENCE_EXTRA_WORD_STORAGE_KEY, String(next));
+      } catch {}
+      if (
+        stage === 'playing' &&
+        mode === 'sentence_order' &&
+        !sentenceSubmitted &&
+        currentQuestion?.orderedWords
+      ) {
+        const extra =
+          currentQuestion.extraDistractorWord ||
+          pickSimilarExtraWordForSentence(currentQuestion.orderedWords, currentQuestion.target, words);
+        setupSentenceOrderForQuestion(currentQuestion.orderedWords, extra, next);
+      }
+      return next;
+    });
+  }, [stage, mode, sentenceSubmitted, currentQuestion, words, setupSentenceOrderForQuestion]);
 
   useEffect(() => {
     if (stage === 'playing' && mode === 'spelling' && !spellingSubmitted) {
@@ -1924,7 +2136,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (mode === 'scramble') {
         setupScrambleForWord(nextQ.target.word);
       } else if (mode === 'sentence_order') {
-        setupSentenceOrderForQuestion(nextQ.orderedWords);
+        setupSentenceOrderForQuestion(nextQ.orderedWords, nextQ.extraDistractorWord);
       } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening') {
         speakWord(nextQ.target.word);
       }
@@ -2116,10 +2328,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-400/60 bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
-                <Menu className="w-4 h-4 text-[#E4C988]" />
+                <Menu className="w-4 h-4 text-purple-100" />
                 <span className="hidden sm:inline">メニュー</span>
               </button>
             )}
@@ -2285,6 +2497,55 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 );
               })}
             </div>
+
+            {mode === 'sentence_order' && (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={sentenceExtraWordMode}
+                  onClick={handleToggleSentenceExtraWord}
+                  className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
+                    sentenceExtraWordMode
+                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-600 dark:border-purple-500 text-[#241738] dark:text-white shadow-xs'
+                      : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs sm:text-sm font-extrabold">
+                        「この中にいらない単語が一語あります」不要語モード
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-black tracking-wide ${
+                          sentenceExtraWordMode
+                            ? 'bg-purple-700 text-white'
+                            : 'bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300'
+                        }`}
+                      >
+                        {sentenceExtraWordMode ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
+                      {sentenceExtraWordMode
+                        ? '似ている不要な英単語を1語混ぜて出題します（1語余らせて完成させます）'
+                        : '通常モード：候補の単語をすべて使って例文を並べ替えます'}
+                    </p>
+                  </div>
+                  <div
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 ${
+                      sentenceExtraWordMode ? 'bg-purple-700' : 'bg-purple-200 dark:bg-purple-900/80'
+                    }`}
+                  >
+                    <div
+                      className={`w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                        sentenceExtraWordMode ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </div>
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
@@ -3188,11 +3449,44 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </>
               )}
 
-              {mode === 'sentence_order' && (
+              {mode === 'sentence_order' && (() => {
+                const expectedLen = currentQuestion.orderedWords?.length || 0;
+                const activeExtra =
+                  sentenceExtraWordMode && Boolean(currentQuestion.extraDistractorWord);
+                return (
                 <>
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    日本語訳に合うように、下の単語を正しい順番にすべて並べてください
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={sentenceExtraWordMode}
+                      disabled={sentenceSubmitted}
+                      onClick={handleToggleSentenceExtraWord}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                        sentenceExtraWordMode
+                          ? 'bg-purple-700 border-purple-700 text-white shadow-xs'
+                          : 'bg-purple-50 dark:bg-[#251B3D] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                      }`}
+                    >
+                      <span>不要語1語モード: {sentenceExtraWordMode ? 'ON' : 'OFF'}</span>
+                    </button>
                   </div>
+
+                  {activeExtra ? (
+                    <div className="rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-300 dark:border-amber-700/70 px-3.5 py-2 text-center space-y-0.5">
+                      <div className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-200">
+                        この中にいらない単語が一語あります
+                      </div>
+                      <div className="text-[11px] font-semibold text-amber-800/85 dark:text-amber-300/85">
+                        日本語訳に合うように、必要な {expectedLen}語 を正しい順番に並べてください（1語余ります）
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                      日本語訳に合うように、下の単語を正しい順番にすべて並べてください
+                    </div>
+                  )}
+
                   <div className="text-base sm:text-xl font-bold text-[#241738] dark:text-white bg-purple-50/75 dark:bg-[#23193A] p-3.5 sm:p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50 leading-relaxed">
                     {currentQuestion.jpHint || currentQuestion.primaryMeaning}
                   </div>
@@ -3220,7 +3514,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     )}
                   </div>
                 </>
-              )}
+                );
+              })()}
 
               {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
                 <>
@@ -3244,7 +3539,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
 
             {/* Example Sentence Word-Ordering Builder UI */}
-            {mode === 'sentence_order' && (
+            {mode === 'sentence_order' && (() => {
+              const expectedLen = currentQuestion.orderedWords?.length || 0;
+              const hasActiveExtra =
+                sentenceExtraWordMode && Boolean(currentQuestion.extraDistractorWord);
+              const canSubmitSentence =
+                expectedLen > 0 &&
+                (hasActiveExtra ? sentenceChosen.length === expectedLen : sentenceBank.length === 0);
+
+              return (
               <div className="relative z-10 space-y-4">
                 {/* Answer Sentence Slots */}
                 <div
@@ -3254,7 +3557,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 >
                   {sentenceChosen.length === 0 ? (
                     <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
-                      下の単語タイルをタップまたはドラッグして英文を組み立ててください（全{sentenceBank.length}語）
+                      {hasActiveExtra
+                        ? `下の単語から必要な${expectedLen}語を選んで並べてください（候補${sentenceBank.length}語のうち1語は不要）`
+                        : `下の単語タイルをタップまたはドラッグして英文を組み立ててください（全${sentenceBank.length}語）`}
                     </span>
                   ) : (
                     <>
@@ -3271,7 +3576,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                               ? isCorrectAnswer
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-rose-600 text-white'
-                              : 'bg-purple-600 text-white hover:bg-purple-500'
+                              : 'bg-purple-700 text-white hover:bg-purple-600'
                           }`}
                         >
                           {tile.word}
@@ -3286,13 +3591,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   )}
                 </div>
 
+                {!sentenceSubmitted && hasActiveExtra && sentenceChosen.length > 0 && (
+                  <p
+                    className={`text-center text-[11px] font-bold ${
+                      sentenceChosen.length > expectedLen
+                        ? 'text-rose-600 dark:text-rose-300'
+                        : sentenceChosen.length === expectedLen
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : 'text-[#5D4B7A] dark:text-purple-300/80'
+                    }`}
+                  >
+                    {sentenceChosen.length > expectedLen
+                      ? '1語多く選ばれています（いらない単語を1語下に残してください）'
+                      : sentenceChosen.length === expectedLen
+                      ? `選択完了（残りの1語「${sentenceBank[0]?.word ?? ''}」を不要語として除外）`
+                      : `あと ${expectedLen - sentenceChosen.length} 語選択してください（1語はいらない単語です）`}
+                  </p>
+                )}
+
                 {/* Word Bank */}
                 {!sentenceSubmitted && (
                   <>
                     <div
                       onDragOver={e => e.preventDefault()}
                       onDrop={handleDropToBank}
-                      className="flex flex-wrap items-center justify-center gap-2 p-2 rounded-2xl border border-dashed border-purple-300 dark:border-purple-800"
+                      className="flex flex-wrap items-center justify-center gap-2 p-2.5 rounded-2xl border border-dashed border-purple-300 dark:border-purple-800"
                     >
                       {sentenceBank.map(tile => (
                         <button
@@ -3301,7 +3624,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           draggable={!sentenceSubmitted}
                           onDragStart={() => handleDragStart(tile)}
                           onClick={() => handlePickSentenceTile(tile)}
-                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#241738] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-600 text-[#241738] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
                         >
                           {tile.word}
                         </button>
@@ -3320,7 +3643,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => setupSentenceOrderForQuestion(currentQuestion.orderedWords)}
+                        onClick={() =>
+                          setupSentenceOrderForQuestion(
+                            currentQuestion.orderedWords,
+                            currentQuestion.extraDistractorWord
+                          )
+                        }
                         className="px-3.5 py-2.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
                       >
                         <Delete className="w-4 h-4" />
@@ -3328,9 +3656,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={sentenceBank.length > 0 || (currentQuestion.orderedWords || []).length === 0}
+                        disabled={!canSubmitSentence}
                         onClick={e => handleCheckSentenceOrder(e)}
-                        className="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
+                        className="px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-600 disabled:opacity-40 text-white text-xs font-extrabold shadow-md cursor-pointer"
                       >
                         解答チェック
                       </button>
@@ -3338,7 +3666,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {/* Scramble Builder UI */}
             {mode === 'scramble' && (
@@ -3756,6 +4085,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                 （本来の答え: {stripWordMarkup(currentQuestion.target.word)} / {currentQuestion.primaryMeaning}）
                               </span>
                             )}
+                            {mode === 'sentence_order' &&
+                              sentenceExtraWordMode &&
+                              currentQuestion.extraDistractorWord && (
+                                <span className="font-semibold ml-1.5 text-xs sm:text-sm text-emerald-50">
+                                  （いらない単語: {currentQuestion.extraDistractorWord}）
+                                </span>
+                              )}
                           </span>
                           {autoMasteredWordId === currentQuestion.target.id && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-white/25 text-white text-[11px] font-extrabold">
@@ -3776,6 +4112,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                 {currentQuestion.orderedWords.join(' ')}
                                 {currentQuestion.sentencePunctuation || ''}
                               </strong>
+                              {sentenceExtraWordMode && currentQuestion.extraDistractorWord && (
+                                <span className="ml-2">
+                                  （いらない単語: <strong>{currentQuestion.extraDistractorWord}</strong>）
+                                </span>
+                              )}
                             </span>
                           ) : currentQuestion.isNoneCorrect ? (
                             <span className="text-xs sm:text-sm font-semibold text-rose-50">
@@ -3798,7 +4139,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </div>
                   <button
                     onClick={handleNextQuestion}
-                    className="px-3.5 sm:px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
+                    className="px-3.5 sm:px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
                   >
                     <span>
                       {(mode === 'survival' && lives <= 0) || currentIdx + 1 >= questions.length

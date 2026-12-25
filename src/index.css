@@ -741,20 +741,20 @@ html[data-style='stylish'] .rounded-3xl {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.25);
+  background: rgba(var(--app-accent-rgb), 0.25);
   border-radius: 3px;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(196, 181, 253, 0.25);
+  background: rgba(var(--app-accent-rgb), 0.32);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.45);
+  background: rgba(var(--app-accent-rgb), 0.48);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(196, 181, 253, 0.45);
+  background: rgba(var(--app-accent-rgb), 0.55);
 }
 
 .no-scrollbar::-webkit-scrollbar {

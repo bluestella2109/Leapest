@@ -272,7 +272,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-[70] flex justify-end bg-[#170F26]/65 dark:bg-black/80 backdrop-blur-sm ${
+      className={`fixed inset-0 z-[70] flex justify-end bg-purple-950/60 dark:bg-black/80 backdrop-blur-sm ${
         isClosing ? 'animate-backdrop-fade-out pointer-events-none' : 'animate-backdrop-fade'
       }`}
       role="dialog"
@@ -282,7 +282,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
     >
       <aside
         onClick={e => e.stopPropagation()}
-        className={`relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-[#C9A45C]/45 dark:border-[#C9A45C]/30 shadow-2xl flex flex-col overflow-hidden ${
+        className={`relative w-full max-w-xs sm:max-w-sm h-dvh bg-[#FAF7FF] dark:bg-[#140E22] border-l border-purple-200 dark:border-purple-800/60 shadow-2xl flex flex-col overflow-hidden ${
           isClosing ? 'animate-drawer-slide-out' : 'animate-drawer-slide-in'
         }`}
       >
@@ -292,7 +292,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
               alt="Leapest ロゴ"
-              className="w-8 h-8 rounded-full object-cover border border-[#C9A45C]/70"
+              className="w-8 h-8 rounded-full object-cover border border-purple-300 dark:border-purple-700"
             />
             <div>
               <div className="text-sm font-extrabold tracking-tight text-[#241738] dark:text-white">
@@ -320,17 +320,17 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
           <button
             type="button"
             onClick={() => navigate(onOpenProfile)}
-            className="w-full rounded-2xl border border-[#C9A45C]/45 bg-white dark:bg-[#1E1535] hover:border-[#C9A45C] p-3.5 shadow-sm flex items-center justify-between transition cursor-pointer text-left"
+            className="w-full rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] hover:border-purple-500 p-3.5 shadow-sm flex items-center justify-between transition cursor-pointer text-left"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-[#B89042] text-white shrink-0">
+              <div className="p-2 rounded-xl bg-purple-700 text-white shrink-0">
                 <Crown className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-extrabold text-[#241738] dark:text-white truncate">
                   {rankTitle}
                 </div>
-                <div className="text-[11px] font-mono text-[#7C602B] dark:text-[#E4C988] tabular-nums">
+                <div className="text-[11px] font-mono text-purple-700 dark:text-purple-300 tabular-nums">
                   Lv.{level} · {xp.toLocaleString()} XP
                 </div>
               </div>
@@ -345,7 +345,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
           {/* Group 1: Main Learning Rooms */}
           <div className="space-y-2">
-            <div className="text-[11px] font-extrabold text-[#8C6D32] dark:text-[#E4C988] px-0.5">
+            <div className="text-[11px] font-extrabold text-purple-700 dark:text-purple-300 px-0.5">
               1. メイン学習ルーム
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -358,8 +358,8 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
                     onClick={item.onClick}
                     className={`p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition cursor-pointer ${
                       item.highlight
-                        ? 'bg-purple-600 hover:bg-purple-500 border-purple-600 text-white shadow-sm'
-                        : 'bg-white dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
+                        ? 'bg-purple-700 hover:bg-purple-600 border-purple-700 text-white shadow-sm'
+                        : 'bg-white dark:bg-[#1E1535] border-purple-200/90 dark:border-purple-800/60 hover:border-purple-500 text-[#241738] dark:text-white'
                     }`}
                   >
                     <div
@@ -382,7 +382,7 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
 
           {/* Group 2: Quick Tools & Lexical Reference */}
           <div className="space-y-2 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
-            <div className="text-[11px] font-extrabold text-[#8C6D32] dark:text-[#E4C988] px-0.5">
+            <div className="text-[11px] font-extrabold text-purple-700 dark:text-purple-300 px-0.5">
               2. 検索・PDF作成・暗記資料
             </div>
             <div className="grid grid-cols-2 gap-2">
