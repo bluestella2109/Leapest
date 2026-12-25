@@ -28,7 +28,6 @@ import {
   Flame,
   CalendarClock,
   RefreshCw,
-  CheckCircle2,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import {
@@ -42,12 +41,6 @@ import { getSystemNotice } from '../utils/admin';
 import { getMasteredWords, getWeakWords } from '../utils/wordbook';
 import { speakWord } from '../utils/audio';
 import { PublishedWordTip, WORD_TIP_CATEGORY_LABELS } from '../utils/wordTipsService';
-import {
-  getDailyMissionList,
-  loadDailyMissions,
-  DAILY_MISSION_UPDATED_EVENT,
-  DAILY_ALL_CLEAR_BONUS_XP,
-} from '../utils/dailyMissions';
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
 import {
   RpgPalaceColumns,
@@ -157,16 +150,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   }, [words, masteryVersion]);
 
   const weakWordsCount = useMemo(() => getWeakWords(words).length, [words, masteryVersion]);
-  const [missionVersion, setMissionVersion] = useState(0);
-  useEffect(() => {
-    const onUpdate = () => setMissionVersion(v => v + 1);
-    window.addEventListener(DAILY_MISSION_UPDATED_EVENT, onUpdate);
-    return () => window.removeEventListener(DAILY_MISSION_UPDATED_EVENT, onUpdate);
-  }, []);
-  const profile = useMemo(() => getUserProfile(), [words, masteredIds.size, masteryVersion, missionVersion]);
+  const profile = useMemo(() => getUserProfile(), [words, masteredIds.size, masteryVersion]);
   const streakInfo = useMemo(() => getLiveStreakInfo(), [words, masteredIds.size, masteryVersion]);
-  const dailyState = useMemo(() => loadDailyMissions(), [masteryVersion, words.length, missionVersion]);
-  const dailyMissions = useMemo(() => getDailyMissionList(dailyState), [dailyState]);
   const rankInfo = getLearnerRankInfo(profile.xp || 0);
   const noticeText = getSystemNotice();
   const examDaysLeft = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
@@ -532,71 +517,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>順位</span>
               </button>
-            </div>
-          </div>
-
-          {/* 今日のミニ目標 (3 compact quiet goals, single surface layer) */}
-          <div className="pt-3 sm:pt-4 border-t border-[#C9A45C]/20 space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-extrabold text-[#241738] dark:text-white whitespace-nowrap">
-                今日のミニ目標
-              </span>
-              <span className="text-[11px] font-semibold text-[#7A6699] dark:text-purple-300/80 tabular-nums whitespace-nowrap">
-                {dailyMissions.filter(m => m.done).length} / {dailyMissions.length} 達成
-                {dailyState.allClearBonusClaimed
-                  ? ` · 全達成+${DAILY_ALL_CLEAR_BONUS_XP}XP済`
-                  : ` · 全達成で+${DAILY_ALL_CLEAR_BONUS_XP}XP`}
-                {dailyState.sprintBestScore > 0
-                  ? ` · 60秒自己ベスト ${dailyState.sprintBestScore.toLocaleString()}pt`
-                  : ''}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {dailyMissions.map(m => {
-                const pct = Math.min(100, Math.round((m.current / m.target) * 100));
-                const onClickGoal =
-                  m.id === 'handwriting' && onOpenNotebook ? onOpenNotebook : onOpenQuiz;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={onClickGoal}
-                    className={`text-left px-3 py-2 rounded-xl border transition cursor-pointer space-y-1.5 ${
-                      m.done
-                        ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-300/70 dark:border-emerald-800/60'
-                        : 'bg-[#FAF7FF] dark:bg-[#211638] border-purple-200/70 dark:border-purple-800/50 hover:border-purple-400'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-xs font-bold truncate flex items-center gap-1.5 ${
-                          m.done
-                            ? 'text-emerald-800 dark:text-emerald-200'
-                            : 'text-[#241738] dark:text-purple-100'
-                        }`}
-                      >
-                        {m.done && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        )}
-                        <span className="truncate">{m.label}</span>
-                      </span>
-                      <span className="text-[11px] font-mono font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums shrink-0 whitespace-nowrap">
-                        {m.done ? `+${m.rewardXp}XP` : `${m.current}/${m.target}`}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${
-                          m.done
-                            ? 'bg-emerald-500'
-                            : 'bg-gradient-to-r from-purple-500 to-violet-500'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
             </div>
           </div>
         </section>

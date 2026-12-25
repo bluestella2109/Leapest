@@ -37,33 +37,21 @@ import {
   Triangle,
   Menu,
   PenTool,
-  Timer,
-  AlertTriangle,
-  ScanLine,
   Loader2,
-  Eye,
-  EyeOff,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { HandwritingPad } from './HandwritingPad';
 import {
   PenSettings,
+  DEFAULT_PEN_SETTINGS,
   HandwritingStroke,
-  RULING_HEIGHT_PX,
-  buildRulingRows,
   loadPenSettings,
-  savePenSettings,
 } from '../utils/handwritingStorage';
-import { segmentHandwriting } from '../utils/handwritingSegmentation';
 import {
-  preloadHandwritingOcrWorker,
-  recognizeHandwritingOnDevice,
-  evaluateRecognizedText,
-  subscribeOcrStatus,
-  OcrWorkerStatus,
-} from '../utils/handwritingOcr';
-import { CONFUSABLE_GROUPS } from '../data/referenceData';
-import { recordDailyQuizCorrect, recordSprintBestScore } from '../utils/dailyMissions';
+  HandwritingRecognitionResult,
+  HandwritingRecognitionStatus,
+  isHandwritingAnswerMatch,
+} from '../utils/handwritingRecognition';
 import {
   WordItem,
   GrammarSentenceItem,
@@ -116,7 +104,6 @@ import {
   RetroArcadeConfettiOverlay,
   ConfettiParticle,
   ComboNotification,
-  VerdictOverlayEffect,
 } from './RetroArcadeConfettiOverlay';
 import { getWordPhonetic } from '../utils/phonetics';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
@@ -144,10 +131,7 @@ export type QuizMode =
   | 'example_fill'
   | 'spelling'
   | 'handwriting'
-  | 'survival'
-  | 'sprint'
-  | 'confusable'
-  | 'dictation';
+  | 'survival';
 
 const CHOICE_BASED_MODES: QuizMode[] = [
   'en_to_jp',
@@ -155,8 +139,6 @@ const CHOICE_BASED_MODES: QuizMode[] = [
   'example_fill',
   'listening',
   'survival',
-  'sprint',
-  'confusable',
 ];
 
 interface QuizQuestion {
@@ -170,7 +152,6 @@ interface QuizQuestion {
   primaryMeaning: string;
   orderedWords?: string[];
   sentencePunctuation?: string;
-  confusableNote?: string;
 }
 
 interface MatchPairRound {
@@ -428,7 +409,7 @@ function buildQuestionList(
     if (singleWords.length >= 3) {
       candidates = singleWords;
     }
-  } else if (mode === 'handwriting' || mode === 'dictation') {
+  } else if (mode === 'handwriting') {
     const writable = shuffledPool.filter(w => {
       const clean = stripWordMarkup(w.word)
         .replace(/[～〜~]/g, '')
@@ -441,62 +422,13 @@ function buildQuestionList(
     }
   }
 
-  // Confusable trap lookup built from referenceData CONFUSABLE_GROUPS
-  const confusableByWordId = new Map<
-    number,
-    { siblingItems: WordItem[]; note: string }
-  >();
-  if (mode === 'confusable') {
-    const normWord = (s: string) =>
-      stripWordMarkup(s).replace(/[～〜~]/g, '').trim().toLowerCase();
-    const wordLookup = new Map<string, WordItem>();
-    for (const w of allWords) {
-      const key = normWord(w.word);
-      if (key && !wordLookup.has(key)) wordLookup.set(key, w);
-    }
-    const matchedTargets: WordItem[] = [];
-    for (const grp of shuffleArray(CONFUSABLE_GROUPS)) {
-      const matchedInGrp: WordItem[] = [];
-      for (const item of grp.items) {
-        const found = wordLookup.get(item.word.toLowerCase().trim());
-        if (found && !matchedInGrp.some(x => x.id === found.id)) {
-          matchedInGrp.push(found);
-        }
-      }
-      if (matchedInGrp.length >= 2) {
-        for (const w of matchedInGrp) {
-          if (!confusableByWordId.has(w.id)) {
-            confusableByWordId.set(w.id, {
-              siblingItems: matchedInGrp.filter(x => x.id !== w.id),
-              note: grp.distinctionSummary,
-            });
-            matchedTargets.push(w);
-          }
-        }
-      }
-    }
-    if (matchedTargets.length >= 3) {
-      candidates = shuffleArray(matchedTargets);
-    }
-  }
-
   const limit =
-    mode === 'survival'
-      ? Math.min(candidates.length, 60)
-      : mode === 'sprint'
-      ? Math.min(candidates.length, 50)
-      : Math.min(candidates.length, count);
+    mode === 'survival' ? Math.min(candidates.length, 60) : Math.min(candidates.length, count);
   const selected = candidates.slice(0, limit);
 
   const isChoiceMode = CHOICE_BASED_MODES.includes(mode);
   const noneIndices = new Set<number>();
-  if (
-    isChoiceMode &&
-    mode !== 'confusable' &&
-    mode !== 'sprint' &&
-    selected.length > 0 &&
-    diffCfg.noneRatio > 0
-  ) {
+  if (isChoiceMode && selected.length > 0 && diffCfg.noneRatio > 0) {
     const targetNoneCount =
       selected.length >= 3
         ? Math.max(1, Math.round(selected.length * diffCfg.noneRatio))
@@ -512,7 +444,7 @@ function buildQuestionList(
   }
 
   const isMeaningChoiceMode =
-    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival' || mode === 'sprint';
+    mode === 'en_to_jp' || mode === 'listening' || mode === 'survival';
 
   return selected.map((target, qIdx) => {
     const isNoneCorrect = isChoiceMode && noneIndices.has(qIdx);
@@ -521,42 +453,9 @@ function buildQuestionList(
 
     let distractors: WordItem[] = [];
     let optionLabelOverrides: Record<number, string> | undefined;
-    let confusableNote: string | undefined;
 
     if (isChoiceMode) {
-      if (mode === 'confusable') {
-        const entry = confusableByWordId.get(target.id);
-        confusableNote = entry?.note;
-        const prioritySiblings = entry?.siblingItems ? shuffleArray(entry.siblingItems) : [];
-        const picked: WordItem[] = [];
-        const usedIds = new Set<number>([target.id]);
-        for (const sib of prioritySiblings) {
-          if (picked.length >= neededDistractors) break;
-          if (!usedIds.has(sib.id)) {
-            picked.push(sib);
-            usedIds.add(sib.id);
-          }
-        }
-        if (picked.length < neededDistractors) {
-          const extra = buildTrickyWordEnglishSelection(
-            target,
-            distractorSource,
-            'jp_to_en',
-            neededDistractors - picked.length,
-            'hard',
-            false
-          );
-          for (const d of extra.distractors) {
-            if (picked.length >= neededDistractors) break;
-            if (!usedIds.has(d.id)) {
-              picked.push(d);
-              usedIds.add(d.id);
-            }
-          }
-          optionLabelOverrides = extra.optionLabelOverrides;
-        }
-        distractors = picked;
-      } else if (isMeaningChoiceMode) {
+      if (isMeaningChoiceMode) {
         const built = buildTrickyWordMeaningSelection(
           target,
           distractorSource,
@@ -633,7 +532,6 @@ function buildQuestionList(
       primaryMeaning: pickPrimaryMeaningDisplay(target),
       orderedWords,
       sentencePunctuation,
-      confusableNote,
     };
   });
 }
@@ -801,33 +699,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setCustomEndInput(String(Math.min(next === 'syntax' ? 50 : 100, poolLen)));
   }, [dataset, idioms, syntaxItems, leapWords]);
 
-  // Retro arcade confetti, giant verdict stamps & combo animations
+  // Retro arcade confetti & combo animations
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
   const [comboNotifs, setComboNotifs] = useState<ComboNotification[]>([]);
-  const [verdictEffect, setVerdictEffect] = useState<VerdictOverlayEffect | null>(null);
-  const verdictTimeoutRef = useRef<number | null>(null);
   const arcadeUidRef = useRef<number>(1);
   const missedIdsRef = useRef<Set<number>>(new Set());
-
-  const triggerVerdictEffect = useCallback((effect: Omit<VerdictOverlayEffect, 'id'>) => {
-    const id = arcadeUidRef.current++;
-    setVerdictEffect({ ...effect, id });
-    if (verdictTimeoutRef.current !== null) {
-      window.clearTimeout(verdictTimeoutRef.current);
-    }
-    const ttl = effect.type === 'correct' ? 1150 : 950;
-    verdictTimeoutRef.current = window.setTimeout(() => {
-      setVerdictEffect(curr => (curr && curr.id === id ? null : curr));
-    }, ttl);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (verdictTimeoutRef.current !== null) {
-        window.clearTimeout(verdictTimeoutRef.current);
-      }
-    };
-  }, []);
 
   // Common active gameplay states
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -846,68 +722,30 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
   const [autoMasteredWordId, setAutoMasteredWordId] = useState<number | null>(null);
 
-  // 4-line handwriting quest states (on-device Tesseract.js WASM OCR, zero cloud AI)
-  const [penSettings, setPenSettings] = useState<PenSettings>(() => loadPenSettings());
+  // 4-line handwriting practice quest states (locked black ballpoint, instant Gemini recognition)
+  const quizPenSettings = useMemo<PenSettings>(() => {
+    const saved = loadPenSettings();
+    return {
+      ...DEFAULT_PEN_SETTINGS,
+      tool: 'ballpoint',
+      colorId: 'black',
+      width: 3,
+      showGhostGuide: false,
+      showCharGuides: false,
+      rulingSpacing: 'normal',
+      autoRecognize: true,
+      palmRejection: saved.palmRejection,
+      stylusDetected: saved.stylusDetected,
+    };
+  }, []);
   const [hwStrokes, setHwStrokes] = useState<HandwritingStroke[]>([]);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
-  const [hwRecognizedText, setHwRecognizedText] = useState<string>('');
-  const [hwRecognizing, setHwRecognizing] = useState<boolean>(false);
-  const [hwOcrError, setHwOcrError] = useState<string | null>(null);
-  const [hwOcrStatus, setHwOcrStatus] = useState<OcrWorkerStatus>('idle');
-  const [hwOcrProgress, setHwOcrProgress] = useState<number>(0);
-  const [showHwSegOverlay, setShowHwSegOverlay] = useState<boolean>(false);
-
-  // Sprint 60-second rush states
-  const [sprintTimeLeft, setSprintTimeLeft] = useState<number>(60);
-  const [sprintBonusFlash, setSprintBonusFlash] = useState<number | null>(null);
-
-  // Dictation quest states (audio prompt -> type or handwrite)
-  const [dictationInputMode, setDictationInputMode] = useState<'type' | 'handwriting'>('type');
-  const [dictationShowMeaning, setDictationShowMeaning] = useState<boolean>(false);
-
-  // Quest mode category filter & pinned favorites (persisted in localStorage)
-  const [modeCategory, setModeCategory] = useState<'all' | 'favorites' | 'speed' | 'audio_write' | 'choice' | 'puzzle'>('all');
-  const [favoriteModes, setFavoriteModes] = useState<QuizMode[]>(() => {
-    try {
-      const raw = window.localStorage.getItem('leapest_favorite_quiz_modes_v1');
-      if (!raw) return ['sprint', 'handwriting'];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : ['sprint', 'handwriting'];
-    } catch {
-      return ['sprint', 'handwriting'];
-    }
-  });
-  const [missionToast, setMissionToast] = useState<string | null>(null);
-
-  const toggleFavoriteMode = useCallback((id: QuizMode, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setFavoriteModes(prev => {
-      const next = prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id];
-      try {
-        window.localStorage.setItem('leapest_favorite_quiz_modes_v1', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  }, []);
-
-  useEffect(() => {
-    return subscribeOcrStatus((status, progress) => {
-      setHwOcrStatus(status);
-      setHwOcrProgress(progress);
-    });
-  }, []);
-
-  // Preload on-device Tesseract.js WASM worker lazily when handwriting/dictation mode is selected
-  useEffect(() => {
-    if (mode === 'handwriting' || mode === 'dictation') {
-      preloadHandwritingOcrWorker();
-    }
-  }, [mode]);
-
-  const handlePenSettingsChange = useCallback((next: PenSettings) => {
-    setPenSettings(next);
-    savePenSettings(next);
-  }, []);
+  const [hwRecognitionResult, setHwRecognitionResult] = useState<HandwritingRecognitionResult | null>(null);
+  const [hwRecognitionStatus, setHwRecognitionStatus] = useState<HandwritingRecognitionStatus>('idle');
+  const [pendingHwJudge, setPendingHwJudge] = useState<boolean>(false);
+  const pendingHwJudgeTargetRef = useRef<string>('');
+  const pendingHwJudgeCoordsRef = useRef<{ x?: number; y?: number } | null>(null);
+  const judgeHwRef = useRef<((targetClean: string, clientX?: number, clientY?: number) => void) | null>(null);
 
   // 3D Flashcard state
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -1035,12 +873,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
       setArcadeParticles(prev => [...prev.slice(-60), ...newParticles]);
       setComboNotifs(prev => [...prev.slice(-6), newNotif]);
-      triggerVerdictEffect({
-        type: 'correct',
-        label: nextCombo >= 5 ? `FEVER ${nextCombo}×!` : nextCombo >= 2 ? '正解！' : '正解！',
-        subLabel: nextCombo >= 2 ? `${nextCombo} COMBO` : undefined,
-        isFever: nextCombo >= 5,
-      });
 
       const pIds = new Set(newParticles.map(p => p.id));
       window.setTimeout(() => {
@@ -1050,35 +882,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         setComboNotifs(prev => prev.filter(n => n.id !== notifId));
       }, 1150);
     },
-    [triggerVerdictEffect]
-  );
-
-  const triggerWrongFeedback = useCallback(() => {
-    triggerVerdictEffect({
-      type: 'wrong',
-      label: '不正解',
-    });
-  }, [triggerVerdictEffect]);
-
-  const recordMissionHit = useCallback(
-    (wordId: number, isHandwriting: boolean) => {
-      const wasWeakWord = isRepeatedlyMissed(wordId, missCounts) || vague.has(wordId);
-      const bonus = recordDailyQuizCorrect({
-        isHandwriting,
-        wasWeakWord,
-        wordKey: `${dataset}:${wordId}`,
-      });
-      if (bonus.totalXpAwarded > 0) {
-        const msg = bonus.allClearTriggered
-          ? `今日の目標を全達成！ +${bonus.totalXpAwarded} XP`
-          : `目標達成「${bonus.newlyCompleted[0]?.label ?? ''}」 +${bonus.totalXpAwarded} XP`;
-        setMissionToast(msg);
-        window.setTimeout(() => {
-          setMissionToast(prev => (prev === msg ? null : prev));
-        }, 3400);
-      }
-    },
-    [missCounts, vague, dataset]
+    []
   );
 
   const parsedCustomRange = useMemo(() => {
@@ -1359,12 +1163,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwRecognizedText('');
-    setHwRecognizing(false);
-    setHwOcrError(null);
-    setSprintTimeLeft(60);
-    setSprintBonusFlash(null);
-    setDictationShowMeaning(false);
+    setHwRecognitionResult(null);
+    setHwRecognitionStatus('idle');
+    setPendingHwJudge(false);
     setIsCorrectAnswer(null);
     setAutoMasteredWordId(null);
     setIsCardFlipped(false);
@@ -1435,9 +1236,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       } else if (
         savedResume.mode === 'en_to_jp' ||
         savedResume.mode === 'survival' ||
-        savedResume.mode === 'sprint' ||
         savedResume.mode === 'listening' ||
-        savedResume.mode === 'dictation' ||
         savedResume.mode === 'flashcard'
       ) {
         speakWord(activeQ.target.word);
@@ -1474,13 +1273,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwRecognizedText('');
-    setHwRecognizing(false);
-    setHwOcrError(null);
-    setSprintTimeLeft(60);
-    setSprintBonusFlash(null);
-    setDictationShowMeaning(false);
-    setVerdictEffect(null);
+    setHwRecognitionResult(null);
+    setHwRecognitionStatus('idle');
+    setPendingHwJudge(false);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -1514,9 +1309,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       } else if (
         effectiveMode === 'en_to_jp' ||
         effectiveMode === 'survival' ||
-        effectiveMode === 'sprint' ||
         effectiveMode === 'listening' ||
-        effectiveMode === 'dictation' ||
         effectiveMode === 'flashcard'
       ) {
         speakWord(list[0].target.word);
@@ -1527,14 +1320,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const currentQuestion = questions[currentIdx];
 
   useEffect(() => {
-    if (
-      stage === 'playing' &&
-      (mode === 'spelling' || (mode === 'dictation' && dictationInputMode === 'type')) &&
-      !spellingSubmitted
-    ) {
+    if (stage === 'playing' && mode === 'spelling' && !spellingSubmitted) {
       spellingInputRef.current?.focus();
     }
-  }, [stage, mode, dictationInputMode, currentIdx, spellingSubmitted]);
+  }, [stage, mode, currentIdx, spellingSubmitted]);
 
   const finishQuiz = useCallback(
     (finalScore: number, practicedCount: number) => {
@@ -1557,9 +1346,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       }
 
       const elapsedSeconds = Math.max(5, Math.round((Date.now() - quizStartTimeRef.current) / 1000));
-      if (mode === 'sprint') {
-        recordSprintBestScore(finalScore);
-      }
       const updated = recordQuizResult({
         score: finalScore,
         wordsPracticed: practicedCount,
@@ -1579,21 +1365,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         });
       } catch {}
     },
-    [onQuizComplete, rangePreset, settings.soundVolume, isIdiom, isSyntax, mode]
+    [onQuizComplete, rangePreset, settings.soundVolume, isIdiom, isSyntax]
   );
-
-  // 60-second Sprint countdown timer
-  useEffect(() => {
-    if (stage !== 'playing' || mode !== 'sprint') return;
-    if (sprintTimeLeft <= 0) {
-      finishQuiz(score, Math.max(1, currentIdx + (selectedChoiceKey !== null ? 1 : 0)));
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setSprintTimeLeft(t => Math.max(0, t - 1));
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [stage, mode, sprintTimeLeft, score, currentIdx, selectedChoiceKey, finishQuiz]);
 
   const recordWordMiss = useCallback(
     (word: WordItem) => {
@@ -1606,63 +1379,43 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   );
 
   // Handlers for 5-choice modes ('NONE' or option.id)
-  const handleAnswerMultipleChoice = useCallback(
-    (choiceKey: string, e?: React.MouseEvent<HTMLButtonElement>) => {
-      if (!currentQuestion || selectedChoiceKey !== null) return;
-      setSelectedChoiceKey(choiceKey);
+  const handleAnswerMultipleChoice = (
+    choiceKey: string,
+    e?: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    if (!currentQuestion || selectedChoiceKey !== null) return;
+    setSelectedChoiceKey(choiceKey);
 
-      const isRight = currentQuestion.isNoneCorrect
-        ? choiceKey === 'NONE'
-        : choiceKey === String(currentQuestion.target.id);
-      setIsCorrectAnswer(isRight);
+    const isRight = currentQuestion.isNoneCorrect
+      ? choiceKey === 'NONE'
+      : choiceKey === String(currentQuestion.target.id);
+    setIsCorrectAnswer(isRight);
 
-      if (isRight) {
-        const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
-        if (autoMastered) {
-          setAutoMasteredWordId(currentQuestion.target.id);
-        }
-        recordMissionHit(currentQuestion.target.id, false);
-        refreshWordStates();
-        const nextCombo = combo + 1;
-        const earned = Math.round((100 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
-        setCombo(nextCombo);
-        setMaxCombo(prev => Math.max(prev, nextCombo));
-        setScore(prev => prev + earned);
-        setCorrectCount(prev => prev + 1);
-        if (mode === 'sprint' && nextCombo >= 3) {
-          setSprintTimeLeft(t => t + 2);
-          setSprintBonusFlash(Date.now());
-          window.setTimeout(() => setSprintBonusFlash(null), 650);
-        }
-        playQuizSound('correct', settings.soundVolume);
-        triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
-      } else {
-        setCombo(0);
-        recordWordMiss(currentQuestion.target);
-        if (mode === 'survival') {
-          setLives(prev => Math.max(0, prev - 1));
-        }
-        playQuizSound('wrong', settings.soundVolume);
-        triggerWrongFeedback();
+    if (isRight) {
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
       }
-    },
-    [
-      currentQuestion,
-      selectedChoiceKey,
-      dataset,
-      recordMissionHit,
-      refreshWordStates,
-      combo,
-      difficulty,
-      mode,
-      settings.soundVolume,
-      triggerArcadeCelebration,
-      recordWordMiss,
-      triggerWrongFeedback,
-    ]
-  );
+      refreshWordStates();
+      const nextCombo = combo + 1;
+      const earned = Math.round((100 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(prev => prev + earned);
+      setCorrectCount(prev => prev + 1);
+      playQuizSound('correct', settings.soundVolume);
+      triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
+    } else {
+      setCombo(0);
+      recordWordMiss(currentQuestion.target);
+      if (mode === 'survival') {
+        setLives(prev => Math.max(0, prev - 1));
+      }
+      playQuizSound('wrong', settings.soundVolume);
+    }
+  };
 
-  // Spelling & Dictation typing submit
+  // Spelling submit
   const handleSpellingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentQuestion || spellingSubmitted) return;
@@ -1678,7 +1431,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
-      recordMissionHit(currentQuestion.target.id, false);
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((150 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1698,62 +1450,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCombo(0);
       recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
-      triggerWrongFeedback();
     }
-  };
-
-  // On-device Tesseract.js WASM recognition (zero cloud AI, zero dictionary word replacement)
-  const handleHandwritingCheck = async (targetClean: string, rowCount: number) => {
-    if (!currentQuestion || hwSubmitted || hwRecognizing || hwStrokes.length === 0) return;
-    setHwOcrError(null);
-    setHwRecognizing(true);
-    try {
-      const rows = buildRulingRows(rowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
-      const result = await recognizeHandwritingOnDevice(hwStrokes, rows, {
-        allowPunctuation: targetClean.includes("'") || targetClean.includes('-'),
-      });
-      const recognized = result.text.trim();
-      setHwRecognizedText(recognized);
-      const evalRes = evaluateRecognizedText(recognized, targetClean);
-      setHwSubmitted(true);
-      setIsCorrectAnswer(evalRes.isExact);
-      speakWord(currentQuestion.target.word);
-
-      if (evalRes.isExact) {
-        const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
-        if (autoMastered) {
-          setAutoMasteredWordId(currentQuestion.target.id);
-        }
-        recordMissionHit(currentQuestion.target.id, true);
-        refreshWordStates();
-        const nextCombo = combo + 1;
-        const earned = Math.round((160 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
-        setCombo(nextCombo);
-        setMaxCombo(prev => Math.max(prev, nextCombo));
-        setScore(prev => prev + earned);
-        setCorrectCount(prev => prev + 1);
-        playQuizSound('correct', settings.soundVolume);
-        triggerArcadeCelebration(nextCombo);
-      } else {
-        setCombo(0);
-        recordWordMiss(currentQuestion.target);
-        playQuizSound('wrong', settings.soundVolume);
-        triggerWrongFeedback();
-      }
-    } catch {
-      setHwOcrError('端末内OCRの読み込みに失敗しました。もう一度お試しいただくか「答えを見る」で確認できます。');
-    } finally {
-      setHwRecognizing(false);
-    }
-  };
-
-  // Manual fallback reveal answer for 4-line handwriting pad
-  const handleHandwritingReveal = () => {
-    if (!currentQuestion || hwSubmitted) return;
-    setHwRecognizedText('');
-    setHwOcrError(null);
-    setHwSubmitted(true);
-    speakWord(currentQuestion.target.word);
   };
 
   const handleHandwritingMarkCorrect = (e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -1762,7 +1459,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (autoMastered) {
       setAutoMasteredWordId(currentQuestion.target.id);
     }
-    recordMissionHit(currentQuestion.target.id, true);
     missedIdsRef.current.delete(currentQuestion.target.id);
     setMissedWords(prev => prev.filter(w => w.id !== currentQuestion.target.id));
     refreshWordStates();
@@ -1777,21 +1473,88 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     triggerArcadeCelebration(nextCombo, e?.clientX, e?.clientY);
   };
 
-  const handleHandwritingMarkWrong = () => {
-    if (!currentQuestion || !hwSubmitted || isCorrectAnswer === false) return;
-    setCombo(0);
-    recordWordMiss(currentQuestion.target);
-    setIsCorrectAnswer(false);
-    playQuizSound('wrong', settings.soundVolume);
-    triggerWrongFeedback();
+  const handleHandwritingJudgeFromRecognition = (
+    targetClean: string,
+    clientX?: number,
+    clientY?: number
+  ) => {
+    if (!currentQuestion || hwSubmitted || !hwRecognitionResult?.recognizedWord) return;
+    const rawTarget = stripWordMarkup(currentQuestion.target.word);
+    const isRight =
+      isHandwritingAnswerMatch(hwRecognitionResult.recognizedWord, rawTarget) ||
+      isHandwritingAnswerMatch(hwRecognitionResult.recognizedWord, targetClean);
+
+    setHwSubmitted(true);
+    setPendingHwJudge(false);
+    speakWord(currentQuestion.target.word);
+
+    if (isRight) {
+      const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+      if (autoMastered) {
+        setAutoMasteredWordId(currentQuestion.target.id);
+      }
+      missedIdsRef.current.delete(currentQuestion.target.id);
+      setMissedWords(prev => prev.filter(w => w.id !== currentQuestion.target.id));
+      refreshWordStates();
+      const nextCombo = combo + 1;
+      const earned = Math.round((150 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+      setCombo(nextCombo);
+      setMaxCombo(prev => Math.max(prev, nextCombo));
+      setScore(prev => prev + earned);
+      setCorrectCount(prev => prev + 1);
+      setIsCorrectAnswer(true);
+      playQuizSound('correct', settings.soundVolume);
+      triggerArcadeCelebration(nextCombo, clientX, clientY);
+    } else {
+      setCombo(0);
+      recordWordMiss(currentQuestion.target);
+      setIsCorrectAnswer(false);
+      playQuizSound('wrong', settings.soundVolume);
+    }
+  };
+  judgeHwRef.current = handleHandwritingJudgeFromRecognition;
+
+  useEffect(() => {
+    if (!pendingHwJudge) return;
+    if (hwSubmitted || hwStrokes.length === 0) {
+      setPendingHwJudge(false);
+      return;
+    }
+    if (hwRecognitionStatus === 'done') {
+      const target = pendingHwJudgeTargetRef.current;
+      const coords = pendingHwJudgeCoordsRef.current;
+      setPendingHwJudge(false);
+      if (target && hwRecognitionResult?.recognizedWord) {
+        judgeHwRef.current?.(target, coords?.x, coords?.y);
+      }
+    } else if (hwRecognitionStatus === 'error' || hwRecognitionStatus === 'idle') {
+      setPendingHwJudge(false);
+    }
+  }, [pendingHwJudge, hwSubmitted, hwStrokes.length, hwRecognitionStatus, hwRecognitionResult]);
+
+  const handleHandwritingJudgeClick = (
+    targetClean: string,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    if (!currentQuestion || hwSubmitted || hwStrokes.length === 0) return;
+    if (hwRecognitionStatus === 'recognizing' || hwRecognitionStatus === 'waiting') {
+      pendingHwJudgeTargetRef.current = targetClean;
+      pendingHwJudgeCoordsRef.current = { x: e.clientX, y: e.clientY };
+      setPendingHwJudge(true);
+      return;
+    }
+    if (hwRecognitionResult?.recognizedWord) {
+      handleHandwritingJudgeFromRecognition(targetClean, e.clientX, e.clientY);
+    }
   };
 
   const handleHandwritingRetry = () => {
     if (!currentQuestion) return;
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwRecognizedText('');
-    setHwOcrError(null);
+    setHwRecognitionResult(null);
+    setHwRecognitionStatus('idle');
+    setPendingHwJudge(false);
     setIsCorrectAnswer(null);
   };
 
@@ -1824,7 +1587,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
-      recordMissionHit(currentQuestion.target.id, false);
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((140 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1839,7 +1601,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCombo(0);
       recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
-      triggerWrongFeedback();
     }
   };
 
@@ -1880,7 +1641,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (autoMastered) {
         setAutoMasteredWordId(currentQuestion.target.id);
       }
-      recordMissionHit(currentQuestion.target.id, false);
       refreshWordStates();
       const nextCombo = combo + 1;
       const earned = Math.round((160 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
@@ -1895,7 +1655,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCombo(0);
       recordWordMiss(currentQuestion.target);
       playQuizSound('wrong', settings.soundVolume);
-      triggerWrongFeedback();
       if (fullSentence) speakWord(fullSentence);
     }
   };
@@ -1906,7 +1665,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (!currentQuestion) return;
       if (verdict === 'mastered') {
         incrementWordCorrectCount(currentQuestion.target.id, dataset);
-        recordMissionHit(currentQuestion.target.id, false);
       }
       setWordStatus(currentQuestion.target.id, verdict, {
         incrementMissIfUnmemorized: verdict === 'unmemorized',
@@ -1939,7 +1697,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               : [...prev, currentQuestion.target]
           );
           playQuizSound('wrong', settings.soundVolume);
-          triggerWrongFeedback();
         }
         if (currentIdx + 1 >= questions.length) {
           finishQuiz(score, questions.length);
@@ -1962,11 +1719,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       currentIdx,
       questions,
       settings.soundVolume,
-      dataset,
-      recordMissionHit,
       refreshWordStates,
       triggerArcadeCelebration,
-      triggerWrongFeedback,
       finishQuiz,
     ]
   );
@@ -1977,7 +1731,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     if (!currentMatchRound) return;
     if (leftId === rightId) {
       incrementWordCorrectCount(leftId, dataset);
-      recordMissionHit(leftId, false);
       refreshWordStates();
       const nextMatched = new Set(matchedIds);
       nextMatched.add(leftId);
@@ -2015,7 +1768,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       setCombo(0);
       setWrongFlashPair({ left: leftId, right: rightId });
       playQuizSound('wrong', settings.soundVolume);
-      triggerWrongFeedback();
       const wrongWord = currentMatchRound.items.find(w => w.id === leftId);
       if (wrongWord) {
         recordWordMiss(wrongWord);
@@ -2064,9 +1816,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSpellingSubmitted(false);
     setHwStrokes([]);
     setHwSubmitted(false);
-    setHwRecognizedText('');
-    setHwOcrError(null);
-    setDictationShowMeaning(false);
+    setHwRecognitionResult(null);
+    setHwRecognitionStatus('idle');
+    setPendingHwJudge(false);
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -2080,13 +1832,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
         setupScrambleForWord(nextQ.target.word);
       } else if (mode === 'sentence_order') {
         setupSentenceOrderForQuestion(nextQ.orderedWords);
-      } else if (
-        mode === 'en_to_jp' ||
-        mode === 'survival' ||
-        mode === 'sprint' ||
-        mode === 'listening' ||
-        mode === 'dictation'
-      ) {
+      } else if (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening') {
         speakWord(nextQ.target.word);
       }
     }
@@ -2101,85 +1847,27 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setupSentenceOrderForQuestion,
   ]);
 
-  const hasAnsweredCurrent =
-    selectedChoiceKey !== null ||
-    spellingSubmitted ||
-    hwSubmitted ||
-    scrambleSubmitted ||
-    sentenceSubmitted;
-
-  // Quick auto-advance in Sprint mode for crisp high-tempo play
+  // Flashcard keyboard shortcuts
   useEffect(() => {
-    if (stage !== 'playing' || mode !== 'sprint' || selectedChoiceKey === null) return;
-    const t = window.setTimeout(() => {
-      handleNextQuestion();
-    }, 520);
-    return () => window.clearTimeout(t);
-  }, [stage, mode, selectedChoiceKey, handleNextQuestion]);
-
-  // Flashcard + PC keyboard shortcuts (1-5 choice select, Enter next, R replay audio)
-  useEffect(() => {
-    if (stage !== 'playing') return;
+    if (stage !== 'playing' || mode !== 'flashcard') return;
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const isInputFocused =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-
-      if (mode === 'flashcard') {
-        if (e.code === 'Space') {
-          e.preventDefault();
-          setIsCardFlipped(f => !f);
-        } else if (e.code === 'ArrowLeft' || e.code === 'Digit1') {
-          e.preventDefault();
-          handleFlashcardVerdict('unmemorized');
-        } else if (e.code === 'Digit2') {
-          e.preventDefault();
-          handleFlashcardVerdict('vague');
-        } else if (e.code === 'ArrowRight' || e.code === 'Digit3') {
-          e.preventDefault();
-          handleFlashcardVerdict('mastered');
-        }
-        return;
-      }
-
-      if (isInputFocused) return;
-
-      if ((e.key === 'r' || e.key === 'R') && currentQuestion && (mode === 'listening' || mode === 'dictation' || mode === 'en_to_jp' || mode === 'sprint')) {
+      if (e.code === 'Space') {
         e.preventDefault();
-        speakWord(currentQuestion.target.word);
-        return;
-      }
-
-      if (e.key === 'Enter' && hasAnsweredCurrent && mode !== 'match') {
+        setIsCardFlipped(f => !f);
+      } else if (e.code === 'ArrowLeft' || e.code === 'Digit1') {
         e.preventDefault();
-        handleNextQuestion();
-        return;
-      }
-
-      if (CHOICE_BASED_MODES.includes(mode) && selectedChoiceKey === null && currentQuestion) {
-        const num = Number(e.key);
-        if (num >= 1 && num <= currentQuestion.options.length) {
-          e.preventDefault();
-          handleAnswerMultipleChoice(String(currentQuestion.options[num - 1].id));
-        } else if (num === 5 && mode !== 'confusable' && mode !== 'sprint' && DIFFICULTY_CONFIG[difficulty].noneRatio > 0) {
-          e.preventDefault();
-          handleAnswerMultipleChoice('NONE');
-        }
+        handleFlashcardVerdict('unmemorized');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        handleFlashcardVerdict('vague');
+      } else if (e.code === 'ArrowRight' || e.code === 'Digit3') {
+        e.preventDefault();
+        handleFlashcardVerdict('mastered');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [
-    stage,
-    mode,
-    currentQuestion,
-    hasAnsweredCurrent,
-    selectedChoiceKey,
-    difficulty,
-    handleFlashcardVerdict,
-    handleNextQuestion,
-    handleAnswerMultipleChoice,
-  ]);
+  }, [stage, mode, handleFlashcardVerdict]);
 
   const handleToggleBookmark = (id: number) => {
     toggleWordBookmark(id, dataset);
@@ -2191,42 +1879,16 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     refreshWordStates();
   };
 
+  const hasAnsweredCurrent =
+    selectedChoiceKey !== null ||
+    spellingSubmitted ||
+    hwSubmitted ||
+    scrambleSubmitted ||
+    sentenceSubmitted;
+
   const gameModes = [
     {
-      id: 'sprint' as QuizMode,
-      category: 'speed' as const,
-      title: '時間制限スプリント',
-      desc: '60秒間で何問正解できるか挑戦。3コンボ以上で制限時間+2秒ボーナス。',
-      icon: Timer,
-      badge: 'NEW · 60秒',
-    },
-    {
-      id: 'confusable' as QuizMode,
-      category: 'choice' as const,
-      title: '混同トラップ対決',
-      desc: 'affect/effect や adapt/adopt など似た綴り・紛らわしい語を一挙に見分ける特訓。',
-      icon: AlertTriangle,
-      badge: 'NEW · ひっかけ',
-    },
-    {
-      id: 'dictation' as QuizMode,
-      category: 'audio_write' as const,
-      title: 'ディクテーション',
-      desc: '音声だけを頼りに英語をスペル入力。タイプと手書き4本線を自由に切替できます。',
-      icon: Headphones,
-      badge: 'NEW · 聞き書き',
-    },
-    {
-      id: 'handwriting' as QuizMode,
-      category: 'audio_write' as const,
-      title: '手書き4本線クイズ',
-      desc: '4本線にペンで書いて端末内OCR（AIなし）が即座に文字判定します。',
-      icon: PenTool,
-      badge: '端末内OCR',
-    },
-    {
       id: 'flashcard' as QuizMode,
-      category: 'puzzle' as const,
       title: '3D フラッシュカード',
       desc: 'カードをめくって瞬時に記憶チェック。ワンタップで暗記済み登録も完了。',
       icon: Layers,
@@ -2234,7 +1896,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'match' as QuizMode,
-      category: 'puzzle' as const,
       title: 'スピード・ペアマッチ',
       desc: '英単語と日本語のタイルを素早くペアリングする爽快パズルゲーム。',
       icon: Grid2X2,
@@ -2242,7 +1903,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'scramble' as QuizMode,
-      category: 'puzzle' as const,
       title: '単語スクランブル',
       desc: 'バラバラになったアルファベットを並べ替えて英単語を組み立てます。',
       icon: Shuffle,
@@ -2250,7 +1910,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'sentence_order' as QuizMode,
-      category: 'puzzle' as const,
       title: '例文ワード並び替え',
       desc: '例文を単語ごとに分解し、正しい語順にすべての単語を並べ替えます。',
       icon: ListOrdered,
@@ -2258,7 +1917,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'listening' as QuizMode,
-      category: 'audio_write' as const,
       title: 'リスニング（5択）',
       desc: '英語音声を聴いて意味を当てる耳トレ。「この中にはない」問題も出題。',
       icon: Headphones,
@@ -2266,7 +1924,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'en_to_jp' as QuizMode,
-      category: 'choice' as const,
       title: '英単語から意味（5択）',
       desc: '正しい日本語の意味を選択。選択肢に答えがない問題も見抜こう。',
       icon: Target,
@@ -2274,7 +1931,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'jp_to_en' as QuizMode,
-      category: 'choice' as const,
       title: '意味から英単語（5択）',
       desc: '意味から対応する英単語を逆引き。「この中にはない」も含む5択勝負。',
       icon: BookOpen,
@@ -2282,7 +1938,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'example_fill' as QuizMode,
-      category: 'choice' as const,
       title: '例文穴埋め（5択）',
       desc: '文脈から空欄に入る英単語を推測。「この中にはない」判定にも対応。',
       icon: Sparkles,
@@ -2290,15 +1945,20 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
     {
       id: 'spelling' as QuizMode,
-      category: 'audio_write' as const,
       title: 'スペル入力チャレンジ',
       desc: '意味と例文ヒントを見て正確な英単語をタイプする本格派。',
       icon: Keyboard,
       badge: '高得点 1.5x',
     },
     {
+      id: 'handwriting' as QuizMode,
+      title: '手書き4本線クイズ',
+      desc: '英語の4本線にペンや鉛筆で手書き回答。AIを使わず即座に文字判定します。',
+      icon: PenTool,
+      badge: 'AIなし即時判定',
+    },
+    {
       id: 'survival' as QuizMode,
-      category: 'speed' as const,
       title: '3ライフ・サバイバル',
       desc: 'ライフ3つで挑む5択エンドレス。答えが選択肢にない問題も登場。',
       icon: Flame,
@@ -2306,24 +1966,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     },
   ];
 
-  const favoriteSet = new Set(favoriteModes);
-  const filteredGameModes =
-    modeCategory === 'favorites'
-      ? gameModes.filter(m => favoriteSet.has(m.id))
-      : modeCategory === 'all'
-      ? [
-          ...gameModes.filter(m => favoriteSet.has(m.id)),
-          ...gameModes.filter(m => !favoriteSet.has(m.id)),
-        ]
-      : gameModes.filter(m => m.category === modeCategory);
-
   return (
     <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
-      <RetroArcadeConfettiOverlay
-        particles={arcadeParticles}
-        notifications={comboNotifs}
-        verdictEffect={verdictEffect}
-      />
+      <RetroArcadeConfettiOverlay particles={arcadeParticles} notifications={comboNotifs} />
 
       {/* Top Header */}
       <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
@@ -2477,142 +2122,72 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           <div className="text-center space-y-1.5 sm:space-y-2 max-w-2xl mx-auto animate-card-enter">
             <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-purple-600 dark:text-purple-400">
-              14 ENGAGING RPG QUESTS
+              10 ENGAGING RPG QUESTS
             </p>
             <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white">
               遊びながら完全定着する英語クエスト
             </h2>
             <p className="hidden sm:block text-sm text-[#5D4B7A] dark:text-purple-200/75">
-              60秒スプリント、混同トラップ対決、ディクテーション、端末内OCR手書きなど全14種の試練で楽しくマスターしましょう。
+              3Dフラッシュカード、例文ワード並び替え、「この中にはない」入り5択など10種類の試練で楽しくマスターしましょう。
             </p>
           </div>
 
           <RpgSigilDivider label="SELECT QUEST MODE" />
 
-          {/* Modes Grid with Category Tabs & Favorite Pinning */}
+          {/* Modes Grid (2 cols on mobile, 3 cols on desktop) */}
           <section className="space-y-2.5 sm:space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                1. クエストモードを選択
-              </h3>
-              <span className="text-[11px] font-semibold text-[#7A6699] dark:text-purple-300/75 tabular-nums whitespace-nowrap">
-                ★でよく使うモードを上部に固定
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="クエストカテゴリ">
-              {(
-                [
-                  { id: 'all', label: `すべて (${gameModes.length})` },
-                  { id: 'favorites', label: `★ お気に入り (${favoriteModes.length})` },
-                  { id: 'audio_write', label: '聞く・書く' },
-                  { id: 'choice', label: '5択・定番' },
-                  { id: 'speed', label: 'スピード・挑戦' },
-                  { id: 'puzzle', label: 'パズル・暗記' },
-                ] as const
-              ).map(tab => {
-                const isActive = modeCategory === tab.id;
+            <h3 className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+              1. クエストモードを選択
+            </h3>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
+              {gameModes.map((m, idx) => {
+                const Icon = m.icon;
+                const active = mode === m.id;
                 return (
                   <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setModeCategory(tab.id)}
-                    className={`h-8 px-3 rounded-xl border text-xs font-extrabold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-[#2D1F4B] dark:bg-purple-400 border-[#2D1F4B] dark:border-purple-300 text-purple-50 dark:text-[#170F29] shadow-xs'
-                        : 'bg-white/90 dark:bg-[#1E1535] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                    key={m.id}
+                    onClick={() => setMode(m.id)}
+                    style={{ animationDelay: `${idx * 25}ms` }}
+                    className={`animate-card-enter relative overflow-hidden p-3 sm:p-5 rounded-2xl sm:rounded-3xl text-left transition-all border cursor-pointer flex flex-col justify-between gap-2 sm:gap-3 ${
+                      active
+                        ? 'bg-purple-600 text-white border-purple-400 shadow-lg shadow-purple-500/25 -translate-y-0.5'
+                        : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 shadow-sm'
                     }`}
                   >
-                    {tab.label}
+                    <div className="flex items-center justify-between gap-1">
+                      <div
+                        className={`p-2 sm:p-2.5 rounded-xl ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : 'bg-purple-100/80 dark:bg-[#2D1F4B] text-purple-600 dark:text-purple-300'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-bold truncate ${
+                          active
+                            ? 'text-purple-100'
+                            : 'text-purple-700 dark:text-purple-300'
+                        }`}
+                      >
+                        {m.badge}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="font-bold text-xs sm:text-base leading-snug">{m.title}</div>
+                      <p
+                        className={`hidden sm:block text-xs mt-1 leading-relaxed ${
+                          active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/75'
+                        }`}
+                      >
+                        {m.desc}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
             </div>
-
-            {filteredGameModes.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-purple-300 dark:border-purple-800 bg-white/75 dark:bg-[#1B142B]/75 py-8 text-center text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
-                お気に入りに登録されたモードがありません。各カードの★を押して固定できます。
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
-                {filteredGameModes.map((m, idx) => {
-                  const Icon = m.icon;
-                  const active = mode === m.id;
-                  const isFav = favoriteSet.has(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      onClick={() => setMode(m.id)}
-                      style={{ animationDelay: `${idx * 20}ms` }}
-                      className={`animate-card-enter relative overflow-hidden p-3 sm:p-5 rounded-2xl sm:rounded-3xl text-left transition-all border cursor-pointer flex flex-col justify-between gap-2 sm:gap-3 ${
-                        active
-                          ? 'bg-purple-600 text-white border-purple-400 shadow-lg shadow-purple-500/25 -translate-y-0.5'
-                          : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 shadow-sm'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <div
-                          className={`p-2 sm:p-2.5 rounded-xl ${
-                            active
-                              ? 'bg-white/20 text-white'
-                              : 'bg-purple-100/80 dark:bg-[#2D1F4B] text-purple-600 dark:text-purple-300'
-                          }`}
-                        >
-                          <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                        </div>
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span
-                            className={`text-[10px] sm:text-[11px] font-bold truncate ${
-                              active
-                                ? 'text-purple-100'
-                                : 'text-purple-700 dark:text-purple-300'
-                            }`}
-                          >
-                            {m.badge}
-                          </span>
-                          <span
-                            role="button"
-                            tabIndex={0}
-                            aria-label={isFav ? 'お気に入り解除' : 'お気に入り固定'}
-                            title={isFav ? 'お気に入り解除' : 'お気に入り固定'}
-                            onClick={e => toggleFavoriteMode(m.id, e)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                toggleFavoriteMode(m.id, e as unknown as React.MouseEvent);
-                              }
-                            }}
-                            className={`p-1 rounded-lg transition cursor-pointer shrink-0 ${
-                              isFav
-                                ? active
-                                  ? 'text-amber-300'
-                                  : 'text-amber-500'
-                                : active
-                                ? 'text-purple-200/60 hover:text-amber-200'
-                                : 'text-purple-300 dark:text-purple-700 hover:text-amber-500'
-                            }`}
-                          >
-                            <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
-                          </span>
-                        </div>
-                      </div>
-                      <div>
-                        <div className="font-bold text-xs sm:text-base leading-snug">{m.title}</div>
-                        <p
-                          className={`hidden sm:block text-xs mt-1 leading-relaxed ${
-                            active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/75'
-                          }`}
-                        >
-                          {m.desc}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
           </section>
 
           {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
@@ -3340,23 +2915,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     ))}
                   </div>
                 )}
-                {mode === 'sprint' && (
-                  <div
-                    className={`flex items-center gap-1.5 font-mono text-xs sm:text-sm font-extrabold tabular-nums whitespace-nowrap ${
-                      sprintTimeLeft <= 10
-                        ? 'text-rose-600 dark:text-rose-400'
-                        : 'text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    <Timer className="w-4 h-4 shrink-0" />
-                    <span>{sprintTimeLeft}s</span>
-                    {sprintBonusFlash && (
-                      <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-black animate-pop-spring">
-                        +2s!
-                      </span>
-                    )}
-                  </div>
-                )}
               </div>
 
               <div className="flex items-center gap-4">
@@ -3437,14 +2995,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 {(mode === 'en_to_jp' ||
                   mode === 'survival' ||
-                  mode === 'sprint' ||
                   mode === 'listening' ||
-                  mode === 'dictation' ||
                   hasAnsweredCurrent) && (
                   <button
                     onClick={() => speakWord(currentQuestion.target.word)}
                     className="p-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-[#251B3D] text-purple-600 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
-                    title="英語発音を再生 (R)"
+                    title="英語発音を再生"
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
@@ -3454,12 +3010,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
             {/* Question Stem */}
             <div className="relative z-10 text-center space-y-3 py-2">
-              {(mode === 'en_to_jp' || mode === 'survival' || mode === 'sprint') && (
+              {(mode === 'en_to_jp' || mode === 'survival') && (
                 <>
                   <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    {mode === 'sprint'
-                      ? '素早く意味を選んでください（3連続正解で+2秒）'
-                      : `この${itemLabel}の意味を選んでください`}
+                    この{itemLabel}の意味を選んでください
                   </div>
                   <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
                     <RichBoldText
@@ -3473,77 +3027,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     </div>
                   )}
                 </>
-              )}
-
-              {mode === 'confusable' && (
-                <>
-                  <div className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center justify-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>紛らわしい語を見分けてください</span>
-                  </div>
-                  <div className="text-xl sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed">
-                    {currentQuestion.primaryMeaning}
-                  </div>
-                </>
-              )}
-
-              {mode === 'dictation' && (
-                <div className="space-y-3">
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
-                    英語音声を聴き取ってスペルを回答してください（Rキーで再生）
-                  </div>
-                  <div className="flex items-center justify-center gap-2.5 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => speakWord(currentQuestion.target.word)}
-                      className="px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm flex items-center gap-2 shadow-md shadow-purple-500/20 cursor-pointer whitespace-nowrap"
-                    >
-                      <Headphones className="w-4 h-4 shrink-0" />
-                      <span>音声を聴く</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDictationShowMeaning(v => !v)}
-                      className="px-3.5 py-3 rounded-2xl border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                    >
-                      {dictationShowMeaning ? (
-                        <EyeOff className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                      <span>{dictationShowMeaning ? '意味を隠す' : '意味ヒント'}</span>
-                    </button>
-                    <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
-                      <button
-                        type="button"
-                        onClick={() => setDictationInputMode('type')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                          dictationInputMode === 'type'
-                            ? 'bg-purple-600 text-white shadow-xs'
-                            : 'text-[#5D4B7A] dark:text-purple-200'
-                        }`}
-                      >
-                        タイプ
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDictationInputMode('handwriting')}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                          dictationInputMode === 'handwriting'
-                            ? 'bg-purple-600 text-white shadow-xs'
-                            : 'text-[#5D4B7A] dark:text-purple-200'
-                        }`}
-                      >
-                        手書き
-                      </button>
-                    </div>
-                  </div>
-                  {dictationShowMeaning && (
-                    <div className="text-sm font-bold text-[#3D2B5A] dark:text-purple-100 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2 rounded-xl border border-purple-200/80 dark:border-purple-800/50 inline-block">
-                      {currentQuestion.primaryMeaning}
-                    </div>
-                  )}
-                </div>
               )}
 
               {mode === 'listening' && (
@@ -3860,37 +3343,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </form>
             )}
 
-            {/* Dictation Typing Form */}
-            {mode === 'dictation' && dictationInputMode === 'type' && (
-              <form onSubmit={handleSpellingSubmit} className="relative z-10 space-y-3">
-                <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
-                  文字数ヒント: {stripWordMarkup(currentQuestion.target.word).replace(/[～〜~]/g, '').trim().length}文字
-                </div>
-                <div className="flex gap-2">
-                  <input
-                    ref={spellingInputRef}
-                    type="text"
-                    value={spellingInput}
-                    onChange={e => setSpellingInput(e.target.value)}
-                    disabled={spellingSubmitted}
-                    placeholder="聴こえた英単語をタイプ..."
-                    autoComplete="off"
-                    spellCheck={false}
-                    className="flex-1 min-w-0 px-3 sm:px-4 py-3 sm:py-3.5 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 focus:border-purple-500 text-base sm:text-lg font-bold text-[#241738] dark:text-white outline-none transition"
-                  />
-                  {!spellingSubmitted && (
-                    <button
-                      type="submit"
-                      className="px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs sm:text-sm transition cursor-pointer shrink-0"
-                    >
-                      解答
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-
-            {(mode === 'handwriting' || (mode === 'dictation' && dictationInputMode === 'handwriting')) && (() => {
+            {/* Offline Zero-AI 4-Line Handwriting Input */}
+            {mode === 'handwriting' && (() => {
               const targetClean = stripWordMarkup(currentQuestion.target.word)
                 .replace(/[～〜~]/g, '')
                 .replace(/\s+/g, ' ')
@@ -3901,150 +3355,133 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   : targetClean.includes(' ') || targetClean.length >= 13
                   ? 2
                   : 1;
-              const prefixLen = mode === 'dictation' ? 0 : DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
-              const hwRows = buildRulingRows(hwRowCount, RULING_HEIGHT_PX[penSettings.rulingSpacing], 4);
-              const hwSegResult = showHwSegOverlay && hwStrokes.length > 0
-                ? segmentHandwriting(hwStrokes, hwRows)
-                : null;
-              const segBoxes = hwSegResult ? hwSegResult.chars : undefined;
+              const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
 
               return (
                 <div className="relative z-10 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75 px-0.5">
-                    <span>
-                      {prefixLen > 0 ? (
-                        <>
-                          頭文字ヒント:{' '}
-                          <strong className="text-purple-700 dark:text-purple-300">
-                            {targetClean.slice(0, prefixLen)}...
-                          </strong>{' '}
-                          ({targetClean.length}文字)
-                        </>
-                      ) : (
-                        <>文字数ヒント: {targetClean.length}文字</>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowHwSegOverlay(v => !v)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-sans font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                        showHwSegOverlay
-                          ? 'bg-violet-600 text-white border-violet-500'
-                          : 'bg-white/80 dark:bg-[#23193A] border-purple-200 dark:border-purple-800 text-[#5D4B7A] dark:text-purple-300 hover:border-purple-400'
-                      }`}
-                    >
-                      <ScanLine className="w-3.5 h-3.5 shrink-0" />
-                      <span>切り出し枠を表示</span>
-                    </button>
+                  <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                    {prefixLen > 0 ? (
+                      <>
+                        頭文字ヒント:{' '}
+                        <strong className="text-purple-700 dark:text-purple-300">
+                          {targetClean.slice(0, prefixLen)}...
+                        </strong>{' '}
+                        ({targetClean.length}文字)
+                      </>
+                    ) : (
+                      <>文字数ヒントのみ: {targetClean.length}文字</>
+                    )}
                   </div>
 
                   <HandwritingPad
-                    key={`quiz-hw-${currentIdx}-${currentQuestion.target.id}-${mode}`}
+                    key={`quiz-hw-${currentIdx}-${currentQuestion.target.id}`}
                     strokes={hwStrokes}
                     onStrokesChange={setHwStrokes}
-                    penSettings={penSettings}
-                    onPenSettingsChange={handlePenSettingsChange}
+                    penSettings={quizPenSettings}
                     isDark={theme === 'dark'}
                     rowCount={hwRowCount}
                     ghostText={targetClean}
                     forceHideGhost={!hwSubmitted}
-                    showToolbar
-                    compactToolbar
-                    showSpacingControl
-                    showGhostToggle={hwSubmitted}
-                    disabled={hwSubmitted || hwRecognizing}
-                    segmentationBoxes={segBoxes}
-                    showSegmentationOverlay={showHwSegOverlay}
-                    placeholder="4本線に書いてください（滑らかなインク軌跡＆端末内OCR対応）"
+                    quizFixedMode
+                    showToolbar={false}
+                    disabled={hwSubmitted}
+                    placeholder="4本線に書くと即座に認識されます"
+                    onRecognitionResult={setHwRecognitionResult}
+                    onRecognitionStatusChange={setHwRecognitionStatus}
                   />
 
-                  {hwOcrError && (
-                    <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/40 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200">
-                      {hwOcrError}
-                    </div>
-                  )}
-
-                  {/* Action bar before submission OR side-by-side verdict ONLY (判定した文字 | 正解) */}
-                  {!hwSubmitted ? (
-                    <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 tabular-nums">
-                        {hwRecognizing
-                          ? hwOcrStatus === 'loading'
-                            ? `端末内OCR準備中 ${Math.round(hwOcrProgress * 100)}%...`
-                            : '端末内で文字を判定中...'
-                          : hwStrokes.length > 0
-                          ? `手書き入力済み（${hwStrokes.length}画）`
-                          : '4本線に書いて「即座に判定」を押してください'}
-                      </span>
-
-                      <div className="flex items-center gap-2 ml-auto">
-                        <button
-                          type="button"
-                          disabled={hwRecognizing}
-                          onClick={handleHandwritingReveal}
-                          className="px-3 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white/80 dark:bg-[#1B142B] text-[#4B386B] dark:text-purple-200 font-bold text-xs transition cursor-pointer whitespace-nowrap disabled:opacity-50"
-                        >
-                          答えを見る
-                        </button>
-                        <button
-                          type="button"
-                          disabled={hwStrokes.length === 0 || hwRecognizing}
-                          onClick={() => handleHandwritingCheck(targetClean, hwRowCount)}
-                          className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-45 text-white font-extrabold text-xs sm:text-sm shadow-sm transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"
-                        >
-                          {hwRecognizing ? (
-                            <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                          ) : (
-                            <ScanLine className="w-4 h-4 shrink-0" />
+                  {/* Recognition display & single Judge button bar */}
+                  <div className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      {!hwSubmitted ? (
+                        hwRecognitionResult?.recognizedWord ? (
+                          <div className="flex flex-wrap items-baseline gap-2.5">
+                            <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                              認識結果:
+                            </span>
+                            <strong className="font-mono text-2xl sm:text-3xl font-black tracking-wide text-[#241738] dark:text-[#F7F3FF] break-all">
+                              {hwRecognitionResult.recognizedWord}
+                            </strong>
+                            <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/80">
+                              ({Math.round(hwRecognitionResult.confidence * 100)}%)
+                            </span>
+                          </div>
+                        ) : hwRecognitionStatus === 'recognizing' || hwRecognitionStatus === 'waiting' ? (
+                          <span className="inline-flex items-center gap-1.5 text-sm font-bold text-purple-700 dark:text-purple-200">
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>文字を読み取り中...</span>
+                          </span>
+                        ) : hwStrokes.length > 0 ? (
+                          <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                            {hwRecognitionStatus === 'error'
+                              ? '認識に失敗しました。上の「再試行」を押してください'
+                              : '文字を判別できませんでした。書き直して「判定する」を押してください'}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                            4本線に書いて「判定する」を押してください
+                          </span>
+                        )
+                      ) : (
+                        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
+                          <div className="inline-flex items-baseline gap-2">
+                            <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                              正解:
+                            </span>
+                            <strong className="font-mono text-2xl sm:text-3xl font-black tracking-wide text-emerald-700 dark:text-emerald-300 break-all">
+                              {targetClean}
+                            </strong>
+                          </div>
+                          {hwRecognitionResult?.recognizedWord && (
+                            <div className="inline-flex items-baseline gap-2">
+                              <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                                認識:
+                              </span>
+                              <strong
+                                className={`font-mono text-2xl sm:text-3xl font-black tracking-wide break-all ${
+                                  isCorrectAnswer
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                }`}
+                              >
+                                {hwRecognitionResult.recognizedWord}
+                              </strong>
+                            </div>
                           )}
-                          <span>{hwRecognizing ? '判定中...' : '即座に判定'}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {!hwSubmitted ? (
+                      <div className="flex items-center ml-auto">
+                        <button
+                          type="button"
+                          onClick={e => handleHandwritingJudgeClick(targetClean, e)}
+                          disabled={
+                            hwStrokes.length === 0 ||
+                            pendingHwJudge ||
+                            (hwRecognitionStatus !== 'recognizing' &&
+                              hwRecognitionStatus !== 'waiting' &&
+                              !hwRecognitionResult?.recognizedWord)
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-purple-300 dark:disabled:bg-purple-900/60 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-sm transition cursor-pointer whitespace-nowrap"
+                        >
+                          {pendingHwJudge ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>判定中...</span>
+                            </>
+                          ) : (
+                            <span>判定する</span>
+                          )}
                         </button>
                       </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {/* Side-by-side comparison ONLY: 判定した文字 | 正解 (no score breakdown) */}
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div
-                          className={`rounded-2xl border-2 px-3.5 py-3 text-center ${
-                            isCorrectAnswer === true
-                              ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/40'
-                              : isCorrectAnswer === false
-                              ? 'border-rose-400 dark:border-rose-600 bg-rose-50/75 dark:bg-rose-950/40'
-                              : 'border-purple-200 dark:border-purple-800 bg-purple-50/60 dark:bg-[#23193A]'
-                          }`}
-                        >
-                          <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
-                            判定した文字
-                          </div>
-                          <div
-                            className={`font-mono text-xl sm:text-2xl font-extrabold mt-1 break-all ${
-                              isCorrectAnswer === true
-                                ? 'text-emerald-700 dark:text-emerald-300'
-                                : isCorrectAnswer === false
-                                ? 'text-rose-700 dark:text-rose-300'
-                                : 'text-[#241738] dark:text-white'
-                            }`}
-                          >
-                            {hwRecognizedText || '—'}
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border-2 border-emerald-400 dark:border-emerald-600 bg-emerald-50/75 dark:bg-emerald-950/40 px-3.5 py-3 text-center">
-                          <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                            正解
-                          </div>
-                          <div className="font-mono text-xl sm:text-2xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1 break-all">
-                            {targetClean}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-end gap-2">
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2 ml-auto">
                         <button
                           type="button"
                           onClick={handleHandwritingRetry}
-                          className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer whitespace-nowrap"
+                          className="px-3.5 py-2 rounded-xl border border-purple-300 dark:border-purple-700 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 hover:bg-white dark:hover:bg-[#2A1E44] cursor-pointer"
                         >
                           書き直す
                         </button>
@@ -4052,51 +3489,31 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           <button
                             type="button"
                             onClick={e => handleHandwritingMarkCorrect(e)}
-                            className="px-3 py-1.5 rounded-xl border border-emerald-500 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                            className="px-3.5 py-2 rounded-xl border border-emerald-500/80 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-200 text-xs font-bold transition cursor-pointer"
                           >
-                            誤認識のため正解にする
+                            ○ 正解にする
                           </button>
                         )}
-                        {isCorrectAnswer === null && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={handleHandwritingMarkWrong}
-                              className="px-3 py-1.5 rounded-xl border border-rose-400 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 text-xs font-bold cursor-pointer whitespace-nowrap"
-                            >
-                              × もう一度
-                            </button>
-                            <button
-                              type="button"
-                              onClick={e => handleHandwritingMarkCorrect(e)}
-                              className="px-3 py-1.5 rounded-xl border border-emerald-500 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
-                            >
-                              ○ 正解にした
-                            </button>
-                          </>
-                        )}
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               );
             })()}
 
-            {/* Multiple Choice Options (4 candidates + optional この中にはない) */}
+            {/* Multiple Choice 5 Options (4 candidates + この中にはない) */}
             {(mode === 'en_to_jp' ||
               mode === 'jp_to_en' ||
               mode === 'example_fill' ||
               mode === 'listening' ||
-              mode === 'survival' ||
-              mode === 'sprint' ||
-              mode === 'confusable') && (
+              mode === 'survival') && (
               <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {currentQuestion.options.map((opt, idx) => {
                   const isTarget = !currentQuestion.isNoneCorrect && opt.id === currentQuestion.target.id;
                   const isChosen = selectedChoiceKey === String(opt.id);
                   const label =
                     currentQuestion.optionLabelOverrides?.[opt.id] ??
-                    (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival' || mode === 'sprint'
+                    (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival'
                       ? formatWordMeaningOption(opt)
                       : stripWordMarkup(opt.word));
 
@@ -4140,10 +3557,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   );
                 })}
 
-                {/* 5th Option: この中にはない (Hidden on easy difficulty, sprint & confusable) */}
-                {mode !== 'sprint' &&
-                  mode !== 'confusable' &&
-                  DIFFICULTY_CONFIG[difficulty].noneRatio > 0 && (() => {
+                {/* 5th Option: この中にはない (Hidden on easy difficulty) */}
+                {DIFFICULTY_CONFIG[difficulty].noneRatio > 0 && (() => {
                   const isNoneTarget = currentQuestion.isNoneCorrect;
                   const isNoneChosen = selectedChoiceKey === 'NONE';
                   let noneStyle =
@@ -4283,13 +3698,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </button>
                 </div>
 
-                {mode === 'confusable' && currentQuestion.confusableNote && (
-                  <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300/70 dark:border-amber-800/60 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:text-amber-100 leading-relaxed">
-                    <span className="font-extrabold mr-1.5">見分けポイント:</span>
-                    {currentQuestion.confusableNote}
-                  </div>
-                )}
-
                 {isExplanationOpen && (
                   <div className="animate-card-enter">
                     <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
@@ -4393,9 +3801,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     [
                       { mode: 'en_to_jp', label: '5択 (英→日)' },
                       { mode: 'jp_to_en', label: '5択 (日→英)' },
-                      { mode: 'sprint', label: '60秒スプリント' },
-                      { mode: 'confusable', label: '混同トラップ' },
-                      { mode: 'dictation', label: 'ディクテーション' },
                       { mode: 'spelling', label: 'スペル記述' },
                       { mode: 'handwriting', label: '手書き4本線' },
                       { mode: 'example_fill', label: '例文穴埋め' },
@@ -4491,16 +3896,6 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           )}
         </main>
-      )}
-
-      {missionToast && (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-emerald-600 text-white border border-emerald-300 shadow-xl flex items-center gap-2 text-xs sm:text-sm font-extrabold animate-pop-spring whitespace-nowrap"
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{missionToast}</span>
-        </div>
       )}
     </div>
   );
