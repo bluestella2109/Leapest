@@ -23,6 +23,7 @@ import {
   Zap,
   ScanText,
   Loader2,
+  ArrowLeftRight,
 } from 'lucide-react';
 import {
   WordItem,
@@ -120,6 +121,7 @@ interface NotebookRowProps {
   onToggleBookmark: (id: number) => void;
   onFocusItem: (item: WordItem) => void;
   onHasStrokeChange: (id: number, hasStrokes: boolean) => void;
+  isLeftHanded?: boolean;
   vocabPool: {
     words: WordItem[];
     idioms: WordItem[];
@@ -142,6 +144,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     onToggleBookmark,
     onFocusItem,
     onHasStrokeChange,
+    isLeftHanded = false,
     vocabPool,
   }) => {
     const saved = useMemo(() => loadNotebookEntry(dataset, item.id), [dataset, item.id]);
@@ -260,9 +263,21 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     const showMeaningText = !hideMeaning || peekMeaning;
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(250px,36%)_1fr] border-b border-[#C9A45C]/35 dark:border-purple-900/60 bg-white/95 dark:bg-[#191228]/95 last:border-b-0">
-        {/* Left Notebook Page: English Word + Meaning */}
-        <div className="p-3.5 sm:p-4 md:border-r-2 md:border-rose-300/65 dark:md:border-rose-500/35 flex flex-col justify-between gap-2.5">
+      <div
+        className={`grid grid-cols-1 ${
+          isLeftHanded
+            ? 'md:grid-cols-[1fr_minmax(250px,36%)]'
+            : 'md:grid-cols-[minmax(250px,36%)_1fr]'
+        } border-b border-[#C9A45C]/35 dark:border-purple-900/60 bg-white/95 dark:bg-[#191228]/95 last:border-b-0`}
+      >
+        {/* Word + Meaning Notebook Page */}
+        <div
+          className={`p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 ${
+            isLeftHanded
+              ? 'md:order-2 md:border-l-2 md:border-rose-300/65 dark:md:border-rose-500/35'
+              : 'md:border-r-2 md:border-rose-300/65 dark:md:border-rose-500/35'
+          }`}
+        >
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
@@ -395,8 +410,12 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
           </div>
         </div>
 
-        {/* Right Notebook Page: English 4-Line Handwriting Field */}
-        <div className="p-2.5 sm:p-3 bg-[#FFFBF2]/70 dark:bg-[#140F22]/75 flex flex-col justify-center gap-2">
+        {/* English 4-Line Handwriting Page */}
+        <div
+          className={`p-2.5 sm:p-3 bg-[#FFFBF2]/70 dark:bg-[#140F22]/75 flex flex-col justify-center gap-2 ${
+            isLeftHanded ? 'md:order-1' : ''
+          }`}
+        >
           <HandwritingPad
             key={`${dataset}-row-${item.id}`}
             strokes={strokes}
@@ -465,6 +484,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   const updatePenSettings = useCallback((next: PenSettings) => {
     setPenSettings(next);
     savePenSettings(next);
+  }, []);
+  const isLeftHanded = penSettings.notebookHandedness === 'left';
+  const toggleHandedness = useCallback(() => {
+    setPenSettings(prev => {
+      const next: PenSettings = {
+        ...prev,
+        notebookHandedness: prev.notebookHandedness === 'left' ? 'right' : 'left',
+      };
+      savePenSettings(next);
+      return next;
+    });
   }, []);
 
   // Track mastery & saved strokes
@@ -757,7 +787,9 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   英語4本線 手書きノート
                 </h1>
                 <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate hidden sm:block">
-                  左に英単語・意味、右に4本線ノート欄 · 自動保存
+                  {isLeftHanded
+                    ? '左に4本線ノート欄、右に英単語・意味 · 自動保存'
+                    : '左に英単語・意味、右に4本線ノート欄 · 自動保存'}
                 </div>
               </div>
             </div>
@@ -856,8 +888,23 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
               })}
             </div>
 
-            {/* Red-sheet Hide Toggles + Clear dataset */}
+            {/* Handedness + Red-sheet Hide Toggles + Clear dataset */}
             <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleHandedness}
+                aria-pressed={isLeftHanded}
+                title="左利き・右利きに合わせて手書き欄の左右位置を切り替えます"
+                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+                  isLeftHanded
+                    ? 'bg-[#2D1F4B] dark:bg-[#C9A45C] border-[#2D1F4B] dark:border-[#C9A45C] text-white dark:text-[#1A1228]'
+                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                }`}
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                <span>{isLeftHanded ? '左利き (左に書く)' : '右利き (右に書く)'}</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setHideWord(v => !v)}
@@ -1024,12 +1071,28 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           /* ===================== OPEN NOTEBOOK SPREAD LIST VIEW ===================== */
           <section className="rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 overflow-hidden shadow-xl bg-white dark:bg-[#191228]">
             {/* Notebook Column Header */}
-            <div className="hidden md:grid grid-cols-[minmax(250px,36%)_1fr] bg-[#FAF3E4] dark:bg-[#241A3B] border-b-2 border-[#C9A45C]/55 text-[11px] font-bold text-[#6D5122] dark:text-[#E4C988]">
-              <div className="px-4 py-2 md:border-r-2 md:border-rose-300/65 dark:md:border-rose-500/35 flex items-center justify-between">
+            <div
+              className={`hidden md:grid ${
+                isLeftHanded
+                  ? 'grid-cols-[1fr_minmax(250px,36%)]'
+                  : 'grid-cols-[minmax(250px,36%)_1fr]'
+              } bg-[#FAF3E4] dark:bg-[#241A3B] border-b-2 border-[#C9A45C]/55 text-[11px] font-bold text-[#6D5122] dark:text-[#E4C988]`}
+            >
+              <div
+                className={`px-4 py-2 flex items-center justify-between ${
+                  isLeftHanded
+                    ? 'md:order-2 md:border-l-2 md:border-rose-300/65 dark:md:border-rose-500/35'
+                    : 'md:border-r-2 md:border-rose-300/65 dark:md:border-rose-500/35'
+                }`}
+              >
                 <span>英単語・意味</span>
                 <span className="font-mono">{filteredItems.length}語</span>
               </div>
-              <div className="px-4 py-2 flex items-center justify-between">
+              <div
+                className={`px-4 py-2 flex items-center justify-between ${
+                  isLeftHanded ? 'md:order-1' : ''
+                }`}
+              >
                 <span>手書きノート（英語4本線）</span>
                 <span className="text-[10px] font-normal text-[#7D6B99] dark:text-purple-300/80">
                   ※書いた内容は自動で端末に保存されます
@@ -1052,6 +1115,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 onToggleBookmark={handleToggleBookmark}
                 onFocusItem={handleFocusItem}
                 onHasStrokeChange={handleHasStrokeChange}
+                isLeftHanded={isLeftHanded}
                 vocabPool={vocabPool}
               />
             ))}
@@ -1093,9 +1157,21 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
         ) : (
           /* ===================== 1-WORD FOCUSED NOTEBOOK SPREAD ===================== */
           focusItem && (
-            <section className="rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 overflow-hidden shadow-xl bg-white dark:bg-[#191228] grid grid-cols-1 lg:grid-cols-[minmax(300px,38%)_1fr]">
-              {/* Left Column: Word Details */}
-              <div className="p-5 sm:p-6 lg:border-r-2 lg:border-rose-300/70 dark:lg:border-rose-500/35 flex flex-col justify-between gap-5 bg-[#FFFDF8] dark:bg-[#1B142C]">
+            <section
+              className={`rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 overflow-hidden shadow-xl bg-white dark:bg-[#191228] grid grid-cols-1 ${
+                isLeftHanded
+                  ? 'lg:grid-cols-[1fr_minmax(300px,38%)]'
+                  : 'lg:grid-cols-[minmax(300px,38%)_1fr]'
+              }`}
+            >
+              {/* Word Details Column */}
+              <div
+                className={`p-5 sm:p-6 flex flex-col justify-between gap-5 bg-[#FFFDF8] dark:bg-[#1B142C] ${
+                  isLeftHanded
+                    ? 'lg:order-2 lg:border-l-2 lg:border-rose-300/70 dark:lg:border-rose-500/35'
+                    : 'lg:border-r-2 lg:border-rose-300/70 dark:lg:border-rose-500/35'
+                }`}
+              >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs font-bold text-[#8C6D32] dark:text-[#E4C988]">
@@ -1234,8 +1310,12 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 </div>
               </div>
 
-              {/* Right Column: Large Multi-Row 4-Line Handwriting Field */}
-              <div className="p-4 sm:p-5 bg-[#FFFBF2]/75 dark:bg-[#140F22]/80 flex flex-col gap-3">
+              {/* Large Multi-Row 4-Line Handwriting Column */}
+              <div
+                className={`p-4 sm:p-5 bg-[#FFFBF2]/75 dark:bg-[#140F22]/80 flex flex-col gap-3 ${
+                  isLeftHanded ? 'lg:order-1' : ''
+                }`}
+              >
                 <HandwritingPad
                   key={`${dataset}-focus-${focusItem.id}`}
                   strokes={focusStrokes}

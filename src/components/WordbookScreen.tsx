@@ -473,7 +473,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     return words;
   }, [words, selectedPart, bookmarks, customLists, activeParts]);
 
-  const { partUnmemorizedCount, partVagueCount, partWeakCount, partMasteredCount } = useMemo(() => {
+  const {
+    partUnmemorizedCount,
+    partVagueCount,
+    partWeakCount,
+    partMasteredCount,
+    quickUnmemorizedCount,
+    quickWeakCount,
+    quickScopeTotalCount,
+  } = useMemo(() => {
     let unmem = 0;
     let vag = 0;
     let weak = 0;
@@ -483,13 +491,33 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       if (vague.has(id)) vag++;
       if (isWeakWord(id, vague, missCounts, mastered, dataset)) weak++;
     }
+
+    // When viewing 'bookmarked', quick-tab counts for すべて/未暗記/弱点単語 reflect the full dataset
+    // so tapping any tab shows the exact count advertised on its label.
+    let qUnmem = unmem - vag;
+    let qWeak = weak;
+    let qTotal = partBaseWords.length;
+    if (selectedPart === 'bookmarked') {
+      qUnmem = 0;
+      qWeak = 0;
+      qTotal = words.length;
+      for (let i = 0; i < words.length; i++) {
+        const id = words[i].id;
+        if (!mastered.has(id) && !vague.has(id)) qUnmem++;
+        if (isWeakWord(id, vague, missCounts, mastered, dataset)) qWeak++;
+      }
+    }
+
     return {
       partUnmemorizedCount: unmem,
       partVagueCount: vag,
       partWeakCount: weak,
       partMasteredCount: partBaseWords.length - unmem,
+      quickUnmemorizedCount: qUnmem,
+      quickWeakCount: qWeak,
+      quickScopeTotalCount: qTotal,
     };
-  }, [partBaseWords, mastered, vague, missCounts, dataset]);
+  }, [partBaseWords, words, selectedPart, mastered, vague, missCounts, dataset]);
 
   const filteredWords = useMemo(() => {
     let list = partBaseWords;
@@ -1020,6 +1048,112 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 })}
               </div>
             </div>
+          </div>
+
+          {/* One-Tap Quick Filter Tabs: すべて / 未暗記 / 弱点単語 / お気に入り */}
+          <div
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0 sm:flex-wrap"
+            role="tablist"
+            aria-label="クイック絞り込みタブ"
+          >
+            {(
+              [
+                {
+                  id: 'all',
+                  label: 'すべて',
+                  count: quickScopeTotalCount,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'all',
+                  Icon: BookOpenCheck,
+                  activeCls:
+                    'bg-[#2D1F4B] dark:bg-purple-400 border-[#2D1F4B] dark:border-purple-300 text-white dark:text-[#170F29] shadow-xs',
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter('all');
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'unmemorized',
+                  label: '未暗記',
+                  count: quickUnmemorizedCount,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'unmemorized',
+                  Icon: X,
+                  activeCls:
+                    'bg-purple-600 border-purple-500 text-white shadow-xs',
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter(prev =>
+                      selectedPart !== 'bookmarked' && prev === 'unmemorized' ? 'all' : 'unmemorized'
+                    );
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'weak',
+                  label: '弱点単語',
+                  count: quickWeakCount,
+                  active: selectedPart !== 'bookmarked' && statusFilter === 'weak',
+                  Icon: Target,
+                  activeCls:
+                    'bg-rose-600 border-rose-600 text-white shadow-xs',
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') setSelectedPart('all');
+                    setStatusFilter(prev =>
+                      selectedPart !== 'bookmarked' && prev === 'weak' ? 'all' : 'weak'
+                    );
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+                {
+                  id: 'bookmarked',
+                  label: 'お気に入り',
+                  count: bookmarks.size,
+                  active: selectedPart === 'bookmarked',
+                  Icon: Star,
+                  activeCls:
+                    'bg-amber-500 border-amber-500 text-white shadow-xs',
+                  onClick: () => {
+                    if (selectedPart === 'bookmarked') {
+                      setSelectedPart('all');
+                    } else {
+                      setSelectedPart('bookmarked');
+                      setStatusFilter('all');
+                    }
+                    setDisplayLimit(viewMode === 'list' ? 150 : 80);
+                  },
+                },
+              ] as const
+            ).map(tab => {
+              const Icon = tab.Icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.active}
+                  onClick={tab.onClick}
+                  className={`min-h-[38px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    tab.active
+                      ? tab.activeCls
+                      : 'bg-purple-50/75 dark:bg-[#241A3B] border-purple-200/80 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400 hover:bg-purple-100/70 dark:hover:bg-[#2F214C]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      tab.id === 'bookmarked' && tab.active ? 'fill-current' : ''
+                    }`}
+                  />
+                  <span>{tab.label}</span>
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      tab.active ? 'opacity-90' : 'text-[#6D5B8A] dark:text-purple-300/75'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Mobile-Only Expandable Sheet & Tools Drawer */}

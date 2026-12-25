@@ -3,6 +3,7 @@ import { StudyDataset } from '../types';
 export type PenTool = 'ballpoint' | 'pencil' | 'fountain' | 'marker' | 'eraser';
 export type RulingSpacing = 'compact' | 'normal' | 'large';
 export type PalmRejectionMode = 'auto' | 'pen_only' | 'all';
+export type NotebookHandedness = 'right' | 'left';
 
 export interface PenColorOption {
   id: string;
@@ -86,6 +87,8 @@ export interface PenSettings {
   palmRejection: PalmRejectionMode;
   /** Remembers whether a stylus/Apple Pencil has been detected on this device */
   stylusDetected: boolean;
+  /** Notebook spread layout: 'right' puts writing pad on the right, 'left' puts it on the left */
+  notebookHandedness: NotebookHandedness;
 }
 
 export const DEFAULT_PEN_SETTINGS: PenSettings = {
@@ -97,6 +100,7 @@ export const DEFAULT_PEN_SETTINGS: PenSettings = {
   rulingSpacing: 'normal',
   palmRejection: 'auto',
   stylusDetected: false,
+  notebookHandedness: 'right',
 };
 
 export interface HandwritingPoint {
@@ -208,6 +212,7 @@ export function loadPenSettings(): PenSettings {
           ? parsed.palmRejection
           : DEFAULT_PEN_SETTINGS.palmRejection,
       stylusDetected: Boolean(parsed.stylusDetected),
+      notebookHandedness: parsed.notebookHandedness === 'left' ? 'left' : 'right',
     };
   } catch {
     return DEFAULT_PEN_SETTINGS;
