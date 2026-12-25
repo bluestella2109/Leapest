@@ -21,8 +21,6 @@ import {
   NotebookPen,
   Layers,
   Zap,
-  ScanText,
-  Loader2,
   ArrowLeftRight,
 } from 'lucide-react';
 import {
@@ -48,7 +46,6 @@ import {
 import {
   PenSettings,
   HandwritingStroke,
-  RULING_HEIGHT_PX,
   loadPenSettings,
   savePenSettings,
   loadNotebookEntry,
@@ -57,9 +54,6 @@ import {
   clearNotebookDataset,
 } from '../utils/handwritingStorage';
 import { HandwritingPad, HandwritingPenToolbar } from './HandwritingPad';
-import { HandwritingEngineBar, HwResultView } from './HandwritingEngineBar';
-import { recognizeHandwriting } from '../utils/handwritingEngine';
-import type { HwInferencePhase, HwRecognitionResult } from '../utils/handwritingTypes';
 
 function datasetLabel(ds: StudyDataset): string {
   if (ds === 'idioms') return '英熟語';
@@ -122,12 +116,6 @@ interface NotebookRowProps {
   onFocusItem: (item: WordItem) => void;
   onHasStrokeChange: (id: number, hasStrokes: boolean) => void;
   isLeftHanded?: boolean;
-  vocabPool: {
-    words: WordItem[];
-    idioms: WordItem[];
-    syntaxItems: WordItem[];
-    grammarItems: GrammarSentenceItem[];
-  };
 }
 
 const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
@@ -145,7 +133,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     onFocusItem,
     onHasStrokeChange,
     isLeftHanded = false,
-    vocabPool,
   }) => {
     const saved = useMemo(() => loadNotebookEntry(dataset, item.id), [dataset, item.id]);
     const [strokes, setStrokes] = useState<HandwritingStroke[]>(() => saved?.strokes ?? []);
@@ -166,8 +153,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
     });
     const [peekWord, setPeekWord] = useState(false);
     const [peekMeaning, setPeekMeaning] = useState(false);
-    const [rowReading, setRowReading] = useState<HwRecognitionResult | null>(null);
-    const [rowIsReading, setRowIsReading] = useState(false);
 
     const saveTimerRef = useRef<number | null>(null);
     const cleanWord = useMemo(() => getCleanWritableWord(item), [item]);
@@ -193,8 +178,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
       });
       setPeekWord(false);
       setPeekMeaning(false);
-      setRowReading(null);
-      setRowIsReading(false);
     }, [dataset, item.id]);
 
     const handleStrokesChange = useCallback(
@@ -204,7 +187,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
         if (next.length === 0) {
           setSourceMeta({});
           metaRef.current.rowHeight = undefined;
-          setRowReading(null);
         }
         if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = window.setTimeout(() => {
@@ -242,22 +224,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
       },
       []
     );
-
-    const handleRecognizeRow = useCallback(async () => {
-      if (strokes.length === 0 || rowIsReading) return;
-      setRowIsReading(true);
-      try {
-        const res = await recognizeHandwriting({
-          strokes,
-          rowCount: 2,
-          rowHeight: metaRef.current.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
-          vocab: vocabPool,
-        });
-        if (res) setRowReading(res);
-      } finally {
-        setRowIsReading(false);
-      }
-    }, [strokes, rowIsReading, penSettings.rulingSpacing, vocabPool]);
 
     const showWordText = !hideWord || peekWord;
     const showMeaningText = !hideMeaning || peekMeaning;
@@ -392,21 +358,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
                 );
               })}
             </div>
-
-            <button
-              type="button"
-              onClick={handleRecognizeRow}
-              disabled={strokes.length === 0 || rowIsReading}
-              className="px-2.5 py-1 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-[#241A3B] hover:border-purple-400 disabled:opacity-35 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-              title="手書きを端末内で読み取る"
-            >
-              {rowIsReading ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <ScanText className="w-3 h-3" />
-              )}
-              <span>{rowIsReading ? '読取中' : '読取'}</span>
-            </button>
           </div>
         </div>
 
@@ -431,23 +382,6 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
             onCommitMetadata={handleCommitMetadata}
             placeholder="4本線に書いて練習"
           />
-          {rowReading && (
-            <HwResultView
-              compact
-              result={rowReading}
-              onSelectCandidate={chosen =>
-                setRowReading(prev =>
-                  prev
-                    ? {
-                        ...prev,
-                        text: chosen,
-                        wasSnapped: chosen.toLowerCase() !== prev.rawText.toLowerCase(),
-                      }
-                    : prev
-                )
-              }
-            />
-          )}
         </div>
       </div>
     );
@@ -460,7 +394,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   words,
   idioms = [],
   syntaxItems = [],
-  grammarItems = [],
   initialDataset = 'words',
   theme,
   onToggleTheme,
@@ -529,11 +462,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     return words;
   }, [dataset, words, idioms, syntaxItems]);
 
-  const vocabPool = useMemo(
-    () => ({ words, idioms, syntaxItems, grammarItems }),
-    [words, idioms, syntaxItems, grammarItems]
-  );
-
   const parts = useMemo(() => getPartsForDataset(dataset), [dataset]);
 
   const filteredItems = useMemo(() => {
@@ -601,9 +529,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     rowCount?: number;
   }>({});
   const [showFocusExample, setShowFocusExample] = useState<boolean>(true);
-  const [focusReading, setFocusReading] = useState<HwRecognitionResult | null>(null);
-  const [focusIsReading, setFocusIsReading] = useState<boolean>(false);
-  const [focusReadPhase, setFocusReadPhase] = useState<HwInferencePhase>('idle');
   const focusSaveTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -623,9 +548,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       canvasHeight: saved?.canvasHeight,
       rowCount: saved?.rowCount,
     });
-    setFocusReading(null);
-    setFocusReadPhase('idle');
-    setFocusIsReading(false);
   }, [dataset, focusItem, layout]);
 
   const handleFocusStrokesChange = useCallback(
@@ -635,8 +557,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
       if (next.length === 0) {
         setFocusSavedMeta({});
         focusMetaRef.current.rowHeight = undefined;
-        setFocusReading(null);
-        setFocusReadPhase('idle');
       }
       setNotedIds(prev => {
         const copy = new Set(prev);
@@ -674,27 +594,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
     },
     [focusRowCount]
   );
-
-  const handleFocusRecognize = useCallback(async () => {
-    if (focusStrokes.length === 0 || focusIsReading) return;
-    setFocusIsReading(true);
-    setFocusReadPhase('preprocessing');
-    try {
-      const res = await recognizeHandwriting({
-        strokes: focusStrokes,
-        rowCount: focusRowCount,
-        rowHeight: focusMetaRef.current.rowHeight || RULING_HEIGHT_PX[penSettings.rulingSpacing],
-        vocab: vocabPool,
-        onPhase: p => setFocusReadPhase(p),
-      });
-      if (res) {
-        setFocusReading(res);
-        setFocusReadPhase('done');
-      }
-    } finally {
-      setFocusIsReading(false);
-    }
-  }, [focusStrokes, focusIsReading, focusRowCount, penSettings.rulingSpacing, vocabPool]);
 
   useEffect(() => {
     return () => {
@@ -1033,20 +932,17 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
         {/* Shared Sticky Pen Toolbar in Spread List View */}
         {layout === 'list' && (
-          <>
-            <div className="sticky top-[56px] sm:top-[64px] z-20 pt-0.5">
-              <HandwritingPenToolbar
-                settings={penSettings}
-                onChange={updatePenSettings}
-                isDark={isDark}
-                showSpacingControl
-                showGhostToggle
-                showCharGuideToggle
-                compact
-              />
-            </div>
-            <HandwritingEngineBar compact />
-          </>
+          <div className="sticky top-[56px] sm:top-[64px] z-20 pt-0.5">
+            <HandwritingPenToolbar
+              settings={penSettings}
+              onChange={updatePenSettings}
+              isDark={isDark}
+              showSpacingControl
+              showGhostToggle
+              showCharGuideToggle
+              compact
+            />
+          </div>
         )}
 
         {/* Empty State */}
@@ -1116,7 +1012,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 onFocusItem={handleFocusItem}
                 onHasStrokeChange={handleHasStrokeChange}
                 isLeftHanded={isLeftHanded}
-                vocabPool={vocabPool}
               />
             ))}
 
@@ -1336,31 +1231,6 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   onCommitMetadata={handleFocusCommitMetadata}
                   placeholder="Apple Pencil / 指 / マウスで4本線に書けます"
                 />
-
-                <HandwritingEngineBar
-                  onRecognize={handleFocusRecognize}
-                  canRecognize={focusStrokes.length > 0}
-                  isRecognizing={focusIsReading}
-                  phase={focusReadPhase}
-                  recognizeLabel="手書きを読み取る"
-                />
-
-                {focusReading && (
-                  <HwResultView
-                    result={focusReading}
-                    onSelectCandidate={chosen =>
-                      setFocusReading(prev =>
-                        prev
-                          ? {
-                              ...prev,
-                              text: chosen,
-                              wasSnapped: chosen.toLowerCase() !== prev.rawText.toLowerCase(),
-                            }
-                          : prev
-                      )
-                    }
-                  />
-                )}
               </div>
             </section>
           )

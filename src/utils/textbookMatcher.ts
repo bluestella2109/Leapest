@@ -18,10 +18,29 @@ export interface PhraseMatch {
   endTokenIndex: number; // inclusive
 }
 
+interface CompiledPhrasePattern {
+  item: WordItem;
+  rawHeadword: string;
+  /** Alternative literal/slot sequences (e.g. "even if (though) ~" -> [["even","if"], ["even","though"]]) */
+  variants: Array<{
+    tokens: string[];
+    /** gapBefore[k] = min/max word tokens allowed immediately BEFORE tokens[k] (for k >= 1) */
+    gaps: Array<{ min: number; max: number }>;
+  }>;
+  special?:
+    | 'the_comp_the_comp'
+    | 'all_the_comp'
+    | 'comp_than_any_other'
+    | 'comp_and_comp'
+    | 'more_than_number'
+    | 'less_than_number'
+    | 'be_to_do';
+}
+
 export interface TextbookDeckIndex {
   wordMap: Map<string, WordItem>;
-  idiomPhrases: Array<{ item: WordItem; tokens: string[] }>;
-  syntaxPhrases: Array<{ item: WordItem; tokens: string[] }>;
+  idiomPatterns: CompiledPhrasePattern[];
+  syntaxPatterns: CompiledPhrasePattern[];
   irregularToBase: Map<string, string>;
 }
 
@@ -71,59 +90,10 @@ function cleanSingleHeadword(raw: string): string {
     .trim();
 }
 
-const SKIP_PHRASE_PLACEHOLDERS = new Set([
-  'a',
-  'b',
-  's',
-  'v',
-  'o',
-  'c',
-  'sth',
-  'sb',
-  'do',
-  'doing',
-  'done',
-  'one',
-  'ones',
-  "one's",
-  'someone',
-  'something',
-  '人',
-  '物',
-  'こと',
-  '形容詞',
-  '副詞',
-  '名詞',
-  '動詞',
-  '前置詞句',
-  '原形',
-  '過去分詞',
-  '現在分詞',
-  '比較級',
-  '最上級',
-]);
-
-function normalizePhraseToTokens(raw: string): string[] {
-  const cleaned = stripWordMarkup(raw)
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/\[[^\]]*\]/g, ' ')
-    .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, ' ')
-    .replace(/[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]+/g, ' ')
-    .replace(/[～〜~…・《》+/,.;:!?'"“”‘’]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!cleaned) return [];
-  const rawTokens = cleaned.split(' ').filter(Boolean);
-  const filtered = rawTokens.filter(t => /^[a-z][a-z'-]*$/.test(t) && !SKIP_PHRASE_PLACEHOLDERS.has(t));
-  // Keep multi-word phrases with at least 2 meaningful tokens
-  return filtered.length >= 2 ? filtered : [];
-}
-
 /**
- * Very lightweight English function words that we skip when showing unsolicited deck links
- * (still clickable and tappable for details & custom marking!).
+ * Pure function / structural words that alone cannot form a reliable idiom match.
+ * Note: lowercase article "a" / "the" are KEPT inside literal phrases like "a number of",
+ * "the number of", "in the end", "as a loan", so they are NOT stripped during parsing.
  */
 const TRIVIAL_STOPWORDS = new Set([
   'a',
@@ -179,7 +149,358 @@ const TRIVIAL_STOPWORDS = new Set([
   'has',
   'have',
   'had',
+  'all',
+  'so',
+  'up',
+  'out',
+  'off',
+  'more',
+  'less',
+  'than',
 ]);
+
+/** Words ending in -er that are NOT comparatives */
+const NON_COMPARATIVE_ER = new Set([
+  'other',
+  'another',
+  'over',
+  'under',
+  'after',
+  'before',
+  'never',
+  'ever',
+  'whether',
+  'either',
+  'neither',
+  'water',
+  'paper',
+  'number',
+  'matter',
+  'member',
+  'owner',
+  'scholar',
+  'master',
+  'monster',
+  'sister',
+  'brother',
+  'mother',
+  'father',
+  'daughter',
+  'summer',
+  'winter',
+  'silver',
+  'flower',
+  'dinner',
+  'finger',
+  'corner',
+  'center',
+  'centre',
+  'power',
+  'river',
+  'border',
+  'danger',
+  'manner',
+  'answer',
+  'chapter',
+  'character',
+  'order',
+  'leader',
+  'reader',
+  'writer',
+  'teacher',
+  'player',
+  'worker',
+  'maker',
+  'user',
+  'offer',
+  'enter',
+  'refer',
+  'prefer',
+  'differ',
+  'suffer',
+  'consider',
+  'remember',
+  'wonder',
+  'discover',
+  'recover',
+  'cover',
+  'deliver',
+  'gather',
+  'together',
+  'rather',
+  'however',
+  'moreover',
+  'forever',
+  'whenever',
+  'wherever',
+  'whatever',
+  'whoever',
+  'therefore',
+  'her',
+  'their',
+  'there',
+  'here',
+  'per',
+  'user',
+  'super',
+  'upper',
+  'inner',
+  'outer',
+  'former',
+  'latter',
+  'proper',
+  'bitter',
+  'butter',
+  'letter',
+  'tower',
+  'shower',
+  'lower',
+  'layer',
+  'viewer',
+]);
+
+const IRREGULAR_COMPARATIVES = new Set([
+  'more',
+  'less',
+  'better',
+  'worse',
+  'farther',
+  'further',
+  'elder',
+  'older',
+  'greater',
+  'larger',
+  'smaller',
+  'higher',
+  'lower',
+  'longer',
+  'shorter',
+  'earlier',
+  'later',
+  'easier',
+  'harder',
+  'faster',
+  'slower',
+  'closer',
+  'safer',
+  'sooner',
+  'nearer',
+  'stronger',
+  'weaker',
+  'deeper',
+  'wider',
+  'cheaper',
+  'richer',
+  'poorer',
+  'younger',
+  'bigger',
+  'hotter',
+  'colder',
+  'warmer',
+  'cooler',
+]);
+
+const NUMBER_WORDS = new Set([
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+  'hundred',
+  'thousand',
+  'million',
+  'billion',
+  'half',
+  'quarter',
+  'twice',
+  'double',
+  'triple',
+  'several',
+  'dozen',
+  'dozens',
+]);
+
+const BE_FORMS = new Set(['am', 'is', 'are', 'was', 'were', 'be', 'been', 'being']);
+
+function isComparativeWord(lower: string): boolean {
+  if (!lower) return false;
+  if (IRREGULAR_COMPARATIVES.has(lower)) return true;
+  if (NON_COMPARATIVE_ER.has(lower)) return false;
+  return lower.length >= 4 && /^[a-z]+er$/.test(lower);
+}
+
+function isQuantityToken(tok: SentenceToken | undefined): boolean {
+  if (!tok) return false;
+  const trimmed = tok.raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+  if (!trimmed) return false;
+  if (/^\d/.test(trimmed)) return true;
+  if (NUMBER_WORDS.has(trimmed.toLowerCase())) return true;
+  return false;
+}
+
+/**
+ * Checks whether a headword contains abstract Japanese grammar meta-labels
+ * that cannot be matched safely with literal tokens.
+ */
+const UNMATCHABLE_TEMPLATE_RE =
+  /比較級|最上級|数量|数詞|複数形|不可算|動名詞|不定詞|関係代名詞|接続詞|過去分詞|現在分詞|原形|形容詞|副詞|名詞|動詞|前置詞|節|金額|感情|肯定|否定/;
+
+/**
+ * Compiles an idiom/syntax headword into strict, case-aware token/slot patterns.
+ * Returns null if the headword is an abstract template that cannot be matched reliably.
+ */
+function compilePhrasePattern(item: WordItem): CompiledPhrasePattern | null {
+  const raw = stripWordMarkup(item.word).trim();
+  if (!raw) return null;
+
+  // Special semantic pattern handlers for high-frequency comparative & structural patterns
+  if (/^the\s*比較級.*,\s*the\s*比較級/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'the_comp_the_comp' };
+  }
+  if (/^all\s+the\s*比較級/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'all_the_comp' };
+  }
+  if (/比較級\s*\+?\s*than\s+any\s+other/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'comp_than_any_other' };
+  }
+  if (/比較級\s+and\s+比較級/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'comp_and_comp' };
+  }
+  if (/^more\s+than\s*\+?\s*(数量|数詞)/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'more_than_number' };
+  }
+  if (/^less\s+than\s*\+?\s*(数量|数詞)/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'less_than_number' };
+  }
+  if (/^be\s+to\s+do$/i.test(raw)) {
+    return { item, rawHeadword: raw, variants: [], special: 'be_to_do' };
+  }
+
+  // Strip trailing parenthetical grammar annotations like "(複数形)" or "(of)" from "the number of ~(複数形)"
+  let cleaned = raw
+    .replace(/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\([^)]*[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF][^)]*\)/g, ' ');
+
+  // Reject any remaining abstract grammar templates
+  if (UNMATCHABLE_TEMPLATE_RE.test(cleaned)) {
+    return null;
+  }
+
+  // Reject trailing/leading question templates like "What is S like?"
+  if (/\?$/.test(cleaned)) {
+    return null;
+  }
+
+  // Handle single parenthetical English alternative like "even if (though) ~" -> ["even if ~", "even though ~"]
+  // or optional modifier like "but (also)" -> ["but", "but also"]
+  const candidateStrings: string[] = [];
+  const altMatch = cleaned.match(/(\b[a-z]+\b)\s*\(([a-z]+)\)/i);
+  if (altMatch) {
+    // Include both the base phrase (dropping paren) and replacing preceding word with paren alternative
+    candidateStrings.push(cleaned.replace(/\([^)]*\)/g, ' '));
+    candidateStrings.push(cleaned.replace(altMatch[0], altMatch[2]));
+    candidateStrings.push(cleaned.replace(altMatch[0], `${altMatch[1]} ${altMatch[2]}`));
+  } else {
+    candidateStrings.push(cleaned.replace(/\([^)]*\)/g, ' '));
+  }
+
+  // Helper to check if a raw-cased token represents a variable placeholder slot
+  const isSlotToken = (tok: string): 'required' | 'optional' | null => {
+    if (/^[～〜~…]+$/.test(tok)) return 'optional';
+    if (/^(A|B|C|D|S|V|O|C'|Sb|Sth)$/.test(tok)) return 'required';
+    if (/^(sb|sth|someone|something|one's|ones|人|物|こと)$/i.test(tok)) return 'required';
+    if (/^(do|doing|done)$/i.test(tok)) return 'optional';
+    return null;
+  };
+
+  const variants: CompiledPhrasePattern['variants'] = [];
+  const seenKeys = new Set<string>();
+
+  for (const candStr of candidateStrings) {
+    const rawPieces = candStr
+      .replace(/[～〜~]/g, ' ~ ')
+      .replace(/[+/,.;:!?'"“”‘’《》・]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .split(' ')
+      .filter(Boolean);
+
+    const tokens: string[] = [];
+    const gaps: Array<{ min: number; max: number }> = [];
+    let pendingGapMin = 0;
+    let pendingGapMax = 0;
+    let hasSawFirstToken = false;
+
+    for (const piece of rawPieces) {
+      const slot = isSlotToken(piece);
+      if (slot) {
+        if (hasSawFirstToken) {
+          if (slot === 'required') {
+            pendingGapMin = Math.max(pendingGapMin, 1);
+            pendingGapMax = Math.max(pendingGapMax, 3);
+          } else {
+            pendingGapMax = Math.max(pendingGapMax, 2);
+          }
+        }
+        continue;
+      }
+
+      const lower = piece.toLowerCase();
+      // Keep lowercase English words including articles "a", "an", "the"
+      if (!/^[a-z][a-z'-]*$/.test(lower)) continue;
+
+      if (hasSawFirstToken) {
+        gaps.push({ min: pendingGapMin, max: pendingGapMax });
+      }
+      tokens.push(lower);
+      hasSawFirstToken = true;
+      pendingGapMin = 0;
+      pendingGapMax = 0;
+    }
+
+    // Must have at least 2 literal words AND at least 1 meaningful (non-stopword) content word
+    if (tokens.length < 2) continue;
+    const contentWordCount = tokens.filter(t => !TRIVIAL_STOPWORDS.has(t)).length;
+    if (contentWordCount === 0) continue;
+
+    // Common modifiable noun idiom: "have [adj] access to" (e.g., "have easier access to")
+    if (tokens[0] === 'have' && tokens[1] === 'access' && tokens[2] === 'to' && gaps[0]) {
+      gaps[0] = { min: 0, max: 1 };
+    }
+
+    const key = `${tokens.join(' ')}|${gaps.map(g => `${g.min}-${g.max}`).join(',')}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    variants.push({ tokens, gaps });
+  }
+
+  if (variants.length === 0) return null;
+  return { item, rawHeadword: raw, variants };
+}
 
 /**
  * Builds an in-memory lookup index from master words, idioms, and syntax items.
@@ -194,13 +515,11 @@ export function buildTextbookDeckIndex(
   for (const item of words) {
     const cleaned = cleanSingleHeadword(item.word);
     if (!cleaned) continue;
-    // Handle slash or comma variants like "center / centre"
     const variants = cleaned.split(/\s*[/,]\s*/).map(v => v.trim()).filter(Boolean);
     for (const v of variants) {
       if (!wordMap.has(v)) {
         wordMap.set(v, item);
       }
-      // Also index single first word if it's purely alphabetical and not too short
       if (v.includes(' ')) continue;
       if (v.endsWith("'s")) {
         const stem = v.slice(0, -2);
@@ -223,17 +542,25 @@ export function buildTextbookDeckIndex(
     }
   }
 
-  const idiomPhrases = idioms
-    .map(item => ({ item, tokens: normalizePhraseToTokens(item.word) }))
-    .filter(p => p.tokens.length >= 2)
-    .sort((a, b) => b.tokens.length - a.tokens.length);
+  const idiomPatterns = idioms
+    .map(compilePhrasePattern)
+    .filter((p): p is CompiledPhrasePattern => p !== null)
+    .sort((a, b) => {
+      const aLen = a.variants[0]?.tokens.length ?? 0;
+      const bLen = b.variants[0]?.tokens.length ?? 0;
+      return bLen - aLen;
+    });
 
-  const syntaxPhrases = syntaxItems
-    .map(item => ({ item, tokens: normalizePhraseToTokens(item.word) }))
-    .filter(p => p.tokens.length >= 2)
-    .sort((a, b) => b.tokens.length - a.tokens.length);
+  const syntaxPatterns = syntaxItems
+    .map(compilePhrasePattern)
+    .filter((p): p is CompiledPhrasePattern => p !== null)
+    .sort((a, b) => {
+      const aLen = a.variants[0]?.tokens.length ?? 0;
+      const bLen = b.variants[0]?.tokens.length ?? 0;
+      return bLen - aLen;
+    });
 
-  return { wordMap, idiomPhrases, syntaxPhrases, irregularToBase };
+  return { wordMap, idiomPatterns, syntaxPatterns, irregularToBase };
 }
 
 /**
@@ -253,12 +580,10 @@ export function getLemmaCandidates(lower: string, irregularToBase?: Map<string, 
     push(irregularToBase.get(lower)!);
   }
 
-  // Strip possessive
   if (lower.endsWith("'s") && lower.length > 3) {
     push(lower.slice(0, -2));
   }
 
-  // Plurals / 3rd person singular
   if (lower.endsWith('ies') && lower.length > 4) {
     push(lower.slice(0, -3) + 'y');
   }
@@ -274,33 +599,30 @@ export function getLemmaCandidates(lower: string, irregularToBase?: Map<string, 
     push(lower.slice(0, -1));
   }
 
-  // Past tense / past participle
   if (lower.endsWith('ied') && lower.length > 4) {
     push(lower.slice(0, -3) + 'y');
   }
   if (lower.endsWith('ed') && lower.length > 3) {
     const stem = lower.slice(0, -2);
     push(stem);
-    push(lower.slice(0, -1)); // loved -> love
+    push(lower.slice(0, -1));
     if (stem.length >= 3 && stem[stem.length - 1] === stem[stem.length - 2]) {
-      push(stem.slice(0, -1)); // stopped -> stop
+      push(stem.slice(0, -1));
     }
   }
 
-  // Gerund / present participle
   if (lower.endsWith('ing') && lower.length > 4) {
     const stem = lower.slice(0, -3);
     push(stem);
-    push(stem + 'e'); // making -> make
+    push(stem + 'e');
     if (stem.length >= 3 && stem[stem.length - 1] === stem[stem.length - 2]) {
-      push(stem.slice(0, -1)); // running -> run
+      push(stem.slice(0, -1));
     }
   }
   if (lower.endsWith('ying') && lower.length > 5) {
-    push(lower.slice(0, -4) + 'ie'); // dying -> die
+    push(lower.slice(0, -4) + 'ie');
   }
 
-  // Comparatives / superlatives / adverbs
   if (lower.endsWith('ier') && lower.length > 4) {
     push(lower.slice(0, -3) + 'y');
   }
@@ -320,7 +642,7 @@ export function getLemmaCandidates(lower: string, irregularToBase?: Map<string, 
   }
   if (lower.endsWith('ly') && lower.length > 3) {
     push(lower.slice(0, -2));
-    push(lower.slice(0, -2) + 'le'); // possibly -> possible
+    push(lower.slice(0, -2) + 'le');
   }
 
   return candidates;
@@ -343,58 +665,7 @@ function lookupWordInIndex(lower: string, index: TextbookDeckIndex): DeckLookupM
 }
 
 /**
- * Matches a multi-word phrase (with small gap tolerance for "Sb"/"Sth" slots like "remind A of B")
- * against the sequence of word tokens in a sentence.
- */
-function findPhraseMatchPositions(
-  wordPositions: Array<{ tokenIndex: number; lower: string; lemmas: string[] }>,
-  phraseTokens: string[]
-): Array<[number, number]> {
-  const matches: Array<[number, number]> = [];
-  if (phraseTokens.length < 2 || wordPositions.length < phraseTokens.length) return matches;
-
-  const first = phraseTokens[0];
-  for (let i = 0; i < wordPositions.length; i++) {
-    if (!wordPositions[i].lemmas.includes(first)) continue;
-
-    let pos = i;
-    let matchedAll = true;
-    const hitIndices: number[] = [wordPositions[i].tokenIndex];
-
-    for (let k = 1; k < phraseTokens.length; k++) {
-      const target = phraseTokens[k];
-      let foundAt = -1;
-      // Allow up to 2 skipped words between consecutive phrase parts (e.g. "give it up", "remind me of")
-      const maxJump = Math.min(wordPositions.length - 1, pos + 3);
-      for (let j = pos + 1; j <= maxJump; j++) {
-        if (wordPositions[j].lemmas.includes(target)) {
-          foundAt = j;
-          break;
-        }
-      }
-      if (foundAt === -1) {
-        matchedAll = false;
-        break;
-      }
-      pos = foundAt;
-      hitIndices.push(wordPositions[foundAt].tokenIndex);
-    }
-
-    if (matchedAll) {
-      matches.push([hitIndices[0], hitIndices[hitIndices.length - 1]]);
-      if (matches.length >= 2) break;
-    }
-  }
-
-  return matches;
-}
-
-/**
- * Tokenizes a sentence and annotates every word with:
- * - textbook new-word highlight status
- * - user custom marker status
- * - matched wordbook item (`words`)
- * - matched idiom / syntax items (`idioms` / `syntax`)
+ * Finds exact contiguous multi-word phrase matches with zero gaps.
  */
 export function findContiguousPhrasePositions(
   wordPositions: Array<{ tokenIndex: number; lower: string; lemmas: string[] }>,
@@ -413,7 +684,6 @@ export function findContiguousPhrasePositions(
       const wp = wordPositions[i + k];
       const target = targetNorms[k];
       if (wp.lower === target || wp.lemmas.includes(target)) continue;
-      // Also allow irregular/inflected match in reverse (e.g., phrase has "kept" or "gave")
       if (irregularToBase?.get(target) && wp.lemmas.includes(irregularToBase.get(target)!)) {
         continue;
       }
@@ -427,6 +697,226 @@ export function findContiguousPhrasePositions(
   return matches;
 }
 
+/**
+ * Matches a compiled idiom/syntax pattern strictly against a tokenized sentence.
+ * Returns both all matching ranges (for card chips) and contiguous-only ranges (for unbroken text spans).
+ */
+function matchCompiledPattern(
+  pattern: CompiledPhrasePattern,
+  tokens: SentenceToken[],
+  wordPositions: Array<{ tokenIndex: number; lower: string; lemmas: string[] }>,
+  irregularToBase: Map<string, string>
+): { allRanges: Array<[number, number]>; contiguousRanges: Array<[number, number]> } {
+  const allRanges: Array<[number, number]> = [];
+  const contiguousRanges: Array<[number, number]> = [];
+
+  if (pattern.special) {
+    switch (pattern.special) {
+      case 'the_comp_the_comp': {
+        // Requires: "the [comparative] ..., the [comparative]"
+        for (let i = 0; i + 1 < wordPositions.length; i++) {
+          if (wordPositions[i].lower !== 'the') continue;
+          if (!isComparativeWord(wordPositions[i + 1].lower)) continue;
+          const firstEndTok = wordPositions[i + 1].tokenIndex;
+          for (let j = i + 2; j + 1 < wordPositions.length; j++) {
+            if (wordPositions[j].lower !== 'the') continue;
+            if (!isComparativeWord(wordPositions[j + 1].lower)) continue;
+            // Ensure there is a comma somewhere between the two halves
+            let hasComma = false;
+            for (let t = firstEndTok; t < wordPositions[j].tokenIndex; t++) {
+              if (tokens[t]?.raw.includes(',')) {
+                hasComma = true;
+                break;
+              }
+            }
+            if (hasComma) {
+              allRanges.push([wordPositions[i].tokenIndex, wordPositions[j + 1].tokenIndex]);
+              break;
+            }
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+
+      case 'all_the_comp': {
+        // Requires contiguous: "all the [comparative]"
+        for (let i = 0; i + 2 < wordPositions.length; i++) {
+          if (
+            wordPositions[i].lower === 'all' &&
+            wordPositions[i + 1].lower === 'the' &&
+            isComparativeWord(wordPositions[i + 2].lower)
+          ) {
+            const range: [number, number] = [
+              wordPositions[i].tokenIndex,
+              wordPositions[i + 2].tokenIndex,
+            ];
+            allRanges.push(range);
+            contiguousRanges.push(range);
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+
+      case 'comp_than_any_other': {
+        for (let i = 0; i + 3 < wordPositions.length; i++) {
+          if (
+            isComparativeWord(wordPositions[i].lower) &&
+            wordPositions[i + 1].lower === 'than' &&
+            wordPositions[i + 2].lower === 'any' &&
+            wordPositions[i + 3].lower === 'other'
+          ) {
+            const range: [number, number] = [
+              wordPositions[i].tokenIndex,
+              wordPositions[i + 3].tokenIndex,
+            ];
+            allRanges.push(range);
+            contiguousRanges.push(range);
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+
+      case 'comp_and_comp': {
+        for (let i = 0; i + 2 < wordPositions.length; i++) {
+          if (
+            isComparativeWord(wordPositions[i].lower) &&
+            wordPositions[i + 1].lower === 'and' &&
+            wordPositions[i].lower === wordPositions[i + 2].lower
+          ) {
+            const range: [number, number] = [
+              wordPositions[i].tokenIndex,
+              wordPositions[i + 2].tokenIndex,
+            ];
+            allRanges.push(range);
+            contiguousRanges.push(range);
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+
+      case 'more_than_number':
+      case 'less_than_number': {
+        const firstWord = pattern.special === 'more_than_number' ? 'more' : 'less';
+        const nextNonSpaceToken = (fromIdx: number): { idx: number; tok: SentenceToken } | null => {
+          for (let t = fromIdx + 1; t < tokens.length; t++) {
+            if (tokens[t]?.raw.trim()) return { idx: t, tok: tokens[t] };
+          }
+          return null;
+        };
+        for (let i = 0; i + 1 < wordPositions.length; i++) {
+          if (wordPositions[i].lower === firstWord && wordPositions[i + 1].lower === 'than') {
+            const afterThan = nextNonSpaceToken(wordPositions[i + 1].tokenIndex);
+            const afterArticle =
+              afterThan && (afterThan.tok.lower === 'a' || afterThan.tok.lower === 'an')
+                ? nextNonSpaceToken(afterThan.idx)
+                : null;
+            const isQty =
+              isQuantityToken(afterThan?.tok) ||
+              (afterArticle !== null && isQuantityToken(afterArticle.tok));
+            if (isQty) {
+              const range: [number, number] = [
+                wordPositions[i].tokenIndex,
+                wordPositions[i + 1].tokenIndex,
+              ];
+              allRanges.push(range);
+              contiguousRanges.push(range);
+            }
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+
+      case 'be_to_do': {
+        // Requires contiguous: "[be-form] to [base-verb]" (NOT "be trusted to keep")
+        for (let i = 0; i + 1 < wordPositions.length; i++) {
+          if (BE_FORMS.has(wordPositions[i].lower) && wordPositions[i + 1].lower === 'to') {
+            const range: [number, number] = [
+              wordPositions[i].tokenIndex,
+              wordPositions[i + 1].tokenIndex,
+            ];
+            allRanges.push(range);
+            contiguousRanges.push(range);
+          }
+        }
+        return { allRanges, contiguousRanges };
+      }
+    }
+  }
+
+  for (const variant of pattern.variants) {
+    const { tokens: targetTokens, gaps } = variant;
+    const len = targetTokens.length;
+    if (len < 2 || wordPositions.length < len) continue;
+
+    const matchesTarget = (wp: { lower: string; lemmas: string[] }, target: string): boolean => {
+      // Exact match for articles/short function words so "a" never matches "the" or inflections
+      if (TRIVIAL_STOPWORDS.has(target) && !BE_FORMS.has(target)) {
+        return wp.lower === target;
+      }
+      if (wp.lower === target || wp.lemmas.includes(target)) return true;
+      const revBase = irregularToBase.get(target);
+      if (revBase && wp.lemmas.includes(revBase)) return true;
+      return false;
+    };
+
+    for (let i = 0; i < wordPositions.length; i++) {
+      if (!matchesTarget(wordPositions[i], targetTokens[0])) continue;
+
+      let curPos = i;
+      let ok = true;
+      let isStrictlyContiguous = true;
+
+      for (let k = 1; k < len; k++) {
+        const gapSpec = gaps[k - 1];
+        const minStep = curPos + 1 + gapSpec.min;
+        const maxStep = Math.min(wordPositions.length - 1, curPos + 1 + gapSpec.max);
+        let foundAt = -1;
+
+        for (let j = minStep; j <= maxStep; j++) {
+          // Do not cross sentence-level comma/semicolon/period boundaries on multi-slot matches
+          if (j > curPos + 1) {
+            let blockedByPunct = false;
+            for (let t = wordPositions[curPos].tokenIndex; t < wordPositions[j].tokenIndex; t++) {
+              if (/[.;:!?]/.test(tokens[t]?.raw ?? '')) {
+                blockedByPunct = true;
+                break;
+              }
+            }
+            if (blockedByPunct) break;
+          }
+          if (matchesTarget(wordPositions[j], targetTokens[k])) {
+            foundAt = j;
+            break;
+          }
+        }
+
+        if (foundAt === -1) {
+          ok = false;
+          break;
+        }
+        if (foundAt !== curPos + 1) {
+          isStrictlyContiguous = false;
+        }
+        curPos = foundAt;
+      }
+
+      if (ok) {
+        const range: [number, number] = [
+          wordPositions[i].tokenIndex,
+          wordPositions[curPos].tokenIndex,
+        ];
+        allRanges.push(range);
+        if (isStrictlyContiguous) {
+          contiguousRanges.push(range);
+        }
+        if (allRanges.length >= 2) break;
+      }
+    }
+  }
+
+  return { allRanges, contiguousRanges };
+}
+
 export interface KeyPhraseLike {
   phrase: string;
   meaning: string;
@@ -437,8 +927,7 @@ export interface KeyPhraseLike {
  * - textbook new-word highlight status
  * - user custom marker status
  * - quick basic dictionary meaning fallback
- * - matched wordbook item (`words`)
- * - matched idiom / syntax items (`idioms` / `syntax`)
+ * - accurately validated matched wordbook/idiom/syntax items
  * - non-overlapping contiguous multi-word phrase spans (so multi-word expressions stay joined as 1 unit)
  */
 export function matchSentence(
@@ -448,7 +937,6 @@ export function matchSentence(
   deckIndex: TextbookDeckIndex,
   keyPhrases: KeyPhraseLike[] = []
 ): MatchedSentenceData {
-  // Build map of new words (single word -> entry)
   const newWordMap = new Map<string, TextbookNewWord>();
   const newWordPhrases: Array<{ entry: TextbookNewWord; tokens: string[] }> = [];
 
@@ -463,7 +951,6 @@ export function matchSentence(
     }
   }
 
-  // Split preserving whitespace tokens and word/punctuation tokens
   const rawParts = sentenceText.split(/(\s+)/);
   const tokens: SentenceToken[] = [];
   const wordPositions: Array<{ tokenIndex: number; lower: string; lemmas: string[] }> = [];
@@ -534,9 +1021,13 @@ export function matchSentence(
     });
   });
 
-  // Match multi-word textbook new words
+  // Match multi-word textbook new words (contiguous)
   for (const nwPhrase of newWordPhrases) {
-    const ranges = findPhraseMatchPositions(wordPositions, nwPhrase.tokens);
+    const ranges = findContiguousPhrasePositions(
+      wordPositions,
+      nwPhrase.tokens,
+      deckIndex.irregularToBase
+    );
     for (const [startIdx, endIdx] of ranges) {
       for (let t = startIdx; t <= endIdx; t++) {
         if (tokens[t]?.isWord) {
@@ -547,22 +1038,32 @@ export function matchSentence(
     }
   }
 
-  // Match idioms
+  // Match idioms strictly
   const idiomsInSentence: WordItem[] = [];
+  const idiomContiguousHits: Array<{ item: WordItem; ranges: Array<[number, number]> }> = [];
   const seenIdiomIds = new Set<number>();
-  for (const { item, tokens: phraseTokens } of deckIndex.idiomPhrases) {
-    const ranges = findPhraseMatchPositions(wordPositions, phraseTokens);
-    if (ranges.length === 0) continue;
+  for (const pattern of deckIndex.idiomPatterns) {
+    const { allRanges, contiguousRanges } = matchCompiledPattern(
+      pattern,
+      tokens,
+      wordPositions,
+      deckIndex.irregularToBase
+    );
+    if (allRanges.length === 0) continue;
+    const { item } = pattern;
     if (!seenIdiomIds.has(item.id)) {
       seenIdiomIds.add(item.id);
       idiomsInSentence.push(item);
     }
+    if (contiguousRanges.length > 0) {
+      idiomContiguousHits.push({ item, ranges: contiguousRanges });
+    }
     const matchObj: DeckLookupMatch = {
       dataset: 'idioms',
       item,
-      matchedLemma: phraseTokens.join(' '),
+      matchedLemma: pattern.rawHeadword,
     };
-    for (const [startIdx, endIdx] of ranges) {
+    for (const [startIdx, endIdx] of allRanges) {
       for (let t = startIdx; t <= endIdx; t++) {
         if (tokens[t]?.isWord && !tokens[t].idiomMatches.some(m => m.item.id === item.id)) {
           tokens[t].idiomMatches.push(matchObj);
@@ -572,22 +1073,32 @@ export function matchSentence(
     if (idiomsInSentence.length >= 6) break;
   }
 
-  // Match syntax items
+  // Match syntax items strictly
   const syntaxInSentence: WordItem[] = [];
+  const syntaxContiguousHits: Array<{ item: WordItem; ranges: Array<[number, number]> }> = [];
   const seenSyntaxIds = new Set<number>();
-  for (const { item, tokens: phraseTokens } of deckIndex.syntaxPhrases) {
-    const ranges = findPhraseMatchPositions(wordPositions, phraseTokens);
-    if (ranges.length === 0) continue;
+  for (const pattern of deckIndex.syntaxPatterns) {
+    const { allRanges, contiguousRanges } = matchCompiledPattern(
+      pattern,
+      tokens,
+      wordPositions,
+      deckIndex.irregularToBase
+    );
+    if (allRanges.length === 0) continue;
+    const { item } = pattern;
     if (!seenSyntaxIds.has(item.id)) {
       seenSyntaxIds.add(item.id);
       syntaxInSentence.push(item);
     }
+    if (contiguousRanges.length > 0) {
+      syntaxContiguousHits.push({ item, ranges: contiguousRanges });
+    }
     const matchObj: DeckLookupMatch = {
       dataset: 'syntax',
       item,
-      matchedLemma: phraseTokens.join(' '),
+      matchedLemma: pattern.rawHeadword,
     };
-    for (const [startIdx, endIdx] of ranges) {
+    for (const [startIdx, endIdx] of allRanges) {
       for (let t = startIdx; t <= endIdx; t++) {
         if (tokens[t]?.isWord && !tokens[t].syntaxMatches.some(m => m.item.id === item.id)) {
           tokens[t].syntaxMatches.push(matchObj);
@@ -600,7 +1111,7 @@ export function matchSentence(
   // Build contiguous non-overlapping multi-word phrase spans (longest match first)
   interface SpanCandidate extends MatchedPhraseSpan {
     wordCount: number;
-    priority: number; // higher wins on equal length
+    priority: number;
   }
   const candidates: SpanCandidate[] = [];
 
@@ -639,7 +1150,7 @@ export function matchSentence(
     }
   }
 
-  // 2) Key phrases from built-in lesson (strip placeholders like "~", "one's", "A", "B", "do")
+  // 2) Key phrases from built-in lesson (case-aware placeholder stripping, contiguous match)
   for (const kp of keyPhrases) {
     const cleanedTokens = kp.phrase
       .replace(/[～〜~]/g, ' ')
@@ -647,43 +1158,35 @@ export function matchSentence(
       .replace(/\b(sb|sth|someone|something|do|doing)\b/gi, ' ')
       .replace(/[.,!?;:"“”‘’()[\]]/g, ' ')
       .split(/\s+/)
-      .map(s => s.trim().toLowerCase())
-      .filter(t => /^[a-z][a-z'-]*$/.test(t) && !['a', 'b'].includes(t));
+      .filter(Boolean)
+      .filter(tok => !/^[ABCSVO]$/.test(tok))
+      .map(s => s.toLowerCase())
+      .filter(t => /^[a-z][a-z'-]*$/.test(t));
 
     if (cleanedTokens.length < 2) continue;
-
-    // Try contiguous match of cleaned tokens directly
-    const rawHasPlaceholder = /[～〜~]|\bone's\b|\b[AB]\b/.test(kp.phrase);
-    if (!rawHasPlaceholder || cleanedTokens.length >= 2) {
-      const ranges = findContiguousPhrasePositions(
-        wordPositions,
-        cleanedTokens,
-        deckIndex.irregularToBase
-      );
-      for (const [startIdx, endIdx] of ranges) {
-        candidates.push({
-          id: `kp_${startIdx}_${endIdx}`,
-          startTokenIndex: startIdx,
-          endTokenIndex: endIdx,
-          text: getTokenSliceText(startIdx, endIdx) || kp.phrase,
-          kind: 'key_phrase',
-          meaning: kp.meaning,
-          wordCount: cleanedTokens.length,
-          priority: 3,
-        });
-      }
-    }
-  }
-
-  // 3) Contiguous idioms from user's deck
-  for (const { item, tokens: phraseTokens } of deckIndex.idiomPhrases) {
-    if (!seenIdiomIds.has(item.id)) continue;
     const ranges = findContiguousPhrasePositions(
       wordPositions,
-      phraseTokens,
+      cleanedTokens,
       deckIndex.irregularToBase
     );
     for (const [startIdx, endIdx] of ranges) {
+      candidates.push({
+        id: `kp_${startIdx}_${endIdx}`,
+        startTokenIndex: startIdx,
+        endTokenIndex: endIdx,
+        text: getTokenSliceText(startIdx, endIdx) || kp.phrase,
+        kind: 'key_phrase',
+        meaning: kp.meaning,
+        wordCount: cleanedTokens.length,
+        priority: 3,
+      });
+    }
+  }
+
+  // 3) Strictly contiguous idioms from user's deck
+  for (const { item, ranges } of idiomContiguousHits) {
+    for (const [startIdx, endIdx] of ranges) {
+      const wc = wordPositions.filter(w => w.tokenIndex >= startIdx && w.tokenIndex <= endIdx).length;
       candidates.push({
         id: `id_${item.id}_${startIdx}_${endIdx}`,
         startTokenIndex: startIdx,
@@ -692,21 +1195,16 @@ export function matchSentence(
         kind: 'idiom',
         dataset: 'idioms',
         item,
-        wordCount: phraseTokens.length,
+        wordCount: wc,
         priority: 2,
       });
     }
   }
 
-  // 4) Contiguous syntax items from user's deck
-  for (const { item, tokens: phraseTokens } of deckIndex.syntaxPhrases) {
-    if (!seenSyntaxIds.has(item.id)) continue;
-    const ranges = findContiguousPhrasePositions(
-      wordPositions,
-      phraseTokens,
-      deckIndex.irregularToBase
-    );
+  // 4) Strictly contiguous syntax items from user's deck
+  for (const { item, ranges } of syntaxContiguousHits) {
     for (const [startIdx, endIdx] of ranges) {
+      const wc = wordPositions.filter(w => w.tokenIndex >= startIdx && w.tokenIndex <= endIdx).length;
       candidates.push({
         id: `sy_${item.id}_${startIdx}_${endIdx}`,
         startTokenIndex: startIdx,
@@ -715,13 +1213,12 @@ export function matchSentence(
         kind: 'syntax',
         dataset: 'syntax',
         item,
-        wordCount: phraseTokens.length,
+        wordCount: wc,
         priority: 1,
       });
     }
   }
 
-  // Sort longest first, then highest priority first
   candidates.sort((a, b) =>
     b.wordCount !== a.wordCount ? b.wordCount - a.wordCount : b.priority - a.priority
   );
