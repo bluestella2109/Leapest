@@ -15,14 +15,21 @@ import {
   BookOpen,
   AlertCircle,
   CalendarClock,
+  Plus,
+  Trash2,
+  Target,
 } from 'lucide-react';
 import { ExamGoal } from '../types';
 import {
+  CALENDAR_UPDATED_EVENT,
   CalendarEventCategory,
   CalendarEventItem,
   CalendarFetchState,
   CalendarLayoutMode,
+  addPersonalEvent,
   buildLocalStudyEvents,
+  computeTestDailyTarget,
+  deletePersonalEvent,
   eventOccursOnDate,
   fetchSchoolCalendar,
   formatEventTime,
@@ -33,6 +40,7 @@ import {
   getMonthGridDays,
   getWeekDaysFromAnchor,
   loadCalendarLayout,
+  loadPersonalEvents,
   mergeAndSortEvents,
   saveCalendarLayout,
   toYmdLocal,
@@ -42,6 +50,9 @@ interface SchoolCalendarModalProps {
   isOpen: boolean;
   onClose: () => void;
   examGoal: ExamGoal | null;
+  totalWords?: number;
+  masteredCount?: number;
+  weakCount?: number;
   onOpenExamCountdown?: () => void;
 }
 
@@ -103,6 +114,9 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
   isOpen,
   onClose,
   examGoal,
+  totalWords = 0,
+  masteredCount = 0,
+  weakCount = 0,
   onOpenExamCountdown,
 }) => {
   const today = useMemo(() => new Date(), []);
@@ -117,6 +131,18 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
 
   const [loading, setLoading] = useState(false);
   const [fetchState, setFetchState] = useState<CalendarFetchState | null>(null);
+  const [personalEvents, setPersonalEvents] = useState<CalendarEventItem[]>(() =>
+    loadPersonalEvents()
+  );
+
+  // Add personal event / study memo form state
+  const [isAddFormOpen, setIsAddFormOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDate, setNewDate] = useState(todayYmd);
+  const [newTime, setNewTime] = useState('');
+  const [newMemo, setNewMemo] = useState('');
+  const [newCategory, setNewCategory] = useState<'study' | 'test'>('study');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const loadEvents = useCallback(async (forceRefresh = false) => {
     setLoading(true);
@@ -128,7 +154,15 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     loadEvents(false);
+    setPersonalEvents(loadPersonalEvents());
+    const handleSync = () => setPersonalEvents(loadPersonalEvents());
+    window.addEventListener(CALENDAR_UPDATED_EVENT, handleSync);
+    return () => window.removeEventListener(CALENDAR_UPDATED_EVENT, handleSync);
   }, [isOpen, loadEvents]);
+
+  useEffect(() => {
+    setNewDate(selectedYmd);
+  }, [selectedYmd]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -150,9 +184,48 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
   );
 
   const allEvents = useMemo(
-    () => mergeAndSortEvents(fetchState?.events || [], studyEvents),
-    [fetchState, studyEvents]
+    () => mergeAndSortEvents([...(fetchState?.events || []), ...personalEvents], studyEvents),
+    [fetchState, personalEvents, studyEvents]
   );
+
+  const testTarget = useMemo(
+    () =>
+      totalWords > 0
+        ? computeTestDailyTarget(allEvents, examGoal, totalWords, masteredCount, weakCount)
+        : null,
+    [allEvents, examGoal, totalWords, masteredCount, weakCount]
+  );
+
+  const handleAddPersonalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) {
+      setFormError('タイトルを入力してください');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+      setFormError('日付を選択してください');
+      return;
+    }
+    addPersonalEvent({
+      title: newTitle,
+      dateYmd: newDate,
+      timeHm: newTime || undefined,
+      memo: newMemo || undefined,
+      category: newCategory,
+    });
+    setPersonalEvents(loadPersonalEvents());
+    setSelectedYmd(newDate);
+    setNewTitle('');
+    setNewTime('');
+    setNewMemo('');
+    setFormError(null);
+    setIsAddFormOpen(false);
+  };
+
+  const handleDeletePersonal = (id: string) => {
+    deletePersonalEvent(id);
+    setPersonalEvents(loadPersonalEvents());
+  };
 
   const filteredEvents = useMemo(() => {
     if (filter === 'all') return allEvents;
@@ -267,10 +340,22 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
             </p>
           )}
         </div>
-        {ev.source === 'app' && (
-          <span className="shrink-0 text-[10px] font-bold text-[#8C6D32] dark:text-[#E4C988]">
-            学習記録
-          </span>
+        {ev.source === 'personal' ? (
+          <button
+            type="button"
+            onClick={() => handleDeletePersonal(ev.id)}
+            className="shrink-0 p-1 rounded-lg text-[#7A6699] dark:text-purple-300/75 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-950/50 transition cursor-pointer"
+            aria-label="予定を削除"
+            title="削除"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          ev.source === 'app' && (
+            <span className="shrink-0 text-[10px] font-bold text-[#8C6D32] dark:text-[#E4C988]">
+              学習記録
+            </span>
+          )
         )}
       </div>
     </div>
@@ -306,6 +391,19 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setNewDate(selectedYmd);
+                setFormError(null);
+                setIsAddFormOpen(prev => !prev);
+              }}
+              className="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-xs transition cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">予定を追加</span>
+              <span className="sm:hidden">追加</span>
+            </button>
             <button
               type="button"
               onClick={() => loadEvents(true)}
@@ -375,6 +473,120 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          {/* Test Countdown Daily Word Target Banner */}
+          {testTarget && (
+            <div className="rounded-2xl border border-rose-300/75 dark:border-rose-700/60 bg-gradient-to-r from-rose-50 via-purple-50/80 to-amber-50/75 dark:from-rose-950/45 dark:via-purple-950/40 dark:to-amber-950/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-rose-500/15 dark:bg-rose-500/25 border border-rose-400/40 text-rose-600 dark:text-rose-300 flex items-center justify-center shrink-0">
+                  <Target className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-extrabold text-rose-700 dark:text-rose-300 tracking-wide">
+                    次のテストまで {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
+                  </p>
+                  <p className="text-sm font-black text-[#241738] dark:text-white truncate">
+                    {testTarget.title}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums shrink-0">
+                <span className="px-2.5 py-1 rounded-xl bg-white/90 dark:bg-[#1B132D] border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-200">
+                  1日あたり 約{testTarget.wordsPerDay.toLocaleString()}語
+                </span>
+                <span className="px-2.5 py-1 rounded-xl bg-white/80 dark:bg-[#1B132D]/80 border border-rose-200 dark:border-rose-800/50 text-[#4B386B] dark:text-purple-200/90">
+                  未暗記 {testTarget.unmemorizedCount.toLocaleString()}語 · 要復習{' '}
+                  {testTarget.weakCount.toLocaleString()}語
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Inline Add Personal Study Memo / Event Form */}
+          {isAddFormOpen && (
+            <form
+              onSubmit={handleAddPersonalSubmit}
+              className="rounded-2xl border border-purple-300 dark:border-purple-700/70 bg-white dark:bg-[#1E1533] p-4 space-y-3 shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-black text-[#241738] dark:text-white">
+                  個人の学習メモ・予定を追加
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setIsAddFormOpen(false)}
+                  className="text-xs font-bold text-[#6E5B8C] dark:text-purple-300 hover:underline cursor-pointer"
+                >
+                  閉じる
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <input
+                  type="text"
+                  value={newTitle}
+                  onChange={e => setNewTitle(e.target.value)}
+                  placeholder="例: Unit 4 英単語復習・小テスト対策"
+                  maxLength={60}
+                  className="sm:col-span-6 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#140E22] text-sm font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                />
+                <input
+                  type="date"
+                  value={newDate}
+                  onChange={e => setNewDate(e.target.value)}
+                  className="sm:col-span-3 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#140E22] text-xs font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                />
+                <input
+                  type="time"
+                  value={newTime}
+                  onChange={e => setNewTime(e.target.value)}
+                  className="sm:col-span-3 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#140E22] text-xs font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  value={newMemo}
+                  onChange={e => setNewMemo(e.target.value)}
+                  placeholder="メモ（任意）: 範囲No.201〜300 など"
+                  maxLength={240}
+                  className="flex-1 px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#140E22] text-xs font-medium text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setNewCategory('study')}
+                    className={`px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                      newCategory === 'study'
+                        ? 'bg-purple-600 border-purple-600 text-white'
+                        : 'bg-[#FAF7FF] dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#5D4B7A] dark:text-purple-200'
+                    }`}
+                  >
+                    学習予定
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewCategory('test')}
+                    className={`px-2.5 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                      newCategory === 'test'
+                        ? 'bg-rose-600 border-rose-600 text-white'
+                        : 'bg-[#FAF7FF] dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#5D4B7A] dark:text-purple-200'
+                    }`}
+                  >
+                    テスト
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-xl bg-[#241738] dark:bg-[#E4C988] text-white dark:text-[#1A102E] text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                  >
+                    保存
+                  </button>
+                </div>
+              </div>
+              {formError && (
+                <p className="text-xs font-bold text-rose-600 dark:text-rose-300">{formError}</p>
+              )}
+            </form>
+          )}
+
           {/* Status notice if school calendar feed isn't available yet */}
           {fetchState && !fetchState.ok && (
             <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-700/50 text-xs text-amber-900 dark:text-amber-200">
@@ -814,6 +1026,17 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
                           <span className="shrink-0 text-[10px] font-extrabold text-[#8C6D32] dark:text-[#E4C988] tabular-nums">
                             {getCountdownLabel(ymd)}
                           </span>
+                          {ev.source === 'personal' && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePersonal(ev.id)}
+                              className="shrink-0 p-1 rounded-lg text-[#7A6699] dark:text-purple-300/75 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-100/70 dark:hover:bg-rose-950/50 transition cursor-pointer"
+                              aria-label="予定を削除"
+                              title="削除"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       );
                     })}

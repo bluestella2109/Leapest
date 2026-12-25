@@ -2,9 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronRight } from 'lucide-react';
 import { ExamGoal } from '../types';
 import {
+  CALENDAR_UPDATED_EVENT,
   CalendarEventCategory,
+  CalendarEventItem,
   CalendarFetchState,
   buildLocalStudyEvents,
+  computeTestDailyTarget,
   eventOccursOnDate,
   fetchSchoolCalendar,
   formatShortMonthDay,
@@ -12,12 +15,16 @@ import {
   getDaysDiffFromToday,
   getEventStartYmd,
   getWeekDaysFromAnchor,
+  loadPersonalEvents,
   mergeAndSortEvents,
   toYmdLocal,
 } from '../utils/calendarService';
 
 interface HomeCalendarWidgetProps {
   examGoal: ExamGoal | null;
+  totalWords?: number;
+  masteredCount?: number;
+  weakCount?: number;
   onOpenCalendar: () => void;
 }
 
@@ -29,9 +36,15 @@ function dotColorClass(category: CalendarEventCategory): string {
 
 export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
   examGoal,
+  totalWords = 0,
+  masteredCount = 0,
+  weakCount = 0,
   onOpenCalendar,
 }) => {
   const [fetchState, setFetchState] = useState<CalendarFetchState | null>(null);
+  const [personalEvents, setPersonalEvents] = useState<CalendarEventItem[]>(() =>
+    loadPersonalEvents()
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -41,8 +54,11 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
       setFetchState(result);
       setLoading(false);
     });
+    const syncPersonal = () => setPersonalEvents(loadPersonalEvents());
+    window.addEventListener(CALENDAR_UPDATED_EVENT, syncPersonal);
     return () => {
       active = false;
+      window.removeEventListener(CALENDAR_UPDATED_EVENT, syncPersonal);
     };
   }, []);
 
@@ -52,8 +68,16 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
 
   const allEvents = useMemo(() => {
     const studyEvents = buildLocalStudyEvents(examGoal);
-    return mergeAndSortEvents(fetchState?.events || [], studyEvents);
-  }, [fetchState, examGoal]);
+    return mergeAndSortEvents([...(fetchState?.events || []), ...personalEvents], studyEvents);
+  }, [fetchState, personalEvents, examGoal]);
+
+  const testTarget = useMemo(
+    () =>
+      totalWords > 0
+        ? computeTestDailyTarget(allEvents, examGoal, totalWords, masteredCount, weakCount)
+        : null,
+    [allEvents, examGoal, totalWords, masteredCount, weakCount]
+  );
 
   const upcoming = useMemo(() => {
     return allEvents
@@ -152,6 +176,17 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+      {/* Compact Test Countdown Daily Target */}
+      {testTarget && (
+        <div className="mt-2 pt-2 border-t border-white/12 flex items-center justify-between gap-2 text-[10px] font-bold">
+          <span className="text-rose-200 truncate">
+            {testTarget.title} {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
+          </span>
+          <span className="text-[#F4E6C8] shrink-0 tabular-nums">
+            1日約{testTarget.wordsPerDay}語
+          </span>
         </div>
       )}
     </button>

@@ -21,7 +21,155 @@ export interface CalendarEventItem {
   location?: string;
   description?: string;
   category: CalendarEventCategory;
-  source: 'google' | 'app';
+  source: 'google' | 'app' | 'personal';
+}
+
+export interface TestDailyTarget {
+  title: string;
+  targetYmd: string;
+  daysLeft: number; // >= 0
+  unmemorizedCount: number;
+  weakCount: number;
+  wordsPerDay: number;
+}
+
+export const CALENDAR_UPDATED_EVENT = 'leapest:calendar-updated';
+const PERSONAL_EVENTS_KEY = 'leapest_personal_calendar_events_v1';
+
+function emitCalendarUpdated(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(new CustomEvent(CALENDAR_UPDATED_EVENT));
+  } catch {
+    // ignore event errors
+  }
+}
+
+export function loadPersonalEvents(): CalendarEventItem[] {
+  try {
+    const raw = window.localStorage.getItem(PERSONAL_EVENTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (it): it is CalendarEventItem =>
+          Boolean(
+            it &&
+              typeof it.id === 'string' &&
+              typeof it.title === 'string' &&
+              typeof it.start === 'string'
+          )
+      )
+      .map(it => ({
+        id: it.id,
+        title: it.title.slice(0, 60),
+        start: it.start,
+        end: typeof it.end === 'string' && it.end ? it.end : it.start,
+        allDay: Boolean(it.allDay),
+        description: typeof it.description === 'string' ? it.description.slice(0, 240) : undefined,
+        category: it.category === 'test' ? 'test' : 'study',
+        source: 'personal' as const,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function savePersonalEvents(events: CalendarEventItem[]): void {
+  try {
+    window.localStorage.setItem(PERSONAL_EVENTS_KEY, JSON.stringify(events));
+  } catch {
+    // ignore storage errors
+  }
+  emitCalendarUpdated();
+}
+
+export function addPersonalEvent(input: {
+  title: string;
+  dateYmd: string;
+  timeHm?: string;
+  memo?: string;
+  category: 'study' | 'test';
+}): CalendarEventItem {
+  const cleanTitle = input.title.trim().slice(0, 60);
+  const cleanMemo = (input.memo || '').trim().slice(0, 240);
+  const hasTime = Boolean(input.timeHm && /^\d{2}:\d{2}$/.test(input.timeHm));
+
+  let start = input.dateYmd;
+  let end = input.dateYmd;
+  if (hasTime && input.timeHm) {
+    const [y, m, d] = input.dateYmd.split('-').map(Number);
+    const [hh, mm] = input.timeHm.split(':').map(Number);
+    const dt = new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0);
+    start = dt.toISOString();
+    end = new Date(dt.getTime() + 60 * 60 * 1000).toISOString();
+  }
+
+  const nextItem: CalendarEventItem = {
+    id: `personal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    title: cleanTitle,
+    start,
+    end,
+    allDay: !hasTime,
+    description: cleanMemo || undefined,
+    category: input.category,
+    source: 'personal',
+  };
+
+  const current = loadPersonalEvents();
+  savePersonalEvents([...current, nextItem].slice(-120));
+  return nextItem;
+}
+
+export function deletePersonalEvent(eventId: string): void {
+  const current = loadPersonalEvents();
+  const next = current.filter(ev => ev.id !== eventId);
+  if (next.length !== current.length) {
+    savePersonalEvents(next);
+  }
+}
+
+export function computeTestDailyTarget(
+  events: CalendarEventItem[],
+  examGoal: ExamGoal | null,
+  totalWords: number,
+  masteredCount: number,
+  weakCount: number
+): TestDailyTarget | null {
+  const candidates: Array<{ title: string; ymd: string; daysLeft: number }> = [];
+
+  for (const ev of events) {
+    if (ev.category !== 'test') continue;
+    const ymd = getEventStartYmd(ev);
+    const diff = getDaysDiffFromToday(ymd);
+    if (diff >= 0 && diff <= 365) {
+      candidates.push({ title: ev.title, ymd, daysLeft: diff });
+    }
+  }
+
+  if (examGoal && /^\d{4}-\d{2}-\d{2}$/.test(examGoal.targetDate)) {
+    const diff = getDaysDiffFromToday(examGoal.targetDate);
+    if (diff >= 0 && diff <= 365) {
+      candidates.push({ title: examGoal.title, ymd: examGoal.targetDate, daysLeft: diff });
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.daysLeft - b.daysLeft);
+  const nearest = candidates[0];
+  const unmemorizedCount = Math.max(0, totalWords - masteredCount);
+  const divisor = Math.max(1, nearest.daysLeft);
+  const wordsPerDay = unmemorizedCount > 0 ? Math.ceil(unmemorizedCount / divisor) : 0;
+
+  return {
+    title: nearest.title,
+    targetYmd: nearest.ymd,
+    daysLeft: nearest.daysLeft,
+    unmemorizedCount,
+    weakCount,
+    wordsPerDay,
+  };
 }
 
 export type CalendarFailureReason = 'not_public' | 'network_error' | 'invalid_config';

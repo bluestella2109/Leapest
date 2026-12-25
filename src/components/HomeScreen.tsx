@@ -12,6 +12,7 @@ import {
   Moon,
   Menu,
   ChevronRight,
+  ChevronDown,
   ClipboardCheck,
   Puzzle,
   ArrowLeftRight,
@@ -28,6 +29,7 @@ import {
   Flame,
   CalendarClock,
   RefreshCw,
+  Target,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import {
@@ -138,6 +140,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSyncSheet,
 }) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isMoreLibraryOpen, setIsMoreLibraryOpen] = useState(false);
   const [masteredIds, setMasteredIds] = useState<Set<number>>(() => getMasteredWords());
   const [idiomMasteredCount, setIdiomMasteredCount] = useState<number>(
     () => getMasteredWords('idioms').size
@@ -160,6 +163,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const examDaysLeft = examGoal ? getDaysUntilExam(examGoal.targetDate) : null;
 
   const masteryPct = words.length > 0 ? Math.round((masteredIds.size / words.length) * 100) : 0;
+  const unmemorizedCount = Math.max(0, words.length - masteredIds.size);
+  const dailyExamWords =
+    examGoal && examDaysLeft !== null && examDaysLeft >= 0 && unmemorizedCount > 0
+      ? Math.ceil(unmemorizedCount / Math.max(1, examDaysLeft))
+      : null;
   const xpToNext = Math.max(0, rankInfo.nextLevelXp - (profile.xp || 0));
   const latestTips = publishedTips.slice(0, 3);
 
@@ -413,7 +421,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {/* Right ~1/3: Compact Calendar Widget */}
             {onOpenCalendar && (
               <div className="w-full lg:w-1/3 lg:max-w-[310px] shrink-0">
-                <HomeCalendarWidget examGoal={examGoal} onOpenCalendar={onOpenCalendar} />
+                <HomeCalendarWidget
+                  examGoal={examGoal}
+                  totalWords={words.length}
+                  masteredCount={masteredIds.size}
+                  weakCount={weakWordsCount}
+                  onOpenCalendar={onOpenCalendar}
+                />
               </div>
             )}
           </div>
@@ -520,96 +534,97 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={onOpenLeaderboard}
-                className="px-2.5 py-1.5 rounded-lg bg-purple-100/80 dark:bg-purple-900/50 hover:bg-purple-200/80 dark:hover:bg-purple-800/60 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <span>順位</span>
-              </button>
             </div>
+          </div>
+          {/* Compact Test Countdown Daily Target Strip */}
+          {examGoal && examDaysLeft !== null && examDaysLeft >= 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-rose-50/90 via-purple-50/80 to-amber-50/80 dark:from-rose-950/40 dark:via-purple-950/40 dark:to-amber-950/30 border border-rose-300/60 dark:border-rose-700/50 px-3.5 py-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <Target className="w-4 h-4 text-rose-600 dark:text-rose-300 shrink-0" />
+                <div className="min-w-0 text-xs">
+                  <span className="font-black text-[#241738] dark:text-white truncate">
+                    {examGoal.title}
+                  </span>
+                  <span className="ml-1.5 font-extrabold text-rose-600 dark:text-rose-300 tabular-nums">
+                    {examDaysLeft === 0 ? '今日' : `あと${examDaysLeft}日`}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {dailyExamWords !== null && (
+                  <span className="text-[11px] font-extrabold text-purple-800 dark:text-purple-200 tabular-nums">
+                    1日約 {dailyExamWords.toLocaleString()}語目安
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={onStart}
+                  className="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-bold transition cursor-pointer whitespace-nowrap"
+                >
+                  今すぐ学習
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Compact Utility Row (replaces separate duplicate Quick Action strip) */}
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onOpenLeaderboard}
+              className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-purple-200/70 dark:border-purple-800/50 hover:border-[#C9A45C] text-[11px] sm:text-xs font-extrabold text-[#3E2D5C] dark:text-purple-100 transition cursor-pointer whitespace-nowrap"
+            >
+              <Trophy className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>順位</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-purple-200/70 dark:border-purple-800/50 hover:border-[#C9A45C] text-[11px] sm:text-xs font-extrabold text-[#3E2D5C] dark:text-purple-100 transition cursor-pointer whitespace-nowrap"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
+              <span>統計</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenHistory}
+              className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-purple-200/70 dark:border-purple-800/50 hover:border-[#C9A45C] text-[11px] sm:text-xs font-extrabold text-[#3E2D5C] dark:text-purple-100 transition cursor-pointer whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300 shrink-0" />
+              <span>履歴</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenSettings('appearance')}
+              className="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-[#FAF7FF] dark:bg-[#211638] border border-purple-200/70 dark:border-purple-800/50 hover:border-[#C9A45C] text-[11px] sm:text-xs font-extrabold text-[#3E2D5C] dark:text-purple-100 transition cursor-pointer whitespace-nowrap"
+            >
+              <Settings className="w-3.5 h-3.5 text-[#6E5B8C] dark:text-purple-300 shrink-0" />
+              <span>設定</span>
+            </button>
           </div>
         </section>
 
-        {/* Compact Quick Action Strip (4 neat columns on both mobile & desktop) */}
-        <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenLeaderboard}
-            className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/85 dark:bg-[#19112A]/85 border border-[#C9A45C]/35 hover:border-[#C9A45C] transition cursor-pointer shadow-xs"
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 min-w-0">
-              <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
-              <span className="text-[11px] sm:text-sm font-extrabold whitespace-nowrap">ランキング</span>
-            </div>
-            <ChevronRight className="hidden sm:block w-4 h-4 text-[#A492C0] shrink-0" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenDashboard}
-            className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/85 dark:bg-[#19112A]/85 border border-[#C9A45C]/35 hover:border-[#C9A45C] transition cursor-pointer shadow-xs"
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 min-w-0">
-              <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
-              <span className="text-[11px] sm:text-sm font-extrabold whitespace-nowrap">
-                <span className="sm:hidden">統計</span>
-                <span className="hidden sm:inline">統計ダッシュボード</span>
-              </span>
-            </div>
-            <ChevronRight className="hidden sm:block w-4 h-4 text-[#A492C0] shrink-0" />
-          </button>
-          <button
-            type="button"
-            onClick={onOpenHistory}
-            className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/85 dark:bg-[#19112A]/85 border border-[#C9A45C]/35 hover:border-[#C9A45C] transition cursor-pointer shadow-xs"
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 min-w-0">
-              <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-300 shrink-0" />
-              <span className="text-[11px] sm:text-sm font-extrabold whitespace-nowrap">
-                <span className="sm:hidden">履歴</span>
-                <span className="hidden sm:inline">学習履歴</span>
-              </span>
-            </div>
-            <ChevronRight className="hidden sm:block w-4 h-4 text-[#A492C0] shrink-0" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenSettings('appearance')}
-            className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1 sm:gap-2 px-2 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-white/85 dark:bg-[#19112A]/85 border border-[#C9A45C]/35 hover:border-[#C9A45C] transition cursor-pointer shadow-xs"
-          >
-            <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-2.5 min-w-0">
-              <Settings className="w-4 h-4 text-[#6E5B8C] dark:text-purple-300 shrink-0" />
-              <span className="text-[11px] sm:text-sm font-extrabold whitespace-nowrap">
-                <span className="sm:hidden">設定</span>
-                <span className="hidden sm:inline">設定・表示</span>
-              </span>
-            </div>
-            <ChevronRight className="hidden sm:block w-4 h-4 text-[#A492C0] shrink-0" />
-          </button>
-        </div>
-
-        {/* Main Decks Section (2x2 clean grid on mobile) */}
-        <section className="space-y-3 sm:space-y-4">
-          <RpgClassicalDivider label="Grimoire Decks" />
+        {/* Focused Primary Study Menu */}
+        <section className="space-y-3 sm:space-y-3.5">
+          <RpgClassicalDivider label="Main Study" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/40 hover:border-purple-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3 sm:gap-4 cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-purple-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
               <div className="flex items-center justify-between">
-                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center border border-purple-200 dark:border-purple-700/50">
-                  <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center border border-purple-200 dark:border-purple-700/50">
+                  <BookOpen className="w-5 h-5" />
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
               </div>
               <div className="space-y-1.5">
                 <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
-                  英単語
+                  英単語帳
                 </div>
                 <div className="text-[11px] sm:text-xs font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums whitespace-nowrap">
-                  {masteredIds.size.toLocaleString()} / {words.length.toLocaleString()}
+                  {masteredIds.size.toLocaleString()} / {words.length.toLocaleString()} 暗記
                 </div>
                 <div className="h-1.5 rounded-full bg-purple-100 dark:bg-purple-950 overflow-hidden">
                   <div
@@ -620,113 +635,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </button>
 
-            {onOpenIdioms && (
-              <button
-                type="button"
-                onClick={onOpenIdioms}
-                className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/40 hover:border-amber-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3 sm:gap-4 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center border border-amber-200 dark:border-amber-700/50">
-                    <Zap className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
-                    英熟語
-                  </div>
-                  <div className="text-[11px] sm:text-xs font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums whitespace-nowrap">
-                    {idiomMasteredCount.toLocaleString()} / {idiomsCount.toLocaleString()}
-                  </div>
-                  <div className="h-1.5 rounded-full bg-amber-100 dark:bg-amber-950 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-amber-500"
-                      style={{
-                        width: `${idiomsCount > 0 ? Math.round((idiomMasteredCount / idiomsCount) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </button>
-            )}
-
-            {onOpenSyntax && (
-              <button
-                type="button"
-                onClick={onOpenSyntax}
-                className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/40 hover:border-indigo-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3 sm:gap-4 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-200 dark:border-indigo-700/50">
-                    <Layers className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
-                    英語構文
-                  </div>
-                  <div className="text-[11px] sm:text-xs font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums whitespace-nowrap">
-                    {syntaxMasteredCount.toLocaleString()} / {syntaxCount.toLocaleString()}
-                  </div>
-                  <div className="h-1.5 rounded-full bg-indigo-100 dark:bg-indigo-950 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-indigo-500"
-                      style={{
-                        width: `${syntaxCount > 0 ? Math.round((syntaxMasteredCount / syntaxCount) * 100) : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              </button>
-            )}
-
-            {onOpenGrammar && (
-              <button
-                type="button"
-                onClick={onOpenGrammar}
-                className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/40 hover:border-emerald-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3 sm:gap-4 cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-200 dark:border-emerald-700/50">
-                    <BookOpenCheck className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
-                </div>
-                <div className="space-y-1.5">
-                  <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
-                    論表例文
-                  </div>
-                  <div className="text-[11px] sm:text-xs font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums whitespace-nowrap">
-                    {grammarCount.toLocaleString()} 文
-                  </div>
-                  <div className="text-[10px] sm:text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
-                    音声・暗記対応
-                  </div>
-                </div>
-              </button>
-            )}
-          </div>
-        </section>
-
-        {/* Training Section (2-col clean grid on mobile) */}
-        <section className="space-y-3 sm:space-y-4">
-          <RpgClassicalDivider label="Training Hall" />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
             <button
               type="button"
               onClick={onStart}
-              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-purple-500 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 transition shadow-xs cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-purple-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
-                <Play className="w-4 h-4 fill-current" />
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-200 dark:border-indigo-700/50">
+                  <Play className="w-5 h-5 fill-current" />
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap truncate">
+              <div className="space-y-1">
+                <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
                   タイマー学習
                 </div>
-                <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
+                <div className="text-[11px] sm:text-xs font-medium text-[#6E5B8C] dark:text-purple-300/90 leading-snug">
                   一定テンポで反復暗記
                 </div>
               </div>
@@ -735,35 +659,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenQuiz}
-              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-fuchsia-500 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 transition shadow-xs cursor-pointer"
+              className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-fuchsia-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
             >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-fuchsia-100 dark:bg-fuchsia-900/40 text-fuchsia-700 dark:text-fuchsia-300 flex items-center justify-center shrink-0">
-                <Gamepad2 className="w-4 h-4" />
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-fuchsia-100 dark:bg-fuchsia-900/45 text-fuchsia-700 dark:text-fuchsia-300 flex items-center justify-center border border-fuchsia-200 dark:border-fuchsia-700/50">
+                  <Gamepad2 className="w-5 h-5" />
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap truncate">
+              <div className="space-y-1">
+                <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
                   クエスト
                 </div>
-                <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
+                <div className="text-[11px] sm:text-xs font-medium text-[#6E5B8C] dark:text-purple-300/90 leading-snug">
                   4択・ペアマッチ・手書き
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenExam}
-              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-amber-500 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 transition shadow-xs cursor-pointer"
-            >
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-                <ClipboardCheck className="w-4 h-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap truncate">
-                  本番模試
-                </div>
-                <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                  範囲指定テストで実力確認
                 </div>
               </div>
             </button>
@@ -772,29 +681,35 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenNotebook}
-                className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-violet-500 p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3.5 transition shadow-xs cursor-pointer"
+                className="group rounded-2xl sm:rounded-3xl bg-white/92 dark:bg-[#19112A]/92 border border-[#C9A45C]/45 hover:border-violet-500 p-3.5 sm:p-5 text-left shadow-sm hover:shadow-md transition flex flex-col justify-between gap-2.5 sm:gap-3 cursor-pointer"
               >
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
-                  <NotebookPen className="w-4 h-4" />
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-violet-100 dark:bg-violet-900/45 text-violet-700 dark:text-violet-300 flex items-center justify-center border border-violet-200 dark:border-violet-700/50">
+                    <NotebookPen className="w-5 h-5" />
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-[#A492C0] group-hover:translate-x-0.5 transition-transform" />
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap truncate">
+                <div className="space-y-1">
+                  <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white whitespace-nowrap">
                     手書きノート
                   </div>
-                  <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
+                  <div className="text-[11px] sm:text-xs font-medium text-[#6E5B8C] dark:text-purple-300/90 leading-snug">
                     4線罫線で書いて定着
                   </div>
                 </div>
               </button>
             )}
+          </div>
 
+          {/* Slim Secondary Challenge Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {onOpenSpeedReview && (
               <button
                 type="button"
                 onClick={onOpenSpeedReview}
-                className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-sky-500 p-3 sm:p-4 text-left flex items-center gap-3 transition shadow-xs cursor-pointer col-span-2 lg:col-span-4"
+                className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-sky-500 px-4 py-3 text-left flex items-center gap-3 transition shadow-xs cursor-pointer"
               >
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0">
                   <Zap className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -802,100 +717,182 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     10問スピード復習
                   </div>
                   <div className="text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                    スキマ時間でサクッと復習・連続記録もキープ
+                    スキマ時間でサクッと復習・連続記録キープ
                   </div>
                 </div>
                 <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={onOpenExam}
+              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-amber-500 px-4 py-3 text-left flex items-center gap-3 transition shadow-xs cursor-pointer"
+            >
+              <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap">
+                  本番模試
+                </div>
+                <div className="text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
+                  範囲指定テストで実力チェック
+                </div>
+              </div>
+              <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+            </button>
           </div>
         </section>
 
-        {/* Reference Library Section (compact 2-col grid on mobile) */}
-        <section className="space-y-3 sm:space-y-4">
-          <RpgClassicalDivider label="Reference Library" />
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-            {onOpenEtymology && (
-              <button
-                type="button"
-                onClick={onOpenEtymology}
-                className="rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-[#C9A45C]/30 hover:border-[#C9A45C] p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3 transition shadow-xs cursor-pointer"
-              >
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
-                  <Puzzle className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
-                    <span className="sm:hidden">語源・接辞</span>
-                    <span className="hidden sm:inline">語源・接辞一覧</span>
-                  </div>
-                  <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                    接頭辞・語根・接尾辞
-                  </div>
-                </div>
-              </button>
-            )}
-            {onOpenConfusable && (
-              <button
-                type="button"
-                onClick={onOpenConfusable}
-                className="rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-[#C9A45C]/30 hover:border-[#C9A45C] p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3 transition shadow-xs cursor-pointer"
-              >
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
-                  <ArrowLeftRight className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
-                    <span className="sm:hidden">似た単語</span>
-                    <span className="hidden sm:inline">似た単語の比較帳</span>
-                  </div>
-                  <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                    紛らわしい語を整理
-                  </div>
-                </div>
-              </button>
-            )}
-            {onOpenIrregularVerbs && (
-              <button
-                type="button"
-                onClick={onOpenIrregularVerbs}
-                className="rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-[#C9A45C]/30 hover:border-[#C9A45C] p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3 transition shadow-xs cursor-pointer"
-              >
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
-                  <Table2 className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
-                    <span className="sm:hidden">不規則動詞</span>
-                    <span className="hidden sm:inline">不規則動詞 活用表</span>
-                  </div>
-                  <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                    原形・過去・過去分詞
-                  </div>
-                </div>
-              </button>
-            )}
-            {onOpenPronouns && (
-              <button
-                type="button"
-                onClick={onOpenPronouns}
-                className="rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-[#C9A45C]/30 hover:border-[#C9A45C] p-3 sm:p-4 text-left flex items-center gap-2.5 sm:gap-3 transition shadow-xs cursor-pointer"
-              >
-                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
-                    <span className="sm:hidden">人称代名詞</span>
-                    <span className="hidden sm:inline">人称代名詞 一覧表</span>
-                  </div>
-                  <div className="hidden sm:block text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
-                    主格・所有格・目的格
-                  </div>
-                </div>
-              </button>
-            )}
-          </div>
+        {/* Collapsible Other Decks & Reference Library (keeps Home focused & uncluttered) */}
+        <section className="rounded-3xl bg-white/88 dark:bg-[#19112A]/88 border border-[#C9A45C]/35 shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setIsMoreLibraryOpen(prev => !prev)}
+            className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 text-left hover:bg-purple-50/60 dark:hover:bg-[#23183A]/60 transition cursor-pointer"
+            aria-expanded={isMoreLibraryOpen}
+          >
+            <div className="min-w-0">
+              <div className="text-sm sm:text-base font-black text-[#241738] dark:text-white">
+                その他の教材・資料室
+              </div>
+              <div className="text-[11px] font-medium text-[#7A6699] dark:text-purple-300/80 truncate">
+                英熟語・構文・論表例文・語源・似た単語・不規則動詞・人称代名詞
+              </div>
+            </div>
+            <ChevronDown
+              className={`w-5 h-5 text-[#6E5B8C] dark:text-purple-300 shrink-0 transition-transform duration-200 ${
+                isMoreLibraryOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {isMoreLibraryOpen && (
+            <div className="px-4 sm:px-6 pb-4 sm:pb-6 pt-1 space-y-3 border-t border-purple-100 dark:border-purple-900/50">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {onOpenIdioms && (
+                  <button
+                    type="button"
+                    onClick={onOpenIdioms}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-amber-200/80 dark:border-amber-800/50 hover:border-amber-500 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                      <Zap className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                        英熟語
+                      </div>
+                      <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                        {idiomMasteredCount}/{idiomsCount}
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {onOpenSyntax && (
+                  <button
+                    type="button"
+                    onClick={onOpenSyntax}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-500 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                      <Layers className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                        英語構文
+                      </div>
+                      <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                        {syntaxMasteredCount}/{syntaxCount}
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {onOpenGrammar && (
+                  <button
+                    type="button"
+                    onClick={onOpenGrammar}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-500 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                      <BookOpenCheck className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                        論表例文
+                      </div>
+                      <div className="text-[10px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                        {grammarCount.toLocaleString()} 文
+                      </div>
+                    </div>
+                  </button>
+                )}
+
+                {onOpenEtymology && (
+                  <button
+                    type="button"
+                    onClick={onOpenEtymology}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 hover:border-[#C9A45C] p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
+                      <Puzzle className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                      語源・接辞
+                    </div>
+                  </button>
+                )}
+
+                {onOpenConfusable && (
+                  <button
+                    type="button"
+                    onClick={onOpenConfusable}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 hover:border-[#C9A45C] p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
+                      <ArrowLeftRight className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                      似た単語
+                    </div>
+                  </button>
+                )}
+
+                {onOpenIrregularVerbs && (
+                  <button
+                    type="button"
+                    onClick={onOpenIrregularVerbs}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 hover:border-[#C9A45C] p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
+                      <Table2 className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                      不規則動詞
+                    </div>
+                  </button>
+                )}
+
+                {onOpenPronouns && (
+                  <button
+                    type="button"
+                    onClick={onOpenPronouns}
+                    className="rounded-2xl bg-[#FAF7FF] dark:bg-[#211638] border border-[#C9A45C]/35 hover:border-[#C9A45C] p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
+                  >
+                    <div className="w-8 h-8 rounded-xl bg-[#F4E6C8]/60 dark:bg-amber-900/30 text-[#8C6D32] dark:text-[#E4C988] flex items-center justify-center shrink-0">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0 text-xs sm:text-sm font-black text-[#241738] dark:text-white truncate">
+                      人称代名詞
+                    </div>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Compact Published Word Tips Strip (Admin -> Learners) */}

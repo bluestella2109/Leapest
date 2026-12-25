@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { Undo2, Trash2, CheckCircle2, XCircle, Eraser } from 'lucide-react';
+import { Undo2, Trash2, CheckCircle2, XCircle, Eraser, Maximize2, Minimize2 } from 'lucide-react';
 import {
   HandwritingPoint,
   HandwritingStroke,
@@ -241,6 +241,7 @@ interface SingleCharBoxCanvasProps {
   isActive: boolean;
   verdict?: 'correct' | 'wrong' | null;
   revealChar?: string;
+  showIndex?: boolean;
   penSettings: PenSettings;
   stylusSeenRef: React.MutableRefObject<boolean>;
   lastPenAtRef: React.MutableRefObject<number>;
@@ -260,6 +261,7 @@ const SingleCharBoxCanvas: React.FC<SingleCharBoxCanvasProps> = ({
   isActive,
   verdict = null,
   revealChar,
+  showIndex = false,
   penSettings,
   stylusSeenRef,
   lastPenAtRef,
@@ -592,6 +594,13 @@ const SingleCharBoxCanvas: React.FC<SingleCharBoxCanvasProps> = ({
         aria-label={`文字入力枠 ${boxIndex + 1}`}
       />
 
+      {/* Subtle slot index for long words (never reveals any recognized char) */}
+      {showIndex && (
+        <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] font-extrabold leading-none text-[#8B78A6]/70 dark:text-purple-300/45 tabular-nums select-none">
+          {boxIndex + 1}
+        </span>
+      )}
+
       {/* Tiny verdict corner icon (post-judgment only — never shows recognized char!) */}
       {verdict === 'correct' && (
         <span className="pointer-events-none absolute top-0.5 right-0.5 text-emerald-500">
@@ -644,6 +653,8 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
   const layout = useMemo(() => buildCharBoxLayout(targetClean), [targetClean]);
   const [activeBoxIdx, setActiveBoxIdx] = useState<number>(0);
   const [eraseBoxMode, setEraseBoxMode] = useState<boolean>(false);
+  const [largeBoxMode, setLargeBoxMode] = useState<boolean>(false);
+  const [containerWidth, setContainerWidth] = useState<number>(560);
   const [undoHistory, setUndoHistory] = useState<Array<{ boxIndex: number; prev: HandwritingStroke[] }>>([]);
   const [boxDims, setBoxDims] = useState<{ w: number; h: number }>({ w: 48, h: 74 });
 
@@ -682,37 +693,41 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
     cancelAutoJudge();
   }, [targetClean, cancelAutoJudge]);
 
-  // Responsive box sizing tuned so narrow-gap rows fit comfortably on mobile, iPad, and desktop
+  // Responsive box sizing tuned so narrow-gap rows stay readable & finger-friendly on mobile
   useEffect(() => {
     const updateSize = () => {
       const n = Math.max(1, layout.boxCount);
-      const containerW = containerRef.current?.getBoundingClientRect().width || 560;
+      const containerW = containerRef.current?.getBoundingClientRect().width || 360;
+      setContainerWidth(containerW);
       const isWide = containerW >= 540;
 
-      // Choose tight yet comfortable single-letter box dimensions
+      // Choose comfortable single-letter box dimensions (never cramped tiny slivers on phones)
       let w: number;
       let h: number;
-      if (n <= 6) {
+      if (largeBoxMode) {
+        w = isWide ? 64 : 56;
+        h = isWide ? 94 : 84;
+      } else if (n <= 6) {
         w = isWide ? 58 : 48;
         h = isWide ? 84 : 74;
       } else if (n <= 9) {
-        w = isWide ? 52 : 42;
-        h = isWide ? 78 : 68;
+        w = isWide ? 52 : 44;
+        h = isWide ? 78 : 70;
       } else if (n <= 12) {
-        w = isWide ? 46 : 38;
-        h = isWide ? 72 : 62;
+        w = isWide ? 48 : 42;
+        h = isWide ? 74 : 68;
       } else {
-        w = isWide ? 42 : 35;
-        h = isWide ? 68 : 58;
+        w = isWide ? 44 : 40;
+        h = isWide ? 70 : 64;
       }
 
-      // If single-word fits almost on one row, gently shrink width by a few px to avoid awkward orphan wrap
-      if (layout.groups.length === 1 && n >= 4) {
-        const gapPx = 3;
-        const maxFitW = Math.floor((containerW - 12 - gapPx * (n - 1)) / n);
-        if (maxFitW >= 32 && maxFitW < w) {
+      // Gently nudge down only by a couple px if a medium single word nearly fits one line
+      if (!largeBoxMode && layout.groups.length === 1 && n >= 4 && n <= 8) {
+        const gapPx = 4;
+        const maxFitW = Math.floor((containerW - 18 - gapPx * (n - 1)) / n);
+        if (maxFitW >= 40 && maxFitW < w) {
           w = maxFitW;
-          h = Math.max(54, Math.min(82, Math.round(w * 1.56)));
+          h = Math.max(66, Math.min(82, Math.round(w * 1.56)));
         }
       }
 
@@ -727,7 +742,7 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
     }
     window.addEventListener('resize', updateSize);
     return () => window.removeEventListener('resize', updateSize);
-  }, [layout.boxCount, layout.groups.length, onBoxHeightChange]);
+  }, [layout.boxCount, layout.groups.length, largeBoxMode, onBoxHeightChange]);
 
   const handleStrokeStart = useCallback(
     (boxIndex: number) => {
@@ -831,6 +846,24 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => setLargeBoxMode(prev => !prev)}
+            title={largeBoxMode ? '通常の枠サイズに戻す' : '書きやすい大きめ枠にする'}
+            aria-pressed={largeBoxMode}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
+              largeBoxMode
+                ? 'bg-purple-600 border-purple-600 text-white'
+                : 'border-purple-200 dark:border-purple-700 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44]'
+            }`}
+          >
+            {largeBoxMode ? (
+              <Minimize2 className="w-3.5 h-3.5" />
+            ) : (
+              <Maximize2 className="w-3.5 h-3.5" />
+            )}
+            <span>{largeBoxMode ? '通常' : '大枠'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setEraseBoxMode(prev => !prev)}
             disabled={disabled || !hasAnyInk}
             title="タップした枠だけ消す"
@@ -868,46 +901,71 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
         </div>
       </div>
 
-      {/* Tight-gap character boxes grouped by word */}
-      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2 py-2 px-1.5 rounded-2xl border border-[#C9A45C]/35 dark:border-purple-800/45 bg-purple-50/35 dark:bg-[#140E21]/55">
-        {layout.groups.map((group, gIdx) => (
-          <div key={gIdx} className="inline-flex items-center gap-[3px] sm:gap-[4px] flex-nowrap">
-            {group.map((slot, sIdx) => {
-              if (slot.kind === 'symbol') {
-                return (
-                  <span
-                    key={`sym-${gIdx}-${sIdx}`}
-                    className="px-0.5 text-2xl font-black text-[#4B3969] dark:text-purple-300 select-none self-end pb-4"
-                  >
-                    {slot.symbol}
-                  </span>
-                );
-              }
-              const bIdx = slot.boxIndex ?? 0;
-              return (
-                <SingleCharBoxCanvas
-                  key={`box-${bIdx}`}
-                  boxIndex={bIdx}
-                  width={boxDims.w}
-                  height={boxDims.h}
-                  strokes={boxStrokes[bIdx] ?? []}
-                  isDark={isDark}
-                  disabled={disabled}
-                  isActive={!disabled && activeBoxIdx === bIdx}
-                  verdict={boxVerdicts?.[bIdx] ?? null}
-                  revealChar={showRevealGhost ? layout.targetLetters[bIdx] : undefined}
-                  penSettings={penSettings}
-                  stylusSeenRef={stylusSeenRef}
-                  lastPenAtRef={lastPenAtRef}
-                  onStrokeStart={handleStrokeStart}
-                  onStrokeEnd={handleStrokeEnd}
-                  onClearBox={handleClearBox}
-                  eraseBoxMode={eraseBoxMode}
-                />
-              );
-            })}
-          </div>
-        ))}
+      {/* Tight-gap character boxes grouped by word; long words wrap into balanced rows */}
+      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2.5 py-2.5 px-2 rounded-2xl border border-[#C9A45C]/35 dark:border-purple-800/45 bg-purple-50/35 dark:bg-[#140E21]/55">
+        {layout.groups.map((group, gIdx) => {
+          const gapPx = 4;
+          const availW = Math.max(220, containerWidth - 20);
+          const maxPerRow = Math.max(3, Math.floor((availW + gapPx) / (boxDims.w + gapPx)));
+          const rows: CharBoxLayoutSlot[][] = [];
+          if (group.length <= maxPerRow) {
+            rows.push(group);
+          } else {
+            const numRows = Math.ceil(group.length / maxPerRow);
+            const balancedSize = Math.ceil(group.length / numRows);
+            for (let i = 0; i < group.length; i += balancedSize) {
+              rows.push(group.slice(i, i + balancedSize));
+            }
+          }
+          const showIndex = layout.boxCount >= 7;
+
+          return (
+            <div key={gIdx} className="flex flex-col items-center gap-2 max-w-full">
+              {rows.map((rowSlots, rIdx) => (
+                <div
+                  key={`${gIdx}-r${rIdx}`}
+                  className="inline-flex items-center justify-center gap-[4px] max-w-full"
+                >
+                  {rowSlots.map((slot, sIdx) => {
+                    if (slot.kind === 'symbol') {
+                      return (
+                        <span
+                          key={`sym-${gIdx}-${rIdx}-${sIdx}`}
+                          className="px-0.5 text-2xl font-black text-[#4B3969] dark:text-purple-300 select-none self-end pb-4"
+                        >
+                          {slot.symbol}
+                        </span>
+                      );
+                    }
+                    const bIdx = slot.boxIndex ?? 0;
+                    return (
+                      <SingleCharBoxCanvas
+                        key={`box-${bIdx}`}
+                        boxIndex={bIdx}
+                        width={boxDims.w}
+                        height={boxDims.h}
+                        strokes={boxStrokes[bIdx] ?? []}
+                        isDark={isDark}
+                        disabled={disabled}
+                        isActive={!disabled && activeBoxIdx === bIdx}
+                        verdict={boxVerdicts?.[bIdx] ?? null}
+                        revealChar={showRevealGhost ? layout.targetLetters[bIdx] : undefined}
+                        showIndex={showIndex}
+                        penSettings={penSettings}
+                        stylusSeenRef={stylusSeenRef}
+                        lastPenAtRef={lastPenAtRef}
+                        onStrokeStart={handleStrokeStart}
+                        onStrokeEnd={handleStrokeEnd}
+                        onClearBox={handleClearBox}
+                        eraseBoxMode={eraseBoxMode}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

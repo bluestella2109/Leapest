@@ -1333,6 +1333,9 @@ export default function App() {
             isOpen={isSchoolCalendarOpen}
             onClose={() => setIsSchoolCalendarOpen(false)}
             examGoal={examGoal}
+            totalWords={masterWords.length}
+            masteredCount={masteredCount}
+            weakCount={getWeakWords(masterWords).length}
             onOpenExamCountdown={() => setIsExamCountdownOpen(true)}
           />
         </Suspense>
