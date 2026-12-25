@@ -33,6 +33,7 @@ import {
 import { extractWordsFromSentence, getWordInsights } from '../utils/wordInsights';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord } from '../utils/audio';
+import { SpeechRateControl } from './SpeechRateControl';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 
 interface GrammarDetailFullscreenModalProps {
@@ -224,6 +225,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
           {/* Right Quick Actions */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <SpeechRateControl variant="compact" />
             <button
               type="button"
               onClick={() => speakWord(fullSpeechText)}

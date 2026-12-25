@@ -47,6 +47,7 @@ import {
 } from '../utils/trickyDistractors';
 import { getWordPhonetic } from '../utils/phonetics';
 import { speakWord, playQuizSound } from '../utils/audio';
+import { SpeechRateControl } from './SpeechRateControl';
 import { recordQuizResult } from '../utils/history';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import {
@@ -1529,6 +1530,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                           }}
                           size="xs"
                         />
+                        <SpeechRateControl variant="compact" />
                         <button
                           type="button"
                           onClick={() => speakWord(q.target.word)}

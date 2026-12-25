@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Home, Play, BookOpen, BookOpenCheck, ClipboardCheck } from 'lucide-react';
 
 export type MobileNavTab = 'home' | 'wordbook' | 'grammar' | 'timer_setup' | 'exam';
@@ -33,11 +34,16 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     { id: 'exam', label: '模試', icon: ClipboardCheck, onClick: onSelectExam },
   ];
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <nav
       aria-label="モバイルナビゲーション"
       className="fixed bottom-0 left-0 right-0 z-40 md:hidden border-t border-purple-200 dark:border-purple-800/70 bg-purple-50/95 dark:bg-purple-950/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(var(--app-accent-rgb),0.1)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      style={{
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        transform: 'translate3d(0, 0, 0)',
+      }}
     >
       <div className="grid grid-cols-5 h-[72px] w-full max-w-lg mx-auto px-1">
         {items.map(item => {
@@ -79,6 +85,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           );
         })}
       </div>
-    </nav>
+    </nav>,
+    document.body
   );
 };

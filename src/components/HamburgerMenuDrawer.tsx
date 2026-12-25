@@ -32,6 +32,7 @@ import {
   NotebookPen,
   LogOut,
   BookMarked,
+  FileText,
 } from 'lucide-react';
 import { ThemeMode } from '../types';
 
@@ -53,11 +54,13 @@ interface HamburgerMenuDrawerProps {
   onOpenIrregularVerbs?: () => void;
   onOpenPronouns?: () => void;
   onOpenGrammar?: () => void;
+  onOpenTextbook?: () => void;
   onOpenNotebook?: () => void;
   onOpenQuiz: () => void;
   onOpenExam: () => void;
   onOpenProfile: () => void;
   onOpenExamCountdown: () => void;
+  onOpenSchoolCalendar?: () => void;
   onOpenLeaderboard: () => void;
   onOpenDashboard: () => void;
   onOpenHistory: () => void;
@@ -96,11 +99,13 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
   onOpenIrregularVerbs,
   onOpenPronouns,
   onOpenGrammar,
+  onOpenTextbook,
   onOpenNotebook,
   onOpenQuiz,
   onOpenExam,
   onOpenProfile,
   onOpenExamCountdown,
+  onOpenSchoolCalendar,
   onOpenLeaderboard,
   onOpenDashboard,
   onOpenHistory,
@@ -191,6 +196,15 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
             label: '論表例文',
             icon: BookOpenCheck,
             onClick: () => navigate(onOpenGrammar),
+          },
+        ]
+      : []),
+    ...(onOpenTextbook
+      ? [
+          {
+            label: '教科書',
+            icon: FileText,
+            onClick: () => navigate(onOpenTextbook),
           },
         ]
       : []),

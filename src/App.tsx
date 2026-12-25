@@ -118,6 +118,11 @@ const HandwritingNotebookScreen = lazy(() =>
     default: m.HandwritingNotebookScreen,
   }))
 );
+const TextbookReaderScreen = lazy(() =>
+  import('./components/TextbookReaderScreen').then(m => ({
+    default: m.TextbookReaderScreen,
+  }))
+);
 const QuickDictionaryModal = lazy(() =>
   import('./components/QuickDictionaryModal').then(m => ({ default: m.QuickDictionaryModal }))
 );
@@ -267,8 +272,10 @@ export default function App() {
     | 'pronouns'
     | 'grammar'
     | 'notebook'
+    | 'textbook'
   >('home');
   const [wordbookDataset, setWordbookDataset] = useState<StudyDataset>('words');
+  const [pendingWordbookDetailId, setPendingWordbookDetailId] = useState<number | null>(null);
   const [quizRange, setQuizRange] = useState<{
     start: number;
     end: number;
@@ -441,8 +448,19 @@ export default function App() {
   );
 
   const handleOpenWordbook = useCallback((dataset: StudyDataset = 'words') => {
+    setPendingWordbookDetailId(null);
     setWordbookDataset(dataset);
     setView('wordbook');
+  }, []);
+
+  const handleJumpToDeckItem = useCallback((dataset: StudyDataset, itemId: number) => {
+    setWordbookDataset(dataset);
+    setPendingWordbookDetailId(itemId);
+    setView('wordbook');
+  }, []);
+
+  const handleConsumePendingDetail = useCallback(() => {
+    setPendingWordbookDetailId(null);
   }, []);
 
   const handleStartWithRange = useCallback(
@@ -787,6 +805,7 @@ export default function App() {
     view === 'pronouns' ||
     view === 'grammar' ||
     view === 'notebook' ||
+    view === 'textbook' ||
     (view === 'exam' && !isExamActive);
 
   const mobileNavActiveTab: MobileNavTab =
@@ -797,7 +816,8 @@ export default function App() {
         view === 'confusable' ||
         view === 'irregular_verbs' ||
         view === 'pronouns' ||
-        view === 'notebook'
+        view === 'notebook' ||
+        view === 'textbook'
       ? 'wordbook'
       : view === 'grammar'
       ? 'grammar'
@@ -916,6 +936,7 @@ export default function App() {
             onOpenPronouns={() => setView('pronouns')}
             onOpenGrammar={() => setView('grammar')}
             grammarCount={grammarItems.length}
+            onOpenTextbook={() => setView('textbook')}
             onOpenNotebook={() => setView('notebook')}
             onOpenAdmin={() => setIsAdminOpen(true)}
             onOpenGuide={() => setIsGuideOpen(true)}
@@ -1026,6 +1047,8 @@ export default function App() {
             onMasteryChanged={bumpMasteryVersion}
             isSyncingSheet={isSyncingSheet}
             onSyncSheet={() => handleSyncSheet(true)}
+            initialDetailWordId={pendingWordbookDetailId}
+            onConsumeInitialDetail={handleConsumePendingDetail}
           />
         )}
 
@@ -1142,6 +1165,20 @@ export default function App() {
             onToggleTheme={handleToggleTheme}
             onBackToHome={() => setView('home')}
             onOpenMenu={() => setIsMenuOpen(true)}
+            onMasteryChanged={bumpMasteryVersion}
+          />
+        )}
+
+        {view === 'textbook' && (
+          <TextbookReaderScreen
+            words={masterWords}
+            idioms={idiomWords}
+            syntaxItems={syntaxWords}
+            theme={theme}
+            onToggleTheme={handleToggleTheme}
+            onBackToHome={() => setView('home')}
+            onOpenMenu={() => setIsMenuOpen(true)}
+            onJumpToDeckItem={handleJumpToDeckItem}
             onMasteryChanged={bumpMasteryVersion}
           />
         )}
@@ -1424,6 +1461,10 @@ export default function App() {
         onOpenGrammar={() => {
           setIsMenuOpen(false);
           setView('grammar');
+        }}
+        onOpenTextbook={() => {
+          setIsMenuOpen(false);
+          setView('textbook');
         }}
         onOpenNotebook={() => {
           setIsMenuOpen(false);

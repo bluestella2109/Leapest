@@ -30,6 +30,7 @@ import {
   CalendarClock,
   RefreshCw,
   Target,
+  FileText,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import {
@@ -77,6 +78,7 @@ interface HomeScreenProps {
   onOpenPronouns?: () => void;
   onOpenGrammar?: () => void;
   grammarCount?: number;
+  onOpenTextbook?: () => void;
   onOpenNotebook?: () => void;
   onOpenAdmin: () => void;
   onOpenGuide?: () => void;
@@ -123,6 +125,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenPronouns,
   onOpenGrammar,
   grammarCount = 572,
+  onOpenTextbook,
   onOpenNotebook,
   onOpenAdmin,
   onOpenGuide,
@@ -246,6 +249,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <BookOpenCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-300" />
                 <span>論表</span>
+              </button>
+            )}
+            {onOpenTextbook && (
+              <button
+                type="button"
+                onClick={onOpenTextbook}
+                className="px-2.5 py-1.5 rounded-lg hover:bg-purple-100/70 dark:hover:bg-purple-900/40 transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              >
+                <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" />
+                <span>教科書</span>
               </button>
             )}
             {onOpenNotebook && (
@@ -1104,7 +1117,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {/* Slim Secondary Challenge Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {onOpenTextbook && (
+              <button
+                type="button"
+                onClick={onOpenTextbook}
+                className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-amber-500 px-4 py-3 text-left flex items-center gap-3 transition shadow-xs cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs sm:text-sm font-black text-[#241738] dark:text-white whitespace-nowrap">
+                    教科書リーダー
+                  </div>
+                  <div className="text-[11px] text-[#7A6699] dark:text-purple-300/80 truncate">
+                    タップ詳細・音声・マーカー・訳
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#A492C0] shrink-0" />
+              </button>
+            )}
+
             {onOpenSpeedReview && (
               <button
                 type="button"
@@ -1129,9 +1163,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenExam}
-              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-amber-500 px-4 py-3 text-left flex items-center gap-3 transition shadow-xs cursor-pointer"
+              className="group rounded-2xl bg-white/90 dark:bg-[#19112A]/90 border border-purple-200/80 dark:border-purple-800/60 hover:border-purple-500 px-4 py-3 text-left flex items-center gap-3 transition shadow-xs cursor-pointer"
             >
-              <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 flex items-center justify-center shrink-0">
                 <ClipboardCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">

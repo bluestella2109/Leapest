@@ -322,6 +322,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSharedCalendarSnapshot(data) {
+      return data.keys().hasAll([
+          'eventsJson',
+          'eventCount',
+          'syncedAtMs',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'eventsJson',
+          'eventCount',
+          'syncedAtMs',
+          'updatedBy',
+          'updatedAt'
+        ])
+        && data.eventsJson is string && data.eventsJson.size() <= 150000
+        && data.eventCount is int && data.eventCount >= 0 && data.eventCount <= 500
+        && data.syncedAtMs is int && data.syncedAtMs >= 0 && data.syncedAtMs <= 9999999999999
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /leaderboard/{entryId} {
       allow get: if isValidId(entryId)
@@ -611,6 +633,37 @@ service cloud.firestore {
         ]);
 
       allow delete: if isAdmin() && isValidId(tipId);
+    }
+
+    match /sharedCalendar/{docId} {
+      allow get: if isValidId(docId)
+        && docId == 'active'
+        && (resource == null || existing().eventsJson is string);
+
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(docId)
+        && docId == 'active'
+        && isValidSharedCalendarSnapshot(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'active'
+        && isValidSharedCalendarSnapshot(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'eventsJson',
+          'eventCount',
+          'syncedAtMs',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(docId) && docId == 'active';
     }
   }
 }

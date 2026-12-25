@@ -516,6 +516,45 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SharedCalendarSnapshot": {
+      "title": "SharedCalendarSnapshot",
+      "description": "Email-free shared school calendar snapshot published by an administrator so all learners can view school and test events without a Google account.",
+      "type": "object",
+      "properties": {
+        "eventsJson": {
+          "type": "string",
+          "description": "Compact JSON array of sanitized non-PII calendar events (no owner email or OAuth tokens).",
+          "maxLength": 150000
+        },
+        "eventCount": {
+          "type": "integer",
+          "description": "Number of events inside eventsJson."
+        },
+        "syncedAtMs": {
+          "type": "integer",
+          "description": "Unix epoch ms timestamp when the admin last synced the snapshot."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who published this snapshot.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "eventsJson",
+        "eventCount",
+        "syncedAtMs",
+        "updatedBy",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -550,6 +589,10 @@
     "/publishedWordTips/{tipId}": {
       "schema": { "$ref": "#/entities/PublishedWordTip" },
       "description": "Admin-published English word and memorization tips readable by all verified learners."
+    },
+    "/sharedCalendar/{docId}": {
+      "schema": { "$ref": "#/entities/SharedCalendarSnapshot" },
+      "description": "Single public non-PII school calendar snapshot ('active') synced from Google Calendar by an administrator so learners can view schedules without signing into Google."
     }
   }
 }

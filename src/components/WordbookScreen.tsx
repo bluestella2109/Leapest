@@ -88,6 +88,7 @@ import {
   bulkSetWordPriority,
 } from '../utils/wordbook';
 import { speakWord, playRedSheetSlideSound, playSheetModeSound } from '../utils/audio';
+import { SpeechRateControl } from './SpeechRateControl';
 import { autoSyncLeaderboardToSheet } from '../utils/rankingService';
 import { generateCsvString } from '../utils/csv';
 import { generateIdiomCsvString } from '../utils/idiomSheets';
@@ -164,6 +165,8 @@ interface WordbookScreenProps {
   onSyncSheet?: () => void;
   onOpenMenu?: () => void;
   onOpenGrammar?: () => void;
+  initialDetailWordId?: number | null;
+  onConsumeInitialDetail?: () => void;
 }
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
@@ -184,6 +187,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onSyncSheet,
   onOpenMenu,
   onOpenGrammar,
+  initialDetailWordId = null,
+  onConsumeInitialDetail,
 }) => {
   const isIdiom = dataset === 'idioms';
   const isSyntax = dataset === 'syntax';
@@ -281,6 +286,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setActiveAudioWordId(null);
     setDisplayLimit(viewMode === 'list' ? 150 : 80);
   }, [dataset, loadNotes]);
+
+  useEffect(() => {
+    if (initialDetailWordId === null || initialDetailWordId === undefined) return;
+    if (!words.some(w => w.id === initialDetailWordId)) return;
+    setSearchQuery('');
+    setSelectedPart('all');
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setOnlyWithNotes(false);
+    setPosFilter('all');
+    setSelectedDetailWordId(initialDetailWordId);
+    onConsumeInitialDetail?.();
+  }, [initialDetailWordId, words, onConsumeInitialDetail]);
 
   const showToast = useCallback((msg: string) => {
     setActionToast(msg);
@@ -1235,6 +1253,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <Headphones className="w-3.5 h-3.5 shrink-0" />
                   <span>{isAudioPlayerActive ? '音声を閉じる' : '連続音声'}</span>
                 </button>
+                <SpeechRateControl variant="compact" className="h-[38px] justify-center" />
 
                 {onOpenExamWithScope && (
                   <button

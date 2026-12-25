@@ -49,6 +49,38 @@ export function subscribeSpeechSpeed(listener: (preset: SpeechSpeedPreset) => vo
   };
 }
 
+export const SPEECH_RATE_PRESETS = [0.68, 0.85, 1.0, 1.15, 1.32, 1.5] as const;
+export const SPEECH_RATE_CHANGED_EVENT = 'leapest-speech-rate-changed';
+const SPEECH_RATE_KEY = 'leapest_speech_rate_v1';
+
+export function getGlobalSpeechRate(): number {
+  if (typeof window === 'undefined') return getSpeechSpeedRate();
+  try {
+    const raw = window.localStorage.getItem(SPEECH_RATE_KEY);
+    if (raw) {
+      const parsed = parseFloat(raw);
+      if (Number.isFinite(parsed) && parsed >= 0.5 && parsed <= 1.75) {
+        return parsed;
+      }
+    }
+  } catch {}
+  return getSpeechSpeedRate();
+}
+
+export function setGlobalSpeechRate(rate: number): number {
+  const clamped = Math.max(0.5, Math.min(1.75, Math.round(rate * 100) / 100));
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(SPEECH_RATE_KEY, String(clamped));
+    } catch {}
+    window.dispatchEvent(new CustomEvent<number>(SPEECH_RATE_CHANGED_EVENT, { detail: clamped }));
+  }
+  const nearestPreset: SpeechSpeedPreset =
+    clamped <= 0.8 ? 'slow' : clamped >= 1.2 ? 'fast' : 'normal';
+  setSpeechSpeedPreset(nearestPreset);
+  return clamped;
+}
+
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
