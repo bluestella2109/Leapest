@@ -1,5 +1,4 @@
 import { ExamGoal } from '../types';
-import { getDailyMissionList, loadDailyMissions } from './dailyMissions';
 import { getLiveStreakInfo } from './history';
 import {
   getMasteredWords,
@@ -7,6 +6,7 @@ import {
   getWordMissCounts,
   isWeakWord,
 } from './wordbook';
+import { parseIcsFeed } from './icsParser';
 
 export type CalendarEventCategory = 'test' | 'school' | 'study';
 
@@ -174,12 +174,20 @@ export function computeTestDailyTarget(
 
 export type CalendarFailureReason = 'not_public' | 'network_error' | 'invalid_config';
 
+export type CalendarFallbackSource = 'live_cache' | 'snapshot';
+
 export interface CalendarFetchState {
   ok: boolean;
+  stale?: boolean;
+  fallbackSource?: CalendarFallbackSource;
   reason?: CalendarFailureReason;
   updatedAt: number;
   events: CalendarEventItem[];
 }
+
+const SCHOOL_CALENDAR_CACHE_KEY = 'leapest_school_calendar_cache_v1';
+const SCHOOL_CALENDAR_SNAPSHOT_URL = '/data/school-calendar.json';
+export const MAX_IMPORT_ICS_BYTES = 2 * 1024 * 1024;
 
 const LAYOUT_STORAGE_KEY = 'leapest_calendar_layout_v1';
 const VALID_LAYOUTS: ReadonlySet<CalendarLayoutMode> = new Set([
@@ -308,35 +316,7 @@ export function buildLocalStudyEvents(examGoal: ExamGoal | null): CalendarEventI
     });
   }
 
-  // 2. Real daily mission progress for today
-  const missions = getDailyMissionList(loadDailyMissions());
-  const doneCount = missions.filter(m => m.done).length;
-  const remaining = missions.filter(m => !m.done);
-  if (remaining.length > 0) {
-    items.push({
-      id: `app-mission-${todayYmd}`,
-      title: `今日の英単語学習 (${doneCount}/${missions.length}達成)`,
-      start: todayYmd,
-      end: todayYmd,
-      allDay: true,
-      description: remaining.map(m => `・${m.label} (${m.current}/${m.target})`).join('\n'),
-      category: 'study',
-      source: 'app',
-    });
-  } else if (missions.length > 0) {
-    items.push({
-      id: `app-mission-done-${todayYmd}`,
-      title: '今日の学習ミッション達成',
-      start: todayYmd,
-      end: todayYmd,
-      allDay: true,
-      description: missions.map(m => `・${m.label}`).join('\n'),
-      category: 'study',
-      source: 'app',
-    });
-  }
-
-  // 3. Real weak-word review reminder if learner has weak words
+  // 2. Real weak-word review reminder if learner has weak words
   const masteredSet = getMasteredWords('words');
   const vagueSet = getVagueWords('words');
   const missCounts = getWordMissCounts('words');
@@ -382,69 +362,213 @@ export function buildLocalStudyEvents(examGoal: ExamGoal | null): CalendarEventI
   return items;
 }
 
-export async function fetchSchoolCalendar(forceRefresh = false): Promise<CalendarFetchState> {
-  const endpoint = forceRefresh ? '/api/calendar/events?refresh=1' : '/api/calendar/events';
-  try {
-    const resp = await fetch(endpoint, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!resp.ok) {
-      return {
-        ok: false,
-        reason: 'network_error',
-        updatedAt: Date.now(),
-        events: [],
-      };
-    }
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      reason?: CalendarFailureReason;
-      updatedAt?: number;
-      events?: Array<{
+function normalizeSchoolEvents(rawEvents: unknown): CalendarEventItem[] {
+  if (!Array.isArray(rawEvents)) return [];
+  return rawEvents
+    .filter(
+      (ev): ev is {
         id?: string;
-        title?: string;
-        start?: string;
+        title: string;
+        start: string;
         end?: string;
         allDay?: boolean;
         location?: string;
         description?: string;
-        category?: 'test' | 'school';
-      }>;
-    };
+        category?: string;
+      } => Boolean(ev && typeof ev.title === 'string' && typeof ev.start === 'string')
+    )
+    .map((ev, idx) => ({
+      id: typeof ev.id === 'string' && ev.id ? ev.id : `cal-${idx}`,
+      title: ev.title,
+      start: ev.start,
+      end: typeof ev.end === 'string' && ev.end ? ev.end : ev.start,
+      allDay: Boolean(ev.allDay),
+      location: typeof ev.location === 'string' ? ev.location : undefined,
+      description: typeof ev.description === 'string' ? ev.description : undefined,
+      category: ev.category === 'test' ? 'test' : 'school',
+      source: 'google' as const,
+    }));
+}
 
-    const events: CalendarEventItem[] = Array.isArray(data.events)
-      ? data.events
-          .filter(
-            (ev): ev is NonNullable<typeof data.events>[number] & { title: string; start: string } =>
-              Boolean(ev && typeof ev.title === 'string' && typeof ev.start === 'string')
-          )
-          .map((ev, idx) => ({
-            id: typeof ev.id === 'string' && ev.id ? ev.id : `cal-${idx}`,
-            title: ev.title,
-            start: ev.start,
-            end: typeof ev.end === 'string' && ev.end ? ev.end : ev.start,
-            allDay: Boolean(ev.allDay),
-            location: typeof ev.location === 'string' ? ev.location : undefined,
-            description: typeof ev.description === 'string' ? ev.description : undefined,
-            category: ev.category === 'test' ? 'test' : 'school',
-            source: 'google' as const,
-          }))
-      : [];
+function saveSchoolCalendarCache(updatedAt: number, events: CalendarEventItem[]): void {
+  if (typeof window === 'undefined' || events.length === 0) return;
+  try {
+    window.localStorage.setItem(
+      SCHOOL_CALENDAR_CACHE_KEY,
+      JSON.stringify({ updatedAt, events })
+    );
+  } catch {
+    // ignore quota errors
+  }
+}
 
+function loadSchoolCalendarCache(): { updatedAt: number; events: CalendarEventItem[] } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SCHOOL_CALENDAR_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { updatedAt?: unknown; events?: unknown };
+    const events = normalizeSchoolEvents(parsed?.events);
+    if (events.length === 0) return null;
     return {
-      ok: Boolean(data.ok),
-      reason: data.reason,
-      updatedAt: typeof data.updatedAt === 'number' ? data.updatedAt : Date.now(),
+      updatedAt: typeof parsed?.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
       events,
     };
   } catch {
+    return null;
+  }
+}
+
+async function fetchSchoolCalendarSnapshot(): Promise<{
+  updatedAt: number;
+  events: CalendarEventItem[];
+} | null> {
+  try {
+    const resp = await fetch(SCHOOL_CALENDAR_SNAPSHOT_URL, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return null;
+    const contentType = resp.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) return null;
+    const data = (await resp.json()) as { updatedAt?: unknown; events?: unknown };
+    const events = normalizeSchoolEvents(data?.events);
+    if (events.length === 0) return null;
     return {
-      ok: false,
-      reason: 'network_error',
-      updatedAt: Date.now(),
-      events: [],
+      updatedAt: typeof data?.updatedAt === 'number' ? data.updatedAt : Date.now(),
+      events,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function resolveCalendarFallback(
+  reason: CalendarFailureReason,
+  snapshot: { updatedAt: number; events: CalendarEventItem[] } | null
+): CalendarFetchState {
+  const cached = loadSchoolCalendarCache();
+  if (cached) {
+    return {
+      ok: true,
+      stale: true,
+      fallbackSource: 'live_cache',
+      reason,
+      updatedAt: cached.updatedAt,
+      events: cached.events,
     };
   }
+  if (snapshot) {
+    return {
+      ok: true,
+      stale: true,
+      fallbackSource: 'snapshot',
+      reason,
+      updatedAt: snapshot.updatedAt,
+      events: snapshot.events,
+    };
+  }
+  return {
+    ok: false,
+    reason,
+    updatedAt: Date.now(),
+    events: [],
+  };
+}
+
+export async function fetchSchoolCalendar(forceRefresh = false): Promise<CalendarFetchState> {
+  const endpoint = forceRefresh ? '/api/calendar/events?refresh=1' : '/api/calendar/events';
+  let failureReason: CalendarFailureReason = 'network_error';
+
+  try {
+    const resp = await fetch(endpoint, {
+      headers: { Accept: 'application/json' },
+      cache: forceRefresh ? 'no-store' : 'default',
+    });
+    const contentType = resp.headers.get('content-type') || '';
+    if (resp.ok && contentType.includes('application/json')) {
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        stale?: boolean;
+        reason?: CalendarFailureReason;
+        updatedAt?: number;
+        events?: unknown;
+      };
+      const events = normalizeSchoolEvents(data.events);
+      const updatedAt = typeof data.updatedAt === 'number' ? data.updatedAt : Date.now();
+      if (data.ok && events.length > 0) {
+        if (!data.stale) {
+          saveSchoolCalendarCache(updatedAt, events);
+        }
+        return {
+          ok: true,
+          stale: Boolean(data.stale),
+          fallbackSource: data.stale ? 'live_cache' : undefined,
+          reason: data.reason,
+          updatedAt,
+          events,
+        };
+      }
+      if (data.ok) {
+        return {
+          ok: true,
+          stale: Boolean(data.stale),
+          reason: data.reason,
+          updatedAt,
+          events: [],
+        };
+      }
+      failureReason = data.reason || 'network_error';
+    }
+  } catch {
+    failureReason = 'network_error';
+  }
+
+  const snapshot = loadSchoolCalendarCache() ? null : await fetchSchoolCalendarSnapshot();
+  return resolveCalendarFallback(failureReason, snapshot);
+}
+
+export function importIcsEventsToPersonal(icsText: string): {
+  ok: boolean;
+  addedCount: number;
+  error?: string;
+} {
+  if (!icsText || icsText.length > MAX_IMPORT_ICS_BYTES) {
+    return { ok: false, addedCount: 0, error: 'ファイルサイズが大きすぎます（2MB以下）' };
+  }
+  if (!icsText.includes('BEGIN:VCALENDAR')) {
+    return { ok: false, addedCount: 0, error: '有効な.icsカレンダーファイルではありません' };
+  }
+  const parsed = parseIcsFeed(icsText);
+  if (parsed.length === 0) {
+    return { ok: false, addedCount: 0, error: '取り込める予定が見つかりませんでした' };
+  }
+
+  const current = loadPersonalEvents();
+  const seen = new Set(current.map(ev => `${ev.title}__${ev.start}`));
+  const additions: CalendarEventItem[] = [];
+  const now = Date.now();
+
+  for (let i = 0; i < parsed.length; i++) {
+    const ev = parsed[i];
+    const key = `${ev.title.slice(0, 60)}__${ev.start}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    additions.push({
+      id: `ics-${now}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+      title: ev.title.slice(0, 60),
+      start: ev.start,
+      end: ev.end || ev.start,
+      allDay: Boolean(ev.allDay),
+      description: ev.description?.slice(0, 240),
+      category: ev.category === 'test' ? 'test' : 'study',
+      source: 'personal',
+    });
+  }
+
+  if (additions.length > 0) {
+    savePersonalEvents([...current, ...additions].slice(-250));
+  }
+  return { ok: true, addedCount: additions.length };
 }
 
 export function mergeAndSortEvents(

@@ -18,6 +18,7 @@ import {
   Plus,
   Trash2,
   Target,
+  Upload,
 } from 'lucide-react';
 import { ExamGoal } from '../types';
 import {
@@ -26,6 +27,7 @@ import {
   CalendarEventItem,
   CalendarFetchState,
   CalendarLayoutMode,
+  MAX_IMPORT_ICS_BYTES,
   addPersonalEvent,
   buildLocalStudyEvents,
   computeTestDailyTarget,
@@ -39,6 +41,7 @@ import {
   getEventStartYmd,
   getMonthGridDays,
   getWeekDaysFromAnchor,
+  importIcsEventsToPersonal,
   loadCalendarLayout,
   loadPersonalEvents,
   mergeAndSortEvents,
@@ -143,6 +146,8 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
   const [newMemo, setNewMemo] = useState('');
   const [newCategory, setNewCategory] = useState<'study' | 'test'>('study');
   const [formError, setFormError] = useState<string | null>(null);
+  const [importNotice, setImportNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const icsInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const loadEvents = useCallback(async (forceRefresh = false) => {
     setLoading(true);
@@ -225,6 +230,34 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
   const handleDeletePersonal = (id: string) => {
     deletePersonalEvent(id);
     setPersonalEvents(loadPersonalEvents());
+  };
+
+  const handleIcsFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMPORT_ICS_BYTES) {
+      setImportNotice({ ok: false, text: 'ファイルサイズが大きすぎます（2MB以下）' });
+      return;
+    }
+    try {
+      const text = await file.text();
+      const res = importIcsEventsToPersonal(text);
+      if (res.ok) {
+        setPersonalEvents(loadPersonalEvents());
+        setImportNotice({
+          ok: true,
+          text:
+            res.addedCount > 0
+              ? `カレンダーから${res.addedCount}件の予定を取り込みました`
+              : '新しい予定はありませんでした（すでに登録済み）',
+        });
+      } else {
+        setImportNotice({ ok: false, text: res.error || '読み込みに失敗しました' });
+      }
+    } catch {
+      setImportNotice({ ok: false, text: 'ファイルの読み込みに失敗しました' });
+    }
   };
 
   const filteredEvents = useMemo(() => {
@@ -587,11 +620,67 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
             </form>
           )}
 
-          {/* Status notice if school calendar feed isn't available yet */}
+          {/* Hidden .ics file input for offline manual import */}
+          <input
+            ref={icsInputRef}
+            type="file"
+            accept=".ics,text/calendar"
+            onChange={handleIcsFileChange}
+            className="hidden"
+          />
+
+          {/* Inline ICS import feedback */}
+          {importNotice && (
+            <div
+              className={`flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border text-xs font-bold ${
+                importNotice.ok
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300/70 dark:border-emerald-700/50 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-rose-50/90 dark:bg-rose-950/35 border-rose-300/70 dark:border-rose-700/50 text-rose-900 dark:text-rose-200'
+              }`}
+            >
+              <span>{importNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setImportNotice(null)}
+                className="text-[11px] opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+              >
+                閉じる
+              </button>
+            </div>
+          )}
+
+          {/* Status notice if school calendar feed isn't available yet or showing cached data */}
           {fetchState && !fetchState.ok && (
-            <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-700/50 text-xs text-amber-900 dark:text-amber-200">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-300" />
-              <p className="leading-relaxed">{failureNoticeText(fetchState.reason)}</p>
+            <div className="flex flex-wrap items-start justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-700/50 text-xs text-amber-900 dark:text-amber-200">
+              <div className="flex items-start gap-2 min-w-0 flex-1">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-300" />
+                <p className="leading-relaxed">{failureNoticeText(fetchState.reason)}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => icsInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-400/80 dark:border-amber-600/70 bg-white/90 dark:bg-[#1B132C] text-[11px] font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>.ics読込</span>
+              </button>
+            </div>
+          )}
+          {fetchState && fetchState.ok && fetchState.stale && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-sky-50/90 dark:bg-sky-950/30 border border-sky-200/80 dark:border-sky-800/60 text-[11px] font-semibold text-sky-900 dark:text-sky-200">
+              <span>
+                {fetchState.fallbackSource === 'snapshot'
+                  ? '保存済みの学校カレンダーを表示しています（通信が回復したら更新ボタンで最新化できます）'
+                  : '前回の取得結果を表示しています（最新同期は更新ボタンをお試しください）'}
+              </span>
+              <button
+                type="button"
+                onClick={() => icsInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-sky-300/80 dark:border-sky-700/70 bg-white/85 dark:bg-[#1B132C] text-[11px] font-bold hover:bg-sky-100 dark:hover:bg-sky-900/40 transition cursor-pointer whitespace-nowrap"
+              >
+                <Upload className="w-3 h-3" />
+                <span>.ics読込</span>
+              </button>
             </div>
           )}
 
@@ -1064,19 +1153,30 @@ export const SchoolCalendarModal: React.FC<SchoolCalendarModalProps> = ({
             </span>
           </div>
 
-          {onOpenExamCountdown && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                onOpenExamCountdown();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition cursor-pointer"
+              onClick={() => icsInputRef.current?.click()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700/70 bg-purple-50/80 dark:bg-[#1B132C] hover:bg-purple-100 dark:hover:bg-[#2A1E44] text-[#4B386B] dark:text-purple-200 text-xs font-bold transition cursor-pointer"
+              title="カレンダーファイル(.ics)を端末から直接取り込み"
             >
-              <CalendarClock className="w-3.5 h-3.5" />
-              <span>試験日を設定</span>
+              <Upload className="w-3.5 h-3.5" />
+              <span>.ics読込</span>
             </button>
-          )}
+            {onOpenExamCountdown && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenExamCountdown();
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>試験日を設定</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

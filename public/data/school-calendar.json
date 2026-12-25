@@ -1,0 +1,437 @@
+{
+  "updatedAt": 1798175596888,
+  "events": [
+    {
+      "id": "school-snap-1",
+      "title": "冬季休業",
+      "start": "2026-12-24",
+      "end": "2026-12-25",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-2",
+      "title": "冬季休業",
+      "start": "2026-12-25",
+      "end": "2026-12-26",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-3",
+      "title": "冬季休業",
+      "start": "2026-12-26",
+      "end": "2026-12-27",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-4",
+      "title": "冬季休業",
+      "start": "2026-12-27",
+      "end": "2026-12-28",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-5",
+      "title": "冬季休業",
+      "start": "2026-12-28",
+      "end": "2026-12-29",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-6",
+      "title": "冬季休業",
+      "start": "2026-12-29",
+      "end": "2026-12-30",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-7",
+      "title": "冬季休業",
+      "start": "2026-12-30",
+      "end": "2026-12-31",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-8",
+      "title": "冬季休業",
+      "start": "2026-12-31",
+      "end": "2027-01-01",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-9",
+      "title": "冬季休業",
+      "start": "2027-01-01",
+      "end": "2027-01-02",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-10",
+      "title": "冬季休業",
+      "start": "2027-01-02",
+      "end": "2027-01-03",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-11",
+      "title": "冬季休業",
+      "start": "2027-01-03",
+      "end": "2027-01-04",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-12",
+      "title": "冬季休業",
+      "start": "2027-01-04",
+      "end": "2027-01-05",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-13",
+      "title": "冬季休業",
+      "start": "2027-01-05",
+      "end": "2027-01-06",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-14",
+      "title": "冬季休業",
+      "start": "2027-01-06",
+      "end": "2027-01-07",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-15",
+      "title": "冬季休業",
+      "start": "2027-01-07",
+      "end": "2027-01-08",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-16",
+      "title": "宿題考査",
+      "start": "2027-01-08",
+      "end": "2027-01-09",
+      "allDay": true,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-17",
+      "title": "始業式",
+      "start": "2027-01-08",
+      "end": "2027-01-09",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-18",
+      "title": "土曜授業⑬",
+      "start": "2027-01-09",
+      "end": "2027-01-10",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-19",
+      "title": "③英単テ #1247-1293",
+      "start": "2027-01-14T01:40:00.000Z",
+      "end": "2027-01-14T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-20",
+      "title": "ふれあいデー",
+      "start": "2027-01-21",
+      "end": "2027-01-22",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-21",
+      "title": "③英単テ #1294-1333",
+      "start": "2027-01-21T01:40:00.000Z",
+      "end": "2027-01-21T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-22",
+      "title": "③英単テ #1334-1374",
+      "start": "2027-01-28T01:40:00.000Z",
+      "end": "2027-01-28T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-23",
+      "title": "土曜授業⑭",
+      "start": "2027-01-30",
+      "end": "2027-01-31",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-24",
+      "title": "③英単テ #1375-1423",
+      "start": "2027-02-04T01:40:00.000Z",
+      "end": "2027-02-04T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-25",
+      "title": "土曜授業⑮",
+      "start": "2027-02-06",
+      "end": "2027-02-07",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-26",
+      "title": "北高探求の日",
+      "start": "2027-02-06",
+      "end": "2027-02-07",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-27",
+      "title": "③英単テ? #1424-1462",
+      "start": "2027-02-11T01:40:00.000Z",
+      "end": "2027-02-11T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-28",
+      "title": "③英単テ #1463-1505",
+      "start": "2027-02-18T01:40:00.000Z",
+      "end": "2027-02-18T02:30:00.000Z",
+      "allDay": false,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-29",
+      "title": "ふれあいデー",
+      "start": "2027-02-19",
+      "end": "2027-02-20",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-30",
+      "title": "生徒臨時休業",
+      "start": "2027-02-25",
+      "end": "2027-02-27",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-31",
+      "title": "生徒臨時休業",
+      "start": "2027-03-01",
+      "end": "2027-03-02",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-32",
+      "title": "生徒臨時休業",
+      "start": "2027-03-02",
+      "end": "2027-03-03",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-33",
+      "title": "学年末考査",
+      "start": "2027-03-03",
+      "end": "2027-03-04",
+      "allDay": true,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-34",
+      "title": "生徒臨時休業",
+      "start": "2027-03-04",
+      "end": "2027-03-05",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-35",
+      "title": "学年末考査",
+      "start": "2027-03-05",
+      "end": "2027-03-06",
+      "allDay": true,
+      "category": "test"
+    },
+    {
+      "id": "school-snap-36",
+      "title": "スタディサポート",
+      "start": "2027-03-10",
+      "end": "2027-03-11",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-37",
+      "title": "特編",
+      "start": "2027-03-11",
+      "end": "2027-03-12",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-38",
+      "title": "特編",
+      "start": "2027-03-12",
+      "end": "2027-03-13",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-39",
+      "title": "特編",
+      "start": "2027-03-15",
+      "end": "2027-03-16",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-40",
+      "title": "卒業式予行",
+      "start": "2027-03-15",
+      "end": "2027-03-16",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-41",
+      "title": "卒業式",
+      "start": "2027-03-16",
+      "end": "2027-03-17",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-42",
+      "title": "大掃除",
+      "start": "2027-03-17",
+      "end": "2027-03-18",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-43",
+      "title": "球技大会",
+      "start": "2027-03-18",
+      "end": "2027-03-19",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-44",
+      "title": "球技大会",
+      "start": "2027-03-19",
+      "end": "2027-03-20",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-45",
+      "title": "ふれあいデー",
+      "start": "2027-03-19",
+      "end": "2027-03-20",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-46",
+      "title": "修了式",
+      "start": "2027-03-23",
+      "end": "2027-03-24",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-47",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-24",
+      "end": "2027-03-25",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-48",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-25",
+      "end": "2027-03-26",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-49",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-26",
+      "end": "2027-03-27",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-50",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-27",
+      "end": "2027-03-28",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-51",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-28",
+      "end": "2027-03-29",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-52",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-29",
+      "end": "2027-03-30",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-53",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-30",
+      "end": "2027-03-31",
+      "allDay": true,
+      "category": "school"
+    },
+    {
+      "id": "school-snap-54",
+      "title": "学年末休業(仮)",
+      "start": "2027-03-31",
+      "end": "2027-04-01",
+      "allDay": true,
+      "category": "school"
+    }
+  ]
+}
