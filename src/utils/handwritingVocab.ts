@@ -660,3 +660,155 @@ export function evaluateQuizHandwriting(
 
   return { verdict: 'mismatch', normalizedDistance: Math.round(Math.min(1, normDist) * 100) / 100 };
 }
+
+export interface CharBoxPredictionSlice {
+  letter: string;
+  prob: number;
+  score: number;
+}
+
+export interface DecodedCharBoxesResult {
+  /** Final blind vocabulary-rescored letter sequence (letters only) */
+  letters: string[];
+  /** Raw greedy top-1 letter sequence before vocab rescoring */
+  rawLetters: string[];
+  /** Final string */
+  text: string;
+  /** Raw string */
+  rawText: string;
+  /** 0..1 overall confidence */
+  confidence: number;
+  /** True if vocab rescoring adjusted one or more ambiguous letters */
+  wasSnapped: boolean;
+}
+
+/**
+ * Blind full-vocabulary decoder for one-character-per-box handwriting input.
+ * Given per-box letter probability/score distributions and the FULL app lexicon
+ * (NEVER the target quiz answer!), finds the highest-likelihood real word/phrase
+ * of the exact box count. If no vocabulary word beats the raw top-1 reading
+ * cleanly, falls back honestly to the raw top-1 letters.
+ */
+export function decodeCharBoxesWithVocab(
+  boxPredictions: CharBoxPredictionSlice[][],
+  index: HandwritingVocabIndex
+): DecodedCharBoxesResult {
+  const n = boxPredictions.length;
+  if (n === 0) {
+    return {
+      letters: [],
+      rawLetters: [],
+      text: '',
+      rawText: '',
+      confidence: 0,
+      wasSnapped: false,
+    };
+  }
+
+  // Build fast lookup maps per box position: letter -> { prob, score }
+  const maps = boxPredictions.map(preds => {
+    const probMap = new Map<string, number>();
+    const scoreMap = new Map<string, number>();
+    let bestScore = -1e9;
+    let worstScore = 1e9;
+    for (const p of preds) {
+      probMap.set(p.letter, p.prob);
+      scoreMap.set(p.letter, p.score);
+      if (p.score > bestScore) bestScore = p.score;
+      if (p.score < worstScore) worstScore = p.score;
+    }
+    const span = Math.max(0.08, bestScore - worstScore);
+    return { probMap, scoreMap, bestScore, span };
+  });
+
+  const rawLetters = boxPredictions.map(preds => preds[0]?.letter ?? '?');
+  const rawText = rawLetters.join('');
+
+  // Score raw top-1 reading (without vocab prior)
+  let rawLogSum = 0;
+  let rawConfSum = 0;
+  for (let i = 0; i < n; i++) {
+    const p = Math.max(1e-3, boxPredictions[i][0]?.prob ?? 1e-3);
+    rawLogSum += Math.log(p);
+    rawConfSum += p;
+  }
+  const rawMeanLog = rawLogSum / n;
+
+  // Gather candidate entries of EXACT compact letter length from full lexicon
+  const candidates: VocabEntry[] = [];
+  const wordBucket = index.wordsByLen.get(n);
+  if (wordBucket) {
+    for (let i = 0; i < wordBucket.length; i++) candidates.push(wordBucket[i]);
+  }
+  const phraseBucket = index.phrasesByCompactLen.get(n);
+  if (phraseBucket) {
+    for (let i = 0; i < phraseBucket.length; i++) candidates.push(phraseBucket[i]);
+  }
+
+  let bestEntry: VocabEntry | null = null;
+  let bestScore = -Infinity;
+  let bestMeanLog = -Infinity;
+
+  // Also keep track of whether raw top-1 itself is already in the lexicon
+  const rawIsVocab =
+    index.exactMap.has(rawText) || index.compactPhraseMap.has(rawText);
+
+  for (let c = 0; c < candidates.length; c++) {
+    const entry = candidates[c];
+    const word = entry.compact;
+    if (word.length !== n) continue;
+
+    let logSum = 0;
+    let relGapSum = 0;
+    let strongMismatchCount = 0;
+
+    for (let i = 0; i < n; i++) {
+      const ch = word[i];
+      const m = maps[i];
+      const prob = Math.max(1e-3, m.probMap.get(ch) ?? 1e-3);
+      const sc = m.scoreMap.get(ch) ?? (m.bestScore - m.span);
+      const relGap = Math.max(0, m.bestScore - sc);
+      logSum += Math.log(prob);
+      relGapSum += relGap;
+      if (relGap > 0.24) strongMismatchCount++;
+    }
+
+    // Reject vocabulary entries that strongly contradict multiple clearly written letters
+    const maxAllowedStrong = Math.max(1, Math.floor(n * 0.34));
+    if (strongMismatchCount > maxAllowedStrong) continue;
+
+    const meanLog = logSum / n;
+    const meanGap = relGapSum / n;
+    // Slight preference for core vocabulary headwords over rare example fragments
+    const combined = meanLog - meanGap * 1.45 + entry.priority * 0.14;
+
+    if (combined > bestScore) {
+      bestScore = combined;
+      bestMeanLog = meanLog;
+      bestEntry = entry;
+    }
+  }
+
+  // Decide honestly between top vocabulary candidate vs raw greedy letters:
+  // A vocab word can gently rescue ambiguous single-character flips (e.g. l/i, c/e, a/o, n/h)
+  // without overriding clearly written wrong letters!
+  const vocabBonusThreshold = rawIsVocab ? 0.04 : 0.72;
+  const shouldSnap =
+    bestEntry !== null &&
+    bestEntry.compact !== rawText &&
+    (rawMeanLog - bestMeanLog) <= vocabBonusThreshold;
+
+  const finalLetters = shouldSnap && bestEntry ? bestEntry.compact.split('') : rawLetters;
+  const finalText = finalLetters.join('');
+  const avgConfidence = Math.round((rawConfSum / n) * 100) / 100;
+
+  return {
+    letters: finalLetters,
+    rawLetters,
+    text: finalText,
+    rawText,
+    confidence: avgConfidence,
+    wasSnapped: shouldSnap,
+  };
+}
+

@@ -39,20 +39,22 @@ import {
   PenTool,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { HandwritingPad } from './HandwritingPad';
+import {
+  HandwritingCharBoxPad,
+  buildBoxRowGeometry,
+  buildCharBoxLayout,
+} from './HandwritingCharBoxPad';
 import {
   PenSettings,
   DEFAULT_PEN_SETTINGS,
   HandwritingStroke,
-  RULING_HEIGHT_PX,
   loadPenSettings,
 } from '../utils/handwritingStorage';
-import { HandwritingEngineBar } from './HandwritingEngineBar';
-import { recognizeHandwriting } from '../utils/handwritingEngine';
-import { evaluateQuizHandwriting } from '../utils/handwritingVocab';
+import { recognizeSingleCharacter } from '../utils/handwritingCharRecognizer';
 import {
-  HwInferencePhase,
-} from '../utils/handwritingTypes';
+  decodeCharBoxesWithVocab,
+  getOrBuildVocabIndex,
+} from '../utils/handwritingVocab';
 import {
   WordItem,
   GrammarSentenceItem,
@@ -745,10 +747,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     () => ({ words: leapWords, idioms, syntaxItems, grammarItems }),
     [leapWords, idioms, syntaxItems, grammarItems]
   );
-  const [hwStrokes, setHwStrokes] = useState<HandwritingStroke[]>([]);
+  const [hwBoxStrokes, setHwBoxStrokes] = useState<HandwritingStroke[][]>([]);
+  const [hwBoxVerdicts, setHwBoxVerdicts] = useState<Array<'correct' | 'wrong' | null>>([]);
   const [hwSubmitted, setHwSubmitted] = useState<boolean>(false);
   const [hwIsJudging, setHwIsJudging] = useState<boolean>(false);
-  const [hwJudgePhase, setHwJudgePhase] = useState<HwInferencePhase>('idle');
+  const hwBoxHeightRef = useRef<number>(74);
+  const hwBoxStrokesRef = useRef<HandwritingStroke[][]>([]);
+  hwBoxStrokesRef.current = hwBoxStrokes;
+  const hwSubmittedRef = useRef<boolean>(false);
+  hwSubmittedRef.current = hwSubmitted;
 
   // 3D Flashcard state
   const [isCardFlipped, setIsCardFlipped] = useState(false);
@@ -1203,10 +1210,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
-    setHwStrokes([]);
+    setHwBoxStrokes([]);
+    setHwBoxVerdicts([]);
     setHwSubmitted(false);
     setHwIsJudging(false);
-    setHwJudgePhase('idle');
     setIsCorrectAnswer(null);
     setAutoMasteredWordId(null);
     setIsCardFlipped(false);
@@ -1312,10 +1319,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
-    setHwStrokes([]);
+    setHwBoxStrokes([]);
+    setHwBoxVerdicts([]);
     setHwSubmitted(false);
     setHwIsJudging(false);
-    setHwJudgePhase('idle');
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -1500,66 +1507,96 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       .replace(/\s+/g, ' ')
       .trim();
 
-  const getHwRowCountForTarget = (targetClean: string) =>
-    targetClean.length >= 26
-      ? 3
-      : targetClean.includes(' ') || targetClean.length >= 13
-      ? 2
-      : 1;
+  const handleHandwritingJudge = useCallback(
+    (e?: React.MouseEvent<HTMLButtonElement>) => {
+      if (!currentQuestion || hwSubmittedRef.current) return;
+      const targetClean = getHwTargetClean(currentQuestion);
+      const { boxCount, targetLetters } = buildCharBoxLayout(targetClean);
+      const currentBoxes = hwBoxStrokesRef.current;
+      const hasAnyStroke = currentBoxes.some(b => b && b.length > 0);
+      if (boxCount === 0 || !hasAnyStroke) return;
 
-  const handleHandwritingJudge = async (e?: React.MouseEvent<HTMLButtonElement>) => {
-    if (!currentQuestion || hwSubmitted || hwIsJudging || hwStrokes.length === 0) return;
-    const targetClean = getHwTargetClean(currentQuestion);
-    const hwRowCount = getHwRowCountForTarget(targetClean);
-    const btnRect = e?.currentTarget?.getBoundingClientRect();
+      hwSubmittedRef.current = true;
+      setHwIsJudging(true);
+      const btnRect = e?.currentTarget?.getBoundingClientRect();
 
-    setHwIsJudging(true);
-    setHwJudgePhase('preprocessing');
-    try {
-      // Blind recognition: targetClean is NEVER passed to the recognizer!
-      const res = await recognizeHandwriting({
-        strokes: hwStrokes,
-        rowCount: hwRowCount,
-        rowHeight: RULING_HEIGHT_PX.normal,
-        vocab: hwVocabPool,
-        onPhase: p => setHwJudgePhase(p),
-      });
-      if (!res) return;
+      try {
+        const row = buildBoxRowGeometry(hwBoxHeightRef.current || 74);
+        const boxPredictions: Array<Array<{ letter: string; prob: number; score: number }>> = [];
+        const hasFilled: boolean[] = [];
 
-      const { verdict } = evaluateQuizHandwriting(res.text, targetClean);
-      setHwSubmitted(true);
-      setHwJudgePhase('done');
-      speakWord(currentQuestion.target.word);
-
-      const isRight = verdict === 'exact' || verdict === 'case_diff';
-      setIsCorrectAnswer(isRight);
-      if (isRight) {
-        const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
-        if (autoMastered) {
-          setAutoMasteredWordId(currentQuestion.target.id);
+        for (let i = 0; i < boxCount; i++) {
+          const strokes = currentBoxes[i] ?? [];
+          if (strokes.length === 0) {
+            hasFilled.push(false);
+            boxPredictions.push([{ letter: '?', prob: 1, score: 0 }]);
+            continue;
+          }
+          hasFilled.push(true);
+          // Blind single-character classification (NEVER receives target letter!)
+          const res = recognizeSingleCharacter(strokes, row);
+          if (res && res.predictions.length > 0) {
+            boxPredictions.push(res.predictions);
+          } else {
+            boxPredictions.push([{ letter: '?', prob: 1, score: 0 }]);
+          }
         }
-        refreshWordStates();
-        const nextCombo = combo + 1;
-        const earned = Math.round((150 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
-        setCombo(nextCombo);
-        setMaxCombo(prev => Math.max(prev, nextCombo));
-        setScore(prev => prev + earned);
-        setCorrectCount(prev => prev + 1);
-        playQuizSound('correct', settings.soundVolume);
-        triggerArcadeCelebration(
-          nextCombo,
-          btnRect ? btnRect.left + btnRect.width / 2 : undefined,
-          btnRect ? btnRect.top : undefined
-        );
-      } else {
-        setCombo(0);
-        recordWordMiss(currentQuestion.target);
-        playQuizSound('wrong', settings.soundVolume);
+
+        // Blind full-vocabulary length-exact probability decoding (NEVER receives target answer!)
+        const vocabIndex = getOrBuildVocabIndex(hwVocabPool);
+        const decoded = decodeCharBoxesWithVocab(boxPredictions, vocabIndex);
+
+        const verdicts: Array<'correct' | 'wrong'> = targetLetters.map((tgt, i) => {
+          if (!hasFilled[i]) return 'wrong';
+          const pred = decoded.letters[i] ?? '?';
+          return pred.toLowerCase() === tgt.toLowerCase() ? 'correct' : 'wrong';
+        });
+        const isRight = verdicts.every(v => v === 'correct');
+
+        setHwBoxVerdicts(verdicts);
+        setHwSubmitted(true);
+        speakWord(currentQuestion.target.word);
+
+        setIsCorrectAnswer(isRight);
+        if (isRight) {
+          const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+          if (autoMastered) {
+            setAutoMasteredWordId(currentQuestion.target.id);
+          }
+          refreshWordStates();
+          const nextCombo = combo + 1;
+          const earned = Math.round((150 + nextCombo * 20) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+          setCombo(nextCombo);
+          setMaxCombo(prev => Math.max(prev, nextCombo));
+          setScore(prev => prev + earned);
+          setCorrectCount(prev => prev + 1);
+          playQuizSound('correct', settings.soundVolume);
+          triggerArcadeCelebration(
+            nextCombo,
+            btnRect ? btnRect.left + btnRect.width / 2 : undefined,
+            btnRect ? btnRect.top : undefined
+          );
+        } else {
+          setCombo(0);
+          recordWordMiss(currentQuestion.target);
+          playQuizSound('wrong', settings.soundVolume);
+        }
+      } finally {
+        setHwIsJudging(false);
       }
-    } finally {
-      setHwIsJudging(false);
-    }
-  };
+    },
+    [
+      currentQuestion,
+      hwVocabPool,
+      dataset,
+      refreshWordStates,
+      combo,
+      difficulty,
+      settings.soundVolume,
+      triggerArcadeCelebration,
+      recordWordMiss,
+    ]
+  );
 
   const handleHandwritingRevealAnswer = () => {
     if (!currentQuestion || hwSubmitted) return;
@@ -1597,10 +1634,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const handleHandwritingRetry = () => {
     if (!currentQuestion) return;
-    setHwStrokes([]);
+    hwSubmittedRef.current = false;
+    setHwBoxStrokes([]);
+    setHwBoxVerdicts([]);
     setHwSubmitted(false);
     setHwIsJudging(false);
-    setHwJudgePhase('idle');
     setIsCorrectAnswer(null);
   };
 
@@ -1862,10 +1900,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setSelectedChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
-    setHwStrokes([]);
+    hwSubmittedRef.current = false;
+    setHwBoxStrokes([]);
+    setHwBoxVerdicts([]);
     setHwSubmitted(false);
     setHwIsJudging(false);
-    setHwJudgePhase('idle');
     setSentenceChosen([]);
     setSentenceBank([]);
     setSentenceSubmitted(false);
@@ -2000,9 +2039,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     {
       id: 'handwriting' as QuizMode,
       title: '手書き4本線クイズ',
-      desc: '英語の4本線に手書きでスペルを記入し、端末内で正解／不正解を判定します。',
+      desc: '1文字ひと枠に手書きでスペルを記入し、書き終えるとすぐ自動判定します。',
       icon: PenTool,
-      badge: '端末内判定',
+      badge: '自動判定',
     },
     {
       id: 'survival' as QuizMode,
@@ -3398,11 +3437,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </form>
             )}
 
-            {/* On-Device 4-Line Handwriting Input (Silent blind judgment — never reveals recognized string) */}
+            {/* Instant On-Device One-Character-Per-Box Handwriting Input (Blind judgment — never reveals recognized string) */}
             {mode === 'handwriting' && (() => {
               const targetClean = getHwTargetClean(currentQuestion);
-              const hwRowCount = getHwRowCountForTarget(targetClean);
+              const { boxCount } = buildCharBoxLayout(targetClean);
               const prefixLen = DIFFICULTY_CONFIG[difficulty].spellingPrefixLen;
+              const filledCount = hwBoxStrokes.filter(b => b && b.length > 0).length;
 
               return (
                 <div className="relative z-10 space-y-3">
@@ -3413,31 +3453,30 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <strong className="text-purple-700 dark:text-purple-300">
                           {targetClean.slice(0, prefixLen)}...
                         </strong>{' '}
-                        ({targetClean.length}文字)
+                        ({boxCount}文字)
                       </>
                     ) : (
-                      <>文字数ヒントのみ: {targetClean.length}文字</>
+                      <>文字数ヒントのみ: {boxCount}文字</>
                     )}
                   </div>
 
-                  <HandwritingPad
-                    key={`quiz-hw-${currentIdx}-${currentQuestion.target.id}`}
-                    strokes={hwStrokes}
-                    onStrokesChange={setHwStrokes}
+                  <HandwritingCharBoxPad
+                    key={`quiz-hw-box-${currentIdx}-${currentQuestion.target.id}`}
+                    targetClean={targetClean}
+                    boxStrokes={hwBoxStrokes}
+                    onChangeBoxStrokes={setHwBoxStrokes}
                     penSettings={quizPenSettings}
                     isDark={theme === 'dark'}
-                    rowCount={hwRowCount}
-                    ghostText={targetClean}
-                    forceHideGhost={!hwSubmitted}
-                    quizFixedMode
-                    showToolbar={false}
                     disabled={hwSubmitted || hwIsJudging}
-                    placeholder="4本線に手書きで入力"
+                    boxVerdicts={hwSubmitted ? hwBoxVerdicts : undefined}
+                    showRevealGhost={hwSubmitted}
+                    onAutoJudgeRequest={() => handleHandwritingJudge()}
+                    onBoxHeightChange={h => {
+                      hwBoxHeightRef.current = h;
+                    }}
                   />
 
-                  <HandwritingEngineBar compact />
-
-                  {/* Judge & verdict bar */}
+                  {/* Instant judge & verdict bar */}
                   <div
                     className={`rounded-2xl border-2 px-4 py-3 space-y-2.5 transition-colors ${
                       hwSubmitted && isCorrectAnswer === true
@@ -3451,15 +3490,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <div className="min-w-0 flex-1 space-y-1">
                         {!hwSubmitted ? (
                           <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
-                            {hwStrokes.length === 0
-                              ? '4本線に書いて「判定する」を押してください'
+                            {filledCount === 0
+                              ? '各枠に1文字ずつ書いてください（最後の枠を書き終えるとすぐ判定）'
                               : hwIsJudging
-                              ? hwJudgePhase === 'preprocessing'
-                                ? '行を整形しています...'
-                                : hwJudgePhase === 'recognizing'
-                                ? '端末内で判定しています...'
-                                : '語彙と照合しています...'
-                              : '書けたら「判定する」を押してください'}
+                              ? '判定中...'
+                              : `あと ${Math.max(0, boxCount - filledCount)} 枠で自動判定`}
                           </span>
                         ) : (
                           <>
@@ -3500,10 +3535,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           <button
                             type="button"
                             onClick={e => handleHandwritingJudge(e)}
-                            disabled={hwStrokes.length === 0 || hwIsJudging}
-                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-sm sm:text-base shadow-sm transition cursor-pointer whitespace-nowrap"
+                            disabled={filledCount === 0 || hwIsJudging}
+                            className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-extrabold text-sm shadow-sm transition cursor-pointer whitespace-nowrap"
                           >
-                            <span>{hwIsJudging ? '判定中...' : '判定する'}</span>
+                            <span>{hwIsJudging ? '判定中...' : '今すぐ判定'}</span>
                           </button>
                         </div>
                       ) : (
