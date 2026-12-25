@@ -244,15 +244,15 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>戻る</span>
@@ -261,7 +261,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
               <h1 className="text-sm sm:text-lg font-extrabold tracking-tight truncate">
                 不規則活用動詞 一覧表
               </h1>
-              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">
                 IRREGULAR VERBS CONJUGATION TABLE
               </p>
             </div>
@@ -271,7 +271,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -280,7 +280,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -293,17 +293,17 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 pb-24 md:pb-10 space-y-5">
         {/* Intro, Search, Filters & Red-Sheet Conceal Controls */}
-        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-4">
+        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
                 <Table2 className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+                <h2 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white">
                   原形・過去形・過去分詞形・ing形・三単現の完全活用表
                 </h2>
-                <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
+                <p className="text-xs text-[#594E78] dark:text-purple-200/80 mt-0.5 leading-relaxed">
                   変化パターン（AAA / ABA / ABB / ABC）や -ing 形の綴りルールごとに整理しました。列ごとの赤シート隠し機能で暗記チェックができます。
                 </p>
               </div>
@@ -323,7 +323,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="動詞・活用形・意味で検索（例: write, written, lying, 泳ぐ）..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-xs sm:text-sm text-[#1E1638] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
               />
               {searchQuery && (
                 <button
@@ -340,7 +340,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
             <select
               value={ingRuleFilter}
               onChange={e => setIngRuleFilter(e.target.value as 'all' | IngSpellingRule)}
-              className="px-3.5 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200 dark:border-purple-800/60 text-xs sm:text-sm font-bold text-[#241738] dark:text-white outline-none cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200/65 dark:border-purple-400/18 text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white outline-none cursor-pointer"
               aria-label="ing形の綴りルールで絞り込み"
             >
               {(['all', 'normal', 'drop_e', 'double_consonant', 'ie_to_y'] as const).map(rule => (
@@ -363,7 +363,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer tabular-nums ${
                     active
                       ? 'bg-purple-600 border-purple-500 text-white shadow-xs'
-                      : 'bg-purple-50/70 dark:bg-[#23193A] border-purple-200/80 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                      : 'bg-purple-50/70 dark:bg-[#261F47] border-purple-200/60 dark:border-purple-400/16 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                   }`}
                 >
                   {PATTERN_LABELS[pat]} ({patternCounts[pat]})
@@ -373,7 +373,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
           </div>
 
           {/* Column Concealment Drill Bar */}
-          <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 flex flex-wrap items-center gap-2">
             <span className="text-xs font-extrabold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5 mr-1">
               <EyeOff className="w-3.5 h-3.5 text-rose-500" />
               <span>赤シート暗記:</span>
@@ -395,7 +395,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                   className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
                     active
                       ? 'bg-rose-600 border-rose-500 text-white shadow-xs'
-                      : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-rose-400'
+                      : 'bg-white dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200 hover:border-rose-400'
                   }`}
                 >
                   {active ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
@@ -408,7 +408,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
               <button
                 type="button"
                 onClick={clearAllConceal}
-                className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50 dark:bg-[#261B3E] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 cursor-pointer ml-auto"
+                className="px-2.5 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50 dark:bg-[#261B3E] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 cursor-pointer ml-auto"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>すべて表示</span>
@@ -419,23 +419,23 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
 
         {/* Empty State */}
         {filteredVerbs.length === 0 ? (
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-white/90 dark:bg-[#1B142B]/90 p-10 text-center space-y-2">
+          <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md p-10 text-center space-y-2">
             <Search className="w-8 h-8 text-purple-400 mx-auto" />
-            <div className="text-sm font-bold text-[#241738] dark:text-white">
+            <div className="text-sm font-bold text-[#1E1638] dark:text-white">
               条件に一致する不規則動詞が見つかりませんでした
             </div>
-            <p className="text-xs text-[#6D5B8A] dark:text-purple-300/75">
+            <p className="text-xs text-[#645785] dark:text-purple-300/75">
               検索キーワードやパターンフィルタを変更してお試しください。
             </p>
           </div>
         ) : (
           <>
             {/* Desktop Table View (md and above) */}
-            <div className="hidden md:block rounded-2xl sm:rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 shadow-sm overflow-hidden">
+            <div className="hidden md:block rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-purple-200 dark:border-purple-800/70 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#4B386B] dark:text-purple-200">
+                    <tr className="border-b border-purple-200/65 dark:border-purple-400/20 bg-purple-50/90 dark:bg-[#261F47] text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#4B386B] dark:text-purple-200">
                       <th className="py-3 px-4 w-20">型</th>
                       <th className="py-3 px-4">原形 (Base)</th>
                       <th className="py-3 px-4">過去形 (Past)</th>
@@ -477,7 +477,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                                   </button>
                                 ) : (
-                                  <span className="font-mono text-sm font-black text-[#241738] dark:text-white">
+                                  <span className="font-mono text-sm font-black text-[#1E1638] dark:text-white">
                                     {v.base}
                                   </span>
                                 )}
@@ -517,7 +517,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                             </div>
                           </td>
 
-                          <td className="py-3 px-4 align-top font-mono text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/85">
+                          <td className="py-3 px-4 align-top font-mono text-xs font-semibold text-[#594E78] dark:text-purple-200/85">
                             {v.third}
                           </td>
 
@@ -537,7 +537,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                             <button
                               type="button"
                               onClick={() => speakVerbSequence(v)}
-                              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A] text-purple-700 dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer inline-flex items-center justify-center"
+                              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#261F47] text-purple-700 dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer inline-flex items-center justify-center"
                               title="原形・過去・過去分詞・ing形を続けて発音"
                             >
                               <Volume2 className="w-4 h-4" />
@@ -558,7 +558,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                 return (
                   <article
                     key={v.base}
-                    className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 shadow-xs space-y-3"
+                    className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-4 shadow-xs space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
@@ -579,11 +579,11 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                             <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                           </button>
                         ) : (
-                          <span className="font-mono text-lg font-black text-[#241738] dark:text-white truncate">
+                          <span className="font-mono text-lg font-black text-[#1E1638] dark:text-white truncate">
                             {v.base}
                           </span>
                         )}
-                        <span className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/80 shrink-0">
+                        <span className="text-[11px] font-mono text-[#645785] dark:text-purple-300/80 shrink-0">
                           ({v.third})
                         </span>
                       </div>
@@ -591,7 +591,7 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => speakVerbSequence(v)}
-                        className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50 dark:bg-[#23193A] text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50 dark:bg-[#261F47] text-purple-700 dark:text-purple-200 text-xs font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                         title="連続発音"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
@@ -600,27 +600,27 @@ export const IrregularVerbsScreen: React.FC<IrregularVerbsScreenProps> = ({
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/70 dark:border-purple-800/50 p-2 space-y-1">
-                        <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">
+                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/55 dark:border-purple-400/15 p-2 space-y-1">
+                        <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75">
                           過去形
                         </div>
                         {renderConcealableCell(v.base, 'past', v.past, v.past)}
                       </div>
-                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/70 dark:border-purple-800/50 p-2 space-y-1">
-                        <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">
+                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/55 dark:border-purple-400/15 p-2 space-y-1">
+                        <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75">
                           過去分詞
                         </div>
                         {renderConcealableCell(v.base, 'pp', v.pp, v.pp)}
                       </div>
-                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/70 dark:border-purple-800/50 p-2 space-y-1">
-                        <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">
+                      <div className="rounded-xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/55 dark:border-purple-400/15 p-2 space-y-1">
+                        <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75">
                           -ing形
                         </div>
                         {renderConcealableCell(v.base, 'ing', v.ing, v.ing)}
                       </div>
                     </div>
 
-                    <div className="space-y-1 pt-1 border-t border-purple-100 dark:border-purple-900/50">
+                    <div className="space-y-1 pt-1 border-t border-purple-100 dark:border-purple-400/15">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex-1">
                           {renderConcealableCell(v.base, 'meaning', v.meaning)}

@@ -782,14 +782,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     : '絞り込み単語帳';
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10 overflow-x-hidden">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col transition-colors duration-200 relative z-10 overflow-x-hidden">
       {/* Compact Single-Row Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={onBackToHome}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
               title="ホームに戻る"
               aria-label="ホームに戻る"
             >
@@ -802,11 +802,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 className="hidden sm:block w-9 h-9 rounded-full object-cover shadow-sm border-2 border-purple-300/70 dark:border-purple-600/60 shrink-0"
               />
               <div className="min-w-0">
-                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#241738] dark:text-white leading-none truncate">
+                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#1E1638] dark:text-white leading-none truncate">
                   <span className="sm:hidden">{isSyntax ? '英語構文帳' : isIdiom ? '英熟語帳' : '単語帳'}</span>
                   <span className="hidden sm:inline">{isSyntax ? 'Leapest 英語構文図鑑' : isIdiom ? 'Leapest 英熟語図鑑' : 'Leapest 単語図鑑'}</span>
                 </h1>
-                <p className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-300/75 mt-0.5 truncate tabular-nums">
+                <p className="text-[11px] font-mono text-[#594E78] dark:text-purple-300/75 mt-0.5 truncate tabular-nums">
                   暗記 {mastered.size}/{words.length}
                 </p>
               </div>
@@ -819,7 +819,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenGrammar}
-                className="hidden sm:flex px-2.5 py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#23193A] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden sm:flex px-2.5 py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#261F47] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
                 title="論表例文リスト・文法演習へ切替"
               >
                 <BookOpenCheck className="w-4 h-4 shrink-0" />
@@ -829,7 +829,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
             <button
               onClick={() => setIsPrintModalOpen(true)}
-              className="hidden sm:flex px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-xs font-bold items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:flex px-2.5 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-200 text-xs font-bold items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
               title={`選択範囲から${bookNoun}帳PDF・小テストPDFを作成`}
               aria-label="PDF作成・小テスト"
             >
@@ -847,7 +847,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   dataset
                 )
               }
-              className="hidden sm:flex px-3 py-2 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 hover:opacity-90 text-purple-50 dark:text-[#170F29] text-xs font-bold items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:flex px-3 py-2 rounded-xl bg-[#2F2657] dark:bg-purple-400 hover:opacity-90 text-purple-50 dark:text-[#170F29] text-xs font-bold items-center gap-1.5 shadow-sm transition cursor-pointer whitespace-nowrap shrink-0"
               title={statusFilter === 'unmemorized' ? '未暗記でクエスト' : 'この範囲でクエスト'}
               aria-label="クエスト"
             >
@@ -878,7 +878,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -894,14 +894,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         {/* Dataset Switcher: 英単語 (LEAP) / 英熟語 / 英語構文 */}
         {onChangeDataset && (idioms.length > 0 || syntaxItems.length > 0) && (
           <div className="flex items-center gap-2">
-            <div className="flex w-full sm:w-auto sm:inline-flex p-1 rounded-2xl bg-white/90 dark:bg-[#1B142B]/90 border border-purple-200/90 dark:border-purple-800/60 shadow-sm">
+            <div className="flex w-full sm:w-auto sm:inline-flex p-1 rounded-2xl bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 shadow-sm">
               <button
                 type="button"
                 onClick={() => onChangeDataset('words')}
                 className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                   !isIdiom && !isSyntax
                     ? 'bg-purple-600 text-white shadow-sm'
-                    : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                    : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                 }`}
               >
                 <span>英単語</span>
@@ -916,7 +916,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                     isIdiom
                       ? 'bg-purple-600 text-white shadow-sm'
-                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                      : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                   }`}
                 >
                   <span>英熟語</span>
@@ -932,7 +932,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`flex-1 sm:flex-none justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer flex items-center gap-1.5 ${
                     isSyntax
                       ? 'bg-purple-600 text-white shadow-sm'
-                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                      : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                   }`}
                 >
                   <span>英語構文</span>
@@ -946,7 +946,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         )}
 
         {/* Compact Search + Filter Toggle + 3-Mode Switcher */}
-        <section className="relative animate-card-enter bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-md space-y-3">
+        <section className="relative animate-card-enter bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/90 dark:border-purple-400/15 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-md space-y-3">
           <div className="flex flex-col md:flex-row gap-2.5">
             {/* Search Input */}
             <div className="relative flex-1">
@@ -965,13 +965,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     ? '英熟語・意味・言い換え・対義熟語・例文・No.を検索...'
                     : '単語・意味・派生語・熟語・No.を検索...'
                 }
-                className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none transition"
+                className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-xs sm:text-sm text-[#1E1638] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none transition"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#5D4B7A] hover:text-purple-700 dark:text-purple-300 transition cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#594E78] hover:text-purple-700 dark:text-purple-300 transition cursor-pointer"
                   aria-label="検索をクリア"
                 >
                   <X className="w-4 h-4" />
@@ -995,7 +995,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`h-9 sm:h-auto px-3 py-1.5 sm:py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                     isFilterOpen || activeFilterCount > 0
                       ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
-                      : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                      : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                   }`}
                 >
                   <Filter className="w-3.5 h-3.5" />
@@ -1024,7 +1024,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`sm:hidden h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                     isMobileToolsOpen || concealMode !== 'none' || isAudioPlayerActive || isListManagerOpen
                       ? 'bg-rose-500 border-rose-500 text-white shadow-sm'
-                      : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                      : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                   }`}
                 >
                   {concealMode !== 'none' ? <EyeOff className="w-3.5 h-3.5" /> : <Headphones className="w-3.5 h-3.5" />}
@@ -1034,7 +1034,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
               {/* 3-Mode View Switcher: 詳細 / 標準 / 一覧 (icons only on mobile to keep single clean row) */}
               <div
-                className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60"
+                className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18"
                 role="group"
                 aria-label="表示モード切替"
               >
@@ -1056,7 +1056,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       className={`h-8 w-8 sm:h-auto sm:w-auto sm:px-3 sm:py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                         active
                           ? 'bg-purple-600 text-white shadow-xs'
-                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                          : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -1083,7 +1083,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   active: selectedPart !== 'bookmarked' && statusFilter === 'all',
                   Icon: BookOpenCheck,
                   activeCls:
-                    'bg-[#2D1F4B] dark:bg-purple-400 border-[#2D1F4B] dark:border-purple-300 text-white dark:text-[#170F29] shadow-xs',
+                    'bg-[#2F2657] dark:bg-purple-400 border-[#2F2657] dark:border-purple-300 text-white dark:text-[#170F29] shadow-xs',
                   onClick: () => {
                     if (selectedPart === 'bookmarked') setSelectedPart('all');
                     setStatusFilter('all');
@@ -1153,7 +1153,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`min-h-[38px] sm:min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                     tab.active
                       ? tab.activeCls
-                      : 'bg-purple-50/75 dark:bg-[#241A3B] border-purple-200/80 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400 hover:bg-purple-100/70 dark:hover:bg-[#2F214C]'
+                      : 'bg-purple-50/75 dark:bg-[#241A3B] border-purple-200/60 dark:border-purple-400/16 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400 hover:bg-purple-100/70 dark:hover:bg-[#2F214C]'
                   }`}
                 >
                   <Icon
@@ -1164,7 +1164,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <span>{tab.label}</span>
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      tab.active ? 'opacity-90' : 'text-[#6D5B8A] dark:text-purple-300/75'
+                      tab.active ? 'opacity-90' : 'text-[#645785] dark:text-purple-300/75'
                     }`}
                   >
                     {tab.count}
@@ -1179,7 +1179,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             <div className="sm:hidden pt-3 border-t border-purple-100 dark:border-purple-900/40 space-y-3 animate-card-enter">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#594E78] dark:text-purple-300/85">
                     {concealMode === 'none' ? <Eye className="w-3.5 h-3.5 text-purple-500" /> : <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
                     <span>暗記シート</span>
                   </span>
@@ -1196,7 +1196,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </button>
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18">
                   {(
                     [
                       { id: 'none', label: '通常' },
@@ -1211,9 +1211,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       className={`py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
                         concealMode === opt.id
                           ? opt.id === 'none'
-                            ? 'bg-white dark:bg-[#1B142B] text-[#241738] dark:text-white shadow-xs'
+                            ? 'bg-white dark:bg-[#1F183B] text-[#1E1638] dark:text-white shadow-xs'
                             : 'bg-rose-500 text-white shadow-xs'
-                          : 'text-[#5D4B7A] dark:text-purple-200/80'
+                          : 'text-[#594E78] dark:text-purple-200/80'
                       }`}
                     >
                       {opt.label}
@@ -1234,7 +1234,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       dataset
                     )
                   }
-                  className="py-2.5 px-3 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="py-2.5 px-3 rounded-xl bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
                   <span>クエスト</span>
@@ -1247,7 +1247,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 ${
                     isAudioPlayerActive
                       ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200'
+                      : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200'
                   }`}
                 >
                   <Headphones className="w-3.5 h-3.5 shrink-0" />
@@ -1267,7 +1267,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         dataset,
                       })
                     }
-                    className="py-2.5 px-3 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] text-xs font-bold text-purple-800 dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] text-xs font-bold text-purple-800 dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <GraduationCap className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
                     <span>この範囲で模試</span>
@@ -1280,7 +1280,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                     isListManagerOpen || activeCustomList
                       ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200'
+                      : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200'
                   }`}
                 >
                   <FolderHeart className="w-3.5 h-3.5 shrink-0" />
@@ -1290,7 +1290,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsPrintModalOpen(true)}
-                  className="py-2.5 px-3 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="py-2.5 px-3 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 shrink-0" />
                   <span>PDF・小テスト</span>
@@ -1300,7 +1300,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     onClick={onOpenGrammar}
-                    className="py-2.5 px-3 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#23193A] text-xs font-bold text-purple-800 dark:text-[#E4C988] flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#261F47] text-xs font-bold text-purple-800 dark:text-[#E4C988] flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>論表例文</span>
@@ -1314,11 +1314,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           <div className="hidden sm:flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-100 dark:border-purple-900/40">
             {/* Red-Sheet Conceal Switcher */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85">
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#594E78] dark:text-purple-300/85">
                 {concealMode === 'none' ? <Eye className="w-3.5 h-3.5 text-purple-500" /> : <EyeOff className="w-3.5 h-3.5 text-rose-500" />}
                 <span>暗記シート:</span>
               </span>
-              <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+              <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18">
                 {(
                   [
                     { id: 'none', label: '通常' },
@@ -1333,9 +1333,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                       concealMode === opt.id
                         ? opt.id === 'none'
-                          ? 'bg-white dark:bg-[#1B142B] text-[#241738] dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1F183B] text-[#1E1638] dark:text-white shadow-xs'
                           : 'bg-rose-500 text-white shadow-xs'
-                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                        : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -1364,7 +1364,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer ${
                   isListManagerOpen || activeCustomList
                     ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                    : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200 hover:border-purple-400'
+                    : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] text-purple-800 dark:text-purple-200 hover:border-purple-400'
                 }`}
               >
                 <FolderHeart className="w-3.5 h-3.5" />
@@ -1383,7 +1383,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       dataset,
                     })
                   }
-                  className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-800 dark:text-purple-200 flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <GraduationCap className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                   <span>この範囲で模試</span>
@@ -1397,7 +1397,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap ${
                   isAudioPlayerActive
                     ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                    : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-purple-800 dark:text-purple-200'
+                    : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/85 dark:bg-[#251B3D] hover:border-purple-400 text-purple-800 dark:text-purple-200'
                 }`}
               >
                 <Headphones className="w-3.5 h-3.5 shrink-0" />
@@ -1412,9 +1412,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
           {/* Custom Word Lists Manager Drawer */}
           {isListManagerOpen && (
-            <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3 animate-card-enter">
+            <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-3 animate-card-enter">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs font-bold text-[#241738] dark:text-white flex items-center gap-1.5">
+                <div className="text-xs font-bold text-[#1E1638] dark:text-white flex items-center gap-1.5">
                   <FolderHeart className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <span>自分専用の{bookNoun}リスト（マイリスト）</span>
                 </div>
@@ -1425,7 +1425,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     onChange={e => setNewListName(e.target.value)}
                     placeholder="新しいリスト名 (例: 模試前チェック)"
                     maxLength={24}
-                    className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                    className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                   />
                   <button
                     type="submit"
@@ -1438,7 +1438,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               </div>
 
               {customLists.length === 0 ? (
-                <p className="text-xs text-[#5D4B7A] dark:text-purple-300/75">
+                <p className="text-xs text-[#594E78] dark:text-purple-300/75">
                   まだリストがありません。上の入力欄から作成するか、各単語カードの「+リスト」ボタンからすぐ作成できます。
                 </p>
               ) : (
@@ -1453,7 +1453,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs transition ${
                           active
                             ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
-                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
                         {isRenaming ? (
@@ -1462,7 +1462,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               type="text"
                               value={renameDraft}
                               onChange={e => setRenameDraft(e.target.value)}
-                              className="w-28 px-1.5 py-0.5 rounded bg-white text-[#241738] text-xs outline-none"
+                              className="w-28 px-1.5 py-0.5 rounded bg-white text-[#1E1638] text-xs outline-none"
                               autoFocus
                               onKeyDown={e => {
                                 if (e.key === 'Enter') handleSaveRenameList(list.id);
@@ -1555,7 +1555,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
           {/* Collapsible Filter, Sort & Batch Actions Panel */}
           {isFilterOpen && (
-            <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-3.5 animate-card-enter">
+            <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-3.5 animate-card-enter">
               {/* Row 1: 3-State & Weak Word Status Filter + Notes + Reset */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap w-full sm:w-auto">
@@ -1582,7 +1582,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             ? opt.id === 'weak'
                               ? 'bg-rose-600 border-rose-600 text-white shadow-sm'
                               : 'bg-purple-600 border-purple-500 text-white shadow-sm'
-                            : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                            : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                         }`}
                       >
                         {opt.id === 'weak' && <Target className="w-3.5 h-3.5" />}
@@ -1603,7 +1603,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                       onlyWithNotes
                         ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
-                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                        : 'bg-purple-50/80 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                     }`}
                   >
                     <PenLine className="w-3.5 h-3.5" />
@@ -1631,7 +1631,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
               {/* Row 1.5: Custom Priority Filter */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap">
-                <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 mr-1 whitespace-nowrap shrink-0">
+                <span className="text-[11px] font-bold text-[#594E78] dark:text-purple-300/80 mr-1 whitespace-nowrap shrink-0">
                   重要度:
                 </span>
                 {(
@@ -1660,7 +1660,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             : opt.id === 'low'
                             ? 'bg-sky-600 border-sky-600 text-white'
                             : 'bg-purple-600 border-purple-600 text-white'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
                       {opt.id === 'high' && <SignalHigh className="w-3 h-3" />}
@@ -1689,8 +1689,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       }}
                       className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                         active
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-xs'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/80 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200/85 hover:border-purple-400'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-[#2F2657] dark:border-purple-300 shadow-xs'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/80 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200/85 hover:border-purple-400'
                       }`}
                     >
                       {tab.label}
@@ -1702,7 +1702,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               {/* Row 3: POS / Pattern Filter + Sort Order */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
+                  <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300/80">
                     {isSyntax ? '構文テーマフィルター' : isIdiom ? '熟語パターンフィルター' : '品詞フィルター'}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
@@ -1737,7 +1737,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                           posFilter === opt.id
                             ? 'bg-purple-600 border-purple-600 text-white'
-                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200/85'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200/85'
                         }`}
                       >
                         {opt.label}
@@ -1747,7 +1747,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 flex items-center gap-1">
+                  <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300/80 flex items-center gap-1">
                     <ArrowUpDown className="w-3 h-3" />
                     <span>並び替え</span>
                   </div>
@@ -1774,7 +1774,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1 transition cursor-pointer ${
                           sortMode === opt.id
                             ? 'bg-purple-600 border-purple-600 text-white'
-                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200/85'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200/85'
                         }`}
                       >
                         {opt.id === 'random' && <Shuffle className="w-3 h-3" />}
@@ -1837,14 +1837,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => handleResetAllUnmemorized(true)}
-                        className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                        className="px-2 py-0.5 rounded bg-[#2F2657] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
                       >
                         全状態もリセット
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowResetAllConfirm(false)}
-                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#594E78] dark:text-purple-200 cursor-pointer"
                       >
                         取消
                       </button>
@@ -1854,13 +1854,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={handleBulkBookmark}
-                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] hover:border-purple-400 text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
                     <Star className="w-3.5 h-3.5" />
                     <span>一括スター</span>
                   </button>
                   <div className="inline-flex items-center gap-1 pl-1">
-                    <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">一括重要度:</span>
+                    <span className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75">一括重要度:</span>
                     {(
                       [
                         { id: 'high', label: '高' },
@@ -1887,7 +1887,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     title="表示範囲から単語帳PDF・小テストPDFを作成"
                   >
                     <Printer className="w-3.5 h-3.5 text-purple-500" />
@@ -1897,7 +1897,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={handleCopyFilteredCsv}
-                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     title="表示中の単語をCSV形式でコピー"
                   >
                     <Copy className="w-3.5 h-3.5 text-purple-500" />
@@ -1907,7 +1907,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     type="button"
                     disabled={filteredWords.length === 0}
                     onClick={handleDownloadFilteredCsv}
-                    className="px-2.5 py-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 text-[11px] font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     title="表示中の単語をCSVファイルで保存"
                   >
                     <Download className="w-3.5 h-3.5 text-purple-500" />
@@ -1930,7 +1930,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           <div className="pt-2 border-t border-purple-100 dark:border-purple-900/40 flex items-center justify-between gap-3 text-[11px] sm:text-xs">
             <div className="flex items-center gap-2 font-medium text-[#4B386B] dark:text-purple-200/85 min-w-0 truncate">
               <span>
-                結果: <strong className="font-mono text-[#241738] dark:text-white">{filteredWords.length}{unitLabel}</strong>
+                結果: <strong className="font-mono text-[#1E1638] dark:text-white">{filteredWords.length}{unitLabel}</strong>
               </span>
               <span className="text-purple-300 dark:text-purple-700">·</span>
               <span>
@@ -1972,7 +1972,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowResetAllConfirm(true)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-purple-200/80 dark:border-purple-800/60 bg-white/80 dark:bg-[#1E1533] text-[10px] font-bold text-[#5D4B7A] dark:text-purple-300 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-purple-200/60 dark:border-purple-400/16 bg-white/80 dark:bg-[#1E1533] text-[10px] font-bold text-[#594E78] dark:text-purple-300 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer whitespace-nowrap"
                   title="未暗記回数・状態をすべてリセット"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -1990,14 +1990,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => handleResetAllUnmemorized(true)}
-                    className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                    className="px-2 py-0.5 rounded bg-[#2F2657] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
                   >
                     全状態も
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowResetAllConfirm(false)}
-                    className="px-1 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                    className="px-1 py-0.5 text-[10px] font-bold text-[#594E78] dark:text-purple-200 cursor-pointer"
                   >
                     取消
                   </button>
@@ -2015,12 +2015,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
         {/* Empty State */}
         {visibleWords.length === 0 ? (
-          <div className="text-center py-16 px-4 bg-white/90 dark:bg-[#1B142B]/90 border border-dashed border-purple-300 dark:border-purple-800 rounded-3xl space-y-3">
+          <div className="text-center py-16 px-4 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md border border-dashed border-purple-300 dark:border-purple-800 rounded-3xl space-y-3">
             <Sparkles className="w-8 h-8 text-purple-500 dark:text-purple-400 mx-auto" />
-            <div className="text-base font-bold text-[#241738] dark:text-white">
+            <div className="text-base font-bold text-[#1E1638] dark:text-white">
               条件に一致する{bookNoun}が見つかりませんでした
             </div>
-            <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70">
+            <p className="text-xs text-[#594E78] dark:text-purple-200/70">
               ステータスフィルターや検索キーワードを変更してみてください。
             </p>
             {statusFilter !== 'all' && (
@@ -2035,8 +2035,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           </div>
         ) : viewMode === 'list' ? (
           /* VIEW MODE 3: COMPACT LIST (一覧) */
-          <div key="wb-list" className="animate-view-slide-in bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl shadow-sm overflow-hidden divide-y divide-purple-200/80 dark:divide-purple-900/50">
-            <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-3 bg-purple-50/80 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 uppercase tracking-wider">
+          <div key="wb-list" className="animate-view-slide-in bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/90 dark:border-purple-400/15 rounded-3xl shadow-sm overflow-hidden divide-y divide-purple-200/80 dark:divide-purple-900/50">
+            <div className="hidden sm:grid sm:grid-cols-12 gap-3 px-5 py-3 bg-purple-50/80 dark:bg-[#261F47] text-[11px] font-bold text-[#594E78] dark:text-purple-300/80 uppercase tracking-wider">
               <div className="col-span-4">{isSyntax ? 'No. / 構文 / パターン' : isIdiom ? 'No. / 英熟語 / パターン' : 'No. / 英単語 / トピック'}</div>
               <div className="col-span-4">{isSyntax ? '意味・似た構文 / 対比' : isIdiom ? '意味・言い換え / 対比' : '意味・覚え方'}</div>
               <div className="col-span-4 text-right">操作・習得状況</div>
@@ -2085,7 +2085,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       ? 'bg-emerald-50/35 dark:bg-[#172521]/45'
                       : isVague
                       ? 'bg-amber-50/30 dark:bg-[#251E15]/40'
-                      : 'hover:bg-purple-50/40 dark:hover:bg-[#23193A]/60'
+                      : 'hover:bg-purple-50/40 dark:hover:bg-[#261F47]/60'
                   }`}
                 >
                   {/* Mobile-only clean compact list row */}
@@ -2130,7 +2130,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             <span className="relative z-10">タップして表示</span>
                           </button>
                         ) : (
-                          <div className="font-extrabold text-[15px] leading-snug text-[#241738] dark:text-white break-words">
+                          <div className="font-extrabold text-[15px] leading-snug text-[#1E1638] dark:text-white break-words">
                             <RichBoldText text={w.word} />
                           </div>
                         )}
@@ -2140,7 +2140,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => speakWord(w.word)}
-                          className="h-9 w-9 rounded-xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 flex items-center justify-center cursor-pointer"
+                          className="h-9 w-9 rounded-xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 flex items-center justify-center cursor-pointer"
                           aria-label="発音"
                         >
                           <Volume2 className="w-4 h-4" />
@@ -2148,7 +2148,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => toggleListExpand(w.id)}
-                          className="h-9 w-9 rounded-xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-[#5D4B7A] dark:text-purple-300 flex items-center justify-center cursor-pointer"
+                          className="h-9 w-9 rounded-xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/70 dark:bg-[#251B3D] text-[#594E78] dark:text-purple-300 flex items-center justify-center cursor-pointer"
                           aria-label="例文・詳細を展開"
                         >
                           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -2185,7 +2185,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`h-8 px-2 rounded-lg border inline-flex items-center gap-1 text-[11px] font-bold transition cursor-pointer ${
                           isBookmarked
                             ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-200'
-                            : 'border-purple-200/80 dark:border-purple-800/60 text-purple-400'
+                            : 'border-purple-200/60 dark:border-purple-400/16 text-purple-400'
                         }`}
                         aria-label="要復習スター"
                       >
@@ -2252,7 +2252,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                                   setSelectedDetailWordId(w.id);
                                 }}
                                 title="タップして全画面で詳細を表示"
-                                className="text-left font-extrabold text-sm sm:text-base text-[#241738] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate max-w-full cursor-pointer"
+                                className="text-left font-extrabold text-sm sm:text-base text-[#1E1638] dark:text-white hover:text-purple-700 dark:hover:text-purple-300 transition truncate max-w-full cursor-pointer"
                               >
                                 <RichBoldText text={w.word} />
                               </button>
@@ -2262,7 +2262,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="hidden sm:flex items-center gap-1 text-[10px] font-medium text-[#6D5B8A] dark:text-purple-300/70 truncate">
+                            <div className="hidden sm:flex items-center gap-1 text-[10px] font-medium text-[#645785] dark:text-purple-300/70 truncate">
                               <Tag className="w-2.5 h-2.5 text-purple-500 shrink-0" />
                               <span className="truncate">{topicLabel}</span>
                             </div>
@@ -2294,7 +2294,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               boldClassName="font-extrabold text-purple-800 dark:text-purple-300"
                             />
                           </div>
-                          <div className="hidden sm:flex text-[11px] text-[#5D4B7A] dark:text-purple-200/70 truncate items-center gap-1">
+                          <div className="hidden sm:flex text-[11px] text-[#594E78] dark:text-purple-200/70 truncate items-center gap-1">
                             <Lightbulb className="w-3 h-3 text-violet-500 shrink-0" />
                             <span className="truncate">{tipLabel}</span>
                           </div>
@@ -2306,7 +2306,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedDetailWordId(w.id)}
-                        className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
+                        className="p-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
                         title="全画面で詳細を見る"
                         aria-label="全画面表示"
                       >
@@ -2315,7 +2315,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => speakWord(w.word)}
-                        className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
+                        className="p-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 text-purple-700 dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
                         title="発音"
                         aria-label="発音"
                       >
@@ -2327,7 +2327,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`p-1.5 rounded-lg border transition cursor-pointer ${
                           isBookmarked
                             ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
-                            : 'border-purple-200 dark:border-purple-800/60 text-purple-400'
+                            : 'border-purple-200/65 dark:border-purple-400/18 text-purple-400'
                         }`}
                         title="要復習"
                         aria-label="要復習"
@@ -2350,7 +2350,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`p-1.5 rounded-lg border transition cursor-pointer ${
                           customLists.some(l => l.wordIds.includes(w.id))
                             ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
-                            : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100/70'
+                            : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300 hover:bg-purple-100/70'
                         }`}
                         title="マイリストに追加/削除"
                         aria-label="マイリスト"
@@ -2360,7 +2360,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => toggleListExpand(w.id)}
-                        className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
+                        className="p-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300 hover:bg-purple-100/70 transition cursor-pointer"
                         title="詳細・備考を展開"
                         aria-label="展開"
                       >
@@ -2371,7 +2371,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
                   {listPickerWordId === w.id && (
                     <div
-                      className="px-4 sm:px-6 py-2 bg-purple-50/75 dark:bg-[#23193A] border-t border-purple-200/70 dark:border-purple-800/50 flex flex-wrap items-center gap-1.5"
+                      className="px-4 sm:px-6 py-2 bg-purple-50/75 dark:bg-[#261F47] border-t border-purple-200/55 dark:border-purple-400/15 flex flex-wrap items-center gap-1.5"
                       onClick={e => e.stopPropagation()}
                     >
                       <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 mr-1">
@@ -2387,7 +2387,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             className={`px-2 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
-                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                                : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
                             {inList ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
@@ -2407,7 +2407,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   )}
 
                   {isExpanded && (
-                    <div className="px-4 sm:px-6 pb-4 pt-2 bg-purple-50/35 dark:bg-[#161024] space-y-2.5">
+                    <div className="px-4 sm:px-6 pb-4 pt-2 bg-purple-50/35 dark:bg-[#16122B] space-y-2.5">
                       <div className="flex justify-end">
                         <WordPriorityControl
                           wordId={w.id}
@@ -2468,7 +2468,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
                       : isVague
                       ? 'bg-amber-50/40 dark:bg-[#251E15]/60 border-amber-300/80 dark:border-amber-800/60'
-                      : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 dark:hover:border-purple-500'
+                      : 'bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-purple-200/90 dark:border-purple-400/15 hover:border-purple-400 dark:hover:border-purple-500'
                   }`}
                 >
                   <div className="relative z-10 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
@@ -2484,7 +2484,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           </span>
                         )}
                         {(wordCorrect > 0 || missCount > 0) && (
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/85 tabular-nums">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold text-[#594E78] dark:text-purple-300/85 tabular-nums">
                             <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
                               <Circle className="w-3 h-3" />
                               <span>{wordCorrect}</span>
@@ -2496,12 +2496,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           </span>
                         )}
                         <span className="text-purple-300 dark:text-purple-700">·</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-[#5D4B7A] dark:text-purple-200/80">
+                        <span className="inline-flex items-center gap-1 font-bold text-[#594E78] dark:text-purple-200/80">
                           <Tag className="w-3 h-3 text-purple-500" />
                           <span>{isSyntax ? syntaxInsights!.topic : isIdiom ? idiomInsights!.topic : insights!.topic}</span>
                         </span>
                         <span className="hidden sm:inline text-purple-300 dark:text-purple-700">·</span>
-                        <span className="hidden sm:inline font-mono text-[11px] text-[#6D5B8A] dark:text-purple-300/70">
+                        <span className="hidden sm:inline font-mono text-[11px] text-[#645785] dark:text-purple-300/70">
                           {isSyntax ? syntaxInsights!.levelLabel : isIdiom ? idiomInsights!.levelLabel : insights!.levelLabel}
                         </span>
                         {w.isCustomEdited && (
@@ -2527,7 +2527,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           <h2
                             onClick={() => setSelectedDetailWordId(w.id)}
                             title="タップして全画面で詳細を表示"
-                            className={`${isIdiom || isSyntax ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'} font-extrabold text-[#241738] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block`}
+                            className={`${isIdiom || isSyntax ? 'text-xl sm:text-3xl' : 'text-2xl sm:text-4xl'} font-extrabold text-[#1E1638] dark:text-white tracking-tight cursor-pointer hover:text-purple-700 dark:hover:text-purple-300 transition inline-block`}
                           >
                             <RichBoldText
                               text={w.word}
@@ -2556,7 +2556,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setSelectedDetailWordId(w.id)}
-                          className="h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 flex items-center justify-center transition cursor-pointer"
+                          className="h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 flex items-center justify-center transition cursor-pointer"
                           title="画面いっぱいに表示"
                           aria-label="画面いっぱいに表示"
                         >
@@ -2565,7 +2565,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => speakWord(w.word)}
-                          className="h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 flex items-center justify-center transition cursor-pointer"
+                          className="h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 flex items-center justify-center transition cursor-pointer"
                           title="英語を発音"
                           aria-label="英語を発音"
                         >
@@ -2578,7 +2578,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           className={`h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border flex items-center justify-center transition cursor-pointer ${
                             isBookmarked
                               ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
-                              : 'border-purple-200 dark:border-purple-800/60 text-purple-400 dark:text-purple-600 hover:text-purple-500'
+                              : 'border-purple-200/65 dark:border-purple-400/18 text-purple-400 dark:text-purple-600 hover:text-purple-500'
                           }`}
                           title="要復習スター"
                           aria-label="要復習スター"
@@ -2589,7 +2589,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => handleOpenNoteEditor(w.id)}
-                          className="h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center justify-center gap-1.5 hover:border-purple-400 transition cursor-pointer"
+                          className="h-9 w-9 sm:h-auto sm:w-auto sm:px-3 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center justify-center gap-1.5 hover:border-purple-400 transition cursor-pointer"
                           title="マイメモ"
                           aria-label="マイメモ"
                         >
@@ -2603,7 +2603,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           className={`h-9 w-9 sm:h-auto sm:w-auto sm:p-2 rounded-xl border flex items-center justify-center transition cursor-pointer ${
                             customLists.some(l => l.wordIds.includes(w.id))
                               ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
-                              : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:border-purple-400'
+                              : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:border-purple-400'
                           }`}
                           title="マイリストに追加/削除"
                           aria-label="マイリスト"
@@ -2626,7 +2626,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   </div>
 
                   {listPickerWordId === w.id && (
-                    <div className="relative z-10 p-2.5 rounded-2xl bg-purple-50/85 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700 flex flex-wrap items-center gap-1.5">
+                    <div className="relative z-10 p-2.5 rounded-2xl bg-purple-50/85 dark:bg-[#261F47] border border-purple-200 dark:border-purple-700 flex flex-wrap items-center gap-1.5">
                       <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 mr-1">
                         リストに登録:
                       </span>
@@ -2640,7 +2640,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             className={`px-2 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
-                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                                : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
                             {inList ? <Check className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
@@ -2685,7 +2685,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
                   {/* Inline Personal Note Editor */}
                   {isEditingNote && (
-                    <div className="relative z-10 p-3.5 rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 space-y-2.5">
+                    <div className="relative z-10 p-3.5 rounded-2xl bg-purple-50 dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 space-y-2.5">
                       <label className="text-xs font-bold text-[#3D2B5A] dark:text-purple-200 block">
                         自分用の覚え方・備考を保存（この端末に保存されます）
                       </label>
@@ -2695,7 +2695,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           value={noteDraft}
                           onChange={e => setNoteDraft(e.target.value)}
                           placeholder="例: 語呂合わせ・試験で出た派生語・混同しやすい単語など..."
-                          className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                          className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                           autoFocus
                         />
                         <div className="flex items-center gap-2 justify-end">
@@ -2763,7 +2763,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       ? 'bg-emerald-50/45 dark:bg-[#172521]/65 border-emerald-300/80 dark:border-emerald-800/60'
                       : isVague
                       ? 'bg-amber-50/40 dark:bg-[#251E15]/60 border-amber-300/80 dark:border-amber-800/60'
-                      : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 dark:hover:border-purple-500'
+                      : 'bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-purple-200/90 dark:border-purple-400/15 hover:border-purple-400 dark:hover:border-purple-500'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -2789,7 +2789,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         </div>
                       ) : (
                         <>
-                          <h2 className={`${isIdiom || isSyntax ? 'text-base sm:text-lg leading-snug' : 'text-lg sm:text-xl truncate'} font-extrabold text-[#241738] dark:text-white tracking-tight mt-1`}>
+                          <h2 className={`${isIdiom || isSyntax ? 'text-base sm:text-lg leading-snug' : 'text-lg sm:text-xl truncate'} font-extrabold text-[#1E1638] dark:text-white tracking-tight mt-1`}>
                             <RichBoldText
                               text={w.word}
                               boldClassName="font-black underline decoration-purple-400 decoration-2 underline-offset-2"
@@ -2811,7 +2811,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`hidden sm:inline-flex p-1.5 rounded-lg border transition cursor-pointer ${
                           customLists.some(l => l.wordIds.includes(w.id))
                             ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-700 dark:text-purple-300'
-                            : 'border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300'
+                            : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300'
                         }`}
                         title="マイリストに追加/削除"
                         aria-label="マイリスト"
@@ -2822,7 +2822,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => speakWord(w.word)}
-                        className="h-9 w-9 sm:h-auto sm:w-auto sm:p-1.5 rounded-xl sm:rounded-lg border border-purple-200 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 flex items-center justify-center transition cursor-pointer"
+                        className="h-9 w-9 sm:h-auto sm:w-auto sm:p-1.5 rounded-xl sm:rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 flex items-center justify-center transition cursor-pointer"
                         title="英語を発音"
                         aria-label="英語を発音"
                       >
@@ -2835,7 +2835,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         className={`h-9 w-9 sm:h-auto sm:w-auto sm:p-1.5 rounded-xl sm:rounded-lg border flex items-center justify-center transition cursor-pointer ${
                           isBookmarked
                             ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-600 dark:text-purple-300'
-                            : 'border-purple-200 dark:border-purple-800/60 text-purple-400 dark:text-purple-600 hover:text-purple-500'
+                            : 'border-purple-200/65 dark:border-purple-400/18 text-purple-400 dark:text-purple-600 hover:text-purple-500'
                         }`}
                         title="要復習スター"
                         aria-label="要復習スター"
@@ -2886,7 +2886,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
                   {listPickerWordId === w.id && (
                     <div
-                      className="p-2 rounded-xl bg-purple-50/90 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700 flex flex-wrap gap-1"
+                      className="p-2 rounded-xl bg-purple-50/90 dark:bg-[#261F47] border border-purple-200 dark:border-purple-700 flex flex-wrap gap-1"
                       onClick={e => e.stopPropagation()}
                     >
                       {customLists.map(list => {
@@ -2899,7 +2899,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             className={`px-2 py-0.5 rounded-md border text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer ${
                               inList
                                 ? 'bg-purple-600 border-purple-500 text-white'
-                                : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700'
+                                : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-700'
                             }`}
                           >
                             {inList ? <Check className="w-2.5 h-2.5" /> : <Plus className="w-2.5 h-2.5" />}

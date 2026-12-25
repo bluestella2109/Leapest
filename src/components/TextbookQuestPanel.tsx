@@ -539,13 +539,13 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
   if (!selectedMode) {
     return (
       <div className="space-y-4">
-        <div className="rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/60 p-5 sm:p-6 space-y-4 shadow-sm">
+        <div className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 p-5 sm:p-6 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-base sm:text-lg font-black text-[#241738] dark:text-white">
+              <h2 className="text-base sm:text-lg font-black text-[#1E1638] dark:text-white">
                 本文クエスト
               </h2>
-              <p className="text-xs text-[#6E5B8C] dark:text-purple-300/85 mt-0.5">
+              <p className="text-xs text-[#645785] dark:text-purple-300/85 mt-0.5">
                 {lesson.title} の理解度をチェック
               </p>
             </div>
@@ -581,8 +581,8 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                   onClick={() => startQuest(card.id)}
                   className={`group rounded-2xl border p-4 text-left transition flex items-start gap-3.5 ${
                     card.disabled
-                      ? 'opacity-45 cursor-not-allowed bg-purple-50/40 dark:bg-[#140E22]/50 border-purple-200/50 dark:border-purple-800/40'
-                      : 'cursor-pointer bg-white dark:bg-[#1E1535] border-purple-200/85 dark:border-purple-800/60 hover:border-purple-500 hover:shadow-md'
+                      ? 'opacity-45 cursor-not-allowed bg-purple-50/40 dark:bg-[#141026]/50 border-purple-200/50 dark:border-purple-800/40'
+                      : 'cursor-pointer bg-white dark:bg-[#211A40] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-500 hover:shadow-md'
                   }`}
                 >
                   <div
@@ -592,14 +592,14 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-black text-[#241738] dark:text-white">
+                      <span className="text-sm font-black text-[#1E1638] dark:text-white">
                         {card.title}
                       </span>
-                      <span className="text-[10px] font-bold text-[#7A6699] dark:text-purple-300/80 whitespace-nowrap">
+                      <span className="text-[10px] font-bold text-[#6F628B] dark:text-purple-300/80 whitespace-nowrap">
                         {best !== undefined ? `最高 ${best}%` : card.countLabel}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#6E5B8C] dark:text-purple-300/85 leading-relaxed">
+                    <p className="text-[11px] text-[#645785] dark:text-purple-300/85 leading-relaxed">
                       {card.desc}
                     </p>
                   </div>
@@ -619,15 +619,15 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
     const missed = results.filter(r => !r.correct).map(r => r.q);
 
     return (
-      <div className="rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/60 shadow-sm p-5 sm:p-7 space-y-5">
+      <div className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm p-5 sm:p-7 space-y-5">
         <div className="text-center space-y-2">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-100 dark:bg-amber-900/45 text-amber-600 dark:text-amber-300 flex items-center justify-center">
             <Trophy className="w-7 h-7" />
           </div>
-          <div className="text-3xl font-black tabular-nums text-[#241738] dark:text-white">
+          <div className="text-3xl font-black tabular-nums text-[#1E1638] dark:text-white">
             {pct}%
           </div>
-          <p className="text-xs sm:text-sm font-bold text-[#6E5B8C] dark:text-purple-300">
+          <p className="text-xs sm:text-sm font-bold text-[#645785] dark:text-purple-300">
             {questions.length}問中 {correctCount}問 正解
             {maxCombo >= 2 ? ` · 最大 ${maxCombo}連続` : ''}
           </p>
@@ -661,7 +661,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
           <button
             type="button"
             onClick={resetToMenu}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 text-xs font-bold hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 text-xs font-bold hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>モード選択</span>
@@ -669,8 +669,8 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
         </div>
 
         {missed.length > 0 && (
-          <div className="space-y-2 pt-3 border-t border-purple-200/70 dark:border-purple-800/50">
-            <div className="text-xs font-black text-[#5D4B7A] dark:text-purple-200">
+          <div className="space-y-2 pt-3 border-t border-purple-200/55 dark:border-purple-400/15">
+            <div className="text-xs font-black text-[#594E78] dark:text-purple-200">
               復習リスト（間違えた問題）
             </div>
             {missed.map(q => (
@@ -678,14 +678,14 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                 key={q.id}
                 className="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/50 space-y-1 text-xs"
               >
-                <div className="font-bold text-[#241738] dark:text-white leading-relaxed">
+                <div className="font-bold text-[#1E1638] dark:text-white leading-relaxed">
                   {q.prompt}
                 </div>
                 <div className="font-extrabold text-emerald-700 dark:text-emerald-300">
                   正解: {q.answer}
                 </div>
                 {q.explanation && (
-                  <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/85">
+                  <div className="text-[11px] text-[#645785] dark:text-purple-300/85">
                     {q.explanation}
                   </div>
                 )}
@@ -710,7 +710,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
         verdictFlash={verdictFlash}
       />
       <div
-        className={`rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/60 shadow-sm p-5 sm:p-6 space-y-4 transition-transform ${
+        className={`rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm p-5 sm:p-6 space-y-4 transition-transform ${
           wrongShake ? 'animate-shake-gentle' : ''
         }`}
       >
@@ -719,7 +719,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
         <button
           type="button"
           onClick={resetToMenu}
-          className="inline-flex items-center gap-1 text-xs font-bold text-[#6E5B8C] dark:text-purple-300 hover:text-purple-800 dark:hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-bold text-[#645785] dark:text-purple-300 hover:text-purple-800 dark:hover:text-white cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>終了</span>
@@ -734,7 +734,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
           <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/55 text-purple-800 dark:text-purple-100">
             {currentQ.badge}
           </span>
-          <span className="text-xs font-mono font-extrabold tabular-nums text-[#5D4B7A] dark:text-purple-200">
+          <span className="text-xs font-mono font-extrabold tabular-nums text-[#594E78] dark:text-purple-200">
             {currentIdx + 1} / {questions.length}
           </span>
         </div>
@@ -748,16 +748,16 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       </div>
 
       {/* Question Card */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 dark:bg-[#23193A]/75 border border-purple-200/70 dark:border-purple-800/55 space-y-2.5">
+      <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 dark:bg-[#261F47]/75 border border-purple-200/70 dark:border-purple-400/16 space-y-2.5">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-base sm:text-lg font-bold leading-relaxed text-[#241738] dark:text-white flex-1 font-serif">
+          <p className="text-base sm:text-lg font-bold leading-relaxed text-[#1E1638] dark:text-white flex-1 font-serif">
             {currentQ.prompt}
           </p>
           {currentQ.audioText && (isAnswered || currentQ.type === 'vocab' || (currentQ.type === 'translate' && !currentQ.isSelfGrade)) && (
             <button
               type="button"
               onClick={() => speakWord(currentQ.audioText!)}
-              className="p-2 rounded-xl bg-white dark:bg-[#19112A] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-100 cursor-pointer shrink-0"
+              className="p-2 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-100 cursor-pointer shrink-0"
               aria-label="音声を再生"
             >
               <Volume2 className="w-4 h-4" />
@@ -773,7 +773,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
         )}
 
         {currentQ.subPrompt && (
-          <p className="text-xs text-[#6E5B8C] dark:text-purple-300/85 leading-relaxed">
+          <p className="text-xs text-[#645785] dark:text-purple-300/85 leading-relaxed">
             {currentQ.subPrompt}
           </p>
         )}
@@ -794,7 +794,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHint(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#7A6699] dark:text-purple-300 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F628B] dark:text-purple-300 hover:underline cursor-pointer"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
                 <span>ヒントを見る</span>
@@ -821,11 +821,11 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                 <div className="text-[10px] font-extrabold text-emerald-800 dark:text-emerald-300">
                   模範解答
                 </div>
-                <div className="text-sm sm:text-base font-bold font-serif text-[#241738] dark:text-white leading-relaxed">
+                <div className="text-sm sm:text-base font-bold font-serif text-[#1E1638] dark:text-white leading-relaxed">
                   {currentQ.answer}
                 </div>
                 {currentQ.explanation && (
-                  <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/85 pt-1">
+                  <div className="text-[11px] text-[#594E78] dark:text-purple-200/85 pt-1">
                     {currentQ.explanation}
                   </div>
                 )}
@@ -860,7 +860,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
               disabled={isAnswered}
               onChange={e => setTypedAnswer(e.target.value)}
               placeholder="活用形を英語で入力（例: had been taken）"
-              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#120D1D] border border-purple-300 dark:border-purple-700 text-sm font-mono text-[#241738] dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-70"
+              className="flex-1 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#141026] border border-purple-300 dark:border-purple-700 text-sm font-mono text-[#1E1638] dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 disabled:opacity-70"
             />
             {!isAnswered && (
               <button
@@ -878,7 +878,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
             const isCorrectChoice = choice === currentQ.answer;
             const isPicked = choice === chosenAnswer;
             let cls =
-              'bg-white dark:bg-[#1E1535] border-purple-200 dark:border-purple-800/70 text-[#241738] dark:text-white hover:border-purple-500 hover:bg-purple-50/70 dark:hover:bg-purple-900/40';
+              'bg-white dark:bg-[#211A40] border-purple-200/65 dark:border-purple-400/20 text-[#1E1638] dark:text-white hover:border-purple-500 hover:bg-purple-50/70 dark:hover:bg-purple-900/40';
             if (isAnswered) {
               if (isCorrectChoice) {
                 cls =
@@ -887,7 +887,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                 cls =
                   'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-950 dark:text-rose-100';
               } else {
-                cls = 'opacity-50 bg-white dark:bg-[#1E1535] border-purple-200/60 dark:border-purple-800/40';
+                cls = 'opacity-50 bg-white dark:bg-[#211A40] border-purple-200/60 dark:border-purple-800/40';
               }
             }
             return (
@@ -913,7 +913,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
 
       {/* Feedback & Next */}
       {isAnswered && (
-        <div className="space-y-3 pt-2 border-t border-purple-200/70 dark:border-purple-800/50">
+        <div className="space-y-3 pt-2 border-t border-purple-200/55 dark:border-purple-400/15">
           {!currentQ.isSelfGrade && (
             <div
               className={`p-3 rounded-2xl text-xs space-y-1 ${

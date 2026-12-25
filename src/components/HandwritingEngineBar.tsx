@@ -75,7 +75,7 @@ export const HandwritingEngineBar: React.FC<HandwritingEngineBarProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border border-[#C9A45C]/40 dark:border-purple-800/60 bg-[#FFFDF8]/95 dark:bg-[#1B142C]/95 ${
+      className={`rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-[#FFFDF8]/95 dark:bg-[#1B142C]/95 ${
         compact ? 'px-3 py-2' : 'px-3.5 py-2.5'
       } space-y-2`}
     >
@@ -89,11 +89,11 @@ export const HandwritingEngineBar: React.FC<HandwritingEngineBarProps> = ({
           ) : isError ? (
             <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
           ) : (
-            <ScanText className="w-4 h-4 text-[#6D5B8A] dark:text-purple-300 shrink-0" />
+            <ScanText className="w-4 h-4 text-[#645785] dark:text-purple-300 shrink-0" />
           )}
 
           <div className="min-w-0 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-snug">
-            <span className="font-bold text-[#241738] dark:text-purple-50 whitespace-nowrap">
+            <span className="font-bold text-[#1E1638] dark:text-purple-50 whitespace-nowrap">
               {meta.shortLabel}
             </span>
             <span className="text-[#8C7AA8] dark:text-purple-400/70">·</span>
@@ -116,7 +116,7 @@ export const HandwritingEngineBar: React.FC<HandwritingEngineBarProps> = ({
                 {state.errorMessage || '読込エラー'} · Tesseractで代替可
               </span>
             ) : (
-              <span className="text-[#6D5B8A] dark:text-purple-300/85">
+              <span className="text-[#645785] dark:text-purple-300/85">
                 {state.cachedTiers[state.tier]
                   ? '取得済 · タップで有効化'
                   : `未取得 (約${meta.approxMb}MB) · 今はTesseractで即時読取`}
@@ -208,7 +208,7 @@ export const HwResultView: React.FC<HwResultViewProps> = ({
 }) => {
   if (!result.text && !result.rawText) {
     return (
-      <div className="text-xs text-[#6D5B8A] dark:text-purple-300/80 py-1">
+      <div className="text-xs text-[#645785] dark:text-purple-300/80 py-1">
         文字を判別できませんでした。もう少し大きくはっきり書いてもう一度お試しください。
       </div>
     );
@@ -221,31 +221,31 @@ export const HwResultView: React.FC<HwResultViewProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border border-[#C9A45C]/40 dark:border-purple-800/60 bg-white/95 dark:bg-[#181126]/95 ${
+      className={`rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-white/95 dark:bg-[#181126]/95 ${
         compact ? 'px-3 py-2 space-y-1.5' : 'px-4 py-3 space-y-2'
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-2 min-w-0">
-          <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
+          <span className="text-[11px] font-bold text-[#645785] dark:text-purple-300">
             読取結果
           </span>
           <strong
-            className={`font-mono font-black tracking-wide text-[#241738] dark:text-white break-words ${
+            className={`font-mono font-black tracking-wide text-[#1E1638] dark:text-white break-words ${
               compact ? 'text-base' : 'text-xl'
             }`}
           >
             {result.text}
           </strong>
         </div>
-        <span className="text-[11px] text-[#6D5B8A] dark:text-purple-300/80 tabular-nums whitespace-nowrap">
+        <span className="text-[11px] text-[#645785] dark:text-purple-300/80 tabular-nums whitespace-nowrap">
           {engineDisplayLabel(result.engine)} · {confidencePct}%
           {result.fromCache ? ' · キャッシュ' : ''}
         </span>
       </div>
 
       {result.wasSnapped && result.rawText && (
-        <div className="text-[11px] text-[#6D5B8A] dark:text-purple-300/80">
+        <div className="text-[11px] text-[#645785] dark:text-purple-300/80">
           原文OCR: <span className="font-mono font-semibold">{result.rawText}</span>
           <span className="ml-1.5">→ 語彙補正済</span>
         </div>

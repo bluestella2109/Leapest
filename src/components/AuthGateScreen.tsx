@@ -21,6 +21,8 @@ import {
   sendResetPasswordEmail,
 } from '../firebase';
 import { ThemeMode } from '../types';
+import heroLightImg from '../assets/images/leapest_academy_hero_light_1798199899794.jpg';
+import heroDarkImg from '../assets/images/leapest_academy_hero_dark_1798199899217.jpg';
 
 type AuthMode = 'login' | 'signup' | 'reset';
 
@@ -141,31 +143,47 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg flex flex-col items-center justify-center p-4 sm:p-6 relative">
+    <div className="min-h-screen warm-canvas-bg flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Subtle Academy Castle Sky Backdrop */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <img
+          src={theme === 'dark' ? heroDarkImg : heroLightImg}
+          alt=""
+          className="w-full h-full object-cover object-right opacity-80 dark:opacity-75"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#F4F2FA] via-[#F4F2FA]/70 to-transparent dark:from-[#141026] dark:via-[#141026]/75 dark:to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#F4F2FA]/90 dark:to-[#141026]/90" />
+      </div>
+
       {/* Subtle theme toggle */}
       <button
         type="button"
         onClick={onToggleTheme}
-        className="fixed top-4 right-4 p-2.5 rounded-2xl bg-white/85 dark:bg-[#1E1535]/90 border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-200 shadow-sm hover:border-purple-400 transition cursor-pointer"
+        className="fixed top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/85 dark:bg-[#231B42]/85 border border-purple-200/75 dark:border-purple-400/20 text-[#594E78] dark:text-amber-300 shadow-sm hover:border-purple-400/60 flex items-center justify-center transition cursor-pointer backdrop-blur-md"
         aria-label="テーマ切替"
         title="テーマ切替"
       >
         {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
       </button>
 
-      <div className="w-full max-w-md rounded-3xl bg-white/95 dark:bg-[#1B1330]/95 border border-[#C9A45C]/55 dark:border-purple-800/70 shadow-2xl p-6 sm:p-8 space-y-5 backdrop-blur-md">
+      <div className="relative z-10 w-full max-w-md leapest-card rounded-[30px] p-6 sm:p-8 space-y-5">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2.5">
-          <img
-            src="/assets/aistudio/IMG_0088_76d3f81d.png"
-            alt="Leapest ロゴ"
-            className="w-18 h-18 rounded-full object-cover border-2 border-[#C9A45C]/80 shadow-lg"
-          />
+          <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-md ring-1 ring-purple-200/80 dark:ring-purple-400/30 bg-white dark:bg-[#231B42] p-0.5">
+            <img
+              src="/assets/aistudio/IMG_0088_76d3f81d.png"
+              alt="LEAPEST ロゴ"
+              className="w-full h-full rounded-[14px] object-cover"
+            />
+          </div>
           <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#241738] dark:text-white font-editorial">
-              Leapest
+            <h1 className="text-2xl font-extrabold tracking-[0.12em] text-[#281C4A] dark:text-white">
+              LEAPEST
             </h1>
-            <p className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300/85">
+            <p className="text-[11px] italic font-medium text-purple-600/85 dark:text-purple-300/80 tracking-wide">
+              Royal Academy of Learning
+            </p>
+            <p className="text-xs font-semibold text-[#645785] dark:text-[#BFB5DB] pt-0.5">
               必修英単語2300 タイマー＆英語学習スタジオ
             </p>
           </div>

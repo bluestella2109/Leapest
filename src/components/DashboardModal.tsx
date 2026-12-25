@@ -217,28 +217,28 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
     hoveredIdx !== null && series[hoveredIdx] ? series[hoveredIdx] : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1B112B]/65 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade">
-      <div className="relative w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1E1638]/45 dark:bg-[#0B0816]/72 backdrop-blur-md animate-backdrop-fade">
+      <div className="relative w-full max-w-5xl leapest-modal rounded-[28px] overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-7 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80 backdrop-blur-sm gap-2">
+        <div className="flex items-center justify-between px-4 sm:px-7 py-3.5 sm:py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
-              alt="Leapest ロゴ"
-              className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover shadow-md border-2 border-purple-300 dark:border-purple-600 shrink-0"
+              alt="LEAPEST ロゴ"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover shadow-xs ring-1 ring-purple-200/80 dark:ring-purple-400/30 shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight truncate">
-                Leapest 統計ダッシュボード
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#1E1638] dark:text-white tracking-tight truncate">
+                LEAPEST 統計ダッシュボード
               </h2>
-              <p className="hidden sm:block text-xs text-[#5D4B7A] dark:text-purple-200/75">
-                暗記済み単語の推移・学習日数カレンダー・Part攻略進捗・RPG実績
+              <p className="hidden sm:block text-xs text-[#645785] dark:text-[#BFB5DB]">
+                暗記済み単語の推移・学習日数カレンダー・Part攻略進捗・実績
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:inline-flex p-1 rounded-xl bg-purple-100/80 dark:bg-[#271C3F] border border-purple-200 dark:border-purple-800/60">
+            <div className="hidden sm:inline-flex p-1 rounded-xl bg-purple-100/75 dark:bg-[#261F47] border border-purple-200/55 dark:border-purple-400/16">
               {([14, 30] as const).map(d => (
                 <button
                   key={d}
@@ -249,8 +249,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     rangeDays === d
-                      ? 'bg-purple-600 text-white shadow-xs'
-                      : 'text-[#5D4B7A] dark:text-purple-200/75 hover:text-[#241738] dark:hover:text-white'
+                      ? 'bg-gradient-to-r from-purple-600 to-violet-600 text-white shadow-xs'
+                      : 'text-[#594E78] dark:text-[#BFB5DB] hover:text-[#1E1638] dark:hover:text-white'
                   }`}
                 >
                   {d}日間
@@ -260,7 +260,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 sm:p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#594E78] dark:text-purple-300 transition cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
@@ -272,7 +272,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
           {/* Mobile Range Switcher */}
           <div className="sm:hidden flex justify-end">
-            <div className="inline-flex p-1 rounded-xl bg-purple-100/80 dark:bg-[#271C3F] border border-purple-200 dark:border-purple-800/60">
+            <div className="inline-flex p-1 rounded-xl bg-purple-100/80 dark:bg-[#271C3F] border border-purple-200/65 dark:border-purple-400/18">
               {([14, 30] as const).map(d => (
                 <button
                   key={d}
@@ -284,7 +284,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                     rangeDays === d
                       ? 'bg-purple-600 text-white'
-                      : 'text-[#5D4B7A] dark:text-purple-200/75'
+                      : 'text-[#594E78] dark:text-purple-200/75'
                   }`}
                 >
                   {d}日間
@@ -295,14 +295,14 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
 
           {/* 4 Hero RPG KPI Cards */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-800/50 rounded-2xl p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/75 font-semibold">
+            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-400/15 rounded-2xl p-4 shadow-xs space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[#594E78] dark:text-purple-200/75 font-semibold">
                 <span>暗記済み単語</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               </div>
-              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#241738] dark:text-white">
+              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#1E1638] dark:text-white">
                 {masteredIds.size.toLocaleString()}
-                <span className="text-xs font-normal text-[#6D5B8A] dark:text-purple-300/70 ml-1">
+                <span className="text-xs font-normal text-[#645785] dark:text-purple-300/70 ml-1">
                   / {words.length.toLocaleString()}語
                 </span>
               </div>
@@ -311,68 +311,68 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
               </div>
             </div>
 
-            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-800/50 rounded-2xl p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/75 font-semibold">
+            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-400/15 rounded-2xl p-4 shadow-xs space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[#594E78] dark:text-purple-200/75 font-semibold">
                 <span>累計学習日数</span>
                 <Calendar className="w-4 h-4 text-purple-500" />
               </div>
-              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#241738] dark:text-white">
+              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#1E1638] dark:text-white">
                 {studyDaysStats.totalStudyDays}
-                <span className="text-xs font-normal text-[#6D5B8A] dark:text-purple-300/70 ml-1">日</span>
+                <span className="text-xs font-normal text-[#645785] dark:text-purple-300/70 ml-1">日</span>
               </div>
               <div className="text-[11px] font-mono text-purple-700 dark:text-purple-300 font-semibold">
                 連続 {profile.streakDays}日 · 最長 {studyDaysStats.longestStreakDays}日
               </div>
             </div>
 
-            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-800/50 rounded-2xl p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/75 font-semibold">
+            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-400/15 rounded-2xl p-4 shadow-xs space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[#594E78] dark:text-purple-200/75 font-semibold">
                 <span>冒険レベル & EXP</span>
                 <Award className="w-4 h-4 text-violet-500" />
               </div>
               <div className="text-2xl font-extrabold font-mono tabular-nums text-purple-700 dark:text-purple-300">
                 Lv.{rankInfo.level}
-                <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/80 ml-1.5">
+                <span className="text-xs font-semibold text-[#594E78] dark:text-purple-200/80 ml-1.5">
                   {(profile.xp || 0).toLocaleString()} XP
                 </span>
               </div>
-              <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate font-medium">
+              <div className="text-[11px] text-[#594E78] dark:text-purple-200/75 truncate font-medium">
                 {rankInfo.title}
               </div>
             </div>
 
-            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-800/50 rounded-2xl p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/75 font-semibold">
+            <div className="relative bg-white dark:bg-[#1E1533] border border-purple-200/90 dark:border-purple-400/15 rounded-2xl p-4 shadow-xs space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-[#594E78] dark:text-purple-200/75 font-semibold">
                 <span>累計学習時間</span>
                 <Clock className="w-4 h-4 text-purple-500" />
               </div>
-              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#241738] dark:text-white">
+              <div className="text-2xl font-extrabold font-mono tabular-nums text-[#1E1638] dark:text-white">
                 {formatDurationShort(profile.totalStudySeconds)}
               </div>
-              <div className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75">
+              <div className="text-[11px] font-mono text-[#645785] dark:text-purple-300/75">
                 {formatDurationHuman(profile.totalStudySeconds)} · 最高 {(profile.quizBestScore || 0).toLocaleString()}pt
               </div>
             </div>
           </div>
 
           {/* Chart 1: Cumulative Memorized Words Line + Area Trajectory */}
-          <section className="relative bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <section className="relative bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300">
                   <TrendingUp className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white">
                     暗記済み単語数の推移（直近{rangeDays}日間）
                   </h3>
-                  <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70">
+                  <p className="text-[11px] text-[#594E78] dark:text-purple-200/70">
                     グラフのポイントに触れると、その日の累計暗記数と増加数を確認できます
                   </p>
                 </div>
               </div>
 
-              <div className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-[#271C3F] px-3 py-1.5 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
+              <div className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-[#271C3F] px-3 py-1.5 rounded-xl border border-purple-200/60 dark:border-purple-400/16">
                 {activeHoverPoint ? (
                   <span>
                     {activeHoverPoint.shortDate} ({activeHoverPoint.dayOfWeek}): 累計{' '}
@@ -418,7 +418,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                       x={chartData.padL - 8}
                       y={tick.y + 4}
                       textAnchor="end"
-                      className="fill-[#6D5B8A] dark:fill-purple-300/70 text-[10px] font-mono"
+                      className="fill-[#645785] dark:fill-purple-300/70 text-[10px] font-mono"
                     >
                       {tick.val}
                     </text>
@@ -492,7 +492,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                           className={`text-[10px] font-mono ${
                             pt.point.isToday
                               ? 'fill-purple-700 dark:fill-purple-300 font-bold'
-                              : 'fill-[#6D5B8A] dark:fill-purple-300/70'
+                              : 'fill-[#645785] dark:fill-purple-300/70'
                           }`}
                         >
                           {pt.point.shortDate}
@@ -508,11 +508,11 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           {/* Row 2: Study Days Heatmap Calendar + Daily Study Time Bar Chart */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* 28-Day Quest Attendance Calendar */}
-            <section className="lg:col-span-5 bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4">
+            <section className="lg:col-span-5 bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                     直近28日 学習スタンプカレンダー
                   </h3>
                 </div>
@@ -539,7 +539,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                       ? 'bg-purple-400 text-white border-purple-500'
                       : intensity === 'low'
                       ? 'bg-purple-200 dark:bg-purple-800/80 text-purple-900 dark:text-purple-100 border-purple-300 dark:border-purple-700'
-                      : 'bg-purple-50/70 dark:bg-[#251B3D] text-[#7D6B99] dark:text-purple-300/50 border-purple-200/70 dark:border-purple-900/50';
+                      : 'bg-purple-50/70 dark:bg-[#251B3D] text-[#7D6B99] dark:text-purple-300/50 border-purple-200/70 dark:border-purple-400/15';
 
                   return (
                     <div
@@ -556,8 +556,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center justify-between text-[10px] text-[#5D4B7A] dark:text-purple-200/70 pt-1">
-                <span>今月の学習日数: <strong className="font-mono text-[#241738] dark:text-white">{studyDaysStats.thisMonthStudyDays}日</strong></span>
+              <div className="flex items-center justify-between text-[10px] text-[#594E78] dark:text-purple-200/70 pt-1">
+                <span>今月の学習日数: <strong className="font-mono text-[#1E1638] dark:text-white">{studyDaysStats.thisMonthStudyDays}日</strong></span>
                 <div className="flex items-center gap-1">
                   <span>少</span>
                   <span className="w-2.5 h-2.5 rounded bg-purple-100 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800" />
@@ -570,20 +570,20 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
             </section>
 
             {/* Daily Study Time Bar Chart */}
-            <section className="lg:col-span-7 bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
+            <section className="lg:col-span-7 bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                     日別学習時間（分） & 新規暗記数
                   </h3>
                 </div>
-                <span className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                <span className="text-[11px] font-mono text-[#594E78] dark:text-purple-300/75">
                   最大 {maxStudyMin}分スケール
                 </span>
               </div>
 
-              <div className="flex items-end gap-1.5 h-44 pt-4 border-b border-purple-200/80 dark:border-purple-900/50 pb-2">
+              <div className="flex items-end gap-1.5 h-44 pt-4 border-b border-purple-200/55 dark:border-purple-400/15 pb-2">
                 {series.map(d => {
                   const pct =
                     d.durationMinutes > 0
@@ -597,7 +597,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                       title={`${d.shortDate} (${d.dayOfWeek}): ${d.durationMinutes}分 / +${d.newlyMastered}語`}
                       className="flex-1 flex flex-col items-center justify-end h-full gap-1 group"
                     >
-                      <span className="text-[9px] font-mono text-[#5D4B7A] dark:text-purple-300/80 opacity-85">
+                      <span className="text-[9px] font-mono text-[#594E78] dark:text-purple-300/80 opacity-85">
                         {d.durationMinutes > 0 ? `${Math.round(d.durationMinutes)}` : ''}
                       </span>
                       <div className="w-full max-w-[20px] h-28 bg-purple-100/70 dark:bg-[#271C3F] rounded-t-lg flex items-end overflow-hidden">
@@ -616,7 +616,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                         className={`text-[9px] font-mono truncate max-w-full ${
                           d.isToday
                             ? 'font-bold text-purple-700 dark:text-purple-300'
-                            : 'text-[#6D5B8A] dark:text-purple-300/65'
+                            : 'text-[#645785] dark:text-purple-300/65'
                         }`}
                       >
                         {rangeDays === 14 ? d.shortDate.split('/')[1] : d.isToday ? '今日' : ''}
@@ -626,8 +626,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                 })}
               </div>
 
-              <div className="flex items-center justify-between text-xs text-[#5D4B7A] dark:text-purple-200/80">
-                <span>累計練習単語: <strong className="font-mono text-[#241738] dark:text-white">{profile.totalWordsLearned.toLocaleString()}語</strong></span>
+              <div className="flex items-center justify-between text-xs text-[#594E78] dark:text-purple-200/80">
+                <span>累計練習単語: <strong className="font-mono text-[#1E1638] dark:text-white">{profile.totalWordsLearned.toLocaleString()}語</strong></span>
                 <div className="flex items-center gap-2">
                   {onOpenWordbook && (
                     <button
@@ -663,12 +663,12 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           {/* Row 3: LEAP Part Mastery Breakdown + RPG Achievements */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Part Mastery Progress */}
-            <section className="lg:col-span-6 bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4">
+            <section className="lg:col-span-6 bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                   パート別 攻略達成率
                 </h3>
-                <span className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                <span className="text-[11px] font-mono text-[#594E78] dark:text-purple-300/75">
                   全 {words.length.toLocaleString()}語
                 </span>
               </div>
@@ -678,8 +678,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   <div key={ps.id} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#241738] dark:text-white">{ps.shortName}</span>
-                        <span className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/70">
+                        <span className="font-bold text-[#1E1638] dark:text-white">{ps.shortName}</span>
+                        <span className="text-[11px] font-mono text-[#645785] dark:text-purple-300/70">
                           No.{ps.rangeLabel}
                         </span>
                       </div>
@@ -699,9 +699,9 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
             </section>
 
             {/* RPG Quest Achievements */}
-            <section className="lg:col-span-6 bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4">
+            <section className="lg:col-span-6 bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                   RPG クエスト実績バッジ
                 </h3>
                 <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-300">
@@ -731,10 +731,10 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-extrabold text-[#241738] dark:text-white truncate">
+                        <div className="text-xs font-extrabold text-[#1E1638] dark:text-white truncate">
                           {ach.title}
                         </div>
-                        <div className="text-[10px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                        <div className="text-[10px] text-[#594E78] dark:text-purple-200/75 truncate">
                           {ach.desc}
                         </div>
                       </div>
@@ -746,15 +746,15 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           </div>
 
           {/* Row 4: Automatic Weak-Word Extraction Summary */}
-          <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-4">
+          <section className="bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Target className="w-4 h-4 text-rose-500" />
-                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                   苦手単語の自動抽出（間違い回数・微妙ベース）
                 </h3>
               </div>
-              <div className="flex items-center gap-3 text-xs font-mono text-[#5D4B7A] dark:text-purple-300/80">
+              <div className="flex items-center gap-3 text-xs font-mono text-[#594E78] dark:text-purple-300/80">
                 <span>抽出合計: <strong className="text-rose-600 dark:text-rose-400">{weakWords.length}語</strong></span>
                 <span>·</span>
                 <span className="inline-flex items-center gap-1">
@@ -766,7 +766,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
             </div>
 
             {weakWords.length === 0 ? (
-              <div className="py-6 text-center text-xs text-[#5D4B7A] dark:text-purple-300/75 bg-purple-50/50 dark:bg-[#251B3D] rounded-2xl border border-dashed border-purple-200 dark:border-purple-800/60">
+              <div className="py-6 text-center text-xs text-[#594E78] dark:text-purple-300/75 bg-purple-50/50 dark:bg-[#251B3D] rounded-2xl border border-dashed border-purple-200/65 dark:border-purple-400/18">
                 現在、苦手単語はありません。「未暗記」または「微妙」を記録すると自動でここに集約されます。
               </div>
             ) : (
@@ -777,18 +777,18 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   return (
                     <div
                       key={w.id}
-                      className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between gap-2"
+                      className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-400/15 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] font-mono text-purple-600 dark:text-purple-400">
                             No.{w.id}
                           </span>
-                          <span className="text-xs font-extrabold text-[#241738] dark:text-white truncate">
+                          <span className="text-xs font-extrabold text-[#1E1638] dark:text-white truncate">
                             {stripWordMarkup(w.word)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate mt-0.5">
+                        <div className="text-[11px] text-[#594E78] dark:text-purple-200/75 truncate mt-0.5">
                           {w.meaning}
                         </div>
                       </div>
@@ -816,11 +816,11 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           </section>
 
           {idioms.length > 0 && (
-            <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-3.5">
+            <section className="bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                     英熟語 攻略進捗（全 {idioms.length} 熟語）
                   </h3>
                 </div>
@@ -853,7 +853,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   return (
                     <div
                       key={p.id}
-                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 space-y-1.5"
+                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-400/15 space-y-1.5"
                     >
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span>{p.shortName}</span>
@@ -875,11 +875,11 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
           )}
 
           {syntaxItems.length > 0 && (
-            <section className="bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 shadow-sm space-y-3.5">
+            <section className="bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 shadow-sm space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                  <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                  <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                     英語構文 攻略進捗（全 {syntaxItems.length} 構文）
                   </h3>
                 </div>
@@ -912,7 +912,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   return (
                     <div
                       key={p.id}
-                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/50 space-y-1.5"
+                      className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-400/15 space-y-1.5"
                     >
                       <div className="flex items-center justify-between text-xs font-bold">
                         <span>{p.shortName}</span>
@@ -935,8 +935,8 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-white/80 dark:bg-[#1E1533]/80">
-          <div className="text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/75 truncate">
+        <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/55 dark:border-purple-400/15 bg-white/80 dark:bg-[#1E1533]/80">
+          <div className="text-[11px] sm:text-xs text-[#594E78] dark:text-purple-200/75 truncate">
             学習結果がリアルタイムで反映されます
           </div>
           <button

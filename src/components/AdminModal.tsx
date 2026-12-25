@@ -432,10 +432,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#241738]/65 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade">
-      <div className="w-full max-w-5xl bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1E1638]/45 dark:bg-[#0B0816]/72 backdrop-blur-md animate-backdrop-fade">
+      <div className="w-full max-w-5xl leapest-modal rounded-[28px] overflow-hidden flex flex-col max-h-[92vh] animate-modal-enter">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/80 dark:bg-[#23193A]/80 gap-2">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md gap-2">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <img
               src="/assets/aistudio/IMG_0088_76d3f81d.png"
@@ -443,10 +443,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-md border border-purple-300/70 shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white tracking-tight truncate">
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#1E1638] dark:text-white tracking-tight truncate">
                 Leapest 管理者コンソール
               </h2>
-              <p className="hidden sm:block text-xs text-[#5D4B7A] dark:text-purple-200/70">
+              <p className="hidden sm:block text-xs text-[#594E78] dark:text-purple-200/70">
                 単語マスタ編集 · CSV整合性デバッグ · 学習データ操作 · システム設定
               </p>
             </div>
@@ -463,7 +463,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             )}
             <button
               onClick={onClose}
-              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#594E78] dark:text-purple-300 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -481,13 +481,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         {/* Password Gate (Strictly ZERO hints or plaintext password!) */}
         {!isAuthenticated ? (
           <div className="p-5 sm:p-12 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-5 sm:space-y-6">
-            <div className="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800 flex items-center justify-center text-purple-600 dark:text-purple-400 shadow-inner">
+            <div className="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-[#261F47] border border-purple-200 dark:border-purple-800 flex items-center justify-center text-purple-600 dark:text-purple-400 shadow-inner">
               <KeyRound className="w-8 h-8" />
             </div>
 
             <div>
-              <h3 className="text-lg font-bold text-[#241738] dark:text-white">管理者認証</h3>
-              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-1">
+              <h3 className="text-lg font-bold text-[#1E1638] dark:text-white">管理者認証</h3>
+              <p className="text-xs text-[#594E78] dark:text-purple-200/70 mt-1">
                 管理機能にアクセスするには管理者パスコードを入力してください。
               </p>
             </div>
@@ -503,7 +503,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   }}
                   placeholder="管理者パスワードを入力"
                   autoComplete="current-password"
-                  className="w-full bg-white dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 rounded-2xl px-4 py-3.5 text-center text-[#241738] dark:text-white text-sm placeholder-[#7D6B99] focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
+                  className="w-full bg-white dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 rounded-2xl px-4 py-3.5 text-center text-[#1E1638] dark:text-white text-sm placeholder-[#7D6B99] focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition"
                   autoFocus
                 />
                 {loginError && <p className="text-xs text-rose-600 dark:text-rose-400 mt-2 font-medium">{loginError}</p>}
@@ -523,7 +523,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             {/* Left Vertical Admin Tabs */}
             <nav
               aria-label="管理者カテゴリー"
-              className="shrink-0 w-[104px] sm:w-48 md:w-56 border-r border-purple-200/80 dark:border-purple-900/50 bg-purple-50/55 dark:bg-[#1E1533] p-1.5 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
+              className="shrink-0 w-[104px] sm:w-48 md:w-56 border-r border-purple-200/55 dark:border-purple-400/15 bg-purple-50/55 dark:bg-[#1E1533] p-1.5 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
             >
               {[
                 { id: 'debug', label: 'データデバッグ', icon: Cpu },
@@ -542,8 +542,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     onClick={() => setActiveTab(tab.id as typeof activeTab)}
                     className={`flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-2.5 text-[11px] sm:text-xs font-bold rounded-xl border transition text-left w-full cursor-pointer ${
                       isActive
-                        ? 'bg-white dark:bg-[#2D1F4B] border-purple-300 dark:border-purple-600/70 text-purple-700 dark:text-purple-200 shadow-xs'
-                        : 'border-transparent text-[#5D4B7A] dark:text-purple-200/65 hover:text-[#241738] dark:hover:text-purple-100 hover:bg-white/60 dark:hover:bg-[#271B42]/60'
+                        ? 'bg-white dark:bg-[#2F2657] border-purple-300 dark:border-purple-600/70 text-purple-700 dark:text-purple-200 shadow-xs'
+                        : 'border-transparent text-[#594E78] dark:text-purple-200/65 hover:text-[#1E1638] dark:hover:text-purple-100 hover:bg-white/60 dark:hover:bg-[#271B42]/60'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -575,26 +575,26 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-4 sm:space-y-5">
                 {/* Stats Summary */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">登録プレイヤー数</span>
-                    <div className="text-2xl font-bold font-mono text-[#241738] dark:text-white mt-1">
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">登録プレイヤー数</span>
+                    <div className="text-2xl font-bold font-mono text-[#1E1638] dark:text-white mt-1">
                       {rankingEntries.length}名
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">全員の合計学習時間</span>
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">全員の合計学習時間</span>
                     <div className="text-lg sm:text-xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1 tabular-nums">
                       {formatDurationHuman(rankingEntries.reduce((a, b) => a + (b.weeklyStudySeconds || 0), 0))}
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">完全習得達成者</span>
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">完全習得達成者</span>
                     <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                       {rankingEntries.filter(r => r.masteredCount >= (masterWords.length || 2300)).length}名
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">平均習得語数</span>
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">平均習得語数</span>
                     <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">
                       {rankingEntries.length > 0
                         ? Math.round(rankingEntries.reduce((a, b) => a + (b.masteredCount || 0), 0) / rankingEntries.length)
@@ -604,11 +604,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 </div>
 
                 {/* Connection & Actions Toolbar */}
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 space-y-3">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2">
                       <Trophy className="w-4 h-4 text-amber-500" />
-                      <span className="font-bold text-xs sm:text-sm text-[#241738] dark:text-white">
+                      <span className="font-bold text-xs sm:text-sm text-[#1E1638] dark:text-white">
                         スプレッドシート・GAS連携ステータス
                       </span>
                     </div>
@@ -655,9 +655,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                   {/* Gas Script & Setup Guide Collapsible */}
                   {showGasScriptInAdmin && (
-                    <div className="p-3.5 rounded-xl bg-purple-50/80 dark:bg-[#161024] border border-purple-300 dark:border-purple-700 space-y-2 text-xs animate-card-enter">
+                    <div className="p-3.5 rounded-xl bg-purple-50/80 dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 space-y-2 text-xs animate-card-enter">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[#241738] dark:text-white">
+                        <span className="font-bold text-[#1E1638] dark:text-white">
                           Google Apps Script (GAS) 最新ソースコード
                         </span>
                         <button
@@ -669,7 +669,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           <span>{copiedGasScriptAdmin ? 'コピー完了' : 'コードをコピー'}</span>
                         </button>
                       </div>
-                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed">
+                      <p className="text-[11px] text-[#594E78] dark:text-purple-200/80 leading-relaxed">
                         注意: 個別削除や全データリセットをスプレッドシート側に反映するため、上記スクリプトをスプレッドシートの「拡張機能 &gt; Apps Script」に貼り付け、<strong>「デプロイ &gt; 新しいデプロイ」で「アクセスできるユーザー：全員 (Anyone)」</strong>にして更新してください。
                       </p>
                       <pre className="p-2.5 rounded-lg bg-[#0F0A18] text-[10px] font-mono text-purple-200 overflow-x-auto max-h-44 border border-purple-900">
@@ -688,7 +688,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       value={rankingSearch}
                       onChange={e => setRankingSearch(e.target.value)}
                       placeholder="プレイヤー名で絞り込み..."
-                      className="w-full bg-white dark:bg-[#23193A] border border-purple-300 dark:border-purple-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                      className="w-full bg-white dark:bg-[#261F47] border border-purple-300 dark:border-purple-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                     />
                   </div>
 
@@ -775,20 +775,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 {/* Add Player Form Modal/Box */}
                 {isAddingNewPlayer && (
                   <form onSubmit={handleAddNewPlayerSubmit} className="p-3.5 rounded-2xl bg-purple-50 dark:bg-[#1E1533] border border-purple-300 dark:border-purple-700 flex flex-col sm:flex-row items-center gap-2 animate-card-enter">
-                    <span className="text-xs font-bold text-[#241738] dark:text-white shrink-0">新規プレイヤー登録:</span>
+                    <span className="text-xs font-bold text-[#1E1638] dark:text-white shrink-0">新規プレイヤー登録:</span>
                     <input
                       type="text"
                       value={newPlayerName}
                       onChange={e => setNewPlayerName(e.target.value)}
                       placeholder="ユーザー名を入力..."
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none"
+                      className="flex-1 px-3 py-1.5 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white outline-none"
                       autoFocus
                     />
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setIsAddingNewPlayer(false)}
-                        className="px-3 py-1.5 rounded-xl border border-purple-300 text-xs text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-purple-300 text-xs text-[#594E78] dark:text-purple-200 cursor-pointer"
                       >
                         キャンセル
                       </button>
@@ -806,20 +806,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 {editingLeaderboardUser && (
                   <div className="p-4 rounded-2xl bg-purple-50 dark:bg-[#1E1533] border border-purple-400 dark:border-purple-600 space-y-3 animate-card-enter shadow-sm">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#241738] dark:text-white">
+                      <span className="text-xs font-bold text-[#1E1638] dark:text-white">
                         プレイヤー「{editingLeaderboardUser.username}」のスコア手動修正
                       </span>
                       <button
                         type="button"
                         onClick={() => setEditingLeaderboardUser(null)}
-                        className="text-xs text-[#5D4B7A] hover:text-purple-700 cursor-pointer"
+                        className="text-xs text-[#594E78] hover:text-purple-700 cursor-pointer"
                       >
                         閉じる
                       </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 block mb-1">
+                        <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200 block mb-1">
                           合計学習時間 (分単位):
                         </label>
                         <input
@@ -827,11 +827,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           min={0}
                           value={editScoreWeeklyMinutes}
                           onChange={e => setEditScoreWeeklyMinutes(Math.max(0, Number(e.target.value)))}
-                          className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#140E22] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white"
+                          className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#141026] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white"
                         />
                       </div>
                       <div>
-                        <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 block mb-1">
+                        <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200 block mb-1">
                           習得済み単語数 (0〜{masterWords.length}):
                         </label>
                         <input
@@ -840,7 +840,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           max={masterWords.length}
                           value={editScoreWords}
                           onChange={e => setEditScoreWords(Math.max(0, Number(e.target.value)))}
-                          className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#140E22] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white"
+                          className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-[#141026] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white"
                         />
                       </div>
                     </div>
@@ -848,7 +848,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditingLeaderboardUser(null)}
-                        className="px-3 py-1.5 rounded-xl border border-purple-300 text-xs font-semibold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-purple-300 text-xs font-semibold text-[#594E78] dark:text-purple-200 cursor-pointer"
                       >
                         取り消し
                       </button>
@@ -864,8 +864,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 )}
 
                 {/* Rankings Table with Delete & Edit (Aligned strictly to A–H 8-column sheet) */}
-                <div className="border border-purple-200 dark:border-purple-800/60 rounded-2xl overflow-hidden bg-white dark:bg-[#1E1533] shadow-xs">
-                  <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 uppercase tracking-wider">
+                <div className="border border-purple-200/65 dark:border-purple-400/18 rounded-2xl overflow-hidden bg-white dark:bg-[#1E1533] shadow-xs">
+                  <div className="grid grid-cols-12 px-3 sm:px-4 py-2.5 bg-purple-100/70 dark:bg-[#261F47] text-[11px] font-bold text-[#594E78] dark:text-purple-300 uppercase tracking-wider">
                     <div className="col-span-1 text-center">順位</div>
                     <div className="col-span-3">ユーザー名 / 称号</div>
                     <div className="col-span-2 text-right">合計学習</div>
@@ -884,16 +884,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         return (
                           <div
                             key={`${r.username}-${idx}`}
-                            className="grid grid-cols-12 px-3 sm:px-4 py-2.5 items-center text-xs hover:bg-purple-50/60 dark:hover:bg-[#271C42]/50 transition"
+                            className="grid grid-cols-12 px-3 sm:px-4 py-2.5 items-center text-xs hover:bg-purple-50/60 dark:hover:bg-[#2A224D]/50 transition"
                           >
-                            <div className="col-span-1 text-center font-mono font-bold text-[#5D4B7A] dark:text-purple-400 tabular-nums">
+                            <div className="col-span-1 text-center font-mono font-bold text-[#594E78] dark:text-purple-400 tabular-nums">
                               {rankNum}
                             </div>
                             <div className="col-span-3 min-w-0 pr-1">
-                              <div className="font-bold text-[#241738] dark:text-white truncate">
+                              <div className="font-bold text-[#1E1638] dark:text-white truncate">
                                 {r.username}
                               </div>
-                              <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 truncate">
+                              <div className="text-[10px] text-[#645785] dark:text-purple-300/70 truncate">
                                 {r.rankTitle || (r.level ? `Lv.${r.level}` : '-')}
                                 {r.updatedAt ? ` · ${r.updatedAt}` : ''}
                               </div>
@@ -935,7 +935,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         );
                       })}
                     {rankingEntries.length === 0 && (
-                      <div className="text-center py-8 text-xs text-[#5D4B7A] dark:text-purple-300/70">
+                      <div className="text-center py-8 text-xs text-[#594E78] dark:text-purple-300/70">
                         ランキングデータがありません。「再読み込み」または「プレイヤー追加」をお試しください。
                       </div>
                     )}
@@ -948,58 +948,58 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             {activeTab === 'analytics' && (
               <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-5 sm:space-y-6">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">マスタ単語総数</span>
-                    <div className="text-2xl font-bold font-mono text-[#241738] dark:text-white mt-1">
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">マスタ単語総数</span>
+                    <div className="text-2xl font-bold font-mono text-[#1E1638] dark:text-white mt-1">
                       {masterWords.length}語
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">暗記済みチェック数</span>
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">暗記済みチェック数</span>
                     <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                       {getMasteredWords().size}語
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">ローカル履歴件数</span>
-                    <div className="text-2xl font-bold font-mono text-[#241738] dark:text-white mt-1">
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">ローカル履歴件数</span>
+                    <div className="text-2xl font-bold font-mono text-[#1E1638] dark:text-white mt-1">
                       {getStoredSessions().length}件
                     </div>
                   </div>
-                  <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-4">
-                    <span className="text-xs text-[#5D4B7A] dark:text-purple-200/75">タイマー倍率</span>
+                  <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-4">
+                    <span className="text-xs text-[#594E78] dark:text-purple-200/75">タイマー倍率</span>
                     <div className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1">
                       {speedMultiplier}x
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#241738] dark:text-white">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#1E1638] dark:text-white">
                     <Zap className="w-4 h-4 text-purple-500" />
                     <span>ローカル検証用データ操作</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <button
                       onClick={handleInjectSampleData}
-                      className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-800/50 bg-white dark:bg-[#1B142B] hover:border-purple-400 text-left transition cursor-pointer"
+                      className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-400/15 bg-white dark:bg-[#1F183B] hover:border-purple-400 text-left transition cursor-pointer"
                     >
-                      <div className="text-xs font-bold text-[#241738] dark:text-white flex items-center justify-between">
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white flex items-center justify-between">
                         <span>サンプル履歴注入</span>
                         <Sparkles className="w-3.5 h-3.5 text-purple-500" />
                       </div>
-                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70 mt-1">過去5日分の履歴を端末に追加</p>
+                      <p className="text-[11px] text-[#594E78] dark:text-purple-200/70 mt-1">過去5日分の履歴を端末に追加</p>
                     </button>
 
                     <button
                       onClick={() => handleAddBonus(3600)}
-                      className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-800/50 bg-white dark:bg-[#1B142B] hover:border-purple-400 text-left transition cursor-pointer"
+                      className="p-3.5 rounded-xl border border-purple-200 dark:border-purple-400/15 bg-white dark:bg-[#1F183B] hover:border-purple-400 text-left transition cursor-pointer"
                     >
-                      <div className="text-xs font-bold text-[#241738] dark:text-white flex items-center justify-between">
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white flex items-center justify-between">
                         <span>学習時間 +1時間</span>
                         <Clock className="w-3.5 h-3.5 text-purple-500" />
                       </div>
-                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70 mt-1">学習時間+3600秒をテスト付与</p>
+                      <p className="text-[11px] text-[#594E78] dark:text-purple-200/70 mt-1">学習時間+3600秒をテスト付与</p>
                     </button>
 
                     <button
@@ -1031,10 +1031,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             {/* Tab 2: Word Master Editor */}
             {activeTab === 'words' && (
               <div className="flex-1 flex flex-col overflow-hidden p-3.5 sm:p-6 space-y-3.5 sm:space-y-4">
-                <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+                <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
                   <div className="flex items-center gap-2">
                     <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span className="font-bold text-[#241738] dark:text-white">Googleスプレッドシート リアルタイム連携</span>
+                    <span className="font-bold text-[#1E1638] dark:text-white">Googleスプレッドシート リアルタイム連携</span>
                     <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
                       ({masterWords.length}語)
                     </span>
@@ -1060,7 +1060,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       value={wordSearch}
                       onChange={e => setWordSearch(e.target.value)}
                       placeholder="単語名、和訳、No.で絞り込み..."
-                      className="w-full bg-white dark:bg-[#23193A] border border-purple-300 dark:border-purple-800 rounded-xl pl-9 pr-4 py-2 text-xs text-[#241738] dark:text-white"
+                      className="w-full bg-white dark:bg-[#261F47] border border-purple-300 dark:border-purple-800 rounded-xl pl-9 pr-4 py-2 text-xs text-[#1E1638] dark:text-white"
                     />
                   </div>
 
@@ -1082,14 +1082,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto space-y-2 pr-1 border border-purple-200 dark:border-purple-800/50 rounded-2xl p-3 bg-purple-50/40 dark:bg-[#1E1533]">
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1 border border-purple-200 dark:border-purple-400/15 rounded-2xl p-3 bg-purple-50/40 dark:bg-[#1E1533]">
                   {filteredWords.slice(0, 100).map(word => {
                     const isEditing = editingWordId === word.id;
 
                     return (
                       <div
                         key={word.id}
-                        className="p-3 rounded-xl bg-white dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 flex flex-col gap-2 text-xs"
+                        className="p-3 rounded-xl bg-white dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 flex flex-col gap-2 text-xs"
                       >
                         {isEditing ? (
                           <div className="space-y-2">
@@ -1101,14 +1101,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                 type="text"
                                 value={editWordText}
                                 onChange={e => setEditWordText(e.target.value)}
-                                className="bg-purple-50/60 dark:bg-[#161024] border border-purple-500 rounded-lg px-2.5 py-1.5 text-[#241738] dark:text-white font-bold text-xs"
+                                className="bg-purple-50/60 dark:bg-[#16122B] border border-purple-500 rounded-lg px-2.5 py-1.5 text-[#1E1638] dark:text-white font-bold text-xs"
                                 placeholder="英単語"
                               />
                               <input
                                 type="text"
                                 value={editMeaningText}
                                 onChange={e => setEditMeaningText(e.target.value)}
-                                className="flex-1 bg-purple-50/60 dark:bg-[#161024] border border-purple-500 rounded-lg px-2.5 py-1.5 text-[#241738] dark:text-white text-xs"
+                                className="flex-1 bg-purple-50/60 dark:bg-[#16122B] border border-purple-500 rounded-lg px-2.5 py-1.5 text-[#1E1638] dark:text-white text-xs"
                                 placeholder="意味 (\\ で区切り)"
                               />
                             </div>
@@ -1117,14 +1117,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                 type="text"
                                 value={editExampleText}
                                 onChange={e => setEditExampleText(e.target.value)}
-                                className="bg-purple-50/60 dark:bg-[#161024] border border-purple-300 dark:border-purple-700 rounded-lg px-2.5 py-1.5 text-[#241738] dark:text-white text-xs"
+                                className="bg-purple-50/60 dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 rounded-lg px-2.5 py-1.5 text-[#1E1638] dark:text-white text-xs"
                                 placeholder="英語例文"
                               />
                               <input
                                 type="text"
                                 value={editExampleJpText}
                                 onChange={e => setEditExampleJpText(e.target.value)}
-                                className="bg-purple-50/60 dark:bg-[#161024] border border-purple-300 dark:border-purple-700 rounded-lg px-2.5 py-1.5 text-[#241738] dark:text-white text-xs"
+                                className="bg-purple-50/60 dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 rounded-lg px-2.5 py-1.5 text-[#1E1638] dark:text-white text-xs"
                                 placeholder="例文の日本語訳"
                               />
                             </div>
@@ -1148,10 +1148,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="flex items-center gap-3 min-w-0">
                               <span className="font-mono font-bold text-purple-600 dark:text-purple-400 w-14 shrink-0">No.{word.id}</span>
-                              <span className="font-bold text-[#241738] dark:text-white text-sm shrink-0">
+                              <span className="font-bold text-[#1E1638] dark:text-white text-sm shrink-0">
                                 {word.word}
                               </span>
-                              <span className="text-[#5D4B7A] dark:text-purple-200/75 truncate">{word.meaning}</span>
+                              <span className="text-[#594E78] dark:text-purple-200/75 truncate">{word.meaning}</span>
                               {wordOverrides[word.id] && (
                                 <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 shrink-0">
                                   · 修正済
@@ -1182,7 +1182,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               {wordOverrides[word.id] && (
                                 <button
                                   onClick={() => handleResetSingleWord(word.id)}
-                                  className="px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-300 text-xs cursor-pointer"
+                                  className="px-2 py-1 rounded-lg border border-purple-300 dark:border-purple-700 text-[#594E78] dark:text-purple-300 text-xs cursor-pointer"
                                 >
                                   復元
                                 </button>
@@ -1194,7 +1194,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     );
                   })}
                   {filteredWords.length > 100 && (
-                    <div className="text-center py-2 text-xs text-[#5D4B7A] dark:text-purple-300/70">
+                    <div className="text-center py-2 text-xs text-[#594E78] dark:text-purple-300/70">
                       最初の100件を表示中（検索で絞り込んでください）
                     </div>
                   )}
@@ -1211,13 +1211,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     showFeedback(info.message);
                   }}
                 />
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 flex items-center justify-between">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-2xl p-5 flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+                    <div className="text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                       <Gauge className="w-4 h-4 text-purple-500" />
                       <span>タイマー制限解除モード (Overclock)</span>
                     </div>
-                    <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70 mt-0.5">
+                    <p className="text-xs text-[#594E78] dark:text-purple-200/70 mt-0.5">
                       通常5〜20秒のインターバル制限を解除し、0.5秒〜60秒まで設定可能にします。
                     </p>
                   </div>
@@ -1229,8 +1229,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   />
                 </div>
 
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-3">
-                  <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-2xl p-5 space-y-3">
+                  <div className="text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                     <Zap className="w-4 h-4 text-purple-500" />
                     <span>タイマー速度倍率 ({speedMultiplier}倍速)</span>
                   </div>
@@ -1243,7 +1243,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         className={`px-4 py-2 rounded-xl text-xs font-mono font-bold transition border cursor-pointer ${
                           speedMultiplier === multiplier
                             ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-                            : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                            : 'bg-white dark:bg-[#1F183B] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                         }`}
                       >
                         {multiplier}x
@@ -1252,8 +1252,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-3">
-                  <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-2xl p-5 space-y-3">
+                  <div className="text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                     <Bell className="w-4 h-4 text-purple-500" />
                     <span>全ユーザー向けシステムお知らせバナー</span>
                   </div>
@@ -1262,12 +1262,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     value={noticeText}
                     onChange={e => setNoticeText(e.target.value)}
                     placeholder="ホーム画面上部に表示するお知らせ文を入力..."
-                    className="w-full bg-white dark:bg-[#1B142B] border border-purple-300 dark:border-purple-800 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#241738] dark:text-white"
+                    className="w-full bg-white dark:bg-[#1F183B] border border-purple-300 dark:border-purple-800 rounded-xl px-4 py-3 text-xs sm:text-sm text-[#1E1638] dark:text-white"
                   />
                 </div>
 
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-5 space-y-3">
-                  <div className="text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-2xl p-5 space-y-3">
+                  <div className="text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-emerald-500" />
                     <span>音声・チャイムサウンドテスト</span>
                   </div>
@@ -1283,7 +1283,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       <button
                         key={snd.id}
                         onClick={() => playAlertSound(snd.id as TimerSettings['soundType'], 0.9)}
-                        className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] hover:bg-purple-50 text-xs text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] hover:bg-purple-50 text-xs text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1.5 cursor-pointer"
                       >
                         <Volume2 className="w-3 h-3 text-purple-500" />
                         <span>{snd.label}</span>
@@ -1311,8 +1311,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
-          <div className="text-xs text-[#5D4B7A] dark:text-purple-300/75 font-mono">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-t border-purple-200/55 dark:border-purple-400/15 bg-purple-50/70 dark:bg-[#261F47]/70">
+          <div className="text-xs text-[#594E78] dark:text-purple-300/75 font-mono">
             {isAuthenticated ? '管理者認証済み' : '未認証'}
           </div>
           <button

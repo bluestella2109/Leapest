@@ -276,7 +276,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-black/70 dark:bg-black/85 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-[#1E1638]/48 dark:bg-[#0B0816]/75 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="学習ランキング"
@@ -284,19 +284,19 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-4xl max-h-[92vh] bg-white dark:bg-[#161024] border border-[#C9A45C]/60 dark:border-[#C9A45C]/35 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal-enter"
+        className="relative w-full max-w-4xl max-h-[92vh] leapest-modal rounded-[28px] flex flex-col overflow-hidden animate-modal-enter"
       >
         {/* Clean Header */}
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF] dark:bg-[#1C142C] shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="p-2 rounded-xl bg-[#C9A45C] text-white shadow-sm shrink-0">
               <Trophy className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-lg font-extrabold text-[#241738] dark:text-white truncate">
+              <h2 className="text-sm sm:text-lg font-extrabold text-[#1E1638] dark:text-white truncate">
                 学習ランキング
               </h2>
-              <p className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 truncate">
+              <p className="text-[11px] font-mono text-[#645785] dark:text-purple-300/75 truncate">
                 合計学習時間・連続日数 / 自動同期
               </p>
             </div>
@@ -317,7 +317,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 text-[#5D4B7A] dark:text-purple-200 transition cursor-pointer"
+              className="p-2 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 text-[#594E78] dark:text-purple-200 transition cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
@@ -328,11 +328,11 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-3.5 sm:space-y-4">
           {/* Compact Player Summary Strip (4 clean KPIs — no "本日" clutter) */}
-          <div className="rounded-2xl border border-purple-200/90 dark:border-purple-800/70 bg-purple-50/50 dark:bg-[#1E1533] p-3.5 sm:p-4 space-y-3">
+          <div className="rounded-2xl border border-purple-200/90 dark:border-purple-400/20 bg-purple-50/50 dark:bg-[#1E1533] p-3.5 sm:p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-mono text-sm sm:text-base font-extrabold text-[#241738] dark:text-white truncate">
+                  <span className="font-mono text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white truncate">
                     {username || '未登録'}
                   </span>
                   {username && isUsernameLocked() && (
@@ -362,7 +362,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       if (usernameError) setUsernameError(null);
                     }}
                     placeholder="ユーザー名 (2〜20文字)"
-                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#130E20] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                     autoFocus
                   />
                   <button
@@ -381,17 +381,17 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               </form>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-purple-200/70 dark:border-purple-800/60">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t border-purple-200/70 dark:border-purple-400/18">
               <div className="rounded-xl bg-white/80 dark:bg-[#150F24] px-3 py-2">
-                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
+                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 whitespace-nowrap">
                   合計学習時間
                 </div>
-                <div className="font-mono text-sm font-black text-[#241738] dark:text-white tabular-nums whitespace-nowrap mt-0.5">
+                <div className="font-mono text-sm font-black text-[#1E1638] dark:text-white tabular-nums whitespace-nowrap mt-0.5">
                   {formatDurationHms(myStats.weeklyStudySeconds)}
                 </div>
               </div>
               <div className="rounded-xl bg-white/80 dark:bg-[#150F24] px-3 py-2">
-                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
+                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 whitespace-nowrap">
                   連続学習
                 </div>
                 <div className="font-mono text-sm font-black text-orange-600 dark:text-orange-400 tabular-nums flex items-center gap-1 whitespace-nowrap mt-0.5">
@@ -400,7 +400,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 </div>
               </div>
               <div className="rounded-xl bg-white/80 dark:bg-[#150F24] px-3 py-2">
-                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
+                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 whitespace-nowrap">
                   習得語数
                 </div>
                 <div className="font-mono text-sm font-black text-emerald-700 dark:text-emerald-400 tabular-nums whitespace-nowrap mt-0.5">
@@ -408,7 +408,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 </div>
               </div>
               <div className="rounded-xl bg-white/80 dark:bg-[#150F24] px-3 py-2">
-                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
+                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 whitespace-nowrap">
                   クエスト最高点
                 </div>
                 <div className="font-mono text-sm font-black text-violet-700 dark:text-purple-300 tabular-nums whitespace-nowrap mt-0.5">
@@ -428,7 +428,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="名前・称号で検索..."
-                  className="w-full pl-8 pr-8 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                  className="w-full pl-8 pr-8 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                 />
                 {searchQuery && (
                   <button
@@ -447,7 +447,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 <select
                   value={sortField}
                   onChange={e => setSortField(e.target.value as SortField)}
-                  className="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#241738] dark:text-white outline-none cursor-pointer"
+                  className="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#1E1638] dark:text-white outline-none cursor-pointer"
                 >
                   <option value="time_desc">合計学習時間（多い順）</option>
                   <option value="streak_desc">連続学習日数（長い順）</option>
@@ -479,7 +479,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       className={`px-2.5 py-1.5 rounded-lg font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                         active
                           ? 'bg-purple-600 text-white'
-                          : 'bg-purple-50/70 dark:bg-[#1E1533] text-[#5D4B7A] dark:text-purple-200/80 hover:bg-purple-100/70 dark:hover:bg-[#23193A]'
+                          : 'bg-purple-50/70 dark:bg-[#1E1533] text-[#594E78] dark:text-purple-200/80 hover:bg-purple-100/70 dark:hover:bg-[#261F47]'
                       }`}
                     >
                       {f.label}
@@ -519,8 +519,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
 
           {/* Clean Responsive Rankings Table */}
-          <div className="border border-purple-200/90 dark:border-purple-800/70 rounded-2xl overflow-hidden bg-white dark:bg-[#1B142B]">
-            <div className="grid grid-cols-12 px-3 sm:px-4 py-2 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 border-b border-purple-200/60 dark:border-purple-900/50">
+          <div className="border border-purple-200/90 dark:border-purple-400/20 rounded-2xl overflow-hidden bg-white dark:bg-[#1F183B]">
+            <div className="grid grid-cols-12 px-3 sm:px-4 py-2 bg-purple-50/90 dark:bg-[#261F47] text-[11px] font-bold text-[#594E78] dark:text-purple-300 border-b border-purple-200/60 dark:border-purple-400/15">
               <div className="col-span-2 sm:col-span-1 text-center whitespace-nowrap">順位</div>
               <div className="col-span-6 sm:col-span-4 whitespace-nowrap">プレイヤー</div>
               <div className="hidden sm:block sm:col-span-2 text-right whitespace-nowrap">連続日数</div>
@@ -533,7 +533,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
             <div className="divide-y divide-purple-100/80 dark:divide-purple-900/40 max-h-[420px] overflow-y-auto">
               {processedRankings.length === 0 ? (
-                <div className="text-center py-10 text-xs text-[#5D4B7A] dark:text-purple-300/70 space-y-1.5">
+                <div className="text-center py-10 text-xs text-[#594E78] dark:text-purple-300/70 space-y-1.5">
                   <div>該当するランキングデータがありません</div>
                   {searchQuery && (
                     <button
@@ -560,7 +560,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       ? 'text-slate-500 dark:text-slate-300 text-sm font-extrabold'
                       : rankNum === 3
                       ? 'text-amber-700 dark:text-amber-500 text-sm font-extrabold'
-                      : 'text-[#6D5B8A] dark:text-purple-400 font-bold';
+                      : 'text-[#645785] dark:text-purple-400 font-bold';
 
                   return (
                     <button
@@ -570,7 +570,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       className={`w-full text-left grid grid-cols-12 px-3 sm:px-4 py-2.5 sm:py-3 items-center text-xs transition cursor-pointer group ${
                         isMe
                           ? 'bg-purple-50/90 dark:bg-purple-900/30 hover:bg-purple-100/80 dark:hover:bg-purple-900/45'
-                          : 'hover:bg-purple-50/50 dark:hover:bg-[#23193A]/50'
+                          : 'hover:bg-purple-50/50 dark:hover:bg-[#261F47]/50'
                       }`}
                     >
                       <div className={`col-span-2 sm:col-span-1 text-center font-mono tabular-nums ${rankColorClass}`}>
@@ -578,7 +578,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       </div>
 
                       <div className="col-span-6 sm:col-span-4 min-w-0 pr-2">
-                        <div className="font-bold text-[#241738] dark:text-white flex items-center gap-1 min-w-0">
+                        <div className="font-bold text-[#1E1638] dark:text-white flex items-center gap-1 min-w-0">
                           <span className="truncate">{r.username}</span>
                           {isMe && (
                             <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 shrink-0">
@@ -587,7 +587,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                           )}
                           <ChevronRight className="hidden sm:block w-3.5 h-3.5 text-purple-400 opacity-0 group-hover:opacity-100 transition shrink-0" />
                         </div>
-                        <div className="text-[11px] text-[#6D5B8A] dark:text-purple-300/75 truncate flex items-center gap-1.5">
+                        <div className="text-[11px] text-[#645785] dark:text-purple-300/75 truncate flex items-center gap-1.5">
                           <span className="sm:hidden">{levelLabel}</span>
                           <span className="hidden sm:inline truncate">{fullTitle}</span>
                           <span className="sm:hidden inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 font-bold shrink-0">
@@ -605,13 +605,13 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       </div>
 
                       <div className="hidden sm:block sm:col-span-2 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="font-semibold text-[#241738] dark:text-purple-100">
+                        <div className="font-semibold text-[#1E1638] dark:text-purple-100">
                           {formatDurationHms(r.weeklyStudySeconds)}
                         </div>
                       </div>
 
                       <div className="col-span-4 sm:col-span-3 text-right font-mono tabular-nums whitespace-nowrap">
-                        <div className="sm:hidden font-extrabold text-[#241738] dark:text-white">
+                        <div className="sm:hidden font-extrabold text-[#1E1638] dark:text-white">
                           {formatDurationCompact(r.weeklyStudySeconds)}
                         </div>
                         <div className="sm:hidden text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
@@ -621,7 +621,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                         <div className="hidden sm:block text-emerald-700 dark:text-emerald-400 font-bold">
                           {r.masteredCount.toLocaleString()}語 ({wordPct}%)
                         </div>
-                        <div className="hidden sm:block text-[10px] text-[#6D5B8A] dark:text-purple-300/70">
+                        <div className="hidden sm:block text-[10px] text-[#645785] dark:text-purple-300/70">
                           {r.xp ? `${r.xp.toLocaleString()} XP` : r.quizBestScore ? `${r.quizBestScore.toLocaleString()}点` : '-'}
                         </div>
                       </div>
@@ -636,21 +636,21 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
         {/* Player Detail Sheet Modal inside Leaderboard */}
         {selectedPlayer && (
           <div
-            className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-[#160F24]/55 backdrop-blur-xs animate-backdrop-fade"
+            className="fixed inset-0 z-60 flex items-center justify-center p-3 sm:p-4 bg-[#1E1638]/42 dark:bg-[#0B0816]/68 backdrop-blur-md animate-backdrop-fade"
             onClick={() => setSelectedPlayer(null)}
           >
             <div
               onClick={e => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl bg-[#FAF7FF] dark:bg-[#1B142B] border border-purple-300 dark:border-purple-700 shadow-2xl overflow-hidden animate-modal-enter"
+              className="w-full max-w-md rounded-3xl bg-[#F4F2FA] dark:bg-[#1F183B] border border-purple-300 dark:border-purple-700 shadow-2xl overflow-hidden animate-modal-enter"
             >
-              <div className="px-4 sm:px-5 py-3.5 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50 dark:bg-[#23193A] flex items-center justify-between gap-2">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-purple-200/55 dark:border-purple-400/15 bg-purple-50 dark:bg-[#261F47] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-2xl bg-[#C9A45C] text-white font-mono font-black text-base flex items-center justify-center shadow-sm shrink-0">
                     {selectedPlayer.rankNum}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <h3 className="text-base font-extrabold text-[#241738] dark:text-white truncate">
+                      <h3 className="text-base font-extrabold text-[#1E1638] dark:text-white truncate">
                         {selectedPlayer.entry.username}
                       </h3>
                       {username &&
@@ -672,7 +672,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedPlayer(null)}
-                  className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer shrink-0"
+                  className="p-1.5 rounded-xl text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer shrink-0"
                   aria-label="詳細を閉じる"
                 >
                   <X className="w-4 h-4" />
@@ -681,7 +681,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
               <div className="p-4 sm:p-5 space-y-3.5">
                 {/* Mastery Progress Bar */}
-                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-2">
+                <div className="p-3.5 rounded-2xl bg-white dark:bg-[#141026] border border-purple-200/80 dark:border-purple-400/15 space-y-2">
                   <div className="flex items-center justify-between gap-2 text-xs font-bold">
                     <span className="inline-flex items-center gap-1.5 text-[#4B386B] dark:text-purple-200 whitespace-nowrap">
                       <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
@@ -692,7 +692,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                       {Math.min(100, Math.round((selectedPlayer.entry.masteredCount / totalVocab) * 100))}%)
                     </span>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#23193A] overflow-hidden">
+                  <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#261F47] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
                       style={{
@@ -707,18 +707,18 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
                 {/* Clean 2x2 Stats Grid (no "本日の学習") */}
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
-                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#141026] border border-purple-200/80 dark:border-purple-400/15 space-y-1">
+                    <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
                       <Clock className="w-3.5 h-3.5 text-purple-500 shrink-0" />
                       <span>合計学習時間</span>
                     </div>
-                    <div className="text-sm sm:text-base font-black font-mono text-[#241738] dark:text-white tabular-nums whitespace-nowrap">
+                    <div className="text-sm sm:text-base font-black font-mono text-[#1E1638] dark:text-white tabular-nums whitespace-nowrap">
                       {formatDurationHms(selectedPlayer.entry.weeklyStudySeconds)}
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
-                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#141026] border border-purple-200/80 dark:border-purple-400/15 space-y-1">
+                    <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
                       <Flame className="w-3.5 h-3.5 text-orange-500 shrink-0" />
                       <span>連続学習日数</span>
                     </div>
@@ -727,8 +727,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
-                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#141026] border border-purple-200/80 dark:border-purple-400/15 space-y-1">
+                    <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
                       <Gamepad2 className="w-3.5 h-3.5 text-violet-500 shrink-0" />
                       <span>クエスト最高点</span>
                     </div>
@@ -739,8 +739,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="p-3 rounded-2xl bg-white dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/50 space-y-1">
-                    <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
+                  <div className="p-3 rounded-2xl bg-white dark:bg-[#141026] border border-purple-200/80 dark:border-purple-400/15 space-y-1">
+                    <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300/75 flex items-center gap-1 whitespace-nowrap">
                       <Sparkles className="w-3.5 h-3.5 text-[#C9A45C] shrink-0" />
                       <span>累計XP</span>
                     </div>
@@ -750,7 +750,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 pt-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#645785] dark:text-purple-300/75 pt-1">
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
                     <span>最終更新</span>
@@ -759,7 +759,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 </div>
               </div>
 
-              <div className="px-4 sm:px-5 py-3 border-t border-purple-200/70 dark:border-purple-900/50 bg-purple-50/60 dark:bg-[#23193A]/60 flex justify-end">
+              <div className="px-4 sm:px-5 py-3 border-t border-purple-200/70 dark:border-purple-400/15 bg-purple-50/60 dark:bg-[#261F47]/60 flex justify-end">
                 <button
                   type="button"
                   onClick={() => setSelectedPlayer(null)}

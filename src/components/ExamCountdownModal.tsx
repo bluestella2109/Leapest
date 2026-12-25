@@ -78,7 +78,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#1E1638]/45 dark:bg-[#0B0816]/72 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="試験日カウントダウン設定"
@@ -86,19 +86,19 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl overflow-hidden animate-modal-enter"
+        className="w-full max-w-md leapest-modal rounded-[28px] overflow-hidden animate-modal-enter"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-            <h2 className="text-base font-extrabold text-[#241738] dark:text-white">
+            <h2 className="text-base font-extrabold text-[#1E1638] dark:text-white">
               試験日カウントダウン設定
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+            className="p-1.5 rounded-xl text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
@@ -120,7 +120,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                     title === preset
                       ? 'bg-purple-600 border-purple-600 text-white'
-                      : 'bg-white dark:bg-[#1E1533] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                      : 'bg-white dark:bg-[#1E1533] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                   }`}
                 >
                   {preset}
@@ -133,7 +133,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
               onChange={e => setTitle(e.target.value)}
               placeholder="例: 英検準1級 一次試験"
               maxLength={32}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-sm font-bold text-[#241738] dark:text-white outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-sm font-bold text-[#1E1638] dark:text-white outline-none"
             />
           </div>
 
@@ -145,7 +145,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
               type="date"
               value={targetDate}
               onChange={e => setTargetDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-sm font-mono font-bold text-[#241738] dark:text-white outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-sm font-mono font-bold text-[#1E1638] dark:text-white outline-none"
             />
             <div className="flex flex-wrap gap-1.5 pt-1">
               {[
@@ -158,7 +158,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
                   key={opt.days}
                   type="button"
                   onClick={() => setTargetDate(addDaysToTodayString(opt.days))}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-purple-700 dark:text-purple-300 hover:border-purple-400 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-50 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 text-purple-700 dark:text-purple-300 hover:border-purple-400 cursor-pointer"
                 >
                   {opt.label}
                 </button>
@@ -168,13 +168,13 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
 
           {/* Live Countdown Preview */}
           {previewDays !== null && (
-            <div className="rounded-2xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60 p-4 flex items-center justify-between">
+            <div className="rounded-2xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18 p-4 flex items-center justify-between">
               <div className="space-y-0.5 min-w-0">
                 <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>プレビュー</span>
                 </div>
-                <div className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                <div className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
                   {title || '目標試験'}
                 </div>
               </div>
@@ -188,7 +188,7 @@ export const ExamCountdownModal: React.FC<ExamCountdownModalProps> = ({
                     本日が試験日
                   </div>
                 ) : (
-                  <div className="text-sm font-bold text-[#5D4B7A] dark:text-purple-300">
+                  <div className="text-sm font-bold text-[#594E78] dark:text-purple-300">
                     {Math.abs(previewDays)}日経過
                   </div>
                 )}

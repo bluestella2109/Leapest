@@ -192,13 +192,13 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
   return (
     <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
       {/* Header */}
-      <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#221738] p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/70 dark:bg-[#221738] p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-purple-50 flex items-center gap-2">
             <BookMarked className="w-4 h-4 text-purple-600 dark:text-purple-300" />
             <span>英単語・覚え方配信（学習者リアルタイム共有）</span>
           </h3>
-          <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75 mt-1">
+          <p className="text-xs text-[#594E78] dark:text-purple-200/75 mt-1">
             ここで配信した英単語・語源・ゴロ・覚え方メモは、全学習者のホーム画面と「配信メモ」に即時表示されます。
           </p>
         </div>
@@ -235,17 +235,17 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
       {/* Composer Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 sm:p-5 space-y-4"
+        className="rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-white dark:bg-[#1E1533] p-4 sm:p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-sm font-extrabold text-[#241738] dark:text-purple-50">
+          <h4 className="text-sm font-extrabold text-[#1E1638] dark:text-purple-50">
             {editingId ? '配信メモを編集' : '新しい覚え方を配信'}
           </h4>
           {editingId && (
             <button
               type="button"
               onClick={resetForm}
-              className="text-xs font-bold text-[#6E5B8C] dark:text-purple-300 hover:underline cursor-pointer"
+              className="text-xs font-bold text-[#645785] dark:text-purple-300 hover:underline cursor-pointer"
             >
               編集をキャンセル
             </button>
@@ -261,10 +261,10 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
               value={lookup}
               onChange={e => setLookup(e.target.value)}
               placeholder="単語帳から自動入力（番号・英単語・意味で検索）..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/40 dark:bg-[#18102A] text-xs text-[#241738] dark:text-white placeholder:text-[#8A76AB] dark:placeholder:text-purple-400/60"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/20 bg-purple-50/40 dark:bg-[#18102A] text-xs text-[#1E1638] dark:text-white placeholder:text-[#8A76AB] dark:placeholder:text-purple-400/60"
             />
             {lookupResults.length > 0 && (
-              <div className="mt-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B142B] divide-y divide-purple-100 dark:divide-purple-900/50 overflow-hidden">
+              <div className="mt-1.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1F183B] divide-y divide-purple-100 dark:divide-purple-900/50 overflow-hidden">
                 {lookupResults.map(item => (
                   <button
                     key={item.id}
@@ -276,8 +276,8 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                       <span className="font-mono text-[#8A76AB] dark:text-purple-400 mr-2">
                         #{item.id}
                       </span>
-                      <strong className="text-[#241738] dark:text-white">{item.word}</strong>
-                      <span className="text-[#5D4B7A] dark:text-purple-200/80 ml-2">
+                      <strong className="text-[#1E1638] dark:text-white">{item.word}</strong>
+                      <span className="text-[#594E78] dark:text-purple-200/80 ml-2">
                         {item.meaning}
                       </span>
                     </span>
@@ -293,7 +293,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200">
+            <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200">
               英単語・表現 *
             </label>
             <input
@@ -302,11 +302,11 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
               onChange={e => setWord(e.target.value)}
               maxLength={120}
               placeholder="例: ubiquitous"
-              className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#241738] dark:text-white"
+              className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#1E1638] dark:text-white"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200">
+            <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200">
               意味 *
             </label>
             <input
@@ -315,13 +315,13 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
               onChange={e => setMeaning(e.target.value)}
               maxLength={240}
               placeholder="例: どこにでもある、遍在する"
-              className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#241738] dark:text-white"
+              className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#1E1638] dark:text-white"
             />
           </div>
         </div>
 
         <div className="space-y-1">
-          <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200">
+          <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200">
             覚え方・語源・ポイント *
           </label>
           <textarea
@@ -330,13 +330,13 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
             maxLength={1200}
             rows={3}
             placeholder="語源・語呂合わせ・類義語との違い・試験で問われるポイントなど..."
-            className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#241738] dark:text-white leading-relaxed resize-y"
+            className="w-full px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-sm text-[#1E1638] dark:text-white leading-relaxed resize-y"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200">
+            <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200">
               例文（英語・任意）
             </label>
             <input
@@ -345,11 +345,11 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
               onChange={e => setExampleEn(e.target.value)}
               maxLength={400}
               placeholder="Smartphones are now ubiquitous."
-              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-xs text-[#241738] dark:text-white"
+              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-xs text-[#1E1638] dark:text-white"
             />
           </div>
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200">
+            <label className="text-[11px] font-bold text-[#594E78] dark:text-purple-200">
               例文訳（日本語・任意）
             </label>
             <input
@@ -358,7 +358,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
               onChange={e => setExampleJp(e.target.value)}
               maxLength={400}
               placeholder="スマートフォンは今やどこにでもある。"
-              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-xs text-[#241738] dark:text-white"
+              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#18102A] text-xs text-[#1E1638] dark:text-white"
             />
           </div>
         </div>
@@ -403,20 +403,20 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
 
       {/* Published List */}
       <section className="space-y-3">
-        <h4 className="text-xs font-bold text-[#5D4B7A] dark:text-purple-200/80 tracking-wide">
+        <h4 className="text-xs font-bold text-[#594E78] dark:text-purple-200/80 tracking-wide">
           配信済みの覚え方一覧
         </h4>
         {isLoading ? (
-          <div className="py-8 text-center text-xs text-[#6E5B8C] dark:text-purple-300 flex items-center justify-center gap-2">
+          <div className="py-8 text-center text-xs text-[#645785] dark:text-purple-300 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
             <span>読み込み中...</span>
           </div>
         ) : tips.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-purple-300/70 dark:border-purple-800/60 p-8 text-center text-xs text-[#6E5B8C] dark:text-purple-300/80">
+          <div className="rounded-2xl border border-dashed border-purple-300/70 dark:border-purple-400/18 p-8 text-center text-xs text-[#645785] dark:text-purple-300/80">
             まだ配信された覚え方はありません。上のフォームから最初の1件を配信できます。
           </div>
         ) : (
-          <div className="divide-y divide-purple-200/70 dark:divide-purple-800/50 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] overflow-hidden">
+          <div className="divide-y divide-purple-200/70 dark:divide-purple-800/50 rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-white dark:bg-[#1E1533] overflow-hidden">
             {tips.map(item => (
               <div key={item.id} className="p-4 space-y-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -425,7 +425,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                       {item.pinned && (
                         <Pin className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                       )}
-                      <span className="text-base font-extrabold text-[#241738] dark:text-white">
+                      <span className="text-base font-extrabold text-[#1E1638] dark:text-white">
                         {item.word}
                       </span>
                       <button
@@ -436,7 +436,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                       >
                         <Volume2 className="w-3.5 h-3.5" />
                       </button>
-                      <span className="text-xs text-[#6E5B8C] dark:text-purple-300/80">
+                      <span className="text-xs text-[#645785] dark:text-purple-300/80">
                         {WORD_TIP_CATEGORY_LABELS[item.category]}
                       </span>
                     </div>
@@ -448,7 +448,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                     <button
                       type="button"
                       onClick={() => handleTogglePin(item)}
-                      className="p-1.5 rounded-lg text-[#6E5B8C] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                       title={item.pinned ? '固定解除' : '先頭に固定'}
                     >
                       {item.pinned ? (
@@ -460,7 +460,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                     <button
                       type="button"
                       onClick={() => startEdit(item)}
-                      className="p-1.5 rounded-lg text-[#6E5B8C] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                       title="編集"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
@@ -477,7 +477,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-1.5 py-1 rounded-lg text-[11px] text-[#6E5B8C] dark:text-purple-300 cursor-pointer"
+                          className="px-1.5 py-1 rounded-lg text-[11px] text-[#645785] dark:text-purple-300 cursor-pointer"
                         >
                           取消
                         </button>
@@ -498,7 +498,7 @@ export const AdminWordTipsPanel: React.FC<AdminWordTipsPanelProps> = ({ masterWo
                   {item.tip}
                 </p>
                 {item.exampleEn && (
-                  <div className="pt-1 text-xs text-[#6E5B8C] dark:text-purple-300/80 space-y-0.5">
+                  <div className="pt-1 text-xs text-[#645785] dark:text-purple-300/80 space-y-0.5">
                     <div className="font-medium">{item.exampleEn}</div>
                     {item.exampleJp && <div>{item.exampleJp}</div>}
                   </div>

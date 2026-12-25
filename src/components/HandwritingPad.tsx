@@ -465,7 +465,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/95 dark:bg-[#1C142D]/95 ${
+      className={`rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/95 dark:bg-[#1C142D]/95 ${
         compact ? 'p-2 gap-2' : 'p-2.5 sm:p-3 gap-2.5'
       } flex flex-col shadow-xs`}
     >
@@ -507,7 +507,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
                 disabled={!canUndo}
                 title="1画戻す"
                 aria-label="1画戻す"
-                className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/70 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44] disabled:opacity-35 transition cursor-pointer"
+                className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/20 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44] disabled:opacity-35 transition cursor-pointer"
               >
                 <Undo2 className="w-3.5 h-3.5" />
               </button>
@@ -519,7 +519,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
                 disabled={!canRedo}
                 title="やり直す"
                 aria-label="やり直す"
-                className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/70 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44] disabled:opacity-35 transition cursor-pointer"
+                className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/20 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44] disabled:opacity-35 transition cursor-pointer"
               >
                 <Redo2 className="w-3.5 h-3.5" />
               </button>
@@ -542,10 +542,10 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
       </div>
 
       {/* Row 2: Color swatches + Width slider + Palm rejection & Guide toggles */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 border-t border-purple-100 dark:border-purple-900/50">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1.5 border-t border-purple-100 dark:border-purple-400/15">
         {/* Colors */}
         <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="インクの色">
-          <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 mr-0.5">
+          <span className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 mr-0.5">
             色
           </span>
           {PEN_COLORS.map(c => {
@@ -573,7 +573,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
 
         {/* Width control */}
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75 whitespace-nowrap">
+          <span className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75 whitespace-nowrap">
             太さ
           </span>
           <input
@@ -612,7 +612,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
               isPenLocked
                 ? 'bg-emerald-50 dark:bg-emerald-950/45 border-emerald-400 text-emerald-800 dark:text-emerald-200'
                 : settings.palmRejection === 'all'
-                ? 'border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                ? 'border-purple-200/60 dark:border-purple-400/16 text-[#594E78] dark:text-purple-300'
                 : 'bg-purple-50 dark:bg-purple-900/35 border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-200'
             }`}
           >
@@ -632,7 +632,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
               className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer ${
                 settings.showGhostGuide
                   ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-800 dark:text-purple-200'
-                  : 'border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:border-purple-400'
+                  : 'border-purple-200/60 dark:border-purple-400/16 text-[#594E78] dark:text-purple-300 hover:border-purple-400'
               }`}
               title="うすいお手本文字を4本線上に重ねて表示"
             >
@@ -653,7 +653,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
               className={`px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 border transition cursor-pointer ${
                 settings.showCharGuides
                   ? 'bg-purple-100 dark:bg-purple-900/50 border-purple-400 text-purple-800 dark:text-purple-200'
-                  : 'border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300 hover:border-purple-400'
+                  : 'border-purple-200/60 dark:border-purple-400/16 text-[#594E78] dark:text-purple-300 hover:border-purple-400'
               }`}
               title="文字幅のうすい縦ガイド線を表示"
             >
@@ -663,7 +663,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
           )}
 
           {showSpacingControl && (
-            <div className="flex items-center rounded-lg border border-purple-200/80 dark:border-purple-800/60 overflow-hidden">
+            <div className="flex items-center rounded-lg border border-purple-200/60 dark:border-purple-400/16 overflow-hidden">
               {(['compact', 'normal', 'large'] as RulingSpacing[]).map(sp => (
                 <button
                   key={sp}
@@ -672,7 +672,7 @@ export const HandwritingPenToolbar: React.FC<PenToolbarProps> = ({
                   className={`px-2 py-1 text-[10px] font-bold transition cursor-pointer ${
                     settings.rulingSpacing === sp
                       ? 'bg-purple-600 text-white'
-                      : 'text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#2A1E44]'
+                      : 'text-[#594E78] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-[#2A1E44]'
                   }`}
                 >
                   {sp === 'compact' ? '小' : sp === 'normal' ? '中' : '大'}
@@ -1121,8 +1121,8 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
   return (
     <div className={`space-y-2 ${className}`}>
       {quizFixedMode ? (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1B142C]/90 px-3 py-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[#241738] dark:text-[#F7F3FF] select-none">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1B142C]/90 px-3 py-1.5">
+          <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[#1E1638] dark:text-[#F5F3FF] select-none">
             <span className="inline-block w-3 h-3 rounded-full bg-[#1F1A2E] dark:bg-[#F3EEFF] ring-1 ring-black/15 dark:ring-white/25" />
             <span>黒・ボールペン</span>
           </div>
@@ -1184,7 +1184,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
         ref={containerRef}
         className={`relative w-full rounded-2xl overflow-hidden border-2 transition-all duration-200 shadow-inner ${
           disabled
-            ? 'border-purple-200 dark:border-purple-900/50 opacity-90'
+            ? 'border-purple-200 dark:border-purple-400/15 opacity-90'
             : 'border-[#C9A45C]/65 dark:border-purple-700/70 focus-within:border-purple-500'
         }`}
         style={{ height: logicalHeight }}
@@ -1228,7 +1228,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
               onClick={handleUndo}
               title="1画戻す"
               aria-label="1画戻す"
-              className="p-1.5 rounded-lg bg-white/90 dark:bg-[#1E1535]/90 border border-purple-200 dark:border-purple-700 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 shadow-xs cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/90 dark:bg-[#211A40]/90 border border-purple-200 dark:border-purple-700 text-[#3D2B5A] dark:text-purple-200 hover:bg-purple-50 shadow-xs cursor-pointer"
             >
               <Undo2 className="w-3 h-3" />
             </button>
@@ -1237,7 +1237,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
               onClick={handleClear}
               title="この行を消去"
               aria-label="この行を消去"
-              className="p-1.5 rounded-lg bg-white/90 dark:bg-[#1E1535]/90 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 hover:bg-rose-50 shadow-xs cursor-pointer"
+              className="p-1.5 rounded-lg bg-white/90 dark:bg-[#211A40]/90 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 hover:bg-rose-50 shadow-xs cursor-pointer"
             >
               <Trash2 className="w-3 h-3" />
             </button>
@@ -1247,7 +1247,7 @@ export const HandwritingPad: React.FC<HandwritingPadProps> = ({
 
       {allowResizeRows && onRowCountChange && (
         <div className="flex items-center justify-end gap-1.5">
-          <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/75">
+          <span className="text-[10px] font-bold text-[#645785] dark:text-purple-300/75">
             行数: {rowCount}
           </span>
           <button

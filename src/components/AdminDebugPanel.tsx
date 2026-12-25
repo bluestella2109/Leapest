@@ -223,18 +223,18 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
       )}
 
         {/* System & Sync Header */}
-      <div className="bg-purple-50/70 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-3xl p-5 sm:p-6 space-y-4">
+      <div className="bg-purple-50/70 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2.5 flex-wrap">
               <div className="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center">
                 <Cpu className="w-4 h-4" />
               </div>
-              <h3 className="text-base font-bold text-[#241738] dark:text-white tracking-tight">
+              <h3 className="text-base font-bold text-[#1E1638] dark:text-white tracking-tight">
                 データ構造インスペクター & CSV整合性デバッグ
               </h3>
             </div>
-            <p className="text-xs text-[#5D4B7A] dark:text-purple-200/70">
+            <p className="text-xs text-[#594E78] dark:text-purple-200/70">
               Googleスプレッドシート（5列CSV: No., word, meaning, example, example_jp）との整合性を検証し、1単語単位で編集できます。
             </p>
           </div>
@@ -249,19 +249,19 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
           </button>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800/50 font-mono text-[11px] text-[#5D4B7A] dark:text-purple-300/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-400/15 font-mono text-[11px] text-[#594E78] dark:text-purple-300/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2 truncate">
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <span className="truncate text-[#241738] dark:text-purple-100">{GOOGLE_SHEET_CSV_URL}</span>
+            <span className="truncate text-[#1E1638] dark:text-purple-100">{GOOGLE_SHEET_CSV_URL}</span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             {lastSyncedTime && (
               <span>
-                最終同期: <strong className="text-[#241738] dark:text-white">{new Date(lastSyncedTime).toLocaleTimeString()}</strong>
+                最終同期: <strong className="text-[#1E1638] dark:text-white">{new Date(lastSyncedTime).toLocaleTimeString()}</strong>
               </span>
             )}
             <span>
-              CSV: <strong className="text-[#241738] dark:text-white">{Math.round((rawCsvText?.length || 0) / 1024)} KB</strong>
+              CSV: <strong className="text-[#1E1638] dark:text-white">{Math.round((rawCsvText?.length || 0) / 1024)} KB</strong>
             </span>
           </div>
         </div>
@@ -269,21 +269,21 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
 
       {/* Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 space-y-1">
-          <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">総単語数</div>
-          <div className="text-2xl font-black font-mono text-[#241738] dark:text-white">
-            {masterWords.length} <span className="text-xs font-normal text-[#5D4B7A]">語</span>
+        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 space-y-1">
+          <div className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75">総単語数</div>
+          <div className="text-2xl font-black font-mono text-[#1E1638] dark:text-white">
+            {masterWords.length} <span className="text-xs font-normal text-[#594E78]">語</span>
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 space-y-1">
-          <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">スキーマ</div>
+        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 space-y-1">
+          <div className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75">スキーマ</div>
           <div className="text-lg font-black font-mono text-purple-700 dark:text-purple-300">5-Col CSV</div>
-          <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/65 font-mono">id / word / meaning / ex / jp</div>
+          <div className="text-[10px] text-[#645785] dark:text-purple-300/65 font-mono">id / word / meaning / ex / jp</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 space-y-1">
-          <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">相違件数</div>
+        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 space-y-1">
+          <div className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75">相違件数</div>
           <div
             className={`text-2xl font-black font-mono ${
               discrepancies.length > 0 ? 'text-purple-600 dark:text-purple-400' : 'text-emerald-600 dark:text-emerald-400'
@@ -293,8 +293,8 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 space-y-1">
-          <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">個別修正数</div>
+        <div className="p-4 rounded-2xl bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 space-y-1">
+          <div className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75">個別修正数</div>
           <div className="text-2xl font-black font-mono text-purple-600 dark:text-purple-300">
             {Object.keys(wordOverrides).length} <span className="text-xs font-normal">件</span>
           </div>
@@ -302,10 +302,10 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
       </div>
 
       {/* Part Ranges */}
-      <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-          <h4 className="text-xs font-bold text-[#241738] dark:text-white uppercase tracking-wider">
+          <h4 className="text-xs font-bold text-[#1E1638] dark:text-white uppercase tracking-wider">
             パート構成・範囲インスペクター
           </h4>
         </div>
@@ -319,16 +319,16 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
             return (
               <div
                 key={part.id}
-                className="p-3 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/50 text-xs space-y-1 cursor-pointer hover:border-purple-400 transition"
+                className="p-3 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200 dark:border-purple-400/15 text-xs space-y-1 cursor-pointer hover:border-purple-400 transition"
                 onClick={() => handleSelectWord(part.start)}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-[#241738] dark:text-white">{part.shortName}</span>
+                  <span className="font-bold text-[#1E1638] dark:text-white">{part.shortName}</span>
                   <span className={`text-[10px] font-mono font-bold ${isFull ? 'text-emerald-600 dark:text-emerald-400' : 'text-purple-500'}`}>
                     {count}/{expectedCount}
                   </span>
                 </div>
-                <div className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-300/70">
+                <div className="text-[11px] font-mono text-[#594E78] dark:text-purple-300/70">
                   No.{part.start} 〜 {part.end}
                 </div>
               </div>
@@ -338,7 +338,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
       </div>
 
       {/* Discrepancy Scanner */}
-      <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 rounded-3xl p-5 sm:p-6 space-y-4">
+      <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             {discrepancies.length === 0 ? (
@@ -346,7 +346,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
             ) : (
               <AlertTriangle className="w-5 h-5 text-purple-500" />
             )}
-            <h4 className="text-sm font-bold text-[#241738] dark:text-white">
+            <h4 className="text-sm font-bold text-[#1E1638] dark:text-white">
               CSVファイルとサイト表示の相違点チェック
             </h4>
           </div>
@@ -372,14 +372,14 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
             {discrepancies.map(diff => (
               <div
                 key={diff.id}
-                className="p-3.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-300 dark:border-purple-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
+                className="p-3.5 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-300 dark:border-purple-400/18 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-purple-600 dark:text-purple-400">No.{diff.id}</span>
-                    <strong className="text-[#241738] dark:text-white">{diff.appWord}</strong>
+                    <strong className="text-[#1E1638] dark:text-white">{diff.appWord}</strong>
                   </div>
-                  <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                  <div className="text-[11px] text-[#594E78] dark:text-purple-200/75 truncate">
                     CSV: {diff.csvMeaning}
                   </div>
                 </div>
@@ -407,10 +407,10 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
       </div>
 
       {/* Single-Word Inspector & Editor */}
-      <div className="bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-800/50 rounded-3xl p-5 sm:p-6 space-y-5">
+      <div className="bg-purple-50/60 dark:bg-[#1E1533] border border-purple-200 dark:border-purple-400/15 rounded-3xl p-5 sm:p-6 space-y-5">
         <div className="flex items-center gap-2">
           <Code2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-          <h4 className="text-sm font-bold text-[#241738] dark:text-white">
+          <h4 className="text-sm font-bold text-[#1E1638] dark:text-white">
             単語データ構造インスペクター & 1単語修正フォーム
           </h4>
         </div>
@@ -426,7 +426,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               onChange={e =>
                 handleSelectWord(Math.max(1, Math.min(masterWords.length || 2300, Number(e.target.value) || 1)))
               }
-              className="w-24 bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-center text-sm font-bold font-mono text-purple-700 dark:text-purple-300"
+              className="w-24 bg-white dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-center text-sm font-bold font-mono text-purple-700 dark:text-purple-300"
             />
           </div>
 
@@ -437,11 +437,11 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="単語名または意味で検索してインスペクト..."
-              className="w-full bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-800 rounded-xl pl-9 pr-4 py-2 text-xs text-[#241738] dark:text-white"
+              className="w-full bg-white dark:bg-[#16122B] border border-purple-300 dark:border-purple-800 rounded-xl pl-9 pr-4 py-2 text-xs text-[#1E1638] dark:text-white"
             />
 
             {searchResults.length > 0 && (
-              <div className="absolute z-20 top-full left-0 right-0 mt-1.5 bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800 rounded-xl p-2 shadow-2xl max-h-56 overflow-y-auto space-y-1">
+              <div className="absolute z-20 top-full left-0 right-0 mt-1.5 bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-800 rounded-xl p-2 shadow-2xl max-h-56 overflow-y-auto space-y-1">
                 {searchResults.map(res => (
                   <button
                     key={res.id}
@@ -453,9 +453,9 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-purple-600 dark:text-purple-400 font-bold">No.{res.id}</span>
-                      <strong className="text-[#241738] dark:text-white">{res.word}</strong>
+                      <strong className="text-[#1E1638] dark:text-white">{res.word}</strong>
                     </div>
-                    <span className="text-[#5D4B7A] dark:text-purple-300/70 truncate max-w-xs">{res.meaning}</span>
+                    <span className="text-[#594E78] dark:text-purple-300/70 truncate max-w-xs">{res.meaning}</span>
                   </button>
                 ))}
               </div>
@@ -466,19 +466,19 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
         {currentAppWord && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800/50 space-y-2">
-                <div className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75 flex items-center gap-1.5">
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-400/15 space-y-2">
+                <div className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75 flex items-center gap-1.5">
                   <Database className="w-3.5 h-3.5 text-emerald-500" />
                   <span>生CSVテキスト行（{getLeapPart(inspectId)?.shortName}）</span>
                 </div>
-                <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-[#23193A] font-mono text-xs text-emerald-700 dark:text-emerald-400 break-all leading-relaxed select-all">
+                <div className="p-3 rounded-xl bg-purple-50/70 dark:bg-[#261F47] font-mono text-xs text-emerald-700 dark:text-emerald-400 break-all leading-relaxed select-all">
                   {rawCsvLine}
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800/50 space-y-2">
+              <div className="p-4 rounded-2xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-400/15 space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#5D4B7A] dark:text-purple-300/75">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-[#594E78] dark:text-purple-300/75">
                     アプリ画面プレビュー（\分割・太字・例文対応）
                   </span>
                   <span className="font-ipa text-xs font-medium text-purple-700 dark:text-purple-300">
@@ -489,10 +489,10 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-800/50 space-y-3 flex flex-col justify-between">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-400/15 space-y-3 flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#241738] dark:text-white">
+                  <span className="text-xs font-bold text-[#1E1638] dark:text-white">
                     単語データ個別修正エディタ (No.{inspectId})
                   </span>
                   {currentOverride && (
@@ -511,7 +511,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                       type="text"
                       value={editWordInput}
                       onChange={e => setEditWordInput(e.target.value)}
-                      className="flex-1 bg-purple-50/60 dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs font-bold text-[#241738] dark:text-white"
+                      className="flex-1 bg-purple-50/60 dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs font-bold text-[#1E1638] dark:text-white"
                     />
                     <button
                       onClick={() => speakWord(editWordInput)}
@@ -531,7 +531,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                     rows={2}
                     value={editMeaningInput}
                     onChange={e => setEditMeaningInput(e.target.value)}
-                    className="w-full bg-purple-50/60 dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#241738] dark:text-white resize-none"
+                    className="w-full bg-purple-50/60 dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#1E1638] dark:text-white resize-none"
                   />
                 </div>
 
@@ -543,7 +543,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                     rows={2}
                     value={editExampleInput}
                     onChange={e => setEditExampleInput(e.target.value)}
-                    className="w-full bg-purple-50/60 dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#241738] dark:text-white resize-none"
+                    className="w-full bg-purple-50/60 dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#1E1638] dark:text-white resize-none"
                   />
                 </div>
 
@@ -555,12 +555,12 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                     rows={2}
                     value={editExampleJpInput}
                     onChange={e => setEditExampleJpInput(e.target.value)}
-                    className="w-full bg-purple-50/60 dark:bg-[#23193A] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#241738] dark:text-white resize-none"
+                    className="w-full bg-purple-50/60 dark:bg-[#261F47] border border-purple-300 dark:border-purple-700 rounded-xl px-3 py-2 text-xs text-[#1E1638] dark:text-white resize-none"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-purple-200/70 dark:border-purple-900/50">
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-purple-200/70 dark:border-purple-400/15">
                 <button
                   onClick={handleSaveCurrentWord}
                   className="flex-1 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"

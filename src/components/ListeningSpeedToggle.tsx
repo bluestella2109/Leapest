@@ -40,7 +40,7 @@ export const ListeningSpeedToggle: React.FC<ListeningSpeedToggleProps> = ({
       aria-label="リスニング再生速度"
     >
       {!compact && (
-        <span className="hidden sm:inline-flex items-center gap-1 pl-2 pr-1 text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300 select-none whitespace-nowrap">
+        <span className="hidden sm:inline-flex items-center gap-1 pl-2 pr-1 text-[10px] font-bold text-[#645785] dark:text-purple-300 select-none whitespace-nowrap">
           <Gauge className="w-3 h-3" />
           <span>速度</span>
         </span>
@@ -62,7 +62,7 @@ export const ListeningSpeedToggle: React.FC<ListeningSpeedToggleProps> = ({
                   : opt === 'fast'
                   ? 'bg-amber-600 text-white shadow-xs'
                   : 'bg-purple-600 text-white shadow-xs'
-                : 'text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44]'
+                : 'text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-[#2A1E44]'
             }`}
           >
             {SPEECH_SPEED_LABELS[opt]}

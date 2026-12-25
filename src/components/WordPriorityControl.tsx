@@ -24,7 +24,7 @@ const LEVELS: Array<{
     icon: SignalLow,
     activeCls: 'bg-sky-600 border-sky-600 text-white shadow-xs',
     idleCls:
-      'bg-white/90 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 text-sky-700 dark:text-sky-300 hover:border-sky-400',
+      'bg-white/90 dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 text-sky-700 dark:text-sky-300 hover:border-sky-400',
   },
   {
     id: 'medium',
@@ -32,7 +32,7 @@ const LEVELS: Array<{
     icon: SignalMedium,
     activeCls: 'bg-amber-500 border-amber-500 text-white shadow-xs',
     idleCls:
-      'bg-white/90 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 text-amber-700 dark:text-amber-300 hover:border-amber-400',
+      'bg-white/90 dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 text-amber-700 dark:text-amber-300 hover:border-amber-400',
   },
   {
     id: 'high',
@@ -40,7 +40,7 @@ const LEVELS: Array<{
     icon: SignalHigh,
     activeCls: 'bg-rose-600 border-rose-600 text-white shadow-xs',
     idleCls:
-      'bg-white/90 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 text-rose-700 dark:text-rose-300 hover:border-rose-400',
+      'bg-white/90 dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 text-rose-700 dark:text-rose-300 hover:border-rose-400',
   },
 ];
 
@@ -69,7 +69,7 @@ export const WordPriorityControl: React.FC<WordPriorityControlProps> = ({
       onClick={e => e.stopPropagation()}
     >
       {showPrefix && (
-        <span className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300/80 mr-0.5 whitespace-nowrap">
+        <span className="text-[10px] font-bold text-[#645785] dark:text-purple-300/80 mr-0.5 whitespace-nowrap">
           重要度
         </span>
       )}

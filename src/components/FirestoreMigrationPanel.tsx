@@ -208,11 +208,11 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-purple-50 flex items-center gap-2">
+          <h4 className="text-xs sm:text-sm font-extrabold text-[#1E1638] dark:text-purple-50 flex items-center gap-2">
             <Database className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" />
             <span>旧データベースからの全データ移行・反映</span>
           </h4>
-          <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
+          <p className="text-[11px] text-[#594E78] dark:text-purple-200/80 mt-0.5 leading-relaxed">
             前のデータベースの内容（覚え方配信・管理者・システム設定）を現在の新データベースへコピーし、そのままアプリへ反映します。
           </p>
         </div>
@@ -220,7 +220,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
         <button
           type="button"
           onClick={() => setShowCustomConfig(v => !v)}
-          className="px-2.5 py-1 rounded-lg border border-amber-300/80 dark:border-amber-700/60 bg-white/80 dark:bg-[#161024] text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 flex items-center gap-1 cursor-pointer"
+          className="px-2.5 py-1 rounded-lg border border-amber-300/80 dark:border-amber-700/60 bg-white/80 dark:bg-[#16122B] text-[10px] font-bold text-[#594E78] dark:text-purple-200 flex items-center gap-1 cursor-pointer"
         >
           <span>移行元設定</span>
           {showCustomConfig ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -229,14 +229,14 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
 
       {/* Source -> Target visual */}
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2 text-[11px]">
-        <div className="rounded-xl bg-white/90 dark:bg-[#151022] border border-purple-200/80 dark:border-purple-800/60 px-3 py-2 min-w-0">
-          <div className="text-[10px] font-extrabold text-[#6E5B8C] dark:text-purple-300">
+        <div className="rounded-xl bg-white/90 dark:bg-[#151022] border border-purple-200/60 dark:border-purple-400/16 px-3 py-2 min-w-0">
+          <div className="text-[10px] font-extrabold text-[#645785] dark:text-purple-300">
             移行元（前のデータベース）
           </div>
-          <div className="font-mono font-bold text-[#241738] dark:text-purple-100 truncate">
+          <div className="font-mono font-bold text-[#1E1638] dark:text-purple-100 truncate">
             {sourceConfig.projectId}
           </div>
-          <div className="font-mono text-[10px] text-[#6E5B8C] dark:text-purple-300/75 truncate">
+          <div className="font-mono text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
             {sourceConfig.firestoreDatabaseId}
           </div>
         </div>
@@ -247,10 +247,10 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
           <div className="text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
             移行先（現在の新データベース）
           </div>
-          <div className="font-mono font-bold text-[#241738] dark:text-purple-100 truncate">
+          <div className="font-mono font-bold text-[#1E1638] dark:text-purple-100 truncate">
             {currentDb.projectId}
           </div>
-          <div className="font-mono text-[10px] text-[#6E5B8C] dark:text-purple-300/75 truncate">
+          <div className="font-mono text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
             {currentDb.firestoreDatabaseId}
           </div>
         </div>
@@ -258,8 +258,8 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
 
       {/* Optional custom source config */}
       {showCustomConfig && (
-        <div className="rounded-xl bg-white dark:bg-[#151022] border border-purple-200 dark:border-purple-800/60 p-3 space-y-2 text-xs">
-          <div className="font-bold text-[#241738] dark:text-purple-100">
+        <div className="rounded-xl bg-white dark:bg-[#151022] border border-purple-200/65 dark:border-purple-400/18 p-3 space-y-2 text-xs">
+          <div className="font-bold text-[#1E1638] dark:text-purple-100">
             別のFirebase設定から移行する場合のみ貼り付け
           </div>
           <textarea
@@ -267,7 +267,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
             onChange={e => setCustomJsonText(e.target.value)}
             rows={4}
             placeholder='{ "apiKey": "...", "authDomain": "...", "projectId": "...", "appId": "..." }'
-            className="w-full rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50/40 dark:bg-[#1B142B] p-2 font-mono text-[11px] text-[#241738] dark:text-purple-100"
+            className="w-full rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50/40 dark:bg-[#1F183B] p-2 font-mono text-[11px] text-[#1E1638] dark:text-purple-100"
           />
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -275,7 +275,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
               value={customDbIdInput}
               onChange={e => setCustomDbIdInput(e.target.value)}
               placeholder="FirestoreデータベースID（標準は (default)）"
-              className="flex-1 min-w-[200px] rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1B142B] px-2.5 py-1.5 font-mono text-[11px]"
+              className="flex-1 min-w-[200px] rounded-lg border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1F183B] px-2.5 py-1.5 font-mono text-[11px]"
             />
             <button
               type="button"
@@ -309,7 +309,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
               type="button"
               disabled={isBusy}
               onClick={handleRescan}
-              className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#1B142B] hover:bg-amber-50 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
+              className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-white dark:bg-[#1F183B] hover:bg-amber-50 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 cursor-pointer disabled:opacity-45"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} />
               <span>件数を確認</span>
@@ -318,7 +318,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
               type="button"
               disabled={isBusy}
               onClick={handleLegacySignOut}
-              className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300 flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 text-[11px] font-bold text-[#645785] dark:text-purple-300 flex items-center gap-1 cursor-pointer"
             >
               <LogOut className="w-3 h-3" />
               <span>切替</span>
@@ -332,7 +332,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
         <div className="rounded-xl bg-white/95 dark:bg-[#151022] border border-amber-200 dark:border-amber-800/50 p-3 space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <label className="flex items-center justify-between gap-2 rounded-lg border border-purple-100 dark:border-purple-800/40 px-2.5 py-2 cursor-pointer">
-              <span className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
+              <span className="flex items-center gap-2 font-bold text-[#1E1638] dark:text-purple-100">
                 <input
                   type="checkbox"
                   checked={includeWordTips}
@@ -347,7 +347,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
             </label>
 
             <label className="flex items-center justify-between gap-2 rounded-lg border border-purple-100 dark:border-purple-800/40 px-2.5 py-2 cursor-pointer">
-              <span className="flex items-center gap-2 font-bold text-[#241738] dark:text-purple-100">
+              <span className="flex items-center gap-2 font-bold text-[#1E1638] dark:text-purple-100">
                 <input
                   type="checkbox"
                   checked={includeAdmins && includeConfigs}
@@ -359,7 +359,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
                 />
                 <span>管理者・アプリ設定</span>
               </span>
-              <span className="font-mono font-bold text-[#5D4B7A] dark:text-purple-300">
+              <span className="font-mono font-bold text-[#594E78] dark:text-purple-300">
                 {scanResult.adminsCount + (scanResult.hasSystemConfig ? 1 : 0)}
                 件
               </span>
@@ -375,7 +375,7 @@ export const FirestoreMigrationPanel: React.FC<FirestoreMigrationPanelProps> = (
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80">
+            <span className="text-[11px] text-[#645785] dark:text-purple-300/80">
               移行後は覚え方配信と設定が全端末に即座に反映されます。
             </span>
             <button

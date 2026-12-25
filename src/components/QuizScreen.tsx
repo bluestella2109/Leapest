@@ -2272,7 +2272,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   ];
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col transition-colors duration-200 relative z-10">
       <RetroArcadeConfettiOverlay
         particles={arcadeParticles}
         notifications={comboNotifs}
@@ -2280,12 +2280,12 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       />
 
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               onClick={stage === 'playing' ? handlePauseAndExitToSetup : onBackToHome}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
               title={stage === 'playing' ? '中断して保存し戻る' : '戻る'}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -2296,7 +2296,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 alt="Leapest ロゴ"
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-sm border border-purple-300/70 shrink-0"
               />
-              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#241738] dark:text-white truncate">
+              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
                 Leapest Quest Arena
               </h1>
             </div>
@@ -2310,7 +2310,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {onOpenDashboard && (
               <button
                 onClick={onOpenDashboard}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer"
                 title="統計グラフ"
               >
                 <BarChart3 className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-purple-600 dark:text-purple-300" />
@@ -2319,7 +2319,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             )}
             <button
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] text-purple-600 dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] text-purple-600 dark:text-purple-300 transition cursor-pointer"
               title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -2349,11 +2349,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <Play className="w-4 h-4 fill-current shrink-0" />
                   <span>中断したクエストがあります</span>
                 </div>
-                <div className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                <div className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
                   {gameModes.find(m => m.id === savedResume.mode)?.title || savedResume.mode} ·{' '}
                   {DIFFICULTY_CONFIG[savedResume.difficulty]?.label || '標準'}
                 </div>
-                <div className="text-xs font-mono text-[#5D4B7A] dark:text-purple-200/80">
+                <div className="text-xs font-mono text-[#594E78] dark:text-purple-200/80">
                   {savedResume.mode === 'match'
                     ? `Round ${savedResume.matchRoundIdx + 1}/${savedResume.matchRoundsData.length}`
                     : `Q ${savedResume.currentIdx + 1} / ${savedResume.questionsData.length}`}{' '}
@@ -2368,7 +2368,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={handleDiscardSavedQuiz}
-                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold text-[#5D4B7A] dark:text-purple-200 hover:text-rose-600 flex items-center gap-1 transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-xs font-bold text-[#594E78] dark:text-purple-200 hover:text-rose-600 flex items-center gap-1 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>破棄</span>
@@ -2392,7 +2392,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <RotateCcw className="w-4 h-4 shrink-0" />
                   <span>前回の誤答 {lastWrongWords.length} {unitLabel}が待機中</span>
                 </div>
-                <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                <div className="text-xs text-[#594E78] dark:text-purple-200/80 truncate">
                   出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · すぐに弱点だけをリベンジできます
                 </div>
               </div>
@@ -2408,7 +2408,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => startQuiz(lastWrongWords, 'spelling')}
-                  className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                  className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1F183B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
                 >
                   スペルで確認
                 </button>
@@ -2421,7 +2421,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     setLastWrongInfo(null);
                     if (rangePreset === 'last_wrong') setRangePreset('current');
                   }}
-                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1F183B] text-[11px] font-bold text-[#645785] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
                 >
                   クリア
                 </button>
@@ -2433,10 +2433,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.18em] sm:tracking-[0.22em] text-purple-600 dark:text-purple-400">
               10 ENGAGING RPG QUESTS
             </p>
-            <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white">
+            <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#1E1638] dark:text-white">
               遊びながら完全定着する英語クエスト
             </h2>
-            <p className="hidden sm:block text-sm text-[#5D4B7A] dark:text-purple-200/75">
+            <p className="hidden sm:block text-sm text-[#594E78] dark:text-purple-200/75">
               3Dフラッシュカード、例文ワード並び替え、「この中にはない」入り5択など10種類の試練で楽しくマスターしましょう。
             </p>
           </div>
@@ -2460,7 +2460,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     className={`animate-card-enter relative overflow-hidden p-3 sm:p-5 rounded-2xl sm:rounded-3xl text-left transition-all border cursor-pointer flex flex-col justify-between gap-2 sm:gap-3 ${
                       active
                         ? 'bg-purple-600 text-white border-purple-400 shadow-lg shadow-purple-500/25 -translate-y-0.5'
-                        : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200/90 dark:border-purple-800/50 hover:border-purple-400 shadow-sm'
+                        : 'bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-purple-200/90 dark:border-purple-400/15 hover:border-purple-400 shadow-sm'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
@@ -2468,7 +2468,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         className={`p-2 sm:p-2.5 rounded-xl ${
                           active
                             ? 'bg-white/20 text-white'
-                            : 'bg-purple-100/80 dark:bg-[#2D1F4B] text-purple-600 dark:text-purple-300'
+                            : 'bg-purple-100/80 dark:bg-[#2F2657] text-purple-600 dark:text-purple-300'
                         }`}
                       >
                         <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -2487,7 +2487,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <div className="font-bold text-xs sm:text-base leading-snug">{m.title}</div>
                       <p
                         className={`hidden sm:block text-xs mt-1 leading-relaxed ${
-                          active ? 'text-purple-50' : 'text-[#5D4B7A] dark:text-purple-200/75'
+                          active ? 'text-purple-50' : 'text-[#594E78] dark:text-purple-200/75'
                         }`}
                       >
                         {m.desc}
@@ -2507,8 +2507,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   onClick={handleToggleSentenceExtraWord}
                   className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition cursor-pointer ${
                     sentenceExtraWordMode
-                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-600 dark:border-purple-500 text-[#241738] dark:text-white shadow-xs'
-                      : 'bg-white/95 dark:bg-[#1B142B]/95 border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200'
+                      ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-600 dark:border-purple-500 text-[#1E1638] dark:text-white shadow-xs'
+                      : 'bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200'
                   }`}
                 >
                   <div className="min-w-0 space-y-0.5">
@@ -2526,7 +2526,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         {sentenceExtraWordMode ? 'ON' : 'OFF'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
+                    <p className="text-[11px] text-[#594E78] dark:text-purple-200/75 leading-snug">
                       {sentenceExtraWordMode
                         ? '似ている不要な英単語を1語混ぜて出題します（1語余らせて完成させます）'
                         : '通常モード：候補の単語をすべて使って例文を並べ替えます'}
@@ -2550,19 +2550,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
           {(idioms.length > 0 || syntaxItems.length > 0) && (
-            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
-              <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+            <section className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+              <div className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 <span>出題する教材</span>
               </div>
-              <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+              <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18">
                 <button
                   type="button"
                   onClick={() => handleSwitchDataset('words')}
                   className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                     dataset === 'words'
                       ? 'bg-purple-600 text-white shadow-sm'
-                      : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                      : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                   }`}
                 >
                   英単語 ({leapWords.length})
@@ -2574,7 +2574,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                       dataset === 'idioms'
                         ? 'bg-purple-600 text-white shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                        : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                     }`}
                   >
                     英熟語 ({idioms.length})
@@ -2587,7 +2587,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                       dataset === 'syntax'
                         ? 'bg-purple-600 text-white shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                        : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                     }`}
                   >
                     英語構文 ({syntaxItems.length})
@@ -2599,9 +2599,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           {/* Range & Question Count */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-            <section className="lg:col-span-2 bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-sm">
+            <section className="lg:col-span-2 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/90 dark:border-purple-400/15 rounded-3xl p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-sm">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-bold text-[#1E1638] dark:text-white">
                   2. 出題範囲（ステージ）を選択
                 </h3>
                 <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
@@ -2631,10 +2631,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         active
                           ? isWeak
                             ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
-                            : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
+                            : 'bg-[#2F2657] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2F2657] dark:border-purple-300 shadow-sm'
                           : isWeak
                           ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                       }`}
                     >
                       {opt.label}
@@ -2648,7 +2648,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsSetupRangeExpanded(v => !v)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/45 dark:bg-[#23193A] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/45 dark:bg-[#261F47] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
@@ -2674,7 +2674,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     {/* Custom Word Lists */}
                     {customLists.length > 0 && (
                       <div className="space-y-1.5">
-                        <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80">
+                        <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300/80">
                           マイリストから出題
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -2691,7 +2691,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                 className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                                   active
                                     ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
-                                    : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                                    : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                                 }`}
                               >
                                 {list.name} ({list.wordIds.length})
@@ -2707,11 +2707,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       className={`rounded-2xl border p-3 sm:p-3.5 space-y-2.5 transition ${
                         rangePreset === 'custom'
                           ? 'bg-purple-50/90 dark:bg-purple-950/45 border-purple-400 dark:border-purple-600'
-                          : 'bg-purple-50/40 dark:bg-[#23193A]/85 border-purple-200/80 dark:border-purple-800/50'
+                          : 'bg-purple-50/40 dark:bg-[#261F47]/85 border-purple-200/80 dark:border-purple-400/15'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#241738] dark:text-white">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#1E1638] dark:text-white">
                           <SlidersHorizontal className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                           <span>単語番号で細かく指定</span>
                         </div>
@@ -2724,7 +2724,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
-                          <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">開始 No.</span>
+                          <span className="text-[11px] font-bold text-[#594E78] dark:text-purple-200/80 shrink-0">開始 No.</span>
                           <input
                             type="number"
                             min={1}
@@ -2738,14 +2738,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             onBlur={() => {
                               if (!customStartInput.trim()) setCustomStartInput(String(parsedCustomRange.start));
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                           />
                         </label>
 
                         <span className="text-xs font-bold text-purple-500">〜</span>
 
                         <label className="flex items-center gap-1.5 flex-1 min-w-[108px]">
-                          <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 shrink-0">終了 No.</span>
+                          <span className="text-[11px] font-bold text-[#594E78] dark:text-purple-200/80 shrink-0">終了 No.</span>
                           <input
                             type="number"
                             min={1}
@@ -2759,7 +2759,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             onBlur={() => {
                               if (!customEndInput.trim()) setCustomEndInput(String(parsedCustomRange.end));
                             }}
-                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                            className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                           />
                         </label>
                       </div>
@@ -2777,7 +2777,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             key={btn.label}
                             type="button"
                             onClick={btn.action}
-                            className="px-2 py-1 rounded-lg bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[11px] font-mono font-bold text-[#4B386B] dark:text-purple-200 transition cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-white dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[11px] font-mono font-bold text-[#4B386B] dark:text-purple-200 transition cursor-pointer"
                           >
                             {btn.label}
                           </button>
@@ -2791,15 +2791,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       onClick={() => setOnlyUnmemorized(prev => !prev)}
                       className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center justify-between transition cursor-pointer ${
                         onlyUnmemorized
-                          ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-[#241738] dark:text-white'
-                          : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200/80 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                          ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-[#1E1638] dark:text-white'
+                          : 'bg-purple-50/40 dark:bg-[#261F47] border-purple-200/80 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                         <div>
                           <div className="text-xs font-bold">未暗記の単語だけ出題する</div>
-                          <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/70">
+                          <div className="text-[11px] text-[#594E78] dark:text-purple-200/70">
                             この範囲の未暗記: {unmemorizedCountInPool}語
                           </div>
                         </div>
@@ -2821,19 +2821,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               </div>
             </section>
 
-            <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm flex flex-col justify-between">
+            <section className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/90 dark:border-purple-400/15 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm flex flex-col justify-between">
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     <Shield className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+                    <h3 className="text-sm font-bold text-[#1E1638] dark:text-white">
                       3. 出題オプション
                     </h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsSetupOptionsExpanded(v => !v)}
-                    className="px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-[#23193A] text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/60 dark:bg-[#261F47] text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 cursor-pointer"
                   >
                     <span>{isSetupOptionsExpanded ? '簡易表示' : '詳細を変更'}</span>
                     {isSetupOptionsExpanded ? (
@@ -2844,9 +2844,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </button>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between text-xs">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/80 font-semibold">現在の設定</span>
-                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                <div className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 flex items-center justify-between text-xs">
+                  <span className="text-[#594E78] dark:text-purple-300/80 font-semibold">現在の設定</span>
+                  <span className="font-mono font-bold text-[#1E1638] dark:text-white">
                     {DIFFICULTY_CONFIG[difficulty].label} ·{' '}
                     {mode === 'survival' ? `ライフ${DIFFICULTY_CONFIG[difficulty].survivalLives}` : `${questionCount}問`}
                   </span>
@@ -2856,7 +2856,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <div className="space-y-4 pt-1 animate-card-enter">
                     {/* Difficulty selector */}
                     <div className="space-y-2">
-                      <div className="text-xs font-bold text-[#241738] dark:text-white">
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white">
                         難易度
                       </div>
                       <div className="grid grid-cols-3 gap-2">
@@ -2874,8 +2874,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                     ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
                                     : levelKey === 'easy'
                                     ? 'bg-emerald-600 text-white border-emerald-500 shadow-sm'
-                                    : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-sm'
-                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                                    : 'bg-[#2F2657] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2F2657] dark:border-purple-300 shadow-sm'
+                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                               }`}
                             >
                               {cfg.label}
@@ -2883,14 +2883,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           );
                         })}
                       </div>
-                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 leading-snug">
+                      <p className="text-[11px] text-[#594E78] dark:text-purple-200/75 leading-snug">
                         {DIFFICULTY_CONFIG[difficulty].shortDesc}
                       </p>
                     </div>
 
                     {/* Question Count */}
-                    <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
-                      <div className="text-xs font-bold text-[#241738] dark:text-white">
+                    <div className="space-y-2 pt-2 border-t border-purple-100 dark:border-purple-400/15">
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white">
                         問題数 / カード枚数
                       </div>
                       {mode === 'survival' ? (
@@ -2905,8 +2905,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                               onClick={() => setQuestionCount(cnt)}
                               className={`py-2.5 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
                                 questionCount === cnt
-                                  ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
-                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                                  ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-100 dark:text-[#170F29] border-[#2F2657] dark:border-purple-300'
+                                  : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                               }`}
                             >
                               {cnt}
@@ -2945,8 +2945,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {stage === 'playing' && mode === 'flashcard' && currentQuestion && (
         <main key="quiz-flashcard" className="animate-view-slide-in flex-1 max-w-2xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
           {/* HUD */}
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
+            <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
               Card {currentIdx + 1} / {questions.length}
             </span>
             <div className="flex items-center gap-3">
@@ -2980,7 +2980,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden',
                   }}
-                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1F183B] border-2 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
                     isRepeatedlyMissed(currentQuestion.target.id, missCounts)
                       ? 'border-rose-400 dark:border-rose-600'
                       : 'border-purple-300/90 dark:border-purple-700/70'
@@ -2998,7 +2998,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         <span className="font-mono text-xs font-bold text-purple-600 dark:text-purple-400 tabular-nums">
                           No. {currentQuestion.target.id}
                         </span>
-                        <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+                        <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#594E78] dark:text-purple-300 tabular-nums">
                           <span className="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
                             <Circle className="w-3 h-3" />
                             <span>{wordCorrectCounts[currentQuestion.target.id] || 0}</span>
@@ -3038,7 +3038,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-purple-500 dark:text-purple-400">
                         {isSyntax ? 'ENGLISH SYNTAX' : isIdiom ? 'ENGLISH IDIOM' : 'ENGLISH WORD'}
                       </div>
-                      <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
+                      <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#1E1638] dark:text-white tracking-tight break-words">
                         <RichBoldText text={currentQuestion.target.word} />
                       </h2>
                       {!isIdiom && !isSyntax && (
@@ -3048,7 +3048,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       )}
                     </div>
 
-                    <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#6D5B8A] dark:text-purple-300/70">
+                    <div className="relative z-10 text-center text-[11px] sm:text-xs font-semibold text-[#645785] dark:text-purple-300/70">
                       タップして意味・例文を確認
                     </div>
                   </div>
@@ -3061,14 +3061,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     backfaceVisibility: 'hidden',
                     WebkitBackfaceVisibility: 'hidden',
                   }}
-                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1B142B] border-2 border-purple-400 dark:border-purple-500 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
+                  className={`[grid-area:1/1] backface-hidden bg-white dark:bg-[#1F183B] border-2 border-purple-400 dark:border-purple-500 rounded-3xl shadow-xl transition-opacity duration-150 delay-150 ${
                     isCardFlipped ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
                 >
                   <div className="relative w-full h-full rounded-3xl p-4 sm:p-6 flex flex-col justify-between gap-3">
                     <div className="relative z-10 flex items-center justify-between gap-2 pb-2 border-b border-purple-100 dark:border-purple-900/40 shrink-0">
                       <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
-                        <span className="font-editorial text-lg sm:text-xl font-bold text-[#241738] dark:text-white truncate">
+                        <span className="font-editorial text-lg sm:text-xl font-bold text-[#1E1638] dark:text-white truncate">
                           {stripWordMarkup(currentQuestion.target.word)}
                         </span>
                         {!isIdiom && !isSyntax && (
@@ -3093,7 +3093,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       <WordEntriesCard item={currentQuestion.target} dataset={dataset} showExamples={true} showInsights={true} compact={true} />
                     </div>
 
-                    <div className="relative z-10 text-center text-[11px] text-[#6D5B8A] dark:text-purple-300/70 shrink-0">
+                    <div className="relative z-10 text-center text-[11px] text-[#645785] dark:text-purple-300/70 shrink-0">
                       タップで表面に戻る
                     </div>
                   </div>
@@ -3107,7 +3107,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <button
               type="button"
               onClick={e => handleFlashcardVerdict('unmemorized', e)}
-              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-rose-300 dark:border-rose-700/80 hover:border-rose-500 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#261F47] border-2 border-rose-300 dark:border-rose-700/80 hover:border-rose-500 text-rose-700 dark:text-rose-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
               <X className="w-4 h-4" />
               <span>未暗記</span>
@@ -3120,7 +3120,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <button
               type="button"
               onClick={e => handleFlashcardVerdict('vague', e)}
-              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#23193A] border-2 border-amber-300 dark:border-amber-700/80 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
+              className="py-3 sm:py-4 rounded-2xl bg-white dark:bg-[#261F47] border-2 border-amber-300 dark:border-amber-700/80 hover:border-amber-500 text-amber-700 dark:text-amber-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer"
             >
               <Triangle className="w-4 h-4" />
               <span>微妙</span>
@@ -3145,8 +3145,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {/* STAGE 2B: SPEED PAIR MATCH MODE */}
       {stage === 'playing' && mode === 'match' && currentMatchRound && (
         <main key="quiz-match" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5">
-          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+          <div className="flex items-center justify-between bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm shrink-0">
+            <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
               Round {matchRoundIdx + 1}/{matchRounds.length} ({matchedIds.size}/{currentMatchRound.items.length})
             </span>
             <div className="flex items-center gap-2.5 sm:gap-3">
@@ -3163,7 +3163,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           </div>
 
           <div className="flex-1 flex flex-col justify-center space-y-3 sm:space-y-4">
-            <div className="text-center text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+            <div className="text-center text-xs font-semibold text-[#594E78] dark:text-purple-200/80">
               英単語と意味をタップしてペアを揃えてください
             </div>
 
@@ -3189,7 +3189,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
                           : isSelected
                           ? 'bg-purple-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                          : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
+                          : 'bg-white dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-white'
                       }`}
                     >
                       <div className="min-w-0 flex-1">
@@ -3235,7 +3235,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-500 text-rose-800 dark:text-rose-200 animate-shake-gentle'
                           : isSelected
                           ? 'bg-purple-600 border-purple-500 text-white shadow-md scale-[1.01]'
-                          : 'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100'
+                          : 'bg-purple-50/60 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-purple-100'
                       }`}
                     >
                       <span className="text-[11px] sm:text-sm font-semibold leading-snug line-clamp-3">
@@ -3256,9 +3256,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           {/* Top HUD + Progress grouped cleanly */}
           <div className="space-y-2.5 sm:space-y-3 shrink-0">
             {/* HUD Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-sm">
               <div className="flex items-center gap-3 sm:gap-4">
-                <span className="font-mono text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+                <span className="font-mono text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
                   Q {currentIdx + 1} / {questions.length}
                 </span>
                 {mode === 'survival' && (
@@ -3309,7 +3309,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   ? 'bg-rose-50/60 dark:bg-[#2A111D]/95 border-rose-500 ring-4 ring-rose-400/25 animate-shake-gentle'
                   : isRepeatedlyMissed(currentQuestion.target.id, missCounts)
                   ? 'bg-rose-50/45 dark:bg-[#241220]/95 border-rose-400/90 dark:border-rose-700'
-                  : 'bg-white/95 dark:bg-[#1B142B] border-purple-200/90 dark:border-purple-800/60'
+                  : 'bg-white/95 dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18'
               }`}
             >
             <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
@@ -3374,10 +3374,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             <div className="relative z-10 text-center space-y-3 py-2">
               {(mode === 'en_to_jp' || mode === 'survival') && (
                 <>
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                     この{itemLabel}の意味を選んでください
                   </div>
-                  <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#241738] dark:text-white tracking-tight break-words">
+                  <h2 className="font-editorial text-2xl sm:text-4xl font-bold text-[#1E1638] dark:text-white tracking-tight break-words">
                     <RichBoldText
                       text={currentQuestion.target.word}
                       boldClassName="font-extrabold underline decoration-purple-400 decoration-2 underline-offset-4"
@@ -3393,7 +3393,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {mode === 'listening' && (
                 <div className="space-y-4">
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                     英語の音声を聴いて、当てはまる意味を選んでください
                   </div>
                   <div className="flex items-center justify-center gap-3 flex-wrap">
@@ -3424,10 +3424,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {mode === 'jp_to_en' && (
                 <>
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                     この意味を表す{itemLabel}を選んでください
                   </div>
-                  <div className="text-xl sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed">
+                  <div className="text-xl sm:text-2xl font-bold text-[#1E1638] dark:text-white leading-relaxed">
                     {currentQuestion.primaryMeaning}
                   </div>
                 </>
@@ -3435,14 +3435,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {mode === 'example_fill' && (
                 <>
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                     空欄に入る最も適切な{itemLabel}を選んでください
                   </div>
-                  <div className="text-lg sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed bg-purple-50/80 dark:bg-[#23193A] p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50">
+                  <div className="text-lg sm:text-2xl font-bold text-[#1E1638] dark:text-white leading-relaxed bg-purple-50/80 dark:bg-[#261F47] p-4 rounded-2xl border border-purple-200 dark:border-purple-400/15">
                     {currentQuestion.blankedSentence || `______ : ${currentQuestion.primaryMeaning}`}
                   </div>
                   {currentQuestion.jpHint && (
-                    <p className="text-sm text-[#5D4B7A] dark:text-purple-200/75">
+                    <p className="text-sm text-[#594E78] dark:text-purple-200/75">
                       ヒント訳: {currentQuestion.jpHint}
                     </p>
                   )}
@@ -3482,15 +3482,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                    <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                       日本語訳に合うように、下の単語を正しい順番にすべて並べてください
                     </div>
                   )}
 
-                  <div className="text-base sm:text-xl font-bold text-[#241738] dark:text-white bg-purple-50/75 dark:bg-[#23193A] p-3.5 sm:p-4 rounded-2xl border border-purple-200 dark:border-purple-800/50 leading-relaxed">
+                  <div className="text-base sm:text-xl font-bold text-[#1E1638] dark:text-white bg-purple-50/75 dark:bg-[#261F47] p-3.5 sm:p-4 rounded-2xl border border-purple-200 dark:border-purple-400/15 leading-relaxed">
                     {currentQuestion.jpHint || currentQuestion.primaryMeaning}
                   </div>
-                  <div className="text-xs text-[#5D4B7A] dark:text-purple-300/80 flex items-center justify-center gap-2 flex-wrap">
+                  <div className="text-xs text-[#594E78] dark:text-purple-300/80 flex items-center justify-center gap-2 flex-wrap">
                     <span>
                       キーワード:{' '}
                       <strong className="text-purple-700 dark:text-purple-300">
@@ -3519,18 +3519,18 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               {(mode === 'spelling' || mode === 'scramble' || mode === 'handwriting') && (
                 <>
-                  <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/75">
                     {mode === 'scramble'
                       ? '文字タイルをタップして正しい英単語を組み立ててください'
                       : mode === 'handwriting'
                       ? '意味とヒントから英語の4本線に手書きで書いてみましょう'
                       : '意味とヒントから正しい英単語を入力してください'}
                   </div>
-                  <div className="text-xl sm:text-2xl font-bold text-[#241738] dark:text-white">
+                  <div className="text-xl sm:text-2xl font-bold text-[#1E1638] dark:text-white">
                     {currentQuestion.primaryMeaning}
                   </div>
                   {currentQuestion.blankedSentence && (
-                    <div className="text-sm text-[#3D2B5A] dark:text-purple-100/90 bg-purple-50/70 dark:bg-[#23193A] p-3 rounded-xl border border-purple-200 dark:border-purple-800/50">
+                    <div className="text-sm text-[#3D2B5A] dark:text-purple-100/90 bg-purple-50/70 dark:bg-[#261F47] p-3 rounded-xl border border-purple-200 dark:border-purple-400/15">
                       {currentQuestion.blankedSentence}
                     </div>
                   )}
@@ -3553,7 +3553,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 <div
                   onDragOver={e => e.preventDefault()}
                   onDrop={handleDropToChosen}
-                  className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2"
+                  className="min-h-16 p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2"
                 >
                   {sentenceChosen.length === 0 ? (
                     <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
@@ -3598,7 +3598,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         ? 'text-rose-600 dark:text-rose-300'
                         : sentenceChosen.length === expectedLen
                         ? 'text-emerald-700 dark:text-emerald-300'
-                        : 'text-[#5D4B7A] dark:text-purple-300/80'
+                        : 'text-[#594E78] dark:text-purple-300/80'
                     }`}
                   >
                     {sentenceChosen.length > expectedLen
@@ -3624,7 +3624,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           draggable={!sentenceSubmitted}
                           onDragStart={() => handleDragStart(tile)}
                           onClick={() => handlePickSentenceTile(tile)}
-                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-600 text-[#241738] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-600 text-[#1E1638] dark:text-purple-100 font-sans text-sm sm:text-base font-bold shadow-xs transition cursor-pointer"
                         >
                           {tile.word}
                         </button>
@@ -3673,7 +3673,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {mode === 'scramble' && (
               <div className="relative z-10 space-y-4">
                 {/* Answer Slots */}
-                <div className="min-h-14 p-3 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2">
+                <div className="min-h-14 p-3 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 flex flex-wrap items-center justify-center gap-2">
                   {scrambleChosen.length === 0 ? (
                     <span className="text-xs text-[#7D6B99] dark:text-purple-300/60">
                       下の文字タイルをタップして並べてください
@@ -3702,7 +3702,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           key={tile.uid}
                           type="button"
                           onClick={() => handlePickScrambleTile(tile)}
-                          className="w-10 h-10 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#241738] dark:text-purple-100 font-mono text-lg font-bold shadow-xs transition cursor-pointer"
+                          className="w-10 h-10 rounded-xl bg-white dark:bg-[#251B3D] border-2 border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#1E1638] dark:text-purple-100 font-mono text-lg font-bold shadow-xs transition cursor-pointer"
                         >
                           {tile.char}
                         </button>
@@ -3735,7 +3735,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             {/* Spelling Form */}
             {mode === 'spelling' && (
               <form onSubmit={handleSpellingSubmit} className="relative z-10 space-y-3">
-                <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                <div className="text-center text-xs font-mono text-[#594E78] dark:text-purple-300/75">
                   {DIFFICULTY_CONFIG[difficulty].spellingPrefixLen > 0 ? (
                     <>
                       頭文字ヒント:{' '}
@@ -3762,7 +3762,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     placeholder="英単語をタイプ..."
                     autoComplete="off"
                     spellCheck={false}
-                    className="flex-1 min-w-0 px-3 sm:px-4 py-3 sm:py-3.5 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border-2 border-purple-300 dark:border-purple-700 focus:border-purple-500 text-base sm:text-lg font-bold text-[#241738] dark:text-white outline-none transition"
+                    className="flex-1 min-w-0 px-3 sm:px-4 py-3 sm:py-3.5 rounded-2xl bg-purple-50/70 dark:bg-[#261F47] border-2 border-purple-300 dark:border-purple-700 focus:border-purple-500 text-base sm:text-lg font-bold text-[#1E1638] dark:text-white outline-none transition"
                   />
                   {!spellingSubmitted && (
                     <button
@@ -3785,7 +3785,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
               return (
                 <div className="relative z-10 space-y-3">
-                  <div className="text-center text-xs font-mono text-[#5D4B7A] dark:text-purple-300/75">
+                  <div className="text-center text-xs font-mono text-[#594E78] dark:text-purple-300/75">
                     {prefixLen > 0 ? (
                       <>
                         頭文字ヒント:{' '}
@@ -3822,13 +3822,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-950/45'
                         : hwSubmitted && isCorrectAnswer === false
                         ? 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/45'
-                        : 'border-[#C9A45C]/45 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#23193A]'
+                        : 'border-purple-200/65 dark:border-purple-400/18 bg-purple-50/70 dark:bg-[#261F47]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         {!hwSubmitted ? (
-                          <span className="text-xs font-bold text-[#6D5B8A] dark:text-purple-300">
+                          <span className="text-xs font-bold text-[#645785] dark:text-purple-300">
                             {filledCount === 0
                               ? '各枠に1文字ずつ書いてください（最後の枠を書き終えるとすぐ判定）'
                               : hwIsJudging
@@ -3857,10 +3857,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                     ? 'bg-emerald-100/70 dark:bg-emerald-900/35 border-emerald-400/60'
                                     : hwJudgedLetters
                                     ? 'bg-rose-100/70 dark:bg-rose-900/35 border-rose-400/60'
-                                    : 'bg-white/70 dark:bg-[#19122B] border-purple-200/70 dark:border-purple-800/60'
+                                    : 'bg-white/70 dark:bg-[#19122B] border-purple-200/70 dark:border-purple-400/18'
                                 }`}
                               >
-                                <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300 mb-0.5">
+                                <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300 mb-0.5">
                                   判定
                                 </div>
                                 <div className="font-mono text-xl sm:text-2xl font-black tracking-wide break-all">
@@ -3869,7 +3869,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                     return targetClean.split('').map((ch, idx) => {
                                       if (!/[a-zA-Z]/.test(ch)) {
                                         return (
-                                          <span key={idx} className="text-[#6D5B8A] dark:text-purple-300">
+                                          <span key={idx} className="text-[#645785] dark:text-purple-300">
                                             {ch}
                                           </span>
                                         );
@@ -3891,7 +3891,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                                       );
                                     });
                                   })() : (
-                                    <span className="text-sm font-bold text-[#6D5B8A] dark:text-purple-300">
+                                    <span className="text-sm font-bold text-[#645785] dark:text-purple-300">
                                       —
                                     </span>
                                   )}
@@ -3987,7 +3987,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       : stripWordMarkup(opt.word));
 
                   let btnStyle =
-                    'bg-purple-50/60 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-purple-100';
+                    'bg-purple-50/60 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-purple-100';
 
                   if (hasAnsweredCurrent) {
                     if (isTarget) {
@@ -4009,7 +4009,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       onClick={e => handleAnswerMultipleChoice(String(opt.id), e)}
                       className={`p-3 sm:p-4 rounded-2xl border-2 text-left transition flex items-start gap-2.5 sm:gap-3 cursor-pointer ${btnStyle}`}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
+                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2F2657] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 text-purple-700 dark:text-purple-300">
                         {idx + 1}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -4031,7 +4031,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   const isNoneTarget = currentQuestion.isNoneCorrect;
                   const isNoneChosen = selectedChoiceKey === 'NONE';
                   let noneStyle =
-                    'bg-purple-100/50 dark:bg-[#271C42] border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#3D2B5A] dark:text-purple-100';
+                    'bg-purple-100/50 dark:bg-[#2A224D] border-dashed border-purple-300 dark:border-purple-700 hover:border-purple-500 text-[#3D2B5A] dark:text-purple-100';
 
                   if (hasAnsweredCurrent) {
                     if (isNoneTarget) {
@@ -4053,7 +4053,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       onClick={e => handleAnswerMultipleChoice('NONE', e)}
                       className={`sm:col-span-2 p-3 sm:p-3.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 sm:gap-3 cursor-pointer ${noneStyle}`}
                     >
-                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2D1F4B] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 text-purple-700 dark:text-purple-300">
+                      <span className="w-6 h-6 rounded-lg bg-white dark:bg-[#2F2657] border border-purple-200 dark:border-purple-700 font-mono text-xs font-bold flex items-center justify-center shrink-0 text-purple-700 dark:text-purple-300">
                         5
                       </span>
                       <span className="text-xs sm:text-sm font-bold">この中にはない</span>
@@ -4065,7 +4065,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
             {/* Explanation after answering (Compact verdict + on-demand detail toggle) */}
             {hasAnsweredCurrent && (
-              <div className="relative z-10 pt-4 border-t border-purple-200/80 dark:border-purple-900/50 space-y-3 animate-card-enter">
+              <div className="relative z-10 pt-4 border-t border-purple-200/55 dark:border-purple-400/15 space-y-3 animate-card-enter">
                 <div
                   className={`flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border-2 ${
                     isCorrectAnswer
@@ -4152,7 +4152,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                   <div className="flex items-baseline gap-2.5 flex-wrap min-w-0">
-                    <span className="font-editorial text-lg font-extrabold text-[#241738] dark:text-white">
+                    <span className="font-editorial text-lg font-extrabold text-[#1E1638] dark:text-white">
                       {stripWordMarkup(currentQuestion.target.word)}
                     </span>
                     {!isIdiom && !isSyntax && (
@@ -4160,7 +4160,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         {getWordPhonetic(currentQuestion.target)}
                       </span>
                     )}
-                    <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/85">
+                    <span className="text-xs font-semibold text-[#594E78] dark:text-purple-200/85">
                       {currentQuestion.primaryMeaning}
                     </span>
                   </div>
@@ -4168,7 +4168,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsExplanationOpen(o => !o)}
-                    className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-purple-50/70 dark:bg-[#23193A] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/20 bg-purple-50/70 dark:bg-[#261F47] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
                     <span>{isExplanationOpen ? '詳細を閉じる' : '解説の詳細を表示'}</span>
@@ -4195,7 +4195,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       {/* STAGE 3: RESULT */}
       {stage === 'result' && (
         <main key="quiz-result" className="animate-view-slide-in flex-1 max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-5 sm:space-y-6">
-          <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 text-center shadow-xl space-y-5 sm:space-y-6 animate-pop-spring">
+          <div className="relative overflow-hidden bg-white/95 dark:bg-[#1F183B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 text-center shadow-xl space-y-5 sm:space-y-6 animate-pop-spring">
 
             <div className="relative z-10 w-16 h-16 rounded-2xl bg-purple-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-purple-500/25">
               <Award className="w-8 h-8" />
@@ -4205,24 +4205,24 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <div className="text-xs font-mono font-bold uppercase tracking-widest text-purple-600 dark:text-purple-400">
                 QUEST CHALLENGE COMPLETE
               </div>
-              <h2 className="font-editorial text-3xl font-bold text-[#241738] dark:text-white">
-                {score.toLocaleString()} <span className="text-lg font-normal text-[#6D5B8A]">pt</span>
+              <h2 className="font-editorial text-3xl font-bold text-[#1E1638] dark:text-white">
+                {score.toLocaleString()} <span className="text-lg font-normal text-[#645785]">pt</span>
               </h2>
-              <p className="text-sm text-[#5D4B7A] dark:text-purple-200/75">
-                ベストスコア: <strong className="text-[#241738] dark:text-white">{bestScore.toLocaleString()} pt</strong> · 学習記録と経験値XPが更新されました
+              <p className="text-sm text-[#594E78] dark:text-purple-200/75">
+                ベストスコア: <strong className="text-[#1E1638] dark:text-white">{bestScore.toLocaleString()} pt</strong> · 学習記録と経験値XPが更新されました
               </p>
             </div>
 
             <div className="relative z-10 grid grid-cols-3 gap-3 max-w-md mx-auto">
-              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50">
-                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75">クリア / 正解</div>
+              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15">
+                <div className="text-[11px] text-[#594E78] dark:text-purple-300/75">クリア / 正解</div>
                 <div className="text-xl font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
                   {correctCount}/{mode === 'match' ? matchTotalPairs : questions.length}
                 </div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50">
-                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75">達成率</div>
-                <div className="text-xl font-mono font-extrabold text-[#241738] dark:text-white">
+              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15">
+                <div className="text-[11px] text-[#594E78] dark:text-purple-300/75">達成率</div>
+                <div className="text-xl font-mono font-extrabold text-[#1E1638] dark:text-white">
                   {(mode === 'match' ? matchTotalPairs : questions.length) > 0
                     ? Math.round(
                         (correctCount / (mode === 'match' ? matchTotalPairs : questions.length)) * 100
@@ -4231,8 +4231,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   %
                 </div>
               </div>
-              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50">
-                <div className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75">最大コンボ</div>
+              <div className="p-3.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15">
+                <div className="text-[11px] text-[#594E78] dark:text-purple-300/75">最大コンボ</div>
                 <div className="text-xl font-mono font-extrabold text-purple-600 dark:text-purple-400">
                   {maxCombo}
                 </div>
@@ -4274,7 +4274,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
 
             {missedWords.length > 0 && (
-              <div className="relative z-10 pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+              <div className="relative z-10 pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-2">
                 <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
                   形式を変えて間違えた {missedWords.length} 語を即リベンジ
                 </div>
@@ -4305,7 +4305,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
           {missedWords.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+              <h3 className="text-sm font-bold text-[#1E1638] dark:text-white">
                 復習チェックリスト ({missedWords.length}語)
               </h3>
               <div className="space-y-3">
@@ -4319,7 +4319,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     className={`rounded-2xl p-4 space-y-2 shadow-sm border ${
                       mwHighMiss
                         ? 'bg-rose-50/45 dark:bg-[#241220]/90 border-rose-400/80 dark:border-rose-700/80'
-                        : 'bg-white/95 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50'
+                        : 'bg-white/95 dark:bg-[#1F183B] border-purple-200 dark:border-purple-400/15'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4332,7 +4332,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             要注意
                           </span>
                         )}
-                        <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
+                        <span className="font-editorial text-xl font-bold text-[#1E1638] dark:text-white">
                           <RichBoldText text={mw.word} />
                         </span>
                         {!isIdiom && !isSyntax && (

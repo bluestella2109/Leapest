@@ -933,9 +933,9 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
   }, [lastSyncedTime]);
 
   return (
-    <div className="min-h-screen warm-canvas-bg text-[#241738] dark:text-[#F7F3FF] pb-24 md:pb-10">
+    <div className="min-h-screen warm-canvas-bg text-[#1E1638] dark:text-[#F5F3FF] pb-24 md:pb-10">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/55 dark:border-[#C9A45C]/30 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -957,7 +957,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   論表例文データ
                 </h1>
               </div>
-              <div className="text-[10px] sm:text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/80 flex items-center gap-1.5 tabular-nums truncate">
+              <div className="text-[10px] sm:text-[11px] font-mono text-[#645785] dark:text-purple-300/80 flex items-center gap-1.5 tabular-nums truncate">
                 <span>全{items.length}文</span>
                 <span>·</span>
                 <span className="text-emerald-700 dark:text-emerald-400 font-bold">
@@ -981,7 +981,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   handleStopAutoPlay();
                   onOpenWordbook();
                 }}
-                className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#23193A] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="p-2 sm:px-2.5 sm:py-2 rounded-xl border border-[#C9A45C]/65 bg-[#FAF4E8] dark:bg-[#261F47] hover:border-purple-500 text-purple-800 dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
                 title="LEAP英単語帳へ切替"
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
@@ -1016,7 +1016,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -1061,7 +1061,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
       {/* Toast Feedback */}
       {actionToast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-[#2D1F4B] border border-[#C9A45C] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2">
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-[#2F2657] border border-[#C9A45C] text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{actionToast}</span>
         </div>
@@ -1072,7 +1072,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
         {activeTab === 'list' && (
           <>
             {/* Search & Quick Controls Card (Uncluttered: Filter Drawer opens on button click) */}
-            <section className="rounded-2xl border border-[#C9A45C]/55 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-3 sm:p-4 shadow-sm space-y-2.5">
+            <section className="rounded-2xl border border-purple-200/70 dark:border-purple-400/20 bg-white dark:bg-[#1F183B] p-3 sm:p-4 shadow-sm space-y-2.5">
               <div className="flex flex-col md:flex-row gap-2">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-purple-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1155,11 +1155,11 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
               {/* Collapsible Filter Drawer (Chapters 1-24, Patterns, Range, Status, Sort, Batch Actions) */}
               {isFilterOpen && (
-                <div className="pt-3 border-t border-purple-100 dark:border-purple-900/60 space-y-3.5 animate-card-enter">
+                <div className="pt-3 border-t border-purple-100 dark:border-purple-400/16 space-y-3.5 animate-card-enter">
                   {/* Chapter Filter (1-24) */}
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-extrabold text-[#5D4B7A] dark:text-purple-300">
+                      <span className="text-[11px] font-extrabold text-[#594E78] dark:text-purple-300">
                         章で絞り込む（全24章）:
                       </span>
                       {hasActiveFilter && (
@@ -1269,7 +1269,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
                   {/* Quick Pattern Chips */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
-                    <span className="text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] whitespace-nowrap shrink-0 mr-1">
+                    <span className="text-[11px] font-bold text-purple-700 dark:text-purple-300 whitespace-nowrap shrink-0 mr-1">
                       表現パターン:
                     </span>
                     <button
@@ -1280,7 +1280,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       }}
                       className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                         selectedPatternId === 'all'
-                          ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                          ? 'bg-[#2F2657] border-[#2F2657] text-white dark:bg-purple-500 dark:border-purple-500'
                           : 'bg-white dark:bg-[#130D21] border-[#C9A45C]/55 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
@@ -1298,7 +1298,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           }}
                           className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                             active
-                              ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                              ? 'bg-[#2F2657] border-[#2F2657] text-white dark:bg-purple-500 dark:border-purple-500'
                               : 'bg-white dark:bg-[#130D21] border-[#C9A45C]/55 dark:border-purple-800 text-[#4B386B] dark:text-purple-200 hover:border-[#C9A45C]'
                           }`}
                         >
@@ -1310,7 +1310,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
                   {/* Status Filter */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
-                    <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 mr-1">
+                    <span className="text-[11px] font-bold text-[#645785] dark:text-purple-300 mr-1">
                       状態:
                     </span>
                     {(
@@ -1344,7 +1344,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   {/* Sort Order & Batch Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-purple-100/80 dark:border-purple-900/40">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 mr-1">
+                      <span className="text-[11px] font-bold text-[#645785] dark:text-purple-300 mr-1">
                         並び順:
                       </span>
                       {(
@@ -1364,7 +1364,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           }}
                           className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 ${
                             sortMode === opt.id
-                              ? 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                              ? 'bg-[#2F2657] border-[#2F2657] text-white dark:bg-purple-500 dark:border-purple-500'
                               : 'bg-white dark:bg-[#130D21] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
                           }`}
                         >
@@ -1402,14 +1402,14 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleResetAllGrammar(true)}
-                            className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                            className="px-2 py-0.5 rounded bg-[#2F2657] hover:bg-[#3F2C69] text-white text-[11px] font-bold cursor-pointer whitespace-nowrap"
                           >
                             全状態もリセット
                           </button>
                           <button
                             type="button"
                             onClick={() => setShowResetAllConfirm(false)}
-                            className="px-1.5 py-0.5 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                            className="px-1.5 py-0.5 text-[11px] font-bold text-[#594E78] dark:text-purple-200 cursor-pointer"
                           >
                             取消
                           </button>
@@ -1429,7 +1429,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
               )}
 
               {/* Memorization Red-Sheet + Auto-Play + Print/Quiz Toolbar */}
-              <div className="pt-2.5 border-t border-purple-100 dark:border-purple-900/60 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="pt-2.5 border-t border-purple-100 dark:border-purple-400/16 flex flex-wrap items-center justify-between gap-2.5">
                 {/* Red Sheet Modes */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1 mr-1 whitespace-nowrap shrink-0">
@@ -1487,14 +1487,14 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => handleResetAllGrammar(true)}
-                        className="px-2 py-0.5 rounded bg-[#2D1F4B] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
+                        className="px-2 py-0.5 rounded bg-[#2F2657] hover:bg-[#3F2C69] text-white text-[10px] font-bold cursor-pointer whitespace-nowrap"
                       >
                         全状態も
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowResetAllConfirm(false)}
-                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+                        className="px-1.5 py-0.5 text-[10px] font-bold text-[#594E78] dark:text-purple-200 cursor-pointer"
                       >
                         取消
                       </button>
@@ -1521,7 +1521,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     type="button"
                     onClick={() => setIsPdfModalOpen(true)}
                     disabled={filteredItems.length === 0}
-                    className="px-3 py-1.5 rounded-lg border border-[#C9A45C] bg-white dark:bg-[#130D21] hover:border-purple-500 text-[#2D1F4B] dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 rounded-lg border border-[#C9A45C] bg-white dark:bg-[#130D21] hover:border-purple-500 text-[#2F2657] dark:text-[#E4C988] text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
                   >
                     <Printer className="w-3.5 h-3.5" />
                     <span>PDF出力</span>
@@ -1534,7 +1534,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       startQuizWithItems(filteredItems, quizCount);
                     }}
                     disabled={filteredItems.length === 0}
-                    className="px-3 py-1.5 rounded-lg bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+                    className="px-3 py-1.5 rounded-lg bg-[#2F2657] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
                   >
                     <Gamepad2 className="w-3.5 h-3.5 text-[#E4C988] dark:text-white" />
                     <span>この範囲で演習</span>
@@ -1544,10 +1544,10 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
             </section>
 
             {/* Count / Legend bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#5D4B7A] dark:text-purple-300/85">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#594E78] dark:text-purple-300/85">
               <div className="tabular-nums flex flex-wrap items-center gap-2">
                 <span>
-                  表示中 <strong className="text-[#241738] dark:text-white">{visibleItems.length}</strong> /{' '}
+                  表示中 <strong className="text-[#1E1638] dark:text-white">{visibleItems.length}</strong> /{' '}
                   {filteredItems.length} 文
                 </span>
                 <span>·</span>
@@ -1576,8 +1576,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
             {/* Sentence Cards / Compact Rows (Primary Main Content) */}
             {filteredItems.length === 0 ? (
-              <div className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B142B] p-10 text-center space-y-3">
-                <p className="text-sm font-bold text-[#5D4B7A] dark:text-purple-200">
+              <div className="rounded-2xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1F183B] p-10 text-center space-y-3">
+                <p className="text-sm font-bold text-[#594E78] dark:text-purple-200">
                   条件に一致する例文が見つかりませんでした
                 </p>
                 <button
@@ -1613,10 +1613,10 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         isCurrentlyPlaying
                           ? 'border-amber-500 ring-2 ring-amber-400/50 bg-amber-50/40 dark:bg-amber-950/20'
                           : isMastered
-                          ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-[#1B142B] hover:border-purple-500 dark:hover:border-purple-400'
+                          ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-[#1F183B] hover:border-purple-500 dark:hover:border-purple-400'
                           : isVague
-                          ? 'border-amber-300/80 dark:border-amber-800/70 bg-white dark:bg-[#1B142B] hover:border-purple-500 dark:hover:border-purple-400'
-                          : 'border-[#C9A45C]/55 dark:border-purple-800/65 bg-white dark:bg-[#1B142B] hover:border-purple-500 dark:hover:border-purple-400'
+                          ? 'border-amber-300/80 dark:border-amber-800/70 bg-white dark:bg-[#1F183B] hover:border-purple-500 dark:hover:border-purple-400'
+                          : 'border-[#C9A45C]/55 dark:border-purple-800/65 bg-white dark:bg-[#1F183B] hover:border-purple-500 dark:hover:border-purple-400'
                       } ${
                         viewStyle === 'card'
                           ? 'p-5 sm:p-6 md:p-7 space-y-4'
@@ -1630,16 +1630,16 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             No.{item.id}
                           </span>
                           <span className="text-purple-300 dark:text-purple-700">·</span>
-                          <span className="font-sans font-bold text-[#6D5B8A] dark:text-purple-200">
+                          <span className="font-sans font-bold text-[#645785] dark:text-purple-200">
                             {topicMeta.shortLabel}
                           </span>
                           {(correctCount > 0 || missCount > 0) && (
-                            <span className="text-[11px] text-[#6D5B8A] dark:text-purple-300/75">
+                            <span className="text-[11px] text-[#645785] dark:text-purple-300/75">
                               · 正解 {correctCount} / ミス {missCount}
                             </span>
                           )}
                           {item.syntax && (
-                            <span className="text-[11px] font-sans font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                            <span className="text-[11px] font-sans font-bold text-purple-700 dark:text-purple-300">
                               · 構文あり
                             </span>
                           )}
@@ -1681,7 +1681,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               className={`px-2 py-1.5 text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
                                 !isMastered && !isVague
                                   ? 'bg-rose-600 text-white'
-                                  : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                                  : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                               }`}
                               title="未習得"
                             >
@@ -1694,7 +1694,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               className={`px-2 py-1.5 text-[11px] font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 cursor-pointer whitespace-nowrap shrink-0 ${
                                 isVague
                                   ? 'bg-amber-500 text-white'
-                                  : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                                  : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                               }`}
                               title="あいまい"
                             >
@@ -1707,7 +1707,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               className={`px-2 py-1.5 text-[11px] font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 cursor-pointer whitespace-nowrap shrink-0 ${
                                 isMastered
                                   ? 'bg-emerald-600 text-white'
-                                  : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                                  : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                               }`}
                               title="習得済み"
                             >
@@ -1718,7 +1718,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleResetGrammarItem(item.id)}
-                                className="px-2 py-1.5 text-[11px] font-bold flex items-center border-l border-purple-200 dark:border-purple-800 text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer shrink-0"
+                                className="px-2 py-1.5 text-[11px] font-bold flex items-center border-l border-purple-200 dark:border-purple-800 text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer shrink-0"
                                 title="この例文の未暗記回数・状態をリセット"
                                 aria-label="未暗記回数・状態をリセット"
                               >
@@ -1787,8 +1787,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         <div
                           className={`space-y-1.5 ${
                             viewStyle === 'card'
-                              ? 'pt-2.5 border-t border-purple-100 dark:border-purple-900/50'
-                              : 'md:pl-4 md:border-l border-purple-100 dark:border-purple-900/50'
+                              ? 'pt-2.5 border-t border-purple-100 dark:border-purple-400/15'
+                              : 'md:pl-4 md:border-l border-purple-100 dark:border-purple-400/15'
                           }`}
                         >
                           {jpParts.map((part, pIdx) => (
@@ -1814,7 +1814,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
 
                       {/* Optional Syntax, Notes & Personal Memo */}
                       {(item.syntax || item.note || personalMemo) && (
-                        <div className="pt-2.5 border-t border-dashed border-purple-200/80 dark:border-purple-800/60 space-y-1 text-xs sm:text-[13px]">
+                        <div className="pt-2.5 border-t border-dashed border-purple-200/60 dark:border-purple-400/16 space-y-1 text-xs sm:text-[13px]">
                           {item.syntax && (
                             <div className="flex items-start gap-2 text-[#7C5D24] dark:text-[#E4C988]">
                               <span className="font-extrabold shrink-0">構文:</span>
@@ -1822,7 +1822,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             </div>
                           )}
                           {item.note && (
-                            <div className="flex items-start gap-2 text-[#5D4B7A] dark:text-purple-200/80">
+                            <div className="flex items-start gap-2 text-[#594E78] dark:text-purple-200/80">
                               <span className="font-extrabold shrink-0">備考:</span>
                               <GrammarRichText text={item.note} />
                             </div>
@@ -1844,7 +1844,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setDisplayLimit(l => l + 60)}
-                      className="px-6 py-3 rounded-xl border border-[#C9A45C]/70 bg-white dark:bg-[#1B142B] hover:border-purple-500 text-xs sm:text-sm font-extrabold text-purple-700 dark:text-purple-200 transition cursor-pointer"
+                      className="px-6 py-3 rounded-xl border border-[#C9A45C]/70 bg-white dark:bg-[#1F183B] hover:border-purple-500 text-xs sm:text-sm font-extrabold text-purple-700 dark:text-purple-200 transition cursor-pointer"
                     >
                       さらに表示する（残り {filteredItems.length - visibleItems.length} 文）
                     </button>
@@ -1868,7 +1868,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         <RotateCcw className="w-4 h-4 shrink-0" />
                         <span>前回の誤答 {lastWrongGrammarItems.length} 問が記録されています</span>
                       </div>
-                      <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                      <div className="text-xs text-[#594E78] dark:text-purple-200/80 truncate">
                         間違えた構文・例文だけを即座に解き直せます
                       </div>
                     </div>
@@ -1896,7 +1896,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             'cloze_typing'
                           )
                         }
-                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1F183B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
                       >
                         空欄記述で
                       </button>
@@ -1909,7 +1909,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             'scramble'
                           )
                         }
-                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1B142B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
+                        className="px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#1F183B] text-rose-700 dark:text-rose-200 text-xs font-bold hover:border-rose-500 transition cursor-pointer whitespace-nowrap"
                       >
                         並び替えで
                       </button>
@@ -1920,7 +1920,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           setLastWrongInfo(null);
                           if (quizScope === 'last_wrong') setQuizScope('all');
                         }}
-                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1F183B] text-[11px] font-bold text-[#645785] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
                       >
                         クリア
                       </button>
@@ -1928,10 +1928,10 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   </div>
                 )}
 
-                <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-4 sm:p-6 shadow-sm space-y-4">
+                <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-purple-400/20 bg-white dark:bg-[#1F183B] p-4 sm:p-6 shadow-sm space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#8C6D32] dark:text-[#E4C988]">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-purple-700 dark:text-purple-300">
                         GRAMMAR ARENA
                       </div>
                       <h2 className="text-base sm:text-xl font-extrabold">
@@ -1951,13 +1951,13 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition cursor-pointer space-y-1 ${
                             active
                               ? 'bg-purple-600 border-purple-600 text-white shadow-md'
-                              : 'bg-purple-50/50 dark:bg-[#140E22] border-purple-200/80 dark:border-purple-800/60 hover:border-[#C9A45C] text-[#241738] dark:text-white'
+                              : 'bg-purple-50/50 dark:bg-[#141026] border-purple-200/60 dark:border-purple-400/16 hover:border-[#C9A45C] text-[#1E1638] dark:text-white'
                           }`}
                         >
                           <div className="text-sm font-extrabold">{m.title}</div>
                           <div
                             className={`text-xs leading-relaxed ${
-                              active ? 'text-purple-100' : 'text-[#5D4B7A] dark:text-purple-200/75'
+                              active ? 'text-purple-100' : 'text-[#594E78] dark:text-purple-200/75'
                             }`}
                           >
                             {m.subtitle}
@@ -1968,7 +1968,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   </div>
                 </section>
 
-                <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-purple-800/70 bg-white dark:bg-[#1B142B] p-4 sm:p-6 shadow-sm space-y-4">
+                <section className="rounded-2xl border border-[#C9A45C]/60 dark:border-purple-400/20 bg-white dark:bg-[#1F183B] p-4 sm:p-6 shadow-sm space-y-4">
                   <h2 className="text-base sm:text-xl font-extrabold">2. 出題範囲・問題数</h2>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1996,10 +1996,10 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             active
                               ? isAlert
                                 ? 'bg-rose-600 border-rose-500 text-white'
-                                : 'bg-[#2D1F4B] border-[#2D1F4B] text-white dark:bg-purple-500 dark:border-purple-500'
+                                : 'bg-[#2F2657] border-[#2F2657] text-white dark:bg-purple-500 dark:border-purple-500'
                               : isAlert
                               ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
-                              : 'bg-white dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-[#C9A45C]'
+                              : 'bg-white dark:bg-[#141026] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200 hover:border-[#C9A45C]'
                           }`}
                         >
                           {opt.label}
@@ -2009,12 +2009,12 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   </div>
 
                   {quizScope === 'chapter' && (
-                    <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-bold">
+                    <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-purple-50 dark:bg-[#141026] border border-purple-200 dark:border-purple-800 text-xs font-bold">
                       <span>出題する章:</span>
                       <select
                         value={quizChapterId}
                         onChange={e => setQuizChapterId(e.target.value as GrammarTopicId)}
-                        className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold cursor-pointer"
+                        className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-xs font-bold cursor-pointer"
                       >
                         {GRAMMAR_TOPICS.map(t => (
                           <option key={t.id} value={t.id}>
@@ -2026,7 +2026,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   )}
 
                   {quizScope === 'range' && (
-                    <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-bold">
+                    <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-purple-50 dark:bg-[#141026] border border-purple-200 dark:border-purple-800 text-xs font-bold">
                       <span>No.</span>
                       <input
                         type="number"
@@ -2034,7 +2034,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         max={maxId}
                         value={quizRangeStart}
                         onChange={e => setQuizRangeStart(Math.max(1, Number(e.target.value) || 1))}
-                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center tabular-nums"
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-center tabular-nums"
                       />
                       <span>〜 No.</span>
                       <input
@@ -2043,12 +2043,12 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         max={maxId}
                         value={quizRangeEnd}
                         onChange={e => setQuizRangeEnd(Math.min(maxId, Number(e.target.value) || maxId))}
-                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-center tabular-nums"
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-center tabular-nums"
                       />
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-purple-100 dark:border-purple-400/15">
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-extrabold">問題数:</span>
                       {[5, 10, 20, 30].map(cnt => (
@@ -2059,7 +2059,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold font-mono cursor-pointer transition ${
                             quizCount === cnt
                               ? 'bg-purple-600 border-purple-600 text-white'
-                              : 'bg-white dark:bg-[#140E22] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
+                              : 'bg-white dark:bg-[#141026] border-purple-200 dark:border-purple-800 text-[#3D2B5A] dark:text-purple-200'
                           }`}
                         >
                           {cnt}問
@@ -2067,7 +2067,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       ))}
                     </div>
 
-                    <div className="text-xs font-mono text-[#6D5B8A] dark:text-purple-300">
+                    <div className="text-xs font-mono text-[#645785] dark:text-purple-300">
                       対象プール: {quizCandidatePool.length}文
                     </div>
                   </div>
@@ -2090,7 +2090,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
             {quizPhase === 'playing' && currentQuestion && (
               <div className="max-w-3xl mx-auto space-y-4">
                 {/* Progress & Status Bar */}
-                <div className="rounded-2xl border border-[#C9A45C]/55 bg-white dark:bg-[#1B142B] p-3.5 sm:p-4 space-y-2.5 shadow-xs">
+                <div className="rounded-2xl border border-[#C9A45C]/55 bg-white dark:bg-[#1F183B] p-3.5 sm:p-4 space-y-2.5 shadow-xs">
                   <div className="flex items-center justify-between gap-2 text-xs font-bold">
                     <button
                       type="button"
@@ -2098,7 +2098,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         stopSpeech();
                         setQuizPhase('setup');
                       }}
-                      className="text-[#6D5B8A] dark:text-purple-300 hover:text-purple-700 cursor-pointer flex items-center gap-1"
+                      className="text-[#645785] dark:text-purple-300 hover:text-purple-700 cursor-pointer flex items-center gap-1"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
                       <span>設定に戻る</span>
@@ -2123,7 +2123,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     </div>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-purple-100 dark:bg-[#141026] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-300"
                       style={{
@@ -2137,9 +2137,9 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                 </div>
 
                 {/* Question Card */}
-                <section className="rounded-2xl sm:rounded-3xl border-2 border-[#C9A45C]/65 dark:border-purple-800/80 bg-white dark:bg-[#1B142B] p-4 sm:p-6 shadow-md space-y-5">
+                <section className="rounded-2xl sm:rounded-3xl border border-purple-200/75 dark:border-purple-400/22 bg-white dark:bg-[#1F183B] p-4 sm:p-6 shadow-md space-y-5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="text-xs font-mono font-bold text-[#8C6D32] dark:text-[#E4C988] flex items-center gap-2">
+                    <div className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 flex items-center gap-2">
                       <span>No.{currentQuestion.item.id}</span>
                       <span>·</span>
                       <span>
@@ -2175,8 +2175,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   {/* Prompt Area */}
                   {currentQuestion.type === 'translation_mcq' &&
                   currentQuestion.mcqDirection === 'en_to_jp' ? (
-                    <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/60 space-y-1">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
+                    <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#141026] border border-purple-200/60 dark:border-purple-400/16 space-y-1">
+                      <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300">
                         次の英文の意味として最も適切なものを選んでください
                       </div>
                       <div className="text-base sm:text-xl font-extrabold leading-relaxed">
@@ -2184,8 +2184,8 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       </div>
                     </div>
                   ) : (
-                    <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#140E22] border border-purple-200/80 dark:border-purple-800/60 space-y-1.5">
-                      <div className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300">
+                    <div className="p-4 rounded-2xl bg-purple-50/70 dark:bg-[#141026] border border-purple-200/60 dark:border-purple-400/16 space-y-1.5">
+                      <div className="text-[11px] font-bold text-[#645785] dark:text-purple-300">
                         日本語訳
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold leading-relaxed">
@@ -2198,7 +2198,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   {currentQuestion.type === 'scramble' && (
                     <div className="space-y-4">
                       {/* Answer Drop Zone */}
-                      <div className="min-h-[76px] p-3.5 rounded-2xl border-2 border-dashed border-purple-300 dark:border-purple-700 bg-[#FAF7FF] dark:bg-[#130D21] flex flex-wrap items-center gap-2">
+                      <div className="min-h-[76px] p-3.5 rounded-2xl border-2 border-dashed border-purple-300 dark:border-purple-700 bg-[#F4F2FA] dark:bg-[#130D21] flex flex-wrap items-center gap-2">
                         {selectedScrambleTiles.length === 0 ? (
                           <span className="text-xs text-purple-400">
                             下の単語タイルをタップして英文を組み立ててください（ドラッグで並べ替え可）
@@ -2293,7 +2293,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   {/* MODE B: CLOZE CHOICE */}
                   {currentQuestion.type === 'cloze_choice' && (
                     <div className="space-y-4">
-                      <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#130D21] text-base sm:text-xl font-bold leading-relaxed">
+                      <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-[#F4F2FA] dark:bg-[#130D21] text-base sm:text-xl font-bold leading-relaxed">
                         {currentQuestion.blankedSentence}
                       </div>
 
@@ -2312,7 +2312,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                                 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
                             } else {
                               cls =
-                                'border-purple-100 dark:border-purple-900/40 bg-white/50 dark:bg-[#140E22]/50 opacity-55';
+                                'border-purple-100 dark:border-purple-900/40 bg-white/50 dark:bg-[#141026]/50 opacity-55';
                             }
                           }
 
@@ -2352,7 +2352,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-900 dark:text-rose-100';
                           } else {
                             cls =
-                              'border-purple-100 dark:border-purple-900/40 bg-white/50 dark:bg-[#140E22]/50 opacity-55';
+                              'border-purple-100 dark:border-purple-900/40 bg-white/50 dark:bg-[#141026]/50 opacity-55';
                           }
                         }
 
@@ -2379,7 +2379,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     currentQuestion.type === 'composition_typing') && (
                     <form onSubmit={handleSubmitTyping} className="space-y-3.5">
                       {currentQuestion.type === 'cloze_typing' && (
-                        <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-[#FAF7FF] dark:bg-[#130D21] text-base sm:text-xl font-bold leading-relaxed">
+                        <div className="p-4 rounded-2xl border border-purple-200 dark:border-purple-800 bg-[#F4F2FA] dark:bg-[#130D21] text-base sm:text-xl font-bold leading-relaxed">
                           {currentQuestion.blankedSentence}
                         </div>
                       )}
@@ -2440,7 +2440,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => finalizeAnswer(false, '（スキップ）')}
-                            className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#6D5B8A] dark:text-purple-300 flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800 text-xs font-bold text-[#645785] dark:text-purple-300 flex items-center gap-1 cursor-pointer"
                           >
                             <HelpCircle className="w-3.5 h-3.5" />
                             <span>答えを見る</span>
@@ -2488,7 +2488,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             className={`p-1.5 rounded-lg border cursor-pointer ${
                               bookmarks.has(currentQuestion.item.id)
                                 ? 'bg-amber-100 border-amber-400 text-amber-600'
-                                : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800 text-purple-400'
+                                : 'bg-white dark:bg-[#1F183B] border-purple-200 dark:border-purple-800 text-purple-400'
                             }`}
                             title="ブックマーク"
                           >
@@ -2504,7 +2504,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                             className={`px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
                               mastered.has(currentQuestion.item.id)
                                 ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800'
+                                : 'bg-white dark:bg-[#1F183B] border-purple-200 dark:border-purple-800'
                             }`}
                           >
                             {mastered.has(currentQuestion.item.id) ? '習得済み' : '習得済みにする'}
@@ -2519,13 +2519,13 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       )}
 
                       {/* Full Reference Sentences with **Bold** Markers */}
-                      <div className="p-3 rounded-xl bg-white/90 dark:bg-[#140E22]/90 border border-purple-200/70 dark:border-purple-800/60 space-y-1.5">
+                      <div className="p-3 rounded-xl bg-white/90 dark:bg-[#141026]/90 border border-purple-200/70 dark:border-purple-400/18 space-y-1.5">
                         {splitByBackslash(currentQuestion.item.exampleEn).map((enLine, i) => (
                           <div key={i} className="text-sm sm:text-base font-semibold">
                             <GrammarRichText text={enLine} />
                           </div>
                         ))}
-                        <div className="pt-1 border-t border-purple-100 dark:border-purple-900/50 space-y-0.5">
+                        <div className="pt-1 border-t border-purple-100 dark:border-purple-400/15 space-y-0.5">
                           {splitByBackslash(currentQuestion.item.meaningJp).map((jpLine, i) => (
                             <div key={i} className="text-xs sm:text-sm text-[#4B386B] dark:text-purple-200">
                               <GrammarRichText text={jpLine} />
@@ -2540,7 +2540,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                               </div>
                             )}
                             {currentQuestion.item.note && (
-                              <div className="text-[#5D4B7A] dark:text-purple-300">
+                              <div className="text-[#594E78] dark:text-purple-300">
                                 <strong>備考:</strong> {currentQuestion.item.note}
                               </div>
                             )}
@@ -2551,7 +2551,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                       <button
                         type="button"
                         onClick={handleNextQuestion}
-                        className="w-full py-3 rounded-xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                        className="w-full py-3 rounded-xl bg-[#2F2657] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
                       >
                         <span>
                           {qIndex + 1 < questions.length ? '次の問題へ' : '結果を見る'}
@@ -2567,12 +2567,12 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
             {/* SUMMARY VIEW */}
             {quizPhase === 'summary' && (
               <div className="max-w-3xl mx-auto space-y-4">
-                <section className="rounded-3xl border-2 border-[#C9A45C]/70 bg-white dark:bg-[#1B142B] p-6 sm:p-8 text-center space-y-4 shadow-md">
+                <section className="rounded-3xl border border-purple-300/70 dark:border-purple-400/25 bg-white dark:bg-[#1F183B] p-6 sm:p-8 text-center space-y-4 shadow-md">
                   <div className="w-14 h-14 mx-auto rounded-2xl bg-purple-600 text-white flex items-center justify-center">
                     <Trophy className="w-7 h-7" />
                   </div>
                   <div>
-                    <div className="text-xs font-mono font-bold uppercase tracking-widest text-[#8C6D32] dark:text-[#E4C988]">
+                    <div className="text-xs font-mono font-bold uppercase tracking-widest text-purple-700 dark:text-purple-300">
                       GRAMMAR TRAINING COMPLETE
                     </div>
                     <h2 className="text-2xl sm:text-3xl font-black mt-1 font-mono tabular-nums">
@@ -2584,7 +2584,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                     </h2>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm font-mono tabular-nums text-[#5D4B7A] dark:text-purple-200">
+                  <div className="flex flex-wrap items-center justify-center gap-4 text-xs sm:text-sm font-mono tabular-nums text-[#594E78] dark:text-purple-200">
                     <span>最大連続正解: {maxQuizStreak}</span>
                     <span>·</span>
                     <span className="text-purple-700 dark:text-purple-300 font-extrabold">
@@ -2626,7 +2626,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                   </div>
 
                   {wrongRecords.length > 0 && (
-                    <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+                    <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-2">
                       <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
                         形式を変えて誤答 {wrongRecords.length} 問を即復習
                       </div>
@@ -2660,7 +2660,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                 </section>
 
                 {/* Detailed Breakdown */}
-                <section className="rounded-2xl border border-[#C9A45C]/50 bg-white dark:bg-[#1B142B] p-4 sm:p-5 space-y-3">
+                <section className="rounded-2xl border border-[#C9A45C]/50 bg-white dark:bg-[#1F183B] p-4 sm:p-5 space-y-3">
                   <h3 className="text-sm font-extrabold">解答の振り返り</h3>
                   <div className="space-y-2.5">
                     {records.map((rec, i) => (
@@ -2693,7 +2693,7 @@ export const GrammarStudioScreen: React.FC<GrammarStudioScreenProps> = ({
                         <div className="text-sm font-semibold">
                           <GrammarRichText text={rec.question.targetRawEn} />
                         </div>
-                        <div className="text-xs text-[#5D4B7A] dark:text-purple-200">
+                        <div className="text-xs text-[#594E78] dark:text-purple-200">
                           <GrammarRichText text={rec.question.promptJp} />
                         </div>
                         {!rec.isCorrect && (

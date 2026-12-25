@@ -48,18 +48,18 @@ export const WordTipsModal: React.FC<WordTipsModalProps> = ({ isOpen, onClose, t
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#140B24]/60 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#1E1638]/42 dark:bg-[#0B0816]/70 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="配信メモ・覚え方"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-2xl border border-[#E5DAF3] dark:border-purple-800/70 bg-white dark:bg-[#19112A] shadow-2xl overflow-hidden"
+        className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-[28px] leapest-modal overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#EFE8F9] dark:border-purple-900/60 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <BookMarked className="w-5 h-5 text-purple-600 dark:text-purple-300 shrink-0" />
             <div className="min-w-0">
@@ -82,7 +82,7 @@ export const WordTipsModal: React.FC<WordTipsModalProps> = ({ isOpen, onClose, t
         </div>
 
         {/* Search & Category Tabs */}
-        <div className="px-5 py-3 border-b border-[#EFE8F9] dark:border-purple-900/50 space-y-2.5 bg-[#FAF7FD] dark:bg-[#140D23]">
+        <div className="px-5 py-3 border-b border-[#EFE8F9] dark:border-purple-400/15 space-y-2.5 bg-[#FAF7FD] dark:bg-[#140D23]">
           <div className="relative">
             <Search className="w-4 h-4 text-[#8B76AC] dark:text-purple-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -90,7 +90,7 @@ export const WordTipsModal: React.FC<WordTipsModalProps> = ({ isOpen, onClose, t
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="単語・意味・覚え方で検索..."
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5DAF3] dark:border-purple-800/70 bg-white dark:bg-[#1E1433] text-sm text-[#1E1330] dark:text-white placeholder:text-[#9A87B8] dark:placeholder:text-purple-400/60"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-[#E5DAF3] dark:border-purple-400/20 bg-white dark:bg-[#1E1433] text-sm text-[#1E1330] dark:text-white placeholder:text-[#9A87B8] dark:placeholder:text-purple-400/60"
             />
           </div>
           <div className="flex items-center gap-1 overflow-x-auto">
@@ -175,7 +175,7 @@ export const WordTipsModal: React.FC<WordTipsModalProps> = ({ isOpen, onClose, t
                   </p>
 
                   {item.exampleEn && (
-                    <div className="pt-1 text-xs sm:text-[13px] text-[#5D4B7A] dark:text-purple-200/80 space-y-0.5">
+                    <div className="pt-1 text-xs sm:text-[13px] text-[#594E78] dark:text-purple-200/80 space-y-0.5">
                       <div className="font-medium">{item.exampleEn}</div>
                       {item.exampleJp && <div>{item.exampleJp}</div>}
                     </div>

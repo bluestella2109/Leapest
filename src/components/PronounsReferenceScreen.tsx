@@ -229,12 +229,12 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
               {data.en}
             </span>
             {data.pron !== '—' && (
-              <span className="text-[10px] font-mono text-[#8C6D32] dark:text-[#E4C988]">
+              <span className="text-[10px] font-mono text-purple-700 dark:text-purple-300">
                 [{data.pron}]
               </span>
             )}
           </div>
-          <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-tight">
+          <div className="text-[11px] text-[#594E78] dark:text-purple-200/80 leading-tight">
             {data.jp}
           </div>
         </div>
@@ -267,15 +267,15 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col">
       {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>戻る</span>
@@ -284,14 +284,14 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
               <h1 className="text-sm sm:text-lg font-extrabold tracking-tight truncate">
                 人称代名詞 完全整理一覧表
               </h1>
-              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">
                 PERSONAL PRONOUNS TABLE & STUDY DRILL
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex rounded-xl bg-purple-100/70 dark:bg-[#23193A] p-1 border border-purple-200 dark:border-purple-800/60">
+            <div className="flex rounded-xl bg-purple-100/70 dark:bg-[#261F47] p-1 border border-purple-200/65 dark:border-purple-400/18">
               <button
                 type="button"
                 onClick={() => setActiveTab('table')}
@@ -319,7 +319,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -328,7 +328,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -341,16 +341,16 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 pb-24 md:pb-10 space-y-5">
         {/* Intro Banner */}
-        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-2">
+        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-4 sm:p-5 shadow-sm space-y-2">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white">
                 主格・所有格・目的格・所有代名詞・反身代名詞の5格体系
               </h2>
-              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
+              <p className="text-xs text-[#594E78] dark:text-purple-200/80 mt-0.5 leading-relaxed">
                 英語読解と英作文の核となる人称代名詞の変化です。暗記テスト用フィルターで列を赤シート風に隠してテストできます。
               </p>
             </div>
@@ -360,7 +360,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
         {activeTab === 'table' ? (
           <div key="pronouns-table" className="space-y-3.5 animate-view-slide-in">
             {/* Memorization Mask Controls */}
-            <div className="rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+            <div className="rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-3 sm:p-4 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-[#4B386B] dark:text-purple-200 flex items-center gap-1.5">
                   <EyeOff className="w-3.5 h-3.5 text-rose-500" />
@@ -377,7 +377,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer border ${
                           isMasked
                             ? 'bg-rose-500 text-white border-rose-600 shadow-xs'
-                            : 'bg-purple-50/80 dark:bg-[#251A3D] text-[#4B386B] dark:text-purple-200 border-purple-200 dark:border-purple-800/60 hover:border-purple-400'
+                            : 'bg-purple-50/80 dark:bg-[#251A3D] text-[#4B386B] dark:text-purple-200 border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400'
                         }`}
                       >
                         {col.title}
@@ -407,31 +407,31 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
             </div>
 
             {/* Comprehensive Table */}
-            <div className="rounded-2xl sm:rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 shadow-sm overflow-hidden">
+            <div className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[700px]">
                   <thead>
-                    <tr className="border-b border-purple-200 dark:border-purple-800/70 bg-purple-50/90 dark:bg-[#23193A] text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#4B386B] dark:text-purple-200">
+                    <tr className="border-b border-purple-200/65 dark:border-purple-400/20 bg-purple-50/90 dark:bg-[#261F47] text-[11px] font-mono font-extrabold uppercase tracking-wider text-[#4B386B] dark:text-purple-200">
                       <th className="py-3 px-3.5 w-36">人称区分</th>
                       <th className="py-3 px-3.5">
                         <div className="font-extrabold">主格 (S)</div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 lowercase font-normal">〜は / が</div>
+                        <div className="text-[10px] text-[#645785] dark:text-purple-300/70 lowercase font-normal">〜は / が</div>
                       </th>
                       <th className="py-3 px-3.5">
                         <div className="font-extrabold">所有格</div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 lowercase font-normal">〜の (+名詞)</div>
+                        <div className="text-[10px] text-[#645785] dark:text-purple-300/70 lowercase font-normal">〜の (+名詞)</div>
                       </th>
                       <th className="py-3 px-3.5">
                         <div className="font-extrabold">目的格 (O)</div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 lowercase font-normal">〜を / に</div>
+                        <div className="text-[10px] text-[#645785] dark:text-purple-300/70 lowercase font-normal">〜を / に</div>
                       </th>
                       <th className="py-3 px-3.5">
                         <div className="font-extrabold">所有代名詞</div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 lowercase font-normal">〜のもの</div>
+                        <div className="text-[10px] text-[#645785] dark:text-purple-300/70 lowercase font-normal">〜のもの</div>
                       </th>
                       <th className="py-3 px-3.5">
                         <div className="font-extrabold">反身代名詞</div>
-                        <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/70 lowercase font-normal">〜自身</div>
+                        <div className="text-[10px] text-[#645785] dark:text-purple-300/70 lowercase font-normal">〜自身</div>
                       </th>
                       <th className="py-3 px-2 text-center w-14">連続</th>
                     </tr>
@@ -444,10 +444,10 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                       >
                         {/* Person Label */}
                         <td className="py-3.5 px-3.5 align-middle border-r border-purple-100 dark:border-purple-900/40 bg-purple-50/25 dark:bg-[#1A122B]/30">
-                          <div className="font-extrabold text-[#241738] dark:text-white leading-tight">
+                          <div className="font-extrabold text-[#1E1638] dark:text-white leading-tight">
                             {row.category}
                           </div>
-                          <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 mt-0.5">
+                          <div className="text-[10px] text-[#645785] dark:text-purple-300/75 mt-0.5">
                             {row.subCategory}
                           </div>
                         </td>
@@ -482,7 +482,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                           <button
                             type="button"
                             onClick={() => handlePlayRow(row)}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
                             title="行全体（主格〜反身代名詞）を連続発音"
                           >
                             <Volume2 className="w-4 h-4" />
@@ -498,7 +498,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
         ) : (
           <div className="space-y-4">
             {/* Guide 1: Possessive vs Possessive Pronoun */}
-            <div className="rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-5 sm:p-6 shadow-sm space-y-3">
+            <div className="rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-5 sm:p-6 shadow-sm space-y-3">
               <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 font-extrabold text-base">
                 <Info className="w-5 h-5 shrink-0" />
                 <span>1. 所有格 (my, your...) と 所有代名詞 (mine, yours...) の見分け方</span>
@@ -510,20 +510,20 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                 <p>
                   <strong>所有代名詞</strong>は「所有格＋名詞」の役割を1語で担う独立した代名詞です。後ろに名詞を置かず単独で主語・補語・目的語になります（例: This umbrella is <span className="font-mono bg-purple-100 dark:bg-purple-900/60 px-1 rounded">mine</span> / この傘は私のものです）。
                 </p>
-                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60 text-xs">
+                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18 text-xs">
                   <strong>注意:</strong> 代名詞 <span className="font-mono">it</span> には現代英語で「所有代名詞」が存在しません。「itsもの」という形はないため注意しましょう。
                 </div>
               </div>
             </div>
 
             {/* Guide 2: Reflexive Pronouns */}
-            <div className="rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-5 sm:p-6 shadow-sm space-y-3">
+            <div className="rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-5 sm:p-6 shadow-sm space-y-3">
               <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 font-extrabold text-base">
                 <CheckCircle2 className="w-5 h-5 shrink-0" />
                 <span>2. 反身代名詞 (-self / -selves) の2大用法</span>
               </div>
               <div className="space-y-3 text-xs sm:text-sm text-[#4B386B] dark:text-purple-100 leading-relaxed">
-                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60 space-y-1">
+                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18 space-y-1">
                   <div className="font-bold text-purple-900 dark:text-purple-200">
                     A. 再帰用法（主語と目的語が同一のとき）
                   </div>
@@ -534,7 +534,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                     He introduced <strong>himself</strong> to the class.（彼はクラスで自己紹介した）
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60 space-y-1">
+                <div className="p-3 rounded-xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18 space-y-1">
                   <div className="font-bold text-purple-900 dark:text-purple-200">
                     B. 強調用法（「自ら、ほかならぬ〜自身が」）
                   </div>
@@ -549,7 +549,7 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
             </div>
 
             {/* Guide 3: Exam Traps */}
-            <div className="rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-5 sm:p-6 shadow-sm space-y-3">
+            <div className="rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-5 sm:p-6 shadow-sm space-y-3">
               <div className="flex items-center gap-2 text-purple-700 dark:text-purple-300 font-extrabold text-base">
                 <Sparkles className="w-5 h-5 shrink-0 text-amber-500" />
                 <span>3. 試験で頻出する混同・落とし穴ポイント</span>
@@ -562,14 +562,14 @@ export const PronounsReferenceScreen: React.FC<PronounsReferenceScreenProps> = (
                   <br />
                   <span className="font-mono font-bold">it's</span> は <span className="font-mono">it is</span> または <span className="font-mono">it has</span> の短縮形です。
                 </li>
-                <li className="p-3 rounded-xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
+                <li className="p-3 rounded-xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18">
                   <strong className="text-purple-900 dark:text-purple-200">前置詞の後ろは「目的格」:</strong>
                   <br />
                   前置詞の目的語には必ず目的格を使います。
                   <br />
                   例: between you and <span className="font-mono font-bold text-purple-800 dark:text-purple-300">me</span>（ここだけの秘密ですが ※you and I は誤り）
                 </li>
-                <li className="p-3 rounded-xl bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/60">
+                <li className="p-3 rounded-xl bg-purple-50 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/18">
                   <strong className="text-purple-900 dark:text-purple-200">単数の they 用法:</strong>
                   <br />
                   相手の性別が不明な場合や特定しない場合、1人の人間であっても <span className="font-mono font-bold">they / their / them</span> を受けることが現代英語では標準となっています（例: Someone left <span className="font-mono font-bold text-purple-800 dark:text-purple-300">their</span> smartphone.）。

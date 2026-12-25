@@ -61,7 +61,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
   if (variant === 'compact') {
     return (
       <label
-        className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border border-purple-200 dark:border-purple-800/70 bg-white dark:bg-[#23193A] text-[#4B386B] dark:text-purple-200 text-[11px] font-bold whitespace-nowrap shrink-0 hover:border-purple-400 transition ${className}`}
+        className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border border-purple-200/65 dark:border-purple-400/20 bg-white dark:bg-[#261F47] text-[#4B386B] dark:text-purple-200 text-[11px] font-bold whitespace-nowrap shrink-0 hover:border-purple-400 transition ${className}`}
         title="全機能のリスニング・発音速度"
         onClick={e => e.stopPropagation()}
       >
@@ -71,13 +71,13 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
           aria-label="リスニング速度"
           value={String(rate)}
           onChange={e => setRate(parseFloat(e.target.value))}
-          className="bg-transparent outline-none font-mono font-extrabold text-[11px] text-[#241738] dark:text-white cursor-pointer pr-0.5"
+          className="bg-transparent outline-none font-mono font-extrabold text-[11px] text-[#1E1638] dark:text-white cursor-pointer pr-0.5"
         >
           {SPEECH_RATE_PRESETS.map(p => (
             <option
               key={p}
               value={String(p)}
-              className="bg-white dark:bg-[#1E1535] text-[#241738] dark:text-white"
+              className="bg-white dark:bg-[#211A40] text-[#1E1638] dark:text-white"
             >
               {formatRate(p)}
             </option>
@@ -95,7 +95,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
         role="group"
         aria-label={label}
       >
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 mr-0.5 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#645785] dark:text-purple-300 mr-0.5 whitespace-nowrap">
           <Gauge className="w-3.5 h-3.5 shrink-0" />
           <span>{label}</span>
         </span>
@@ -109,7 +109,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
               className={`px-2 py-1 rounded-lg border text-[11px] font-mono font-extrabold tabular-nums transition cursor-pointer whitespace-nowrap ${
                 active
                   ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                  : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                  : 'bg-white dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
               }`}
             >
               {formatRate(p)}
@@ -123,7 +123,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
   return (
     <div className={`space-y-3 ${className}`}>
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-[#241738] dark:text-white">
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-[#1E1638] dark:text-white">
           <Gauge className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
           <span>{label}（全機能共通）</span>
         </div>
@@ -154,7 +154,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
                 className={`px-2.5 py-1 rounded-xl border text-xs font-mono font-bold tabular-nums transition cursor-pointer ${
                   active
                     ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                    : 'bg-white dark:bg-[#1F183B] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                 }`}
               >
                 {formatRate(p)}
@@ -166,7 +166,7 @@ export const SpeechRateControl: React.FC<SpeechRateControlProps> = ({
           <button
             type="button"
             onClick={() => speakWord('Practice listening at your own pace.')}
-            className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-200 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer whitespace-nowrap"
+            className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-purple-700 dark:text-purple-200 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer whitespace-nowrap"
           >
             <Volume2 className="w-3.5 h-3.5" />
             <span>試聴</span>

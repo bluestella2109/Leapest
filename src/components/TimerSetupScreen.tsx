@@ -264,15 +264,15 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
   });
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col relative z-10 overflow-x-hidden transition-colors duration-200">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col relative z-10 overflow-x-hidden transition-colors duration-200">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/40 dark:border-[#C9A45C]/25 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={onBack}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
               aria-label="ホームへ戻る"
               title="ホームへ戻る"
             >
@@ -284,7 +284,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover shadow-sm border border-[#C9A45C]/70 shrink-0"
             />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#241738] dark:text-white truncate">
+              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
                 タイマー学習の準備
               </h1>
             </div>
@@ -294,7 +294,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             <button
               type="button"
               onClick={onOpenAdvancedSettings}
-              className="px-2.5 sm:px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               title="詳細設定を開く"
             >
               <Settings className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
@@ -303,7 +303,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] text-purple-600 dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] text-purple-600 dark:text-purple-300 transition cursor-pointer"
               title={theme === 'light' ? 'ダークモードに切替' : 'ライトモードに切替'}
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -312,7 +312,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -330,7 +330,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
           <p className="text-[10px] sm:text-xs font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
             TIMER SESSION SETUP
           </p>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#241738] dark:text-white">
+          <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1E1638] dark:text-white">
             学習ペースと出題範囲を設定して開始
           </h2>
         </div>
@@ -338,16 +338,16 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
         <RpgSigilDivider label="CONFIGURE SESSION" />
 
         {savedTimerResume && onResumeTimer && (
-          <section className="rounded-3xl border-2 border-[#C9A45C]/70 dark:border-[#C9A45C]/45 bg-purple-50/90 dark:bg-[#1F1735] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
+          <section className="rounded-3xl border border-purple-200/75 dark:border-purple-400/22 bg-purple-50/90 dark:bg-[#211A40] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">
             <div className="flex items-start sm:items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-2xl bg-purple-600 text-white shadow-sm shrink-0">
                 <RotateCcw className="w-5 h-5" />
               </div>
               <div className="min-w-0 space-y-0.5">
-                <div className="text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white">
+                <div className="text-xs sm:text-sm font-extrabold text-[#1E1638] dark:text-white">
                   途中保存されたタイマーを再開できます
                 </div>
-                <div className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-200/80 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                <div className="text-[11px] font-mono text-[#594E78] dark:text-purple-200/80 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
                   <span>
                     進捗: {savedTimerResume.currentIndex + 1} / {savedTimerResume.wordIds.length} 語目
                   </span>
@@ -369,7 +369,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 <button
                   type="button"
                   onClick={onDiscardTimerResume}
-                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#161024] hover:border-rose-400 hover:text-rose-600 text-xs font-bold text-[#5D4B7A] dark:text-purple-300 flex items-center gap-1 transition cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#16122B] hover:border-rose-400 hover:text-rose-600 text-xs font-bold text-[#594E78] dark:text-purple-300 flex items-center gap-1 transition cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>破棄</span>
@@ -392,19 +392,19 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
           <div className="lg:col-span-8 space-y-4 sm:space-y-5">
             {/* Dataset Selector: 英単語 / 英熟語 / 英語構文 */}
             {(idioms.length > 0 || syntaxItems.length > 0) && (
-              <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
-                <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white flex items-center gap-2">
+              <section className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+                <div className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                   <span>出題する教材</span>
                 </div>
-                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18">
                   <button
                     type="button"
                     onClick={() => handleSwitchDataset('words')}
                     className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                       activeDataset === 'words'
                         ? 'bg-purple-600 text-white shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                        : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                     }`}
                   >
                     英単語 ({leapWords.length})
@@ -416,7 +416,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                         activeDataset === 'idioms'
                           ? 'bg-purple-600 text-white shadow-sm'
-                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                          : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                       }`}
                     >
                       英熟語 ({idioms.length})
@@ -429,7 +429,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       className={`px-3.5 sm:px-4 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                         activeDataset === 'syntax'
                           ? 'bg-purple-600 text-white shadow-sm'
-                          : 'text-[#5D4B7A] dark:text-purple-200/80 hover:text-[#241738] dark:hover:text-white'
+                          : 'text-[#594E78] dark:text-purple-200/80 hover:text-[#1E1638] dark:hover:text-white'
                       }`}
                     >
                       英語構文 ({syntaxItems.length})
@@ -440,13 +440,13 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             )}
 
             {/* 1. 出題範囲・フィルタ */}
-            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+            <section className="relative overflow-hidden bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
               <div className="relative z-10 flex items-center justify-between gap-2 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2F2657] text-purple-700 dark:text-purple-300">
                     <BookOpen className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                  <h3 className="text-sm sm:text-base font-bold text-[#1E1638] dark:text-white">
                     1. 出題範囲（No.）とフィルタ
                   </h3>
                 </div>
@@ -481,16 +481,16 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       onClick={() => applyQuickRange(p.s, p.e)}
                       className={`px-2 py-2 rounded-xl text-left border transition cursor-pointer ${
                         isActive
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300 shadow-xs'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-[#2F2657] dark:border-purple-300 shadow-xs'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
                       }`}
                     >
                       <div className="text-[11px] font-bold truncate">{p.label}</div>
                       <div
                         className={`text-[10px] font-mono truncate ${
                           isActive
-                            ? 'text-purple-200 dark:text-[#2D1F4B]'
-                            : 'text-[#6D5B8A] dark:text-purple-300/75'
+                            ? 'text-purple-200 dark:text-[#2F2657]'
+                            : 'text-[#645785] dark:text-purple-300/75'
                         }`}
                       >
                         {p.sub}
@@ -502,7 +502,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
               {customLists.length > 0 && (
                 <div className="relative z-10 space-y-1.5 pt-1">
-                  <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300/80 flex items-center gap-1">
+                  <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300/80 flex items-center gap-1">
                     <FolderHeart className="w-3.5 h-3.5 text-purple-500" />
                     <span>自分専用の{isSyntax ? '構文' : isIdiom ? '熟語' : '単語'}リストから出題:</span>
                   </div>
@@ -522,7 +522,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                           className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer ${
                             active
                               ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                              : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                           }`}
                         >
                           {list.name} ({list.wordIds.length}{unitLabel})
@@ -580,7 +580,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowRangeDetails(v => !v)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Filter className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
@@ -607,11 +607,11 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     {/* Custom Start / End Inputs */}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+                        <label className="text-[11px] font-semibold text-[#594E78] dark:text-purple-200/80">
                           開始番号 (1〜{totalAvailableWords})
                         </label>
                         <div
-                          className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#23193A] border rounded-xl px-3 py-2 ${
+                          className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#261F47] border rounded-xl px-3 py-2 ${
                             !rangeValidation.isValid
                               ? 'border-rose-500 ring-1 ring-rose-500/40'
                               : 'border-purple-200 dark:border-purple-700'
@@ -629,17 +629,17 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                                 setLocalSettings(prev => ({ ...prev, customListId: undefined, rangeStart: parsed }));
                               }
                             }}
-                            className="w-full min-w-0 bg-transparent text-[#241738] dark:text-white font-mono font-bold text-base outline-none"
+                            className="w-full min-w-0 bg-transparent text-[#1E1638] dark:text-white font-mono font-bold text-base outline-none"
                           />
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <label className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200/80">
+                        <label className="text-[11px] font-semibold text-[#594E78] dark:text-purple-200/80">
                           終了番号 (1〜{totalAvailableWords})
                         </label>
                         <div
-                          className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#23193A] border rounded-xl px-3 py-2 ${
+                          className={`flex items-center gap-2 bg-purple-50/60 dark:bg-[#261F47] border rounded-xl px-3 py-2 ${
                             !rangeValidation.isValid
                               ? 'border-rose-500 ring-1 ring-rose-500/40'
                               : 'border-purple-200 dark:border-purple-700'
@@ -657,7 +657,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                                 setLocalSettings(prev => ({ ...prev, customListId: undefined, rangeEnd: parsed }));
                               }
                             }}
-                            className="w-full min-w-0 bg-transparent text-[#241738] dark:text-white font-mono font-bold text-base outline-none"
+                            className="w-full min-w-0 bg-transparent text-[#1E1638] dark:text-white font-mono font-bold text-base outline-none"
                           />
                         </div>
                       </div>
@@ -665,12 +665,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
                     {/* Toggles */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] cursor-pointer">
                         <div className="flex items-center gap-2 min-w-0">
                           <Filter className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">未暗記のみ</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               残り {unmemorizedCount}{unitLabel}
                             </div>
                           </div>
@@ -690,7 +690,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                           <Target className="w-4 h-4 text-rose-500 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">苦手自動抽出</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               対象 {weakCount}{unitLabel}
                             </div>
                           </div>
@@ -705,12 +705,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                         />
                       </label>
 
-                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] cursor-pointer">
                         <div className="flex items-center gap-2 min-w-0">
                           <Shuffle className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">シャッフル</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               毎回ランダム順
                             </div>
                           </div>
@@ -725,12 +725,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                         />
                       </label>
 
-                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] cursor-pointer">
                         <div className="flex items-center gap-2 min-w-0">
                           <RotateCw className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">ループ再生</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               終了後先頭へ戻る
                             </div>
                           </div>
@@ -751,19 +751,19 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             </section>
 
             {/* 2. ペース・時間設定 */}
-            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+            <section className="relative overflow-hidden bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                  <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2F2657] text-purple-700 dark:text-purple-300">
                     <Clock className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                    <h3 className="text-sm sm:text-base font-bold text-[#1E1638] dark:text-white">
                       2. 1単語の秒数 & クールタイム
                     </h3>
                   </div>
                 </div>
-                <div className="flex items-baseline gap-1 bg-[#2D1F4B] dark:bg-[#120D1D] px-3.5 py-1.5 rounded-xl border border-purple-700/60">
+                <div className="flex items-baseline gap-1 bg-[#2F2657] dark:bg-[#141026] px-3.5 py-1.5 rounded-xl border border-purple-700/60">
                   <span className="font-7seg text-2xl font-bold italic text-purple-200">
                     {localSettings.intervalSeconds.toFixed(1)}
                   </span>
@@ -791,7 +791,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                         localSettings.intervalSeconds === sec
                           ? 'bg-purple-600 text-white shadow-xs'
-                          : 'bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                          : 'bg-purple-50 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                       }`}
                     >
                       {sec}秒
@@ -800,7 +800,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/80 mr-1">
+                  <span className="text-[11px] font-semibold text-[#594E78] dark:text-purple-300/80 mr-1">
                     間隔:
                   </span>
                   {[0.5, 1.0, 1.5, 2.0].map(cd => (
@@ -810,8 +810,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       onClick={() => handleCooldownChange(cd)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold transition cursor-pointer ${
                         localSettings.cooldownSeconds === cd
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29]'
-                          : 'bg-purple-50 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/50 text-[#5D4B7A] dark:text-purple-200'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29]'
+                          : 'bg-purple-50 dark:bg-[#261F47] border border-purple-200 dark:border-purple-400/15 text-[#594E78] dark:text-purple-200'
                       }`}
                     >
                       {cd.toFixed(1)}s
@@ -821,7 +821,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               </div>
 
               {/* Custom Timer Presets Bar */}
-              <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2.5">
+              <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-[#4B386B] dark:text-purple-200">
                     <Bookmark className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
@@ -841,7 +841,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 </div>
 
                 {isAddingPreset && (
-                  <div className="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800 flex flex-wrap items-center gap-2 animate-card-enter">
+                  <div className="p-2.5 rounded-2xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-800 flex flex-wrap items-center gap-2 animate-card-enter">
                     <input
                       type="text"
                       maxLength={24}
@@ -861,7 +861,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                         }
                       }}
                       placeholder={`例: 朝テスト (${localSettings.intervalSeconds.toFixed(1)}秒 / ${localSettings.cooldownSeconds.toFixed(1)}s)`}
-                      className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 text-xs text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                      className="flex-1 min-w-[160px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 text-xs text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
                       autoFocus
                     />
                     <button
@@ -883,7 +883,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsAddingPreset(false)}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#5D4B7A] dark:text-purple-300 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#594E78] dark:text-purple-300 cursor-pointer"
                     >
                       閉じる
                     </button>
@@ -891,7 +891,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 )}
 
                 {customPresets.length === 0 ? (
-                  <p className="text-[11px] text-[#6D5B8A] dark:text-purple-300/70">
+                  <p className="text-[11px] text-[#645785] dark:text-purple-300/70">
                     よく使う秒数とクールタイムの組み合わせを保存すると、ここから1タップで呼び出せます。
                   </p>
                 ) : (
@@ -906,7 +906,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                           className={`inline-flex items-center rounded-xl border transition overflow-hidden ${
                             isCurrent
                               ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                              : 'bg-purple-50/70 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
+                              : 'bg-purple-50/70 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-100 hover:border-purple-400'
                           }`}
                         >
                           <button
@@ -920,7 +920,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             <span className="text-[11px] font-bold">{preset.name}</span>
                             <span
                               className={`text-[10px] font-mono tabular-nums ${
-                                isCurrent ? 'text-purple-100' : 'text-[#6D5B8A] dark:text-purple-300/80'
+                                isCurrent ? 'text-purple-100' : 'text-[#645785] dark:text-purple-300/80'
                               }`}
                             >
                               {preset.intervalSeconds.toFixed(1)}s/{preset.cooldownSeconds.toFixed(1)}s
@@ -933,7 +933,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             className={`pr-2 pl-1 py-1.5 transition cursor-pointer ${
                               isCurrent
                                 ? 'text-purple-100 hover:text-white'
-                                : 'text-[#6D5B8A] hover:text-rose-600 dark:text-purple-300/70 dark:hover:text-rose-400'
+                                : 'text-[#645785] hover:text-rose-600 dark:text-purple-300/70 dark:hover:text-rose-400'
                             }`}
                           >
                             <X className="w-3 h-3" />
@@ -947,12 +947,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
             </section>
 
             {/* 3. 表示モード & サウンド */}
-            <section className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
+            <section className="relative overflow-hidden bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-4 sm:p-6 space-y-4 shadow-sm">
               <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2D1F4B] text-purple-700 dark:text-purple-300">
+                <div className="p-2 rounded-xl bg-purple-100 dark:bg-[#2F2657] text-purple-700 dark:text-purple-300">
                   <Eye className="w-4 h-4" />
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-[#241738] dark:text-white">
+                <h3 className="text-sm sm:text-base font-bold text-[#1E1638] dark:text-white">
                   3. 画面表示・音声設定
                 </h3>
               </div>
@@ -966,7 +966,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
                     localSettings.displayMode === 'word_and_timer'
                       ? 'bg-purple-600 border-purple-500 text-white shadow-md'
-                      : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
+                      : 'bg-purple-50/50 dark:bg-[#261F47] border-purple-200 dark:border-purple-400/15 hover:border-purple-400'
                   }`}
                 >
                   <Eye className="w-4 h-4 shrink-0 mt-0.5" />
@@ -976,7 +976,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       className={`text-[11px] mt-0.5 ${
                         localSettings.displayMode === 'word_and_timer'
                           ? 'text-purple-100'
-                          : 'text-[#6D5B8A] dark:text-purple-300/75'
+                          : 'text-[#645785] dark:text-purple-300/75'
                       }`}
                     >
                       画面の英単語・訳・例文を見ながら学習
@@ -992,7 +992,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   className={`p-3.5 rounded-2xl border-2 text-left transition flex items-start gap-3 cursor-pointer ${
                     localSettings.displayMode === 'timer_only'
                       ? 'bg-purple-600 border-purple-500 text-white shadow-md'
-                      : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 hover:border-purple-400'
+                      : 'bg-purple-50/50 dark:bg-[#261F47] border-purple-200 dark:border-purple-400/15 hover:border-purple-400'
                   }`}
                 >
                   <Clock className="w-4 h-4 shrink-0 mt-0.5" />
@@ -1002,7 +1002,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       className={`text-[11px] mt-0.5 ${
                         localSettings.displayMode === 'timer_only'
                           ? 'text-purple-100'
-                          : 'text-[#6D5B8A] dark:text-purple-300/75'
+                          : 'text-[#645785] dark:text-purple-300/75'
                       }`}
                     >
                       紙のLEAP単語帳を使うペースメーカー向け
@@ -1012,10 +1012,10 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
               </div>
 
               {localSettings.displayMode === 'word_and_timer' && (
-                <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-3.5 sm:p-4 space-y-3">
                   {/* Study Direction Selector: 英から日 / 日から英 */}
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                    <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                       学習方向（赤シートで隠す側）
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1035,8 +1035,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             }
                             className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
                               active
-                                ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
-                                : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                                ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2F2657] dark:border-purple-300'
+                                : 'bg-white dark:bg-[#1F183B] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
                             <div className="text-xs font-extrabold inline-flex items-center gap-1">
@@ -1047,8 +1047,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             <div
                               className={`text-[10px] ${
                                 active
-                                  ? 'text-purple-200 dark:text-[#2D1F4B]'
-                                  : 'text-[#6D5B8A] dark:text-purple-300/75'
+                                  ? 'text-purple-200 dark:text-[#2F2657]'
+                                  : 'text-[#645785] dark:text-purple-300/75'
                               }`}
                             >
                               {dir.sub}
@@ -1066,7 +1066,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowMediaOptions(v => !v)}
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
+                  className="w-full px-3.5 py-2.5 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] hover:border-purple-400 flex items-center justify-between gap-2 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer"
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Volume2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300 shrink-0" />
@@ -1092,9 +1092,9 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 {showMediaOptions && (
                   <div className="mt-3 space-y-3 pt-2 border-t border-purple-100 dark:border-purple-900/40 animate-card-enter">
                     {localSettings.displayMode === 'word_and_timer' && (
-                      <div className="bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 rounded-2xl p-3.5 space-y-3">
+                      <div className="bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 rounded-2xl p-3.5 space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
+                          <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
                             <span className="text-xs font-bold">意味を表示</span>
                             <input
                               type="checkbox"
@@ -1105,7 +1105,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                               className="w-4 h-4 accent-purple-500 cursor-pointer"
                             />
                           </label>
-                          <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
+                          <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200/70 dark:border-purple-800/40 cursor-pointer">
                             <span className="text-xs font-bold">例文を表示</span>
                             <input
                               type="checkbox"
@@ -1120,7 +1120,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
                         {localSettings.showMeaning && (
                           <div className="space-y-2">
-                            <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                            <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                               意味の表示タイミング
                             </div>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1144,8 +1144,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                                     }
                                     className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                                       active
-                                        ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2D1F4B] dark:border-purple-300'
-                                        : 'bg-white dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                                        ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] border-[#2F2657] dark:border-purple-300'
+                                        : 'bg-white dark:bg-[#1F183B] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                                     }`}
                                   >
                                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1157,8 +1157,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
                             {(localSettings.meaningTimingMode === 'after_delay' ||
                               localSettings.meaningTimingMode === 'last_seconds') && (
-                              <div className="bg-white dark:bg-[#1B142B] px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/50 flex items-center gap-3">
-                                <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-200 shrink-0">
+                              <div className="bg-white dark:bg-[#1F183B] px-3 py-2.5 rounded-xl border border-purple-200 dark:border-purple-400/15 flex items-center gap-3">
+                                <span className="text-[11px] font-semibold text-[#594E78] dark:text-purple-200 shrink-0">
                                   {localSettings.meaningTimingMode === 'after_delay'
                                     ? '遅延:'
                                     : '残り:'}{' '}
@@ -1187,12 +1187,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
                     {/* Audio Controls */}
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] cursor-pointer">
                         <div className="flex items-center gap-2 min-w-0">
                           <Volume2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">アラート音</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               タイムアップ通知
                             </div>
                           </div>
@@ -1207,12 +1207,12 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                         />
                       </label>
 
-                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] cursor-pointer">
+                      <label className="flex items-center justify-between gap-2 p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] cursor-pointer">
                         <div className="flex items-center gap-2 min-w-0">
                           <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
                           <div className="min-w-0">
                             <div className="text-xs font-bold truncate">英語読み上げ</div>
-                            <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate">
+                            <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate">
                               自動で英単語発音
                             </div>
                           </div>
@@ -1227,8 +1227,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                         />
                       </label>
 
-                      <div className="p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/50 dark:bg-[#23193A] flex flex-col justify-between gap-1.5">
-                        <div className="text-xs font-bold text-[#241738] dark:text-white">日本語読み上げ</div>
+                      <div className="p-3 rounded-2xl border border-purple-200/80 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#261F47] flex flex-col justify-between gap-1.5">
+                        <div className="text-xs font-bold text-[#1E1638] dark:text-white">日本語読み上げ</div>
                         <div className="grid grid-cols-3 gap-1">
                           {(
                             [
@@ -1248,7 +1248,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                                 className={`py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                                   active
                                     ? 'bg-purple-600 text-white'
-                                    : 'bg-white dark:bg-[#1B142B] text-[#5D4B7A] dark:text-purple-300 border border-purple-200 dark:border-purple-800/50'
+                                    : 'bg-white dark:bg-[#1F183B] text-[#594E78] dark:text-purple-300 border border-purple-200 dark:border-purple-400/15'
                                 }`}
                               >
                                 {opt.label}
@@ -1261,7 +1261,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
                     {localSettings.soundEnabled && (
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span className="text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/80 mr-1">
+                        <span className="text-[11px] font-semibold text-[#594E78] dark:text-purple-300/80 mr-1">
                           音色:
                         </span>
                         {(
@@ -1284,7 +1284,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                             className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                               localSettings.soundType === id
                                 ? 'bg-purple-600 text-white border-purple-500'
-                                : 'bg-purple-50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                                : 'bg-purple-50 dark:bg-[#261F47] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                             }`}
                           >
                             {label}
@@ -1300,21 +1300,21 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
           {/* Right Column: Sticky Summary + Launch CTA */}
           <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-            <div className="relative overflow-hidden bg-white/95 dark:bg-[#1B142B]/95 border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/40 rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
+            <div className="relative overflow-hidden bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-2 border-[#C9A45C]/60 dark:border-[#C9A45C]/40 rounded-3xl p-5 sm:p-6 shadow-lg space-y-5">
 
               <div className="relative z-10 space-y-1">
                 <div className="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8E6D2F] dark:text-[#E4C988]">
                   SESSION SUMMARY
                 </div>
-                <h3 className="text-lg font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-lg font-extrabold text-[#1E1638] dark:text-white">
                   今回の学習プラン
                 </h3>
               </div>
 
               <div className="relative z-10 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">出題範囲</span>
-                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-400/15">
+                  <span className="text-[#594E78] dark:text-purple-300/75">出題範囲</span>
+                  <span className="font-mono font-bold text-[#1E1638] dark:text-white">
                     {selectedCustomList
                       ? `リスト: ${selectedCustomList.name}`
                       : rangeValidation.isValid
@@ -1322,23 +1322,23 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                       : '未確定'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-400/15">
+                  <span className="text-[#594E78] dark:text-purple-300/75">
                     対象{isSyntax ? '構文' : isIdiom ? '熟語' : '単語'}数
                   </span>
                   <span className="font-mono font-extrabold text-purple-700 dark:text-purple-300 text-sm">
                     {matchedCount} {unitLabel}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">1{unitLabel}あたり / 間隔</span>
-                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-400/15">
+                  <span className="text-[#594E78] dark:text-purple-300/75">1{unitLabel}あたり / 間隔</span>
+                  <span className="font-mono font-bold text-[#1E1638] dark:text-white">
                     {localSettings.intervalSeconds.toFixed(1)}s / {localSettings.cooldownSeconds.toFixed(1)}s
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">表示 / 方向</span>
-                  <span className="font-bold text-[#241738] dark:text-white inline-flex items-center gap-1">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-400/15">
+                  <span className="text-[#594E78] dark:text-purple-300/75">表示 / 方向</span>
+                  <span className="font-bold text-[#1E1638] dark:text-white inline-flex items-center gap-1">
                     {localSettings.displayMode === 'timer_only' ? (
                       'タイマーのみ'
                     ) : (localSettings.studyDirection || 'en_to_jp') === 'jp_to_en' ? (
@@ -1356,9 +1356,9 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                     )}
                   </span>
                 </div>
-                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-900/50">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">日本語音声</span>
-                  <span className="font-bold text-[#241738] dark:text-white">
+                <div className="flex items-center justify-between py-2 border-b border-purple-100 dark:border-purple-400/15">
+                  <span className="text-[#594E78] dark:text-purple-300/75">日本語音声</span>
+                  <span className="font-bold text-[#1E1638] dark:text-white">
                     {localSettings.jpSpeechMode === 'auto'
                       ? '自動読み上げ'
                       : localSettings.jpSpeechMode === 'manual'
@@ -1367,8 +1367,8 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <span className="text-[#5D4B7A] dark:text-purple-300/75">推定合計時間</span>
-                  <span className="font-mono font-bold text-[#241738] dark:text-white">
+                  <span className="text-[#594E78] dark:text-purple-300/75">推定合計時間</span>
+                  <span className="font-mono font-bold text-[#1E1638] dark:text-white">
                     約 {estMin}分 {estSec}秒
                   </span>
                 </div>
@@ -1376,7 +1376,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
 
               {rangeValidation.isValid && matchedCount === 0 && (
                 <div className="relative z-10 p-3.5 rounded-2xl bg-purple-50 dark:bg-purple-950/60 border border-purple-300 dark:border-purple-700 space-y-2 text-xs">
-                  <p className="font-bold text-[#241738] dark:text-white">
+                  <p className="font-bold text-[#1E1638] dark:text-white">
                     条件に一致する単語がありません
                   </p>
                   <button
@@ -1399,7 +1399,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
                 type="button"
                 disabled={!rangeValidation.isValid || matchedCount === 0}
                 onClick={handleConfirmStart}
-                className="relative z-10 w-full py-4 rounded-2xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-[#E4C988] dark:hover:bg-[#D5B670] text-white dark:text-[#160D28] disabled:opacity-40 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
+                className="relative z-10 w-full py-4 rounded-2xl bg-[#2F2657] hover:bg-[#3A2860] dark:bg-[#E4C988] dark:hover:bg-[#D5B670] text-white dark:text-[#160D28] disabled:opacity-40 font-extrabold text-sm sm:text-base shadow-lg transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" />
                 <span>この設定でタイマーを開始</span>

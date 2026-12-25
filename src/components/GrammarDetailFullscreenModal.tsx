@@ -161,19 +161,19 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[85] w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] overflow-hidden animate-modal-enter"
+      className="fixed inset-0 z-[85] w-screen h-dvh flex flex-col warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] overflow-hidden animate-modal-enter"
       role="dialog"
       aria-modal="true"
       aria-label={`論表例文 No.${item.id} の詳細・解説`}
     >
       {/* Fullscreen Top Bar */}
-      <header className="shrink-0 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="shrink-0 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span className="hidden sm:inline">例文リストへ戻る</span>
@@ -190,7 +190,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                 No. {item.id}
               </span>
               <span className="text-purple-300 dark:text-purple-700">·</span>
-              <span className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-200/80 truncate">
+              <span className="text-xs font-semibold text-[#594E78] dark:text-purple-200/80 truncate">
                 {insights.topic.shortLabel}
               </span>
             </div>
@@ -202,20 +202,20 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
               type="button"
               disabled={!prevItem}
               onClick={() => prevItem && onSelectItemId(prevItem.id)}
-              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
               title="前の例文 (左矢印キー)"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">前へ</span>
             </button>
-            <span className="px-1 sm:px-2 text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300/80 tabular-nums whitespace-nowrap">
+            <span className="px-1 sm:px-2 text-[11px] font-mono font-bold text-[#594E78] dark:text-purple-300/80 tabular-nums whitespace-nowrap">
               {currentIdx >= 0 ? `${currentIdx + 1}/${itemsList.length}` : `No.${item.id}`}
             </span>
             <button
               type="button"
               disabled={!nextItem}
               onClick={() => nextItem && onSelectItemId(nextItem.id)}
-              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2 sm:px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
               title="次の例文 (右矢印キー)"
             >
               <span className="hidden sm:inline">次へ</span>
@@ -229,7 +229,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             <button
               type="button"
               onClick={() => speakWord(fullSpeechText)}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer"
               title="英文を読み上げ (R)"
             >
               <Volume2 className="w-4 h-4" />
@@ -240,7 +240,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
               className={`p-2 rounded-xl border transition cursor-pointer ${
                 isBookmarked
                   ? 'bg-amber-100 dark:bg-amber-900/45 border-amber-400 text-amber-600 dark:text-amber-300'
-                  : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-400 dark:text-purple-500'
+                  : 'border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-400 dark:text-purple-500'
               }`}
               title="ブックマーク"
             >
@@ -249,7 +249,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#5D4B7A] dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-100 dark:hover:bg-purple-900/40 text-[#594E78] dark:text-purple-300 transition cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -269,7 +269,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             className={`relative rounded-3xl border p-5 sm:p-8 shadow-xl overflow-hidden ${
               missCount >= 2
                 ? 'border-rose-300 dark:border-rose-700/80 bg-rose-50/45 dark:bg-[#231420]/95'
-                : 'border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95'
+                : 'border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md'
             }`}
           >
             <div className="pointer-events-none absolute -right-10 -top-10 opacity-30 dark:opacity-25">
@@ -319,7 +319,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                         <button
                           type="button"
                           onClick={() => speakWord(stripWordMarkup(v.en))}
-                          className="mt-1.5 p-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
+                          className="mt-1.5 p-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50 dark:bg-[#251B3D] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
                           title="この文を読み上げ"
                         >
                           <Volume2 className="w-4 h-4" />
@@ -336,7 +336,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                 </div>
 
                 {/* Primary Japanese Meaning(s) */}
-                <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-1.5">
+                <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-1.5">
                   {insights.variations.map((v, vIdx) =>
                     v.jp ? (
                       <p
@@ -371,7 +371,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     className={`px-3 py-2 text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                       status === 'unmemorized'
                         ? 'bg-rose-600 text-white'
-                        : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                        : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                     }`}
                   >
                     <Circle className="w-3.5 h-3.5" />
@@ -383,7 +383,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     className={`px-3 py-2 text-xs font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 cursor-pointer whitespace-nowrap ${
                       status === 'vague'
                         ? 'bg-amber-500 text-white'
-                        : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                        : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                     }`}
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
@@ -395,7 +395,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     className={`px-3 py-2 text-xs font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 cursor-pointer whitespace-nowrap ${
                       status === 'mastered'
                         ? 'bg-emerald-600 text-white'
-                        : 'text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                        : 'text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                     }`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -407,7 +407,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                       onClick={() => onResetUnmemorized(item.id)}
                       title="この例文の未暗記回数・状態をリセット"
                       aria-label="未暗記回数・状態をリセット"
-                      className="px-2.5 py-2 text-xs font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer whitespace-nowrap"
+                      className="px-2.5 py-2 text-xs font-bold flex items-center gap-1 border-l border-purple-200 dark:border-purple-800 text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer whitespace-nowrap"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                     </button>
@@ -424,32 +424,32 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             {/* Left Column: Grammar Breakdown & Variations */}
             <section className="lg:col-span-7 space-y-5">
               {/* Formula & Grammar Guide */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
-                <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+              <div className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+                <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-400/15 pb-3">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white">
                       文法構造・詳細解説
                     </h2>
                   </div>
-                  <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/80">
+                  <span className="text-xs font-mono font-bold text-[#645785] dark:text-purple-300/80">
                     {insights.topic.shortLabel}
                   </span>
                 </div>
 
                 {/* Pattern Formula */}
-                <div className="rounded-2xl bg-purple-50 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60 p-4 space-y-1.5">
+                <div className="rounded-2xl bg-purple-50 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18 p-4 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-purple-700 dark:text-purple-300">
                     <Layers className="w-4 h-4" />
                     <span>構文の型・公式</span>
                   </div>
-                  <p className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white leading-relaxed">
+                  <p className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white leading-relaxed">
                     {insights.patternFormula}
                   </p>
                 </div>
 
                 {/* Explanation */}
-                <div className="rounded-2xl bg-purple-50/65 dark:bg-[#23193A]/85 border border-purple-200/75 dark:border-purple-900/50 p-4 space-y-1.5">
+                <div className="rounded-2xl bg-purple-50/65 dark:bg-[#261F47]/85 border border-purple-200/75 dark:border-purple-400/15 p-4 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-purple-800 dark:text-purple-200">
                     <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                     <span>解説・ニュアンスのポイント</span>
@@ -475,7 +475,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     )}
                     {item.note && (
                       <div>
-                        <span className="font-bold text-[#5D4B7A] dark:text-purple-300 mr-1.5">
+                        <span className="font-bold text-[#594E78] dark:text-purple-300 mr-1.5">
                           備考:
                         </span>
                         <RichBoldText text={item.note} />
@@ -528,7 +528,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
                 {/* Memory Anchor & Exam Trap */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="rounded-2xl bg-purple-50/75 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-1">
+                  <div className="rounded-2xl bg-purple-50/75 dark:bg-[#251B3D] border border-purple-200/60 dark:border-purple-400/16 p-3.5 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-purple-300">
                       <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                       <span>覚え方・イメージ</span>
@@ -550,7 +550,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
                 {/* Pattern Tags line */}
                 {insights.patterns.length > 0 && (
-                  <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 text-xs text-[#6D5B8A] dark:text-purple-300/80">
+                  <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 text-xs text-[#645785] dark:text-purple-300/80">
                     <span className="font-bold mr-1.5">含まれる文法パターン:</span>
                     <span>
                       {insights.patterns
@@ -563,10 +563,10 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
               {/* Variations / Comparisons */}
               {insights.variations.length > 1 && (
-                <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
-                  <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <div className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
+                  <div className="flex items-center gap-2 border-b border-purple-100 dark:border-purple-400/15 pb-3">
                     <ArrowLeftRight className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white">
                       対比・書き換え・バリエーション比較
                     </h2>
                   </div>
@@ -575,7 +575,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                     {insights.variations.map((v, idx) => (
                       <div
                         key={idx}
-                        className="rounded-2xl border border-purple-200/80 dark:border-purple-900/50 bg-purple-50/60 dark:bg-[#23193A]/85 p-4 space-y-1.5"
+                        className="rounded-2xl border border-purple-200/55 dark:border-purple-400/15 bg-purple-50/60 dark:bg-[#261F47]/85 p-4 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-mono font-extrabold text-purple-700 dark:text-purple-300">
@@ -584,20 +584,20 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                           <button
                             type="button"
                             onClick={() => speakWord(stripWordMarkup(v.en))}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1F183B] text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition cursor-pointer"
                             title="読み上げ"
                           >
                             <Volume2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
-                        <div className="text-sm sm:text-base font-medium text-[#241738] dark:text-white leading-relaxed">
+                        <div className="text-sm sm:text-base font-medium text-[#1E1638] dark:text-white leading-relaxed">
                           <RichBoldText
                             text={v.en}
                             boldClassName="font-extrabold text-purple-800 dark:text-purple-200 bg-purple-100 dark:bg-purple-500/25 px-1 rounded"
                           />
                         </div>
                         {v.jp && (
-                          <div className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/85 leading-relaxed">
+                          <div className="text-xs sm:text-sm text-[#594E78] dark:text-purple-200/85 leading-relaxed">
                             <RichBoldText text={v.jp} />
                           </div>
                         )}
@@ -611,11 +611,11 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             {/* Right Column: Personal Note & Same-Topic Related Examples */}
             <aside className="lg:col-span-5 space-y-5">
               {/* Editable Personal Study Memo */}
-              <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3">
+              <div className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <PenLine className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                    <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                    <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                       自分用マイメモ（授業ノート・注意点）
                     </h3>
                   </div>
@@ -630,7 +630,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                   value={noteInput}
                   onChange={e => setNoteInput(e.target.value)}
                   placeholder="授業で言われた注意点・並び替えのコツ・似た例文との違いなどを記録..."
-                  className="w-full rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 p-3 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none resize-none"
+                  className="w-full rounded-2xl bg-purple-50/70 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 p-3 text-xs sm:text-sm text-[#1E1638] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/40 outline-none resize-none"
                 />
                 <div className="flex justify-end">
                   <button
@@ -646,11 +646,11 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
               {/* Key LEAP Vocabulary Found in This Sentence */}
               {sentenceVocab.length > 0 && (
-                <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
-                  <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <div className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
+                  <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-400/15 pb-3">
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                      <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                      <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                         例文内の重要単語（タップで意味・覚え方）
                       </h3>
                     </div>
@@ -667,7 +667,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                           className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer ${
                             active
                               ? 'bg-purple-600 border-purple-500 text-white shadow-sm'
-                              : 'bg-purple-50/75 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#241738] dark:text-white hover:border-purple-400'
+                              : 'bg-purple-50/75 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#1E1638] dark:text-white hover:border-purple-400'
                           }`}
                         >
                           <span className="font-mono text-[10px] opacity-75">No.{w.id}</span>
@@ -681,10 +681,10 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                   </div>
 
                   {selectedVocabWord && (
-                    <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-purple-50/80 dark:bg-[#23193A] p-3.5 space-y-2 animate-card-enter">
+                    <div className="rounded-2xl border border-purple-300/80 dark:border-purple-700/70 bg-purple-50/80 dark:bg-[#261F47] p-3.5 space-y-2 animate-card-enter">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="text-base font-extrabold text-[#241738] dark:text-white">
+                          <span className="text-base font-extrabold text-[#1E1638] dark:text-white">
                             {stripWordMarkup(selectedVocabWord.word)}
                           </span>
                           <span className="font-ipa text-xs text-purple-700 dark:text-purple-300">
@@ -694,7 +694,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                         <button
                           type="button"
                           onClick={() => speakWord(selectedVocabWord.word)}
-                          className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1B142B] text-purple-700 dark:text-purple-300 cursor-pointer"
+                          className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#1F183B] text-purple-700 dark:text-purple-300 cursor-pointer"
                           title="発音する"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
@@ -703,7 +703,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                       <p className="text-xs font-bold text-[#362552] dark:text-purple-100 leading-relaxed">
                         {stripWordMarkup(selectedVocabWord.meaning)}
                       </p>
-                      <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed pt-1 border-t border-purple-200/70 dark:border-purple-800/60">
+                      <p className="text-[11px] text-[#594E78] dark:text-purple-200/80 leading-relaxed pt-1 border-t border-purple-200/70 dark:border-purple-400/18">
                         <strong className="text-violet-700 dark:text-purple-300 mr-1">覚え方:</strong>
                         {getWordInsights(selectedVocabWord).memoryTip}
                       </p>
@@ -714,11 +714,11 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
 
               {/* Related Examples from Same Topic */}
               {relatedItems.length > 0 && (
-                <div className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/60 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
-                  <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-900/50 pb-3">
+                <div className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-6 shadow-lg space-y-3.5">
+                  <div className="flex items-center justify-between border-b border-purple-100 dark:border-purple-400/15 pb-3">
                     <div className="flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-                      <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                      <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                         同じ単元（{insights.topic.shortLabel}）の関連例文
                       </h3>
                     </div>
@@ -730,16 +730,16 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
                         key={rel.id}
                         type="button"
                         onClick={() => onSelectItemId(rel.id)}
-                        className="w-full text-left rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/55 dark:bg-[#23193A]/80 hover:border-purple-500 p-3.5 space-y-1 transition cursor-pointer group"
+                        className="w-full text-left rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/55 dark:bg-[#261F47]/80 hover:border-purple-500 p-3.5 space-y-1 transition cursor-pointer group"
                       >
                         <div className="flex items-center justify-between gap-2 text-[11px] font-mono font-bold text-purple-700 dark:text-purple-300">
                           <span>No.{rel.id}</span>
                           <ChevronRight className="w-3.5 h-3.5 text-purple-400 group-hover:translate-x-0.5 transition-transform" />
                         </div>
-                        <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white leading-snug">
+                        <div className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white leading-snug">
                           {stripWordMarkup(rel.exampleEn.replace(/\\/g, ' / '))}
                         </div>
-                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/80 line-clamp-2">
+                        <div className="text-[11px] text-[#594E78] dark:text-purple-200/80 line-clamp-2">
                           {stripWordMarkup(rel.meaningJp.replace(/\\/g, ' / '))}
                         </div>
                       </button>
@@ -753,9 +753,9 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
       </main>
 
       {/* Bottom Sticky Navigation Bar */}
-      <footer className="shrink-0 border-t border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom,0px)]">
+      <footer className="shrink-0 border-t border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl pb-[env(safe-area-inset-bottom,0px)]">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-3">
-          <div className="hidden md:block text-xs font-mono text-[#6D5B8A] dark:text-purple-300/75">
+          <div className="hidden md:block text-xs font-mono text-[#645785] dark:text-purple-300/75">
             左右矢印キー: 前後の例文 · R: 読み上げ · Esc: リストに戻る
           </div>
           <div className="flex items-center justify-between md:justify-end gap-2 w-full md:w-auto">
@@ -763,7 +763,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
               type="button"
               disabled={!prevItem}
               onClick={() => prevItem && onSelectItemId(prevItem.id)}
-              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
+              className="flex-1 md:flex-none min-w-0 px-3 sm:px-4 py-2.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] disabled:opacity-35 text-xs font-bold text-[#3D2B5A] dark:text-purple-200 flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
               <span className="truncate">

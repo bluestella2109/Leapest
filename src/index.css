@@ -2,10 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', 'Noto Sans JP', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
 }
 
-/* Unified Font Family: English = Inter, Japanese = Noto Sans JP */
+/* Unified Font Family: English = Plus Jakarta Sans / Inter, Japanese = Noto Sans JP */
 html,
 body,
 .font-editorial,
@@ -18,7 +18,7 @@ html[data-font='rounded'] .font-editorial,
 html[data-font='serif'],
 html[data-font='serif'] body,
 html[data-font='serif'] .font-editorial {
-  font-family: 'Inter', 'Noto Sans JP', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
 }
 
 /* Global Accent Color Overrides mapped onto Tailwind purple/violet tokens */
@@ -101,15 +101,15 @@ html[data-accent='amber'] {
   }
 
   body {
-    font-family: 'Inter', 'Noto Sans JP', sans-serif;
-    background-color: #FAF7FF;
-    color: #241738;
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans JP', sans-serif;
+    background-color: #F4F2FA;
+    color: #1E1638;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
   .dark body {
-    background-color: #120D1D;
-    color: #F5F0FF;
+    background-color: #141026;
+    color: #F5F3FF;
   }
 }
 
@@ -132,94 +132,160 @@ html[data-accent='amber'] {
   letter-spacing: 0.015em;
 }
 
-/* Base Canvas Atmospheres */
+/* Base Canvas Atmospheres — Airy Pearl-Lavender (Light) & Deep Royal Indigo (Dark) */
 .warm-canvas-bg,
 .luxury-canvas-bg {
-  background-color: #FAF7FF;
+  background-color: #F4F2FA;
   background-image:
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(196, 181, 253, 0.34), transparent 64%),
-    radial-gradient(ellipse 70% 50% at 92% 8%, rgba(216, 180, 254, 0.28), transparent 60%),
-    radial-gradient(ellipse 75% 45% at 50% 100%, rgba(167, 139, 250, 0.16), transparent 65%);
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(196, 181, 253, 0.28), transparent 62%),
+    radial-gradient(ellipse 68% 48% at 96% 12%, rgba(221, 214, 254, 0.34), transparent 62%),
+    radial-gradient(ellipse 70% 42% at 50% 100%, rgba(167, 139, 250, 0.14), transparent 68%);
 }
 
 html[data-accent='blue'] .warm-canvas-bg,
 html[data-accent='blue'] .luxury-canvas-bg {
-  background-color: #F4F8FF;
+  background-color: #F3F7FD;
   background-image:
-    linear-gradient(45deg, rgba(59, 130, 246, 0.08) 25%, transparent 25%),
-    linear-gradient(-45deg, rgba(59, 130, 246, 0.08) 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, rgba(59, 130, 246, 0.08) 75%),
-    linear-gradient(-45deg, transparent 75%, rgba(59, 130, 246, 0.08) 75%),
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(147, 197, 253, 0.3), transparent 64%);
-  background-size: 24px 24px, 24px 24px, 24px 24px, 24px 24px, 100% 100%;
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(147, 197, 253, 0.26), transparent 64%),
+    radial-gradient(ellipse 65% 45% at 94% 12%, rgba(191, 219, 254, 0.28), transparent 60%);
 }
 
 html[data-accent='pink'] .warm-canvas-bg,
 html[data-accent='pink'] .luxury-canvas-bg {
-  background-color: #FFF7FB;
+  background-color: #FDF5F9;
   background-image:
-    repeating-linear-gradient(45deg, rgba(236, 72, 153, 0.06) 0, rgba(236, 72, 153, 0.06) 12px, transparent 0, transparent 24px),
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(249, 168, 212, 0.28), transparent 64%);
-  background-size: auto, 100% 100%;
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(249, 168, 212, 0.24), transparent 64%),
+    radial-gradient(ellipse 65% 45% at 94% 12%, rgba(251, 207, 232, 0.28), transparent 60%);
 }
 
 html[data-accent='emerald'] .warm-canvas-bg,
 html[data-accent='emerald'] .luxury-canvas-bg {
-  background-color: #F4FBF8;
+  background-color: #F2FAF7;
   background-image:
-    radial-gradient(circle, rgba(16, 185, 129, 0.16) 1.5px, transparent 1.5px),
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(110, 231, 183, 0.26), transparent 64%);
-  background-size: 18px 18px, 100% 100%;
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(110, 231, 183, 0.22), transparent 64%),
+    radial-gradient(ellipse 65% 45% at 94% 12%, rgba(167, 243, 208, 0.26), transparent 60%);
 }
 
 html[data-accent='amber'] .warm-canvas-bg,
 html[data-accent='amber'] .luxury-canvas-bg {
-  background-color: #FCF9F2;
+  background-color: #FBF8F1;
   background-image:
-    linear-gradient(0deg, rgba(217, 119, 6, 0.07) 50%, transparent 50%),
-    radial-gradient(ellipse 85% 55% at 10% 0%, rgba(252, 211, 77, 0.24), transparent 64%);
-  background-size: 100% 16px, 100% 100%;
+    radial-gradient(ellipse 75% 50% at 8% 0%, rgba(252, 211, 77, 0.2), transparent 64%),
+    radial-gradient(ellipse 65% 45% at 94% 12%, rgba(253, 230, 138, 0.24), transparent 60%);
 }
 
 .dark .warm-canvas-bg,
 .dark .luxury-canvas-bg {
-  background-color: #120D1D;
+  background-color: #141026;
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(139, 92, 246, 0.22), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(168, 85, 247, 0.17), transparent 58%),
-    radial-gradient(ellipse 85% 45% at 50% 100%, rgba(109, 40, 217, 0.15), transparent 65%);
+    radial-gradient(ellipse 78% 50% at 14% 0%, rgba(124, 58, 237, 0.18), transparent 60%),
+    radial-gradient(ellipse 68% 48% at 90% 10%, rgba(139, 92, 246, 0.15), transparent 58%),
+    radial-gradient(ellipse 80% 42% at 50% 100%, rgba(76, 29, 149, 0.16), transparent 66%);
 }
 
 html[data-accent='blue'].dark .warm-canvas-bg,
 html[data-accent='blue'].dark .luxury-canvas-bg {
   background-color: #0B1324;
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(59, 130, 246, 0.22), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(14, 165, 233, 0.16), transparent 58%);
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(59, 130, 246, 0.2), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(14, 165, 233, 0.14), transparent 58%);
 }
 
 html[data-accent='pink'].dark .warm-canvas-bg,
 html[data-accent='pink'].dark .luxury-canvas-bg {
   background-color: #1B0D18;
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(236, 72, 153, 0.2), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(244, 63, 94, 0.16), transparent 58%);
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(236, 72, 153, 0.18), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(244, 63, 94, 0.14), transparent 58%);
 }
 
 html[data-accent='emerald'].dark .warm-canvas-bg,
 html[data-accent='emerald'].dark .luxury-canvas-bg {
   background-color: #091713;
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(16, 185, 129, 0.2), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(20, 184, 166, 0.15), transparent 58%);
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(16, 185, 129, 0.18), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(20, 184, 166, 0.14), transparent 58%);
 }
 
 html[data-accent='amber'].dark .warm-canvas-bg,
 html[data-accent='amber'].dark .luxury-canvas-bg {
   background-color: #17120B;
   background-image:
-    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(217, 119, 6, 0.2), transparent 60%),
-    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(180, 83, 9, 0.15), transparent 58%);
+    radial-gradient(ellipse 80% 55% at 14% 0%, rgba(217, 119, 6, 0.18), transparent 60%),
+    radial-gradient(ellipse 70% 50% at 88% 10%, rgba(180, 83, 9, 0.14), transparent 58%);
+}
+
+/* LEAPEST Soft Frosted Bento Surface System */
+.leapest-card {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  box-shadow: 0 10px 30px -12px rgba(76, 46, 150, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  backdrop-filter: blur(14px);
+}
+
+.dark .leapest-card {
+  background-color: rgba(31, 24, 59, 0.88);
+  border: 1px solid rgba(167, 139, 250, 0.16);
+  box-shadow: 0 12px 32px -12px rgba(8, 5, 20, 0.5), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  backdrop-filter: blur(14px);
+}
+
+.leapest-sidebar {
+  background-color: rgba(255, 255, 255, 0.82);
+  border-right: 1px solid rgba(167, 139, 250, 0.18);
+  backdrop-filter: blur(18px);
+}
+
+.dark .leapest-sidebar {
+  background-color: rgba(25, 19, 48, 0.92);
+  border-right: 1px solid rgba(167, 139, 250, 0.14);
+  backdrop-filter: blur(18px);
+}
+
+.leapest-header {
+  background-color: rgba(255, 255, 255, 0.84);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.2);
+  backdrop-filter: blur(18px);
+}
+
+.dark .leapest-header {
+  background-color: rgba(24, 18, 46, 0.88);
+  border-bottom: 1px solid rgba(167, 139, 250, 0.16);
+  backdrop-filter: blur(18px);
+}
+
+.leapest-modal {
+  background-color: #F4F2FA;
+  border: 1px solid rgba(167, 139, 250, 0.26);
+  box-shadow: 0 24px 64px -16px rgba(45, 26, 98, 0.24);
+}
+
+.dark .leapest-modal {
+  background-color: #16122B;
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  box-shadow: 0 28px 72px -16px rgba(6, 4, 18, 0.72);
+}
+
+/* Soft Modern Scrollbars across windows & lists */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: rgba(139, 92, 246, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(139, 92, 246, 0.38);
+}
+.dark ::-webkit-scrollbar-thumb {
+  background-color: rgba(167, 139, 250, 0.2);
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(167, 139, 250, 0.36);
 }
 
 /* Design Style Mood Personalities */
@@ -238,23 +304,17 @@ html[data-style='cute'] .rounded-2xl {
 }
 
 html[data-style='stylish'] .rounded-3xl {
-  border-radius: 1.35rem;
-  box-shadow: 0 10px 30px -12px rgba(36, 23, 56, 0.12), inset 0 1px 0 rgba(217, 175, 96, 0.25);
+  border-radius: 1.5rem;
+  box-shadow: 0 12px 32px -14px rgba(52, 31, 102, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
-/* RPG Faint Arcane Grid Backdrop */
+/* Clean Airy Backdrop (softened gridlines for calm readability) */
 .rpg-grid-backdrop {
-  background-image:
-    linear-gradient(to right, rgba(139, 92, 246, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-image: none;
 }
 
 .dark .rpg-grid-backdrop {
-  background-image:
-    linear-gradient(to right, rgba(196, 181, 253, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(196, 181, 253, 0.05) 1px, transparent 1px);
-  background-size: 36px 36px;
+  background-image: none;
 }
 
 /* Pale Violet / Amethyst Chronograph Glow */
@@ -326,6 +386,79 @@ html[data-style='stylish'] .rounded-3xl {
     opacity: 0;
     transform: translate3d(100%, 0, 0);
   }
+}
+
+@keyframes drawerSlideInLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes drawerSlideOutLeft {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+.animate-drawer-slide-in-left {
+  animation: drawerSlideInLeft 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-slide-out-left {
+  animation: drawerSlideOutLeft 0.24s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+/* Full-Page Conversion Host: renders modal views as native full-width scrollable pages inside the left-sidebar workspace */
+.leapest-page-host > div.fixed {
+  position: relative !important;
+  inset: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  display: block !important;
+  min-height: 0 !important;
+  width: 100% !important;
+  animation: none !important;
+}
+
+.leapest-page-host > div.fixed > div {
+  max-width: 100% !important;
+  width: 100% !important;
+  max-height: none !important;
+  height: auto !important;
+  margin-top: 0 !important;
+  border-radius: 26px !important;
+  animation: none !important;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border: 1px solid rgba(167, 139, 250, 0.22) !important;
+  box-shadow: 0 10px 30px -12px rgba(76, 46, 150, 0.08), 0 1px 0 rgba(255, 255, 255, 0.9) inset !important;
+  backdrop-filter: blur(14px);
+}
+
+.dark .leapest-page-host > div.fixed > div {
+  background-color: rgba(31, 24, 59, 0.88) !important;
+  border: 1px solid rgba(167, 139, 250, 0.16) !important;
+  box-shadow: 0 12px 32px -12px rgba(8, 5, 20, 0.5), 0 1px 0 rgba(255, 255, 255, 0.04) inset !important;
+}
+
+/* Remove redundant nested min-h-screen background fills inside workspace sub-screens so global LEAPEST castle backdrop shines cleanly */
+.leapest-workspace-main > div > .warm-canvas-bg,
+.leapest-workspace-main > div > div > .warm-canvas-bg {
+  background-color: transparent !important;
+  background-image: none !important;
 }
 
 @keyframes backdropFadeIn {

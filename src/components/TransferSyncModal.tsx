@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
 import {
@@ -296,9 +295,9 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  return createPortal(
+  return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-2.5 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-2.5 sm:p-4 bg-[#1E1638]/45 dark:bg-[#0B0816]/72 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="QR・コードで学習データを引き継ぐ"
@@ -306,17 +305,17 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal-enter"
+        className="w-full max-w-2xl max-h-[90vh] leapest-modal rounded-[28px] flex flex-col overflow-hidden animate-modal-enter"
       >
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/75 dark:bg-[#23193A]/75">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <QrCode className="w-5 h-5 text-purple-600 dark:text-purple-400" />
             <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+              <h2 className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white">
                 端末間のデータ引き継ぎ（ログイン不要）
               </h2>
-              <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75">
+              <p className="text-[11px] text-[#594E78] dark:text-purple-200/75">
                 スマホ・iPad・PC間で必要な時だけQRコードや引き継ぎコードで同期できます
               </p>
             </div>
@@ -324,7 +323,7 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+            className="p-1.5 rounded-xl text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
@@ -333,7 +332,7 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
 
         {/* Mode Switcher Tabs */}
         <div className="shrink-0 px-4 sm:px-6 pt-3.5 pb-1">
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-purple-100/80 dark:bg-[#211738] border border-purple-200/70 dark:border-purple-800/50">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-purple-100/80 dark:bg-[#211738] border border-purple-200/55 dark:border-purple-400/15">
             <button
               type="button"
               onClick={() => {
@@ -371,27 +370,27 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
               {/* Current stats summary */}
               {summary && (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-2.5">
-                    <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">暗記済み単語</div>
+                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-2.5">
+                    <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">暗記済み単語</div>
                     <div className="text-base font-black font-mono text-emerald-700 dark:text-emerald-400">
                       {summary.masteredCount}語
                     </div>
                   </div>
-                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-2.5">
-                    <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">論表例文</div>
+                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-2.5">
+                    <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">論表例文</div>
                     <div className="text-base font-black font-mono text-purple-700 dark:text-purple-300">
                       {summary.grammarMasteredCount}文
                     </div>
                   </div>
-                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-2.5">
-                    <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">マイリスト</div>
-                    <div className="text-base font-black font-mono text-[#241738] dark:text-white">
+                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-2.5">
+                    <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">マイリスト</div>
+                    <div className="text-base font-black font-mono text-[#1E1638] dark:text-white">
                       {summary.customListCount}件
                     </div>
                   </div>
-                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-2.5">
-                    <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">累計XP</div>
-                    <div className="text-base font-black font-mono text-[#8C6D32] dark:text-[#E4C988]">
+                  <div className="rounded-xl bg-white dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-2.5">
+                    <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">累計XP</div>
+                    <div className="text-base font-black font-mono text-purple-700 dark:text-purple-300">
                       {summary.xp.toLocaleString()}
                     </div>
                   </div>
@@ -399,10 +398,10 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
               )}
 
               {/* QR Display Card */}
-              <div className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5">
+              <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-5">
                 <div className="shrink-0 flex flex-col items-center justify-center">
                   {isGenerating ? (
-                    <div className="w-56 h-56 rounded-2xl bg-purple-50 dark:bg-[#161024] border border-purple-200 dark:border-purple-800 flex items-center justify-center text-xs font-bold text-purple-700 dark:text-purple-300">
+                    <div className="w-56 h-56 rounded-2xl bg-purple-50 dark:bg-[#16122B] border border-purple-200 dark:border-purple-800 flex items-center justify-center text-xs font-bold text-purple-700 dark:text-purple-300">
                       <RefreshCw className="w-5 h-5 animate-spin mr-2" />
                       生成中...
                     </div>
@@ -422,16 +421,16 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
 
                 <div className="flex-1 min-w-0 w-full space-y-3">
                   <div>
-                    <div className="text-xs font-extrabold text-[#241738] dark:text-white">
+                    <div className="text-xs font-extrabold text-[#1E1638] dark:text-white">
                       1. カメラまたは引き継ぎコードで読み取り
                     </div>
-                    <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 mt-1 leading-relaxed">
+                    <p className="text-[11px] text-[#594E78] dark:text-purple-200/75 mt-1 leading-relaxed">
                       受け取る側の端末で Leapest を開き、「受け取る」タブのカメラやコード入力からこのデータを読み込みます。
                     </p>
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                       <span>引き継ぎコード（圧縮済み）</span>
                       <span className="font-mono tabular-nums">{transferCode.length}文字</span>
                     </div>
@@ -441,7 +440,7 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
                         readOnly
                         value={transferCode}
                         onFocus={e => e.currentTarget.select()}
-                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-[11px] font-mono text-[#241738] dark:text-purple-100 outline-none"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-purple-50 dark:bg-[#141026] border border-purple-200 dark:border-purple-800 text-[11px] font-mono text-[#1E1638] dark:text-purple-100 outline-none"
                       />
                       <button
                         type="button"
@@ -454,8 +453,8 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] text-[#6D5B8A] dark:text-purple-300/75">
+                  <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-[#645785] dark:text-purple-300/75">
                       AirDropやLINEで送る場合はファイル保存が確実です
                     </span>
                     <button
@@ -540,9 +539,9 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
               )}
 
               {/* Paste Transfer Code */}
-              <div className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 space-y-2.5">
+              <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] p-4 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-[#241738] dark:text-white">
+                  <label className="text-xs font-extrabold text-[#1E1638] dark:text-white">
                     引き継ぎコード（LEAPEST2:...）またはJSONを貼り付け
                   </label>
                   <button
@@ -559,7 +558,7 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
                   onChange={e => setReceiveInput(e.target.value)}
                   rows={3}
                   placeholder="ここにコピーした引き継ぎコードを貼り付けて「内容を確認する」を押してください"
-                  className="w-full px-3 py-2 rounded-xl bg-purple-50 dark:bg-[#140E22] border border-purple-200 dark:border-purple-800 text-xs font-mono text-[#241738] dark:text-purple-100 outline-none focus:border-purple-500"
+                  className="w-full px-3 py-2 rounded-xl bg-purple-50 dark:bg-[#141026] border border-purple-200 dark:border-purple-800 text-xs font-mono text-[#1E1638] dark:text-purple-100 outline-none focus:border-purple-500"
                 />
               </div>
 
@@ -593,27 +592,27 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div className="rounded-xl bg-white dark:bg-[#161024] p-2 border border-emerald-200 dark:border-emerald-800/60">
-                      <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">暗記済み単語</div>
+                    <div className="rounded-xl bg-white dark:bg-[#16122B] p-2 border border-emerald-200 dark:border-emerald-800/60">
+                      <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">暗記済み単語</div>
                       <div className="text-sm font-black font-mono text-emerald-700 dark:text-emerald-400">
                         {pendingImport.summary.masteredCount}語
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white dark:bg-[#161024] p-2 border border-emerald-200 dark:border-emerald-800/60">
-                      <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">論表例文</div>
+                    <div className="rounded-xl bg-white dark:bg-[#16122B] p-2 border border-emerald-200 dark:border-emerald-800/60">
+                      <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">論表例文</div>
                       <div className="text-sm font-black font-mono text-purple-700 dark:text-purple-300">
                         {pendingImport.summary.grammarMasteredCount}文
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white dark:bg-[#161024] p-2 border border-emerald-200 dark:border-emerald-800/60">
-                      <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">マイリスト</div>
-                      <div className="text-sm font-black font-mono text-[#241738] dark:text-white">
+                    <div className="rounded-xl bg-white dark:bg-[#16122B] p-2 border border-emerald-200 dark:border-emerald-800/60">
+                      <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">マイリスト</div>
+                      <div className="text-sm font-black font-mono text-[#1E1638] dark:text-white">
                         {pendingImport.summary.customListCount}件
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white dark:bg-[#161024] p-2 border border-emerald-200 dark:border-emerald-800/60">
-                      <div className="text-[10px] font-bold text-[#6D5B8A] dark:text-purple-300">累計XP</div>
-                      <div className="text-sm font-black font-mono text-[#8C6D32] dark:text-[#E4C988]">
+                    <div className="rounded-xl bg-white dark:bg-[#16122B] p-2 border border-emerald-200 dark:border-emerald-800/60">
+                      <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">累計XP</div>
+                      <div className="text-sm font-black font-mono text-purple-700 dark:text-purple-300">
                         {pendingImport.summary.xp.toLocaleString()}
                       </div>
                     </div>
@@ -623,7 +622,7 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
                     <button
                       type="button"
                       onClick={() => handleConfirmApply('merge')}
-                      className="px-3.5 py-2 rounded-xl border border-emerald-600 dark:border-emerald-500 bg-white dark:bg-[#161024] text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      className="px-3.5 py-2 rounded-xl border border-emerald-600 dark:border-emerald-500 bg-white dark:bg-[#16122B] text-emerald-800 dark:text-emerald-200 hover:bg-emerald-50 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5" />
                       <span>この端末の記録と統合する</span>
@@ -642,7 +641,6 @@ export const TransferSyncModal: React.FC<TransferSyncModalProps> = ({
           )}
         </div>
       </div>
-    </div>,
-    document.body
+    </div>
   );
 };

@@ -69,7 +69,7 @@ export const PlainTextInkToolbar: React.FC<PlainTextInkToolbarProps> = ({
   const [confirmClear, setConfirmClear] = useState(false);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/60 shadow-xs">
+    <div className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-2xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-xs">
       <div className="flex flex-wrap items-center gap-1">
         {(
           [
@@ -92,13 +92,13 @@ export const PlainTextInkToolbar: React.FC<PlainTextInkToolbarProps> = ({
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap ${
                 active
                   ? item.id === 'marker'
-                    ? 'bg-amber-400 text-[#241738] shadow-xs'
+                    ? 'bg-amber-400 text-[#1E1638] shadow-xs'
                     : item.id === 'pen'
                     ? 'bg-purple-700 text-white shadow-xs'
                     : item.id === 'eraser'
                     ? 'bg-rose-600 text-white shadow-xs'
-                    : 'bg-[#241738] dark:bg-purple-200 text-white dark:text-[#19112A]'
-                  : 'text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                    : 'bg-[#1E1638] dark:bg-purple-200 text-white dark:text-[#1F183B]'
+                  : 'text-[#594E78] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -118,7 +118,7 @@ export const PlainTextInkToolbar: React.FC<PlainTextInkToolbarProps> = ({
                 onClick={() => onChangeColorId(c.id)}
                 aria-label={`${c.label}色`}
                 className={`w-5 h-5 rounded-full border-2 transition cursor-pointer ${
-                  colorId === c.id ? 'border-[#241738] dark:border-white scale-110' : 'border-transparent opacity-75 hover:opacity-100'
+                  colorId === c.id ? 'border-[#1E1638] dark:border-white scale-110' : 'border-transparent opacity-75 hover:opacity-100'
                 }`}
                 style={{ backgroundColor: c.pen }}
               />
@@ -130,7 +130,7 @@ export const PlainTextInkToolbar: React.FC<PlainTextInkToolbarProps> = ({
           type="button"
           disabled={!canUndo}
           onClick={onUndo}
-          className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+          className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 disabled:opacity-35 cursor-pointer disabled:cursor-default"
           aria-label="1つ戻す"
           title="1つ戻す"
         >
@@ -153,7 +153,7 @@ export const PlainTextInkToolbar: React.FC<PlainTextInkToolbarProps> = ({
             type="button"
             disabled={!hasStrokes}
             onClick={() => setConfirmClear(true)}
-            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-35 cursor-pointer disabled:cursor-default"
+            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-35 cursor-pointer disabled:cursor-default"
             aria-label="すべて消去"
             title="すべて消去"
           >

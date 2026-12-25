@@ -891,10 +891,10 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
         } else if (isPlain) {
           cls += 'hover:bg-purple-100/75 dark:hover:bg-purple-800/45 ';
         } else if (isClozeHidden) {
-          cls += 'bg-[#241738] dark:bg-purple-200 text-transparent hover:opacity-85 select-none ';
+          cls += 'bg-[#1E1638] dark:bg-purple-200 text-transparent hover:opacity-85 select-none ';
         } else if (prefs.showMarkers && phrase.isNewWord) {
           cls +=
-            'bg-amber-200/85 dark:bg-amber-500/35 text-[#241738] dark:text-amber-50 font-semibold hover:bg-amber-300/90 dark:hover:bg-amber-500/50 ';
+            'bg-amber-200/85 dark:bg-amber-500/35 text-[#1E1638] dark:text-amber-50 font-semibold hover:bg-amber-300/90 dark:hover:bg-amber-500/50 ';
         } else if (prefs.showDeckLinks && (phrase.kind === 'idiom' || phrase.kind === 'syntax' || phrase.kind === 'key_phrase')) {
           cls +=
             'bg-emerald-50/75 dark:bg-emerald-950/35 hover:bg-emerald-100/90 dark:hover:bg-emerald-900/50 underline decoration-emerald-600/80 dark:decoration-emerald-400/85 decoration-2 underline-offset-[5px] decoration-dashed ';
@@ -969,10 +969,10 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
         styleClass += 'hover:bg-purple-100/75 dark:hover:bg-purple-800/45 ';
       } else if (isClozeHidden) {
         styleClass +=
-          'bg-[#241738] dark:bg-purple-200 text-transparent hover:opacity-85 select-none ';
+          'bg-[#1E1638] dark:bg-purple-200 text-transparent hover:opacity-85 select-none ';
       } else if (prefs.showMarkers && tok.isNewWord) {
         styleClass +=
-          'bg-amber-200/85 dark:bg-amber-500/35 text-[#241738] dark:text-amber-50 font-semibold hover:bg-amber-300/90 dark:hover:bg-amber-500/50 ';
+          'bg-amber-200/85 dark:bg-amber-500/35 text-[#1E1638] dark:text-amber-50 font-semibold hover:bg-amber-300/90 dark:hover:bg-amber-500/50 ';
       } else {
         styleClass +=
           'hover:bg-purple-100/90 dark:hover:bg-purple-800/50 ';
@@ -1024,9 +1024,9 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg text-[#241738] dark:text-[#F4EFFF] flex flex-col">
+    <div className="min-h-screen warm-canvas-bg text-[#1E1638] dark:text-[#F4EFFF] flex flex-col">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-800/60 bg-[#FAF7FF]/92 dark:bg-[#140E22]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-4xl mx-auto px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
@@ -1053,17 +1053,17 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       {activeLesson.title}
                     </div>
                     {(activeLesson.unit || activeLesson.source) && (
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-[#6E5B8C] dark:text-purple-300/85 truncate">
+                      <div className="text-[10px] sm:text-[11px] font-semibold text-[#645785] dark:text-purple-300/85 truncate">
                         {[activeLesson.unit, activeLesson.source].filter(Boolean).join(' · ')}
                       </div>
                     )}
                   </div>
-                  <ChevronDown className="w-4 h-4 text-[#6E5B8C] dark:text-purple-300 shrink-0" />
+                  <ChevronDown className="w-4 h-4 text-[#645785] dark:text-purple-300 shrink-0" />
                 </button>
               ) : (
                 <div className="px-1">
                   <div className="text-sm sm:text-base font-black leading-tight">教科書リーダー</div>
-                  <div className="text-[10px] sm:text-[11px] font-semibold text-[#6E5B8C] dark:text-purple-300/85">
+                  <div className="text-[10px] sm:text-[11px] font-semibold text-[#645785] dark:text-purple-300/85">
                     本文インポート・音声・単語帳連携
                   </div>
                 </div>
@@ -1071,7 +1071,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
 
               {/* Lesson switcher dropdown */}
               {isLessonMenuOpen && activeLesson && (
-                <div className="absolute left-0 top-full mt-1.5 w-80 max-w-[88vw] rounded-2xl bg-white dark:bg-[#1E1535] border border-purple-200 dark:border-purple-700/70 shadow-2xl p-2 z-40 space-y-1.5">
+                <div className="absolute left-0 top-full mt-1.5 w-80 max-w-[88vw] rounded-2xl bg-white dark:bg-[#211A40] border border-purple-200 dark:border-purple-700/70 shadow-2xl p-2 z-40 space-y-1.5">
                   <div className="max-h-72 overflow-y-auto space-y-2">
                     {builtInLessonGroups.map(group => (
                       <div key={group.lessonNumber} className="space-y-0.5">
@@ -1105,7 +1105,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                 <div className="text-xs font-extrabold truncate">
                                   Section {sec.sectionNumber}
                                 </div>
-                                <div className="text-[10px] text-[#7A6699] dark:text-purple-300/75 tabular-nums">
+                                <div className="text-[10px] text-[#6F628B] dark:text-purple-300/75 tabular-nums">
                                   新出語 {sec.newWords.length}語 · 読了 {doneCount}/{totalCount}
                                 </div>
                               </div>
@@ -1119,8 +1119,8 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     ))}
 
                     {customLessons.length > 0 && (
-                      <div className="space-y-0.5 pt-1 border-t border-purple-100 dark:border-purple-800/50">
-                        <div className="px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-[#7A6699] dark:text-purple-300/80">
+                      <div className="space-y-0.5 pt-1 border-t border-purple-100 dark:border-purple-400/15">
+                        <div className="px-2.5 py-1 text-[10px] font-extrabold tracking-wider text-[#6F628B] dark:text-purple-300/80">
                           追加した本文（{customLessons.length}）
                         </div>
                         {customLessons.map(lesson => {
@@ -1146,7 +1146,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                               >
                                 <div className="text-xs font-extrabold truncate">{lesson.title}</div>
                                 {lesson.unit && (
-                                  <div className="text-[10px] text-[#7A6699] dark:text-purple-300/75 truncate">
+                                  <div className="text-[10px] text-[#6F628B] dark:text-purple-300/75 truncate">
                                     {lesson.unit}
                                   </div>
                                 )}
@@ -1175,7 +1175,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       </div>
                     )}
                   </div>
-                  <div className="pt-1.5 mt-1 border-t border-purple-200/70 dark:border-purple-800/60 flex items-center gap-1">
+                  <div className="pt-1.5 mt-1 border-t border-purple-200/70 dark:border-purple-400/18 flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -1194,7 +1194,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         setIsLessonMenuOpen(false);
                         exportLessonAsJson(activeLesson);
                       }}
-                      className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                      className="p-2 rounded-xl border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                       title="JSONで書き出し"
                       aria-label="JSONで書き出し"
                     >
@@ -1269,7 +1269,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
         {activeLesson && siblingSections.length > 1 && (
           <div className="border-t border-purple-200/50 dark:border-purple-800/40 bg-purple-50/75 dark:bg-[#171028]/80">
             <div className="max-w-4xl mx-auto px-3 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto">
-              <span className="text-[10px] font-extrabold text-[#6E5B8C] dark:text-purple-300 whitespace-nowrap mr-1">
+              <span className="text-[10px] font-extrabold text-[#645785] dark:text-purple-300 whitespace-nowrap mr-1">
                 Lesson {activeBuiltInMeta?.lessonNumber}:
               </span>
               {siblingSections.map(sec => {
@@ -1290,7 +1290,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-purple-700 text-white shadow-xs'
-                        : 'bg-white/90 dark:bg-[#23193A] text-[#5D4B7A] dark:text-purple-200 border border-purple-200/80 dark:border-purple-700/60 hover:bg-purple-100/70'
+                        : 'bg-white/90 dark:bg-[#261F47] text-[#594E78] dark:text-purple-200 border border-purple-200/80 dark:border-purple-700/60 hover:bg-purple-100/70'
                     }`}
                   >
                     <span>Section {sec.sectionNumber}</span>
@@ -1333,7 +1333,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     className={`inline-flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-purple-700 text-white shadow-xs'
-                        : 'text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                        : 'text-[#594E78] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -1347,7 +1347,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
 
         {/* Collapsible Slim Listening & Study Controls Bar */}
         {activeLesson && pageTab !== 'quest' && (
-          <div className="border-t border-purple-200/60 dark:border-purple-800/45 bg-white/75 dark:bg-[#19112A]/80">
+          <div className="border-t border-purple-200/60 dark:border-purple-800/45 bg-white/75 dark:bg-[#1F183B]/80">
             <div className="max-w-4xl mx-auto px-3 sm:px-5 py-1.5 flex flex-col gap-2">
               {/* Compact Always-Visible Row */}
               <div className="flex items-center justify-between gap-2">
@@ -1369,7 +1369,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     <button
                       type="button"
                       onClick={stopPlayback}
-                      className="p-1.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100/60 cursor-pointer shrink-0"
+                      className="p-1.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-100/60 cursor-pointer shrink-0"
                       aria-label="再生を完全停止"
                     >
                       <Square className="w-3.5 h-3.5 fill-current" />
@@ -1384,7 +1384,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                         isToolbarExpanded
                           ? 'bg-purple-100 dark:bg-purple-900/55 text-purple-900 dark:text-purple-100 border-purple-300 dark:border-purple-600'
-                          : 'bg-white/90 dark:bg-[#120D1D] text-[#5D4B7A] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+                          : 'bg-white/90 dark:bg-[#141026] text-[#594E78] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
                       }`}
                     >
                       <SlidersHorizontal className="w-3 h-3" />
@@ -1411,7 +1411,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                         prefs.shadowingMode
                           ? 'bg-sky-600 text-white border-sky-500'
-                          : 'bg-white/90 dark:bg-[#120D1D] text-[#5D4B7A] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+                          : 'bg-white/90 dark:bg-[#141026] text-[#594E78] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
                       }`}
                     >
                       シャドーイング
@@ -1423,7 +1423,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                         prefs.repeatOne
                           ? 'bg-indigo-600 text-white border-indigo-500'
-                          : 'bg-white/90 dark:bg-[#120D1D] text-[#5D4B7A] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+                          : 'bg-white/90 dark:bg-[#141026] text-[#594E78] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
                       }`}
                     >
                       <Repeat className="w-3 h-3" />
@@ -1436,7 +1436,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                         prefs.speakJpAfterEn
                           ? 'bg-emerald-600 text-white border-emerald-500'
-                          : 'bg-white/90 dark:bg-[#120D1D] text-[#5D4B7A] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
+                          : 'bg-white/90 dark:bg-[#141026] text-[#594E78] dark:text-purple-200 border-purple-200 dark:border-purple-700/70 hover:bg-purple-50 dark:hover:bg-purple-900/40'
                       }`}
                     >
                       英→日
@@ -1451,7 +1451,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.showJp
                             ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-900 dark:text-purple-100 border-purple-300 dark:border-purple-600'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         <Languages className="w-3 h-3" />
@@ -1464,7 +1464,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.showMarkers
                             ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-100 border-amber-300 dark:border-amber-700'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         <Highlighter className="w-3 h-3" />
@@ -1477,7 +1477,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.showDeckLinks
                             ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-100 border-emerald-300 dark:border-emerald-700'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         <Link2 className="w-3 h-3" />
@@ -1490,7 +1490,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.showSlash
                             ? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-900 dark:text-indigo-100 border-indigo-300 dark:border-indigo-700'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         <Scissors className="w-3 h-3" />
@@ -1505,8 +1505,8 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         }}
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.clozeMode
-                            ? 'bg-[#241738] dark:bg-purple-200 text-white dark:text-[#19112A] border-[#241738] dark:border-purple-200'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            ? 'bg-[#1E1638] dark:bg-purple-200 text-white dark:text-[#1F183B] border-[#1E1638] dark:border-purple-200'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         {prefs.clozeMode ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
@@ -1519,7 +1519,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                         className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
                           prefs.focusMode
                             ? 'bg-purple-100 dark:bg-purple-900/50 text-purple-900 dark:text-purple-100 border-purple-300 dark:border-purple-600'
-                            : 'bg-transparent text-[#6E5B8C] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-800/60 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
                         }`}
                       >
                         1文集中
@@ -1541,12 +1541,12 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       <button
                         type="button"
                         onClick={cycleFontScale}
-                        className="px-2 py-1 rounded-lg text-[11px] font-extrabold border border-purple-200/80 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer"
+                        className="px-2 py-1 rounded-lg text-[11px] font-extrabold border border-purple-200/60 dark:border-purple-400/16 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/30 cursor-pointer"
                         title="文字サイズ切替"
                       >
                         文字:{prefs.fontScale === 'sm' ? '小' : prefs.fontScale === 'md' ? '中' : '大'}
                       </button>
-                      <div className="flex items-center gap-1 text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300 tabular-nums">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-[#645785] dark:text-purple-300 tabular-nums">
                         <span>読了 {completedSet.size}/{flatSentences.length}</span>
                         <span className="text-purple-700 dark:text-purple-200">{progressPct}%</span>
                       </div>
@@ -1566,7 +1566,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
         }`}
       >
         {!activeLesson ? (
-          <div className="max-w-xl mx-auto mt-6 sm:mt-12 rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/60 shadow-lg p-6 sm:p-9 text-center space-y-5">
+          <div className="max-w-xl mx-auto mt-6 sm:mt-12 rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-lg p-6 sm:p-9 text-center space-y-5">
             <div className="w-16 h-16 mx-auto rounded-2xl bg-purple-100 dark:bg-purple-900/50 border border-purple-200 dark:border-purple-700/60 flex items-center justify-center text-purple-700 dark:text-purple-200">
               <BookOpen className="w-8 h-8" />
             </div>
@@ -1575,7 +1575,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               <h1 className="text-xl sm:text-2xl font-black tracking-tight">
                 教科書リーダーの準備ができました
               </h1>
-              <p className="text-xs sm:text-sm text-[#6E5B8C] dark:text-purple-300/90 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#645785] dark:text-purple-300/90 leading-relaxed">
                 まだ本文が登録されていません。教科書の英文を貼り付けるか、ファイルを読み込むと、単語タップ詳細・新出語マーカー・リスニング・日本語訳・単語帳/熟語帳/構文帳への直接ジャンプがすぐに使えます。
               </p>
             </div>
@@ -1595,7 +1595,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               <button
                 type="button"
                 onClick={() => quickFileInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white dark:bg-[#120D1D] border border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-100 text-sm font-bold hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white dark:bg-[#141026] border border-purple-300 dark:border-purple-700 text-purple-800 dark:text-purple-100 text-sm font-bold hover:bg-purple-50 dark:hover:bg-purple-900/40 transition cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>ファイルを読込</span>
@@ -1609,7 +1609,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-purple-200/70 dark:border-purple-800/50 text-left">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 border-t border-purple-200/55 dark:border-purple-400/15 text-left">
               {[
                 { title: '単語タップ詳細', desc: '発音・意味・習得記録' },
                 { title: '新出語マーカー', desc: '自動強調＋手動マーキング' },
@@ -1618,12 +1618,12 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               ].map(f => (
                 <div
                   key={f.title}
-                  className="p-2.5 rounded-xl bg-purple-50/80 dark:bg-[#23193A]/70 border border-purple-200/60 dark:border-purple-800/40"
+                  className="p-2.5 rounded-xl bg-purple-50/80 dark:bg-[#261F47]/70 border border-purple-200/60 dark:border-purple-800/40"
                 >
-                  <div className="text-[11px] font-black text-[#241738] dark:text-white">
+                  <div className="text-[11px] font-black text-[#1E1638] dark:text-white">
                     {f.title}
                   </div>
-                  <div className="text-[10px] text-[#7A6699] dark:text-purple-300/80 mt-0.5">
+                  <div className="text-[10px] text-[#6F628B] dark:text-purple-300/80 mt-0.5">
                     {f.desc}
                   </div>
                 </div>
@@ -1634,7 +1634,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           /* ② Clean Plain English + Line-by-Line JP + Clickable Words/Phrases + Freehand Pen/Highlighter */
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="text-xs font-bold text-[#6E5B8C] dark:text-purple-300/85">
+              <div className="text-xs font-bold text-[#645785] dark:text-purple-300/85">
                 {inkTool === 'select'
                   ? '1行ずつ対訳 · 単語や熟語をタップすると下に意味が表示されます'
                   : '自由にメモ・マーカーが書けます（単語を調べる時は「選択」へ）'}
@@ -1642,7 +1642,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPlainJp(v => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/90 dark:bg-[#19112A] text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-purple-200 dark:border-purple-700 bg-white/90 dark:bg-[#1F183B] text-[11px] font-bold text-[#594E78] dark:text-purple-200 hover:bg-purple-50 cursor-pointer"
               >
                 <Languages className="w-3.5 h-3.5" />
                 <span>{showPlainJp ? '日本語訳を隠す' : '日本語訳を表示'}</span>
@@ -1660,7 +1660,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               onClearAll={clearInkStrokes}
             />
 
-            <article className="relative rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/55 shadow-sm p-5 sm:p-8 space-y-6 overflow-hidden">
+            <article className="relative rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm p-5 sm:p-8 space-y-6 overflow-hidden">
               {activeLesson.paragraphs.map((paragraph, pIdx) => (
                 <div
                   key={paragraph.id}
@@ -1686,7 +1686,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       >
                         <div className="flex items-start justify-between gap-2.5">
                           <p
-                            className={`font-serif text-[#241738] dark:text-[#F4EFFF] leading-[1.9] flex-1 ${
+                            className={`font-serif text-[#1E1638] dark:text-[#F4EFFF] leading-[1.9] flex-1 ${
                               prefs.fontScale === 'sm'
                                 ? 'text-[15px]'
                                 : prefs.fontScale === 'lg'
@@ -1742,13 +1742,13 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           /* ③ Summary Page */
           <div className="space-y-4">
             {activeBuiltInMeta?.summary ? (
-              <div className="rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/55 shadow-sm p-5 sm:p-8 space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-100 dark:border-purple-800/50">
+              <div className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm p-5 sm:p-8 space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-100 dark:border-purple-400/15">
                   <div>
-                    <h2 className="text-base sm:text-lg font-black text-[#241738] dark:text-white">
+                    <h2 className="text-base sm:text-lg font-black text-[#1E1638] dark:text-white">
                       {activeLesson.title} 要約
                     </h2>
-                    <p className="text-[11px] text-[#7A6699] dark:text-purple-300/80 mt-0.5">
+                    <p className="text-[11px] text-[#6F628B] dark:text-purple-300/80 mt-0.5">
                       英文サマリー・日本語訳・重要ポイント
                     </p>
                   </div>
@@ -1764,7 +1764,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowSummaryJp(v => !v)}
-                      className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl border border-purple-200 dark:border-purple-700 text-[11px] font-bold text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                     >
                       {showSummaryJp ? '訳を隠す' : '訳を表示'}
                     </button>
@@ -1775,7 +1775,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                   <div className="text-[11px] font-extrabold tracking-wider uppercase text-purple-700 dark:text-purple-300">
                     English Summary
                   </div>
-                  <p className="font-serif text-[16px] sm:text-[18px] leading-[1.95] text-[#241738] dark:text-white">
+                  <p className="font-serif text-[16px] sm:text-[18px] leading-[1.95] text-[#1E1638] dark:text-white">
                     {activeBuiltInMeta.summary.summaryEn}
                   </p>
                 </div>
@@ -1799,7 +1799,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                     {activeBuiltInMeta.summary.keyPoints.map((pt, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2.5 text-xs sm:text-[13.5px] leading-relaxed text-[#241738] dark:text-purple-50 bg-amber-50/75 dark:bg-amber-950/30 border border-amber-200/75 dark:border-amber-800/50 rounded-2xl px-3.5 py-2.5"
+                        className="flex items-start gap-2.5 text-xs sm:text-[13.5px] leading-relaxed text-[#1E1638] dark:text-purple-50 bg-amber-50/75 dark:bg-amber-950/30 border border-amber-200/75 dark:border-amber-800/50 rounded-2xl px-3.5 py-2.5"
                       >
                         <span className="w-5 h-5 rounded-full bg-amber-500 text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                           {idx + 1}
@@ -1811,7 +1811,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/55 p-8 text-center text-sm text-[#6E5B8C] dark:text-purple-300">
+              <div className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 p-8 text-center text-sm text-[#645785] dark:text-purple-300">
                 このレッスンの要約はまだ登録されていません。
               </div>
             )}
@@ -1826,7 +1826,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
         ) : (
           <div className="space-y-5">
             {/* Compact legend & progress strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#6E5B8C] dark:text-purple-300/85">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#645785] dark:text-purple-300/85">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3.5 h-3 rounded-xs bg-amber-200/90 dark:bg-amber-500/40 border border-amber-400/50" />
@@ -1849,7 +1849,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               return (
                 <section
                   key={paragraph.id}
-                  className="rounded-3xl bg-white/95 dark:bg-[#19112A]/95 border border-purple-200/80 dark:border-purple-800/55 shadow-sm overflow-hidden"
+                  className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm overflow-hidden"
                 >
                   {paragraph.heading && (
                     <div className="px-5 sm:px-7 pt-5 pb-2 border-b border-purple-100 dark:border-purple-800/40">
@@ -1950,7 +1950,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                             return next;
                                           })
                                         }
-                                        className="text-[10px] font-bold text-[#7A6699] dark:text-purple-300 hover:underline shrink-0 cursor-pointer"
+                                        className="text-[10px] font-bold text-[#6F628B] dark:text-purple-300 hover:underline shrink-0 cursor-pointer"
                                       >
                                         隠す
                                       </button>
@@ -1966,7 +1966,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                         return next;
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-900/30 border border-purple-200/70 dark:border-purple-800/60 text-[11px] font-bold text-[#6E5B8C] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-purple-900/30 border border-purple-200/70 dark:border-purple-400/18 text-[11px] font-bold text-[#645785] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
                                   >
                                     <Languages className="w-3 h-3" />
                                     <span>訳を表示</span>
@@ -2005,7 +2005,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                 )}
 
                               {s.note && (
-                                <div className="text-[11px] text-[#6E5B8C] dark:text-purple-300/80 bg-amber-50/70 dark:bg-amber-950/25 border-l-2 border-amber-400 px-2.5 py-1.5 rounded-r-lg">
+                                <div className="text-[11px] text-[#645785] dark:text-purple-300/80 bg-amber-50/70 dark:bg-amber-950/25 border-l-2 border-amber-400 px-2.5 py-1.5 rounded-r-lg">
                                   {s.note}
                                 </div>
                               )}
@@ -2029,7 +2029,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           <div
             role="region"
             aria-label="選択した単語・熟語の詳細"
-            className="fixed left-0 right-0 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-0 z-[45] border-t border-purple-300/90 dark:border-purple-700/80 bg-white/98 dark:bg-[#19112A]/98 backdrop-blur-lg shadow-[0_-12px_40px_rgba(36,23,56,0.18)] dark:shadow-[0_-12px_40px_rgba(0,0,0,0.5)]"
+            className="fixed left-0 right-0 bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-0 z-[45] border-t border-purple-300/90 dark:border-purple-700/80 bg-white/98 dark:bg-[#1F183B]/98 backdrop-blur-lg shadow-[0_-12px_40px_rgba(36,23,56,0.18)] dark:shadow-[0_-12px_40px_rgba(0,0,0,0.5)]"
             style={{ transform: 'translate3d(0, 0, 0)' }}
           >
             <div className="max-w-4xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 space-y-3 max-h-[48vh] overflow-y-auto">
@@ -2052,11 +2052,11 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                            <span className="text-xl sm:text-2xl font-black tracking-tight text-[#241738] dark:text-white">
+                            <span className="text-xl sm:text-2xl font-black tracking-tight text-[#1E1638] dark:text-white">
                               {p.text}
                             </span>
                             {p.phonetic && (
-                              <span className="text-xs font-mono text-[#7A6699] dark:text-purple-300/85">
+                              <span className="text-xs font-mono text-[#6F628B] dark:text-purple-300/85">
                                 {p.phonetic}
                               </span>
                             )}
@@ -2080,7 +2080,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStepSelectedWord(-1)}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                             aria-label="前の語"
                           >
                             <ChevronLeft className="w-4 h-4" />
@@ -2088,7 +2088,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStepSelectedWord(1)}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                             aria-label="次の語"
                           >
                             <ChevronRight className="w-4 h-4" />
@@ -2096,7 +2096,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedRef(null)}
-                            className="p-1.5 rounded-lg text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer ml-1"
+                            className="p-1.5 rounded-lg text-[#594E78] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer ml-1"
                             aria-label="詳細を閉じる"
                           >
                             <X className="w-5 h-5" />
@@ -2110,7 +2110,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                             {p.pos}
                           </div>
                         )}
-                        <div className="text-sm font-bold text-[#241738] dark:text-white leading-snug">
+                        <div className="text-sm font-bold text-[#1E1638] dark:text-white leading-snug">
                           {p.meaning || (p.item ? getPlainMeaning(p.item) : '（意味データなし）')}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -2149,7 +2149,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                            <span className="text-xl sm:text-2xl font-black tracking-tight text-[#241738] dark:text-white">
+                            <span className="text-xl sm:text-2xl font-black tracking-tight text-[#1E1638] dark:text-white">
                               {tok.clean}
                             </span>
                             {tok.wordMatch && tok.wordMatch.matchedLemma !== tok.lower && (
@@ -2159,7 +2159,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                             )}
                             {(tok.newWordEntry?.phonetic ||
                               getWordPhonetic(tok.wordMatch?.item || tok.clean)) && (
-                              <span className="text-xs font-mono text-[#7A6699] dark:text-purple-300/85">
+                              <span className="text-xs font-mono text-[#6F628B] dark:text-purple-300/85">
                                 {tok.newWordEntry?.phonetic ||
                                   getWordPhonetic(tok.wordMatch?.item || tok.clean)}
                               </span>
@@ -2183,7 +2183,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                                 tok.isCustomMarked
                                   ? 'bg-amber-200 dark:bg-amber-500/40 text-amber-950 dark:text-amber-50 border-amber-400'
-                                  : 'bg-white dark:bg-[#120D1D] text-[#5D4B7A] dark:text-purple-200 border-purple-200 dark:border-purple-700 hover:bg-amber-50 dark:hover:bg-amber-950/30'
+                                  : 'bg-white dark:bg-[#141026] text-[#594E78] dark:text-purple-200 border-purple-200 dark:border-purple-700 hover:bg-amber-50 dark:hover:bg-amber-950/30'
                               }`}
                             >
                               <Highlighter className="w-3 h-3" />
@@ -2198,7 +2198,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStepSelectedWord(-1)}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                             aria-label="前の単語"
                           >
                             <ChevronLeft className="w-4 h-4" />
@@ -2206,7 +2206,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => handleStepSelectedWord(1)}
-                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                            className="p-1.5 rounded-lg border border-purple-200 dark:border-purple-700 text-[#594E78] dark:text-purple-200 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
                             aria-label="次の単語"
                           >
                             <ChevronRight className="w-4 h-4" />
@@ -2214,7 +2214,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedRef(null)}
-                            className="p-1.5 rounded-lg text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer ml-1"
+                            className="p-1.5 rounded-lg text-[#594E78] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer ml-1"
                             aria-label="詳細を閉じる"
                           >
                             <X className="w-5 h-5" />
@@ -2236,7 +2236,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-sm font-bold text-[#241738] dark:text-amber-50">
+                            <div className="text-sm font-bold text-[#1E1638] dark:text-amber-50">
                               {tok.newWordEntry.meaning || '（意味メモなし）'}
                             </div>
                           </div>
@@ -2248,7 +2248,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           const status = getDeckStatus('words', match.item.id);
                           const bookmarked = bookmarkMap.words.has(match.item.id);
                           return (
-                            <div className="p-3 rounded-2xl bg-purple-50/90 dark:bg-[#23193A]/90 border border-purple-200 dark:border-purple-700/60 space-y-2">
+                            <div className="p-3 rounded-2xl bg-purple-50/90 dark:bg-[#261F47]/90 border border-purple-200 dark:border-purple-700/60 space-y-2">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[10px] font-extrabold text-purple-800 dark:text-purple-200">
                                   単語帳 #{match.item.id} · {stripWordMarkup(match.item.word)}
@@ -2268,7 +2268,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                   />
                                 </button>
                               </div>
-                              <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white leading-snug">
+                              <div className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white leading-snug">
                                 {getPlainMeaning(match.item)}
                               </div>
                               <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
@@ -2291,7 +2291,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                             : opt.id === 'vague'
                                             ? 'bg-amber-500 text-white'
                                             : 'bg-rose-600 text-white'
-                                          : 'bg-white dark:bg-[#19112A] text-[#6E5B8C] dark:text-purple-300 border border-purple-200 dark:border-purple-700'
+                                          : 'bg-white dark:bg-[#1F183B] text-[#645785] dark:text-purple-300 border border-purple-200 dark:border-purple-700'
                                       }`}
                                     >
                                       {opt.label}
@@ -2324,7 +2324,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                             <div className="text-[10px] font-extrabold text-emerald-900 dark:text-emerald-200">
                               {DATASET_META[m.dataset].shortLabel} #{m.item.id} · {stripWordMarkup(m.item.word)}
                             </div>
-                            <div className="text-xs font-bold text-[#241738] dark:text-white leading-snug">
+                            <div className="text-xs font-bold text-[#1E1638] dark:text-white leading-snug">
                               {getPlainMeaning(m.item)}
                             </div>
                             <button
@@ -2349,7 +2349,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                 </span>
                               )}
                             </div>
-                            <div className="text-sm font-bold text-[#241738] dark:text-sky-50">
+                            <div className="text-sm font-bold text-[#1E1638] dark:text-sky-50">
                               {tok.quickGloss.meaning}
                             </div>
                           </div>
@@ -2361,7 +2361,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           !tok.quickGloss &&
                           tok.idiomMatches.length === 0 &&
                           tok.syntaxMatches.length === 0 && (
-                            <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#23193A]/50 border border-purple-200/70 dark:border-purple-800/50 space-y-2 text-xs text-[#6E5B8C] dark:text-purple-300">
+                            <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#261F47]/50 border border-purple-200/55 dark:border-purple-400/15 space-y-2 text-xs text-[#645785] dark:text-purple-300">
                               <p className="leading-relaxed">
                                 アプリ内の辞書・単語帳には一致しませんでした。
                               </p>
@@ -2389,16 +2389,16 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
       {/* Collapsible Vocabulary & Expressions Drawer */}
       {isVocabDrawerOpen && activeLesson && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-[#1E1638]/38 dark:bg-[#0B0816]/65 backdrop-blur-md"
           onClick={e => {
             if (e.target === e.currentTarget) setIsVocabDrawerOpen(false);
           }}
         >
-          <div className="w-full max-w-md h-full bg-[#FAF7FF] dark:bg-[#19112A] border-l border-purple-200 dark:border-purple-800 shadow-2xl flex flex-col">
-            <div className="px-4 py-3.5 border-b border-purple-200/80 dark:border-purple-800/60 flex items-center justify-between">
+          <div className="w-full max-w-md h-full bg-[#F4F2FA] dark:bg-[#1F183B] border-l border-purple-200 dark:border-purple-800 shadow-2xl flex flex-col">
+            <div className="px-4 py-3.5 border-b border-purple-200/55 dark:border-purple-400/15 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-black">語彙・表現リスト</h2>
-                <p className="text-[11px] text-[#7A6699] dark:text-purple-300/80">
+                <p className="text-[11px] text-[#6F628B] dark:text-purple-300/80">
                   本文内の新出語・単語帳・熟語・構文の一覧
                 </p>
               </div>
@@ -2412,7 +2412,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-1 p-2 border-b border-purple-200/60 dark:border-purple-800/50 bg-white/60 dark:bg-[#140E22]/60">
+            <div className="grid grid-cols-3 gap-1 p-2 border-b border-purple-200/60 dark:border-purple-400/15 bg-white/60 dark:bg-[#141026]/60">
               {(
                 [
                   { id: 'new', label: `新出語 (${vocabSummary.newList.length})` },
@@ -2427,7 +2427,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                   className={`py-2 px-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap ${
                     vocabTab === t.id
                       ? 'bg-purple-700 text-white shadow-xs'
-                      : 'text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                      : 'text-[#594E78] dark:text-purple-200 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
                   }`}
                 >
                   {t.label}
@@ -2438,14 +2438,14 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
               {vocabTab === 'new' && (
                 vocabSummary.newList.length === 0 ? (
-                  <p className="text-xs text-[#7A6699] dark:text-purple-300/80 p-4 text-center leading-relaxed">
+                  <p className="text-xs text-[#6F628B] dark:text-purple-300/80 p-4 text-center leading-relaxed">
                     新出語がまだありません。本文内の単語をタップして「マーカーを引く」か、編集画面で新出語リストを追加してください。
                   </p>
                 ) : (
                   vocabSummary.newList.map(row => (
                     <div
                       key={row.key}
-                      className="p-3 rounded-2xl bg-white dark:bg-[#1E1535] border border-amber-200/80 dark:border-amber-800/50 space-y-1.5"
+                      className="p-3 rounded-2xl bg-white dark:bg-[#211A40] border border-amber-200/80 dark:border-amber-800/50 space-y-1.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -2504,14 +2504,14 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                 vocabSummary.matchedWords.map(item => (
                   <div
                     key={item.id}
-                    className="p-3 rounded-2xl bg-white dark:bg-[#1E1535] border border-purple-200/80 dark:border-purple-800/50 flex items-center justify-between gap-2"
+                    className="p-3 rounded-2xl bg-white dark:bg-[#211A40] border border-purple-200/80 dark:border-purple-400/15 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5">
                         <span className="text-[10px] font-mono font-bold text-[#8A76A8]">#{item.id}</span>
                         <span className="text-sm font-black truncate">{stripWordMarkup(item.word)}</span>
                       </div>
-                      <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/85 truncate mt-0.5">
+                      <div className="text-[11px] text-[#594E78] dark:text-purple-200/85 truncate mt-0.5">
                         {getPlainMeaning(item)}
                       </div>
                     </div>
@@ -2540,14 +2540,14 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
 
               {vocabTab === 'phrases' && (
                 vocabSummary.matchedPhrases.length === 0 ? (
-                  <p className="text-xs text-[#7A6699] dark:text-purple-300/80 p-4 text-center">
+                  <p className="text-xs text-[#6F628B] dark:text-purple-300/80 p-4 text-center">
                     該当する熟語・構文は見つかりませんでした。
                   </p>
                 ) : (
                   vocabSummary.matchedPhrases.map(({ dataset, item }) => (
                     <div
                       key={`${dataset}_${item.id}`}
-                      className="p-3 rounded-2xl bg-white dark:bg-[#1E1535] border border-emerald-200/80 dark:border-emerald-800/50 flex items-center justify-between gap-2"
+                      className="p-3 rounded-2xl bg-white dark:bg-[#211A40] border border-emerald-200/80 dark:border-emerald-800/50 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -2562,7 +2562,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                           </span>
                           <span className="text-xs font-black truncate">{stripWordMarkup(item.word)}</span>
                         </div>
-                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/85 truncate mt-1">
+                        <div className="text-[11px] text-[#594E78] dark:text-purple-200/85 truncate mt-1">
                           {getPlainMeaning(item)}
                         </div>
                       </div>

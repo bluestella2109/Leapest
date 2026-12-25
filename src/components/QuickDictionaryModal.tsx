@@ -138,7 +138,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-5 bg-black/55 backdrop-blur-sm animate-backdrop-fade"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-5 bg-[#1E1638]/40 dark:bg-[#0B0816]/70 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="クイック単語検索"
@@ -146,10 +146,10 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[88vh] bg-white dark:bg-[#181128] border border-purple-200 dark:border-purple-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#241738] dark:text-white animate-modal-enter mt-4 sm:mt-0"
+        className="w-full max-w-2xl max-h-[88vh] leapest-modal rounded-[28px] flex flex-col overflow-hidden text-[#1E1638] dark:text-white animate-modal-enter mt-4 sm:mt-0"
       >
         {/* Top Search Bar */}
-        <div className="p-4 border-b border-purple-100 dark:border-purple-900/50 space-y-2.5 bg-purple-50/70 dark:bg-[#22173B]">
+        <div className="p-4 border-b border-purple-200/55 dark:border-purple-400/15 space-y-2.5 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <Search className="w-5 h-5 text-purple-600 dark:text-purple-300 shrink-0" />
             <input
@@ -178,14 +178,14 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 text-[#5D4B7A] dark:text-purple-200 cursor-pointer"
+              className="p-1.5 rounded-xl hover:bg-purple-100 dark:hover:bg-purple-900/50 text-[#594E78] dark:text-purple-200 cursor-pointer"
               aria-label="閉じる"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
           {(idioms.length > 0 || syntaxItems.length > 0) && (
-            <div className="inline-flex flex-wrap p-0.5 rounded-xl bg-purple-100/90 dark:bg-[#181128] border border-purple-200 dark:border-purple-800/60 gap-0.5">
+            <div className="inline-flex flex-wrap p-0.5 rounded-xl bg-purple-100/90 dark:bg-[#181128] border border-purple-200/65 dark:border-purple-400/18 gap-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -193,7 +193,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                   setSelectedWordId(null);
                 }}
                 className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                  activeDataset === 'words' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                  activeDataset === 'words' ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#16122B]' : 'text-[#594E78] dark:text-purple-200'
                 }`}
               >
                 英単語 ({words.length})
@@ -206,7 +206,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                     setSelectedWordId(null);
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                    activeDataset === 'idioms' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                    activeDataset === 'idioms' ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#16122B]' : 'text-[#594E78] dark:text-purple-200'
                   }`}
                 >
                   英熟語 ({idioms.length})
@@ -220,7 +220,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                     setSelectedWordId(null);
                   }}
                   className={`px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
-                    activeDataset === 'syntax' ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]' : 'text-[#5D4B7A] dark:text-purple-200'
+                    activeDataset === 'syntax' ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#16122B]' : 'text-[#594E78] dark:text-purple-200'
                   }`}
                 >
                   英語構文 ({syntaxItems.length})
@@ -233,7 +233,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
         {/* Results */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2">
           {results.length === 0 ? (
-            <div className="py-12 text-center space-y-2 text-[#6D5B8A] dark:text-purple-300/75">
+            <div className="py-12 text-center space-y-2 text-[#645785] dark:text-purple-300/75">
               <BookOpen className="w-8 h-8 mx-auto opacity-60" />
               <p className="text-sm font-bold">
                 一致する{isSyntax ? '英語構文' : isIdiom ? '英熟語' : '単語'}が見つかりませんでした
@@ -253,7 +253,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
               return (
                 <div
                   key={w.id}
-                  className="p-3 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211838] hover:border-purple-400 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  className="p-3 rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/40 dark:bg-[#211838] hover:border-purple-400 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                 >
                   <div
                     onClick={() => setSelectedWordId(w.id)}
@@ -263,11 +263,11 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
                       <span className="font-mono text-[11px] font-bold text-[#7D6C9A] dark:text-purple-300/75">
                         No.{w.id}
                       </span>
-                      <span className="text-base font-extrabold text-[#241738] dark:text-white">
+                      <span className="text-base font-extrabold text-[#1E1638] dark:text-white">
                         {stripWordMarkup(w.word)}
                       </span>
                       {phonetic && (
-                        <span className="font-ipa text-[11px] text-[#6D5B8A] dark:text-purple-300/80">
+                        <span className="font-ipa text-[11px] text-[#645785] dark:text-purple-300/80">
                           {phonetic}
                         </span>
                       )}
@@ -316,7 +316,7 @@ export const QuickDictionaryModal: React.FC<QuickDictionaryModalProps> = ({
         </div>
 
         {/* Footer Hint */}
-        <div className="px-4 py-2.5 border-t border-purple-100 dark:border-purple-900/50 bg-purple-50/50 dark:bg-[#150E24] flex items-center justify-between text-[11px] text-[#6D5B8A] dark:text-purple-300/75">
+        <div className="px-4 py-2.5 border-t border-purple-100 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#150E24] flex items-center justify-between text-[11px] text-[#645785] dark:text-purple-300/75">
           <span>
             全 {activeList.length} {isSyntax ? '構文' : isIdiom ? '熟語' : '語'}から瞬時に検索・ステータス変更が可能
           </span>

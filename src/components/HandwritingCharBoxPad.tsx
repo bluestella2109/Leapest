@@ -834,11 +834,11 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
   return (
     <div ref={containerRef} className="space-y-2.5">
       {/* Compact fixed ballpoint toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#C9A45C]/45 dark:border-purple-800/60 bg-white/90 dark:bg-[#1B142C]/90 px-3 py-1.5">
-        <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[#241738] dark:text-[#F7F3FF] select-none">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1B142C]/90 px-3 py-1.5">
+        <div className="inline-flex items-center gap-2 text-xs font-extrabold text-[#1E1638] dark:text-[#F5F3FF] select-none">
           <span className="inline-block w-3 h-3 rounded-full bg-[#1F1A2E] dark:bg-[#F3EEFF] ring-1 ring-black/15 dark:ring-white/25" />
           <span>1文字ひと枠</span>
-          <span className="text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300/80">
+          <span className="text-[11px] font-bold text-[#645785] dark:text-purple-300/80">
             {filledCount}/{layout.boxCount}
           </span>
         </div>
@@ -902,7 +902,7 @@ export const HandwritingCharBoxPad: React.FC<HandwritingCharBoxPadProps> = ({
       </div>
 
       {/* Tight-gap character boxes grouped by word; long words wrap into balanced rows */}
-      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2.5 py-2.5 px-2 rounded-2xl border border-[#C9A45C]/35 dark:border-purple-800/45 bg-purple-50/35 dark:bg-[#140E21]/55">
+      <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-2.5 py-2.5 px-2 rounded-2xl border border-purple-200/55 dark:border-purple-400/16 dark:border-purple-800/45 bg-purple-50/35 dark:bg-[#140E21]/55">
         {layout.groups.map((group, gIdx) => {
           const gapPx = 4;
           const availW = Math.max(220, containerWidth - 20);

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar as CalendarIcon, ChevronRight } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { ExamGoal } from '../types';
 import {
   CALENDAR_UPDATED_EVENT,
@@ -10,11 +10,9 @@ import {
   computeTestDailyTarget,
   eventOccursOnDate,
   fetchSchoolCalendar,
-  formatShortMonthDay,
-  getCountdownLabel,
   getDaysDiffFromToday,
   getEventStartYmd,
-  getWeekDaysFromAnchor,
+  getMonthGridDays,
   loadPersonalEvents,
   mergeAndSortEvents,
   toYmdLocal,
@@ -28,10 +26,12 @@ interface HomeCalendarWidgetProps {
   onOpenCalendar: () => void;
 }
 
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
 function dotColorClass(category: CalendarEventCategory): string {
-  if (category === 'test') return 'bg-rose-400';
-  if (category === 'school') return 'bg-sky-400';
-  return 'bg-purple-300';
+  if (category === 'test') return 'bg-rose-500';
+  if (category === 'school') return 'bg-sky-500';
+  return 'bg-purple-500';
 }
 
 export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
@@ -46,6 +46,12 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
     loadPersonalEvents()
   );
   const [loading, setLoading] = useState(true);
+
+  const today = useMemo(() => new Date(), []);
+  const todayYmd = useMemo(() => toYmdLocal(today), [today]);
+
+  const [viewYear, setViewYear] = useState(() => today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(() => today.getMonth());
 
   useEffect(() => {
     let active = true;
@@ -62,10 +68,6 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
     };
   }, []);
 
-  const today = useMemo(() => new Date(), []);
-  const todayYmd = useMemo(() => toYmdLocal(today), [today]);
-  const weekDays = useMemo(() => getWeekDaysFromAnchor(today), [today]);
-
   const allEvents = useMemo(() => {
     const studyEvents = buildLocalStudyEvents(examGoal);
     return mergeAndSortEvents([...(fetchState?.events || []), ...personalEvents], studyEvents);
@@ -79,116 +81,203 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
     [allEvents, examGoal, totalWords, masteredCount, weakCount]
   );
 
-  const upcoming = useMemo(() => {
-    return allEvents
-      .filter(ev => getDaysDiffFromToday(getEventStartYmd(ev)) >= 0)
-      .slice(0, 2);
+  const monthDays = useMemo(() => getMonthGridDays(viewYear, viewMonth), [viewYear, viewMonth]);
+
+  // Display compact 5-week or 6-week slice matching the month neatly
+  const visibleDays = useMemo(() => {
+    // Trim trailing full next-month row if all 7 days are outside current month
+    if (monthDays.length === 42) {
+      const lastRow = monthDays.slice(35);
+      if (lastRow.every(d => !d.inCurrentMonth)) {
+        return monthDays.slice(0, 35);
+      }
+    }
+    return monthDays;
+  }, [monthDays]);
+
+  const nextEvent = useMemo(() => {
+    return allEvents.find(ev => getDaysDiffFromToday(getEventStartYmd(ev)) >= 0) || null;
   }, [allEvents]);
 
+  const handlePrevMonth = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (viewMonth === 0) {
+      setViewYear(y => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth(m => m - 1);
+    }
+  };
+
+  const handleNextMonth = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (viewMonth === 11) {
+      setViewYear(y => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth(m => m + 1);
+    }
+  };
+
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onOpenCalendar}
-      className="w-full text-left rounded-2xl bg-purple-950/75 hover:bg-purple-900/85 backdrop-blur-md border border-purple-300/45 hover:border-purple-200/75 p-3 shadow-lg transition cursor-pointer group"
-      aria-label="学校・学習カレンダーを開く"
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onOpenCalendar();
+        }
+      }}
+      aria-label="学習カレンダーを開く"
+      className="leapest-card rounded-[26px] p-4 sm:p-5 h-full flex flex-col justify-between cursor-pointer group hover:border-purple-400/50 dark:hover:border-purple-400/40 transition-all"
     >
-      {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2 mb-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <CalendarIcon className="w-3.5 h-3.5 text-purple-200 shrink-0" />
-          <span className="text-[11px] font-black text-white tracking-wide truncate tabular-nums">
-            {today.getFullYear()}年{today.getMonth() + 1}月
+      {/* Card Header */}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-500/20 text-purple-600 dark:text-purple-300 flex items-center justify-center shrink-0">
+            <CalendarIcon className="w-4 h-4" />
           </span>
+          <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
+            学習カレンダー
+          </h3>
         </div>
-        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-purple-200/85 group-hover:text-white transition shrink-0">
-          開く
-          <ChevronRight className="w-3 h-3" />
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-purple-600 dark:text-purple-300 group-hover:translate-x-0.5 transition shrink-0 whitespace-nowrap">
+          すべて見る
+          <ChevronRight className="w-3.5 h-3.5" />
         </span>
       </div>
 
-      {/* Mini 7-day Week Strip */}
-      <div className="grid grid-cols-7 gap-0.5 mb-2.5 pb-2 border-b border-white/12">
-        {weekDays.map(day => {
-          const isToday = day.ymd === todayYmd;
-          const dayEvents = allEvents.filter(ev => eventOccursOnDate(ev, day.ymd));
-          const uniqueCats = Array.from(new Set(dayEvents.map(ev => ev.category))).slice(0, 3);
-          return (
-            <div
-              key={day.ymd}
-              className={`flex flex-col items-center py-1 rounded-lg ${
-                isToday ? 'bg-purple-500/85 text-white' : 'text-purple-100/85'
-              }`}
-            >
-              <span
-                className={`text-[8px] font-bold leading-none mb-0.5 ${
-                  isToday
-                    ? 'text-purple-100'
-                    : day.weekday === 0
-                      ? 'text-rose-300'
-                      : day.weekday === 6
-                        ? 'text-sky-300'
-                        : 'text-purple-200/70'
-                }`}
-              >
-                {day.label}
-              </span>
-              <span className="text-[11px] font-extrabold leading-none tabular-nums">
-                {day.day}
-              </span>
-              <span className="flex items-center gap-[2px] h-1.5 mt-0.5">
-                {uniqueCats.map(cat => (
-                  <span key={cat} className={`w-1 h-1 rounded-full ${dotColorClass(cat)}`} />
-                ))}
-              </span>
-            </div>
-          );
-        })}
+      {/* Month Switcher */}
+      <div className="flex items-center justify-between px-1 mb-2.5">
+        <button
+          type="button"
+          onClick={handlePrevMonth}
+          aria-label="前の月"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <span className="text-sm font-extrabold text-[#1E1638] dark:text-white tabular-nums tracking-tight">
+          {viewYear}年 {viewMonth + 1}月
+        </span>
+        <button
+          type="button"
+          onClick={handleNextMonth}
+          aria-label="次の月"
+          className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
-      {/* Next 2 Upcoming Events */}
+      {/* Weekday Headers */}
+      <div className="grid grid-cols-7 text-center mb-1">
+        {WEEKDAYS.map((w, idx) => (
+          <span
+            key={w}
+            className={`text-[10px] font-bold py-0.5 ${
+              idx === 0
+                ? 'text-rose-500/85 dark:text-rose-400/90'
+                : idx === 6
+                ? 'text-sky-600/85 dark:text-sky-400/90'
+                : 'text-[#7F729B] dark:text-[#9E93BF]'
+            }`}
+          >
+            {w}
+          </span>
+        ))}
+      </div>
+
+      {/* Month Grid */}
       {loading ? (
-        <div className="space-y-1.5">
-          <div className="h-4 rounded bg-white/10 animate-pulse" />
-          <div className="h-4 rounded bg-white/10 animate-pulse w-4/5" />
+        <div className="grid grid-cols-7 gap-1 py-4">
+          {Array.from({ length: 28 }).map((_, i) => (
+            <div key={i} className="h-6 rounded-md bg-purple-100/60 dark:bg-white/5 animate-pulse" />
+          ))}
         </div>
-      ) : upcoming.length === 0 ? (
-        <p className="text-[10px] font-semibold text-purple-200/75 text-center py-1">
-          {fetchState && !fetchState.ok
-            ? '公開設定後に学校予定を表示'
-            : '直近の予定はありません'}
-        </p>
       ) : (
-        <div className="space-y-1.5">
-          {upcoming.map(ev => {
-            const ymd = getEventStartYmd(ev);
+        <div className="grid grid-cols-7 gap-y-0.5 text-center">
+          {visibleDays.map(day => {
+            const isToday = day.ymd === todayYmd;
+            const dayEvents = allEvents.filter(ev => eventOccursOnDate(ev, day.ymd));
+            const uniqueCats = Array.from(new Set(dayEvents.map(ev => ev.category))).slice(0, 3);
             return (
-              <div key={ev.id} className="flex items-center gap-1.5 min-w-0">
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColorClass(ev.category)}`} />
-                <span className="text-[10px] font-bold text-[#F4E6C8]/90 shrink-0 tabular-nums">
-                  {formatShortMonthDay(ymd)}
+              <div
+                key={day.ymd}
+                className="flex flex-col items-center justify-center py-0.5"
+              >
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold tabular-nums leading-none transition-colors ${
+                    isToday
+                      ? 'bg-purple-600 text-white shadow-sm'
+                      : day.inCurrentMonth
+                      ? 'text-[#2C214A] dark:text-[#EAE5FA]'
+                      : 'text-[#B5ABCC] dark:text-[#5C517A]'
+                  }`}
+                >
+                  {day.day}
                 </span>
-                <span className="text-[10px] font-semibold text-white/95 truncate flex-1 min-w-0">
-                  {ev.title}
-                </span>
-                <span className="text-[9px] font-extrabold text-amber-200/90 shrink-0 tabular-nums">
-                  {getCountdownLabel(ymd)}
+                <span className="flex items-center justify-center gap-[2px] h-1.5 mt-0.5">
+                  {uniqueCats.map(cat => (
+                    <span
+                      key={cat}
+                      className={`w-1 h-1 rounded-full ${dotColorClass(cat)}`}
+                    />
+                  ))}
                 </span>
               </div>
             );
           })}
         </div>
       )}
-      {/* Compact Test Countdown Daily Target */}
-      {testTarget && (
-        <div className="mt-2 pt-2 border-t border-white/12 flex items-center justify-between gap-2 text-[10px] font-bold">
-          <span className="text-rose-200 truncate">
-            {testTarget.title} {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
-          </span>
-          <span className="text-[#F4E6C8] shrink-0 tabular-nums">
-            1日約{testTarget.wordsPerDay}語
-          </span>
+
+      {/* Quiet Legend + Next Target Footer */}
+      <div className="mt-3 pt-2.5 border-t border-purple-200/50 dark:border-purple-400/15 space-y-1.5">
+        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-[#6F628B] dark:text-[#B4A9D4]">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+              テスト
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+              学校
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+              学習
+            </span>
+          </div>
+          {testTarget && (
+            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300 font-bold tabular-nums whitespace-nowrap">
+              <Star className="w-3 h-3 fill-current" />
+              1日約{testTarget.wordsPerDay}語
+            </span>
+          )}
         </div>
-      )}
-    </button>
+
+        {nextEvent && !testTarget && (
+          <div className="flex items-center gap-1.5 text-[11px] min-w-0">
+            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColorClass(nextEvent.category)}`} />
+            <span className="font-bold text-[#2C214A] dark:text-[#EAE5FA] truncate">
+              {nextEvent.title}
+            </span>
+          </div>
+        )}
+
+        {testTarget && (
+          <div className="flex items-center justify-between gap-2 text-[11px] min-w-0">
+            <span className="font-bold text-rose-600 dark:text-rose-300 truncate">
+              {testTarget.title}
+            </span>
+            <span className="font-extrabold text-[#1E1638] dark:text-white shrink-0 tabular-nums">
+              {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
   );
 };

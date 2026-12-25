@@ -105,17 +105,17 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4 animate-backdrop-fade">
-      <div className="w-full max-w-xl bg-white dark:bg-[#1E1730] border border-purple-200 dark:border-purple-800/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-modal-enter">
+    <div className="fixed inset-0 z-50 bg-[#1E1638]/40 dark:bg-[#0B0816]/70 backdrop-blur-md flex items-center justify-center p-4 animate-backdrop-fade">
+      <div className="w-full max-w-xl leapest-modal rounded-[28px] overflow-hidden flex flex-col max-h-[90vh] animate-modal-enter">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-purple-100 dark:border-purple-800/60 flex items-center justify-between bg-purple-50/70 dark:bg-[#231B38]">
+        <div className="px-6 py-4 border-b border-purple-200/55 dark:border-purple-400/15 flex items-center justify-between bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-purple-100 dark:bg-purple-900/60">
+            <div className="p-2 rounded-xl bg-purple-100 dark:bg-purple-500/20">
               <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-300" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#2D1F4B] dark:text-purple-100">
-                Leapest 初回利用ガイド
+              <h2 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
+                LEAPEST 初回利用ガイド
               </h2>
               <p className="text-[11px] font-mono text-purple-600/80 dark:text-purple-300/80">
                 {step.subtitle} · {stepIdx + 1} / {GUIDE_STEPS.length}
@@ -158,7 +158,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
               {step.icon}
             </div>
             <div>
-              <h3 className="text-lg font-extrabold text-[#2D1F4B] dark:text-purple-50">
+              <h3 className="text-lg font-extrabold text-[#2F2657] dark:text-purple-50">
                 {step.title}
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4E3F71] dark:text-purple-200/90">
@@ -171,11 +171,11 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
             {step.highlights.map((h, i) => (
               <div
                 key={i}
-                className="p-3.5 rounded-xl bg-purple-50/70 dark:bg-[#261D3B] border border-purple-200/70 dark:border-purple-800/60 flex items-start gap-3"
+                className="p-3.5 rounded-xl bg-purple-50/70 dark:bg-[#261D3B] border border-purple-200/70 dark:border-purple-400/18 flex items-start gap-3"
               >
                 <CheckCircle2 className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="text-xs font-bold text-[#2D1F4B] dark:text-purple-100">
+                  <div className="text-xs font-bold text-[#2F2657] dark:text-purple-100">
                     {h.label}
                   </div>
                   <div className="text-xs text-[#6B5B8E] dark:text-purple-300/80 mt-0.5 leading-relaxed">
@@ -205,7 +205,7 @@ export const OnboardingGuideModal: React.FC<OnboardingGuideModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-purple-100 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211933] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t border-purple-100 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#211933] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (isFirst ? handleFinish() : setStepIdx(i => i - 1))}

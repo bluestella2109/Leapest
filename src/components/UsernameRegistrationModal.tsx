@@ -100,24 +100,24 @@ export const UsernameRegistrationModal: React.FC<UsernameRegistrationModalProps>
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center p-3.5 sm:p-5 bg-[#120A21]/85 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-[80] flex items-center justify-center p-3.5 sm:p-5 bg-[#1E1638]/48 dark:bg-[#0B0816]/76 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-labelledby="mandatory-username-title"
     >
-      <div className="w-full max-w-md rounded-3xl bg-[#FAF7FF] dark:bg-[#161024] border border-[#C9A45C]/70 dark:border-[#C9A45C]/45 shadow-2xl overflow-hidden animate-modal-enter">
+      <div className="w-full max-w-md rounded-[28px] leapest-modal overflow-hidden animate-modal-enter">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-purple-200/80 dark:border-purple-900/60 bg-purple-50/90 dark:bg-[#221836] flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-[#C9A45C] text-white shadow-sm shrink-0">
+        <div className="px-5 py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md flex items-center gap-3">
+          <div className="p-2.5 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-600 text-white shadow-sm shrink-0">
             <UserPlus className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-mono font-bold tracking-wider uppercase text-[#8C6D32] dark:text-[#E4C988]">
+            <p className="text-[10px] font-mono font-bold tracking-wider uppercase text-purple-700 dark:text-purple-300">
               REQUIRED SETUP · 1 DEVICE / 1 ID
             </p>
             <h2
               id="mandatory-username-title"
-              className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white"
+              className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white"
             >
               ユーザー名の登録（必須）
             </h2>
@@ -130,7 +130,7 @@ export const UsernameRegistrationModal: React.FC<UsernameRegistrationModalProps>
             学習記録と学習ランキングを管理するため、最初にご自身の<strong>固有ユーザー名</strong>を登録してください。
           </p>
 
-          <div className="rounded-2xl bg-purple-50/80 dark:bg-[#211738] border border-purple-200/80 dark:border-purple-800/60 p-3.5 space-y-2 text-[11px] sm:text-xs text-[#5D4B7A] dark:text-purple-200/85">
+          <div className="rounded-2xl bg-purple-50/80 dark:bg-[#211738] border border-purple-200/60 dark:border-purple-400/16 p-3.5 space-y-2 text-[11px] sm:text-xs text-[#594E78] dark:text-purple-200/85">
             <div className="flex items-start gap-2">
               <Lock className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0 mt-0.5" />
               <span>
@@ -146,7 +146,7 @@ export const UsernameRegistrationModal: React.FC<UsernameRegistrationModalProps>
           <div className="space-y-1.5">
             <label
               htmlFor="mandatory-username-input"
-              className="block text-xs font-bold text-[#241738] dark:text-purple-100"
+              className="block text-xs font-bold text-[#1E1638] dark:text-purple-100"
             >
               プレイヤー名（2〜20文字）
             </label>
@@ -161,7 +161,7 @@ export const UsernameRegistrationModal: React.FC<UsernameRegistrationModalProps>
               }}
               placeholder="例: ケンジ_Leapest / Sakura2026"
               autoFocus
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#100B1C] border border-purple-300 dark:border-purple-700 text-sm font-bold text-[#241738] dark:text-white outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#100B1C] border border-purple-300 dark:border-purple-700 text-sm font-bold text-[#1E1638] dark:text-white outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
             />
             {isPlaceholder && (
               <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">

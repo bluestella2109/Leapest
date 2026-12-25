@@ -41,7 +41,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
       className={`inline-flex items-center rounded-lg border p-0.5 shadow-sm select-none ${
         isHighMiss
           ? 'border-rose-400/80 dark:border-rose-600/80 bg-rose-50/70 dark:bg-[#2A1520]/90'
-          : 'border-purple-300/60 dark:border-purple-700/60 bg-white/80 dark:bg-[#191228]/80'
+          : 'border-purple-300/60 dark:border-purple-700/60 bg-white/80 dark:bg-[#1F183B]/80'
       } ${className}`}
       onClick={e => e.stopPropagation()}
     >
@@ -123,7 +123,7 @@ export const WordStatusButtons: React.FC<WordStatusButtonsProps> = ({
           onClick={() => onResetUnmemorized?.(wordId)}
           title="この単語の未暗記回数・状態をリセット"
           aria-label="未暗記回数・状態をリセット"
-          className={`inline-flex items-center justify-center rounded-md font-bold transition-all cursor-pointer text-[#6D5B8A] dark:text-purple-300 hover:bg-purple-500/15 hover:text-[#241738] dark:hover:text-white border-l border-purple-200/70 dark:border-purple-700/60 ml-0.5 pl-1.5 ${
+          className={`inline-flex items-center justify-center rounded-md font-bold transition-all cursor-pointer text-[#645785] dark:text-purple-300 hover:bg-purple-500/15 hover:text-[#1E1638] dark:hover:text-white border-l border-purple-200/70 dark:border-purple-700/60 ml-0.5 pl-1.5 ${
             size === 'xs' ? 'h-8 sm:h-7 px-1.5' : size === 'sm' ? 'h-9 sm:h-8 px-2' : 'h-10 sm:h-9 px-2'
           }`}
         >

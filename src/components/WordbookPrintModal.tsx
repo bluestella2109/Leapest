@@ -1,5 +1,4 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import {
   X,
   Download,
@@ -967,17 +966,17 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
     ? 'grammar_list'
     : 'grammar_quiz';
 
-  return createPortal(
+  return (
     <div
-      className="fixed inset-0 z-[75] flex items-center justify-center p-2.5 sm:p-4 bg-black/55 backdrop-blur-sm animate-backdrop-fade"
+      className="fixed inset-0 z-[75] flex items-center justify-center p-2.5 sm:p-4 bg-[#1E1638]/40 dark:bg-[#0B0816]/70 backdrop-blur-md animate-backdrop-fade"
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-5xl max-h-[93vh] bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-[#241738] dark:text-white animate-modal-enter"
+        className="relative w-full max-w-5xl max-h-[93vh] leapest-modal rounded-[28px] flex flex-col overflow-hidden text-[#1E1638] dark:text-white animate-modal-enter"
         onClick={e => e.stopPropagation()}
       >
         {/* Header with Separate Dataset Tabs (英単語 vs 論表例文データ) + Document Sub-Mode */}
-        <div className="px-4 sm:px-6 py-3.5 border-b border-purple-100 dark:border-purple-900/50 space-y-3 shrink-0 bg-[#FAF7FF]/85 dark:bg-[#150E24]/95">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-purple-100 dark:border-purple-400/15 space-y-3 shrink-0 bg-[#F4F2FA]/85 dark:bg-[#150E24]/95">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="p-2 rounded-xl bg-purple-600 text-white shadow-xs shrink-0">
@@ -987,7 +986,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 <h2 className="text-base sm:text-lg font-extrabold truncate">
                   高速 PDF作成 · リスト & 小テストジェネレーター
                 </h2>
-                <p className="text-[11px] text-[#5D4B7A] dark:text-purple-300/75 truncate">
+                <p className="text-[11px] text-[#594E78] dark:text-purple-300/75 truncate">
                   英単語・英熟語・英語構文・論表例文データを切り替えて、PDFリスト・小テストを即座に作成
                 </p>
               </div>
@@ -1006,7 +1005,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
           {/* Separate Dataset Tab Row + Output Type Switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Top-Level Dataset Tabs: 英単語 / 英熟語 / 英語構文 / 論表例文 */}
-            <div className="flex items-center flex-wrap p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/70">
+            <div className="flex items-center flex-wrap p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/20">
               <button
                 type="button"
                 disabled={isGeneratingPdf}
@@ -1017,7 +1016,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                   datasetTab === 'leap'
-                    ? 'bg-[#2D1F4B] dark:bg-purple-500 text-white shadow-xs'
+                    ? 'bg-[#2F2657] dark:bg-purple-500 text-white shadow-xs'
                     : 'text-[#4B386B] dark:text-purple-200 hover:bg-purple-200/50 dark:hover:bg-purple-900/40'
                 }`}
               >
@@ -1035,7 +1034,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                     datasetTab === 'idioms'
-                      ? 'bg-[#2D1F4B] dark:bg-purple-500 text-white shadow-xs'
+                      ? 'bg-[#2F2657] dark:bg-purple-500 text-white shadow-xs'
                       : 'text-[#4B386B] dark:text-purple-200 hover:bg-purple-200/50 dark:hover:bg-purple-900/40'
                   }`}
                 >
@@ -1054,7 +1053,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                     datasetTab === 'syntax'
-                      ? 'bg-[#2D1F4B] dark:bg-purple-500 text-white shadow-xs'
+                      ? 'bg-[#2F2657] dark:bg-purple-500 text-white shadow-xs'
                       : 'text-[#4B386B] dark:text-purple-200 hover:bg-purple-200/50 dark:hover:bg-purple-900/40'
                   }`}
                 >
@@ -1071,7 +1070,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
                   datasetTab === 'grammar'
-                    ? 'bg-[#2D1F4B] dark:bg-purple-500 text-white shadow-xs'
+                    ? 'bg-[#2F2657] dark:bg-purple-500 text-white shadow-xs'
                     : 'text-[#4B386B] dark:text-purple-200 hover:bg-purple-200/50 dark:hover:bg-purple-900/40'
                 }`}
               >
@@ -1081,7 +1080,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             </div>
 
             {/* Sub-Mode Tabs: List PDF vs Quiz PDF */}
-            <div className="flex items-center p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/70 ml-auto">
+            <div className="flex items-center p-1 rounded-xl bg-purple-100/90 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/20 ml-auto">
               <button
                 type="button"
                 disabled={isGeneratingPdf}
@@ -1142,13 +1141,13 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             <div key={`dataset-${datasetTab}`} className="space-y-5 animate-view-slide-in">
               {/* 1. Scope & 3-Stage Layout Density */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-8 space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211838]/60">
+                <div className="lg:col-span-8 space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#211838]/60">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>1. 対象の{vocabLabel}範囲</span>
                     </label>
-                    <span className="text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+                    <span className="text-[11px] font-mono font-bold text-[#594E78] dark:text-purple-300 tabular-nums">
                       対象 {targetWords.length}{vocabUnit}（例文あり {wordsWithExamplesCount}{vocabUnit}）
                     </span>
                   </div>
@@ -1187,7 +1186,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`px-2.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer disabled:opacity-40 ${
                           scopeMode === opt.id
                             ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                            : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                            : 'bg-white dark:bg-[#16122B] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
                         {opt.label}
@@ -1208,8 +1207,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           onClick={() => setSelectedPartId(p.id)}
                           className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
                             selectedPartId === p.id
-                              ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
-                              : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
+                              ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
+                              : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
                           }`}
                         >
                           {p.label}
@@ -1227,7 +1226,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         disabled={isGeneratingPdf}
                         value={rangeStartInput}
                         onChange={e => setRangeStartInput(e.target.value)}
-                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
+                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
                       />
                       <span className="text-xs font-bold">〜</span>
                       <input
@@ -1237,7 +1236,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         disabled={isGeneratingPdf}
                         value={rangeEndInput}
                         onChange={e => setRangeEndInput(e.target.value)}
-                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
+                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
                       />
                     </div>
                   )}
@@ -1253,7 +1252,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
                             selectedListId === list.id
                               ? 'bg-purple-600 text-white border-purple-500'
-                              : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800'
+                              : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-800'
                           }`}
                         >
                           {list.name} ({list.wordIds.length}{vocabUnit})
@@ -1264,7 +1263,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 </div>
 
                 {/* 3-Stage Layout Density Control */}
-                <div className="lg:col-span-4 space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211838]/60">
+                <div className="lg:col-span-4 space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#211838]/60">
                   <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
                     <span>2. 文字サイズ・余白バランス</span>
@@ -1285,7 +1284,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-0.5 ${
                           density === d.id
                             ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                            : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                            : 'bg-white dark:bg-[#16122B] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
                         <d.Icon className="w-3.5 h-3.5 mb-0.5" />
@@ -1294,7 +1293,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`text-[9px] ${
                             density === d.id
                               ? 'text-purple-100'
-                              : 'text-[#6D5B8A] dark:text-purple-300/70'
+                              : 'text-[#645785] dark:text-purple-300/70'
                           }`}
                         >
                           {d.sub}
@@ -1309,7 +1308,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               {exportMode === 'wordbook' ? (
                 <div key="leap-wordbook" className="animate-view-slide-in space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         3. 列レイアウト & 赤シート連動
                       </div>
@@ -1321,14 +1320,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                             layoutMode === 'detailed_1col'
                               ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500'
-                              : 'border-purple-200 dark:border-purple-800/60'
+                              : 'border-purple-200/65 dark:border-purple-400/18'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 text-xs font-bold">
                             <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                             <span>1列・詳細版</span>
                           </div>
-                          <p className="text-[10px] text-[#5D4B7A] dark:text-purple-300/75 mt-1">
+                          <p className="text-[10px] text-[#594E78] dark:text-purple-300/75 mt-1">
                             例文・熟語・派生語もゆったり収録
                           </p>
                         </button>
@@ -1339,14 +1338,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                             layoutMode === 'compact_2col'
                               ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500'
-                              : 'border-purple-200 dark:border-purple-800/60'
+                              : 'border-purple-200/65 dark:border-purple-400/18'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 text-xs font-bold">
                             <Columns2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                             <span>2列・コンパクト</span>
                           </div>
-                          <p className="text-[10px] text-[#5D4B7A] dark:text-purple-300/75 mt-1">
+                          <p className="text-[10px] text-[#594E78] dark:text-purple-300/75 mt-1">
                             1ページに多く並べて一覧暗記
                           </p>
                         </button>
@@ -1387,7 +1386,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                   ? rm.id === 'off'
                                     ? 'bg-purple-600 border-purple-600 text-white'
                                     : 'bg-rose-600 border-rose-600 text-white shadow-xs'
-                                  : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                                  : 'bg-purple-50/40 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                               }`}
                             >
                               <div className="text-[11px] font-extrabold leading-tight">
@@ -1397,7 +1396,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                 className={`text-[9px] mt-0.5 ${
                                   redSheetMode === rm.id
                                     ? 'text-white/85'
-                                    : 'text-[#6D5B8A] dark:text-purple-300/70'
+                                    : 'text-[#645785] dark:text-purple-300/70'
                                 }`}
                               >
                                 {rm.sub}
@@ -1408,14 +1407,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="flex items-center justify-between">
                         <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                           4. 出力する内容・項目を自由に選択
                         </div>
                         {showMeanings && (
                           <div className="flex items-center gap-1 text-[10px]">
-                            <span className="font-bold text-[#5D4B7A] dark:text-purple-300">
+                            <span className="font-bold text-[#594E78] dark:text-purple-300">
                               意味数:
                             </span>
                             {[1, 2, 3, 6].map(n => (
@@ -1482,7 +1481,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-1 cursor-pointer transition ${
                               opt.checked
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'bg-white dark:bg-[#161024] border-purple-200/80 dark:border-purple-800/60 text-[#6D5B8A] dark:text-purple-300/70'
+                                : 'bg-white dark:bg-[#16122B] border-purple-200/60 dark:border-purple-400/16 text-[#645785] dark:text-purple-300/70'
                             }`}
                           >
                             <span className="truncate">{opt.label}</span>
@@ -1504,16 +1503,16 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   {/* Wordbook Live Sample */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#241738] dark:text-white">
+                      <span className="font-bold text-[#1E1638] dark:text-white">
                         単語帳シート プレビュー（太字マーカーと赤字の連動イメージ）
                       </span>
-                      <span className="font-mono text-[11px] text-[#5D4B7A] dark:text-purple-300">
+                      <span className="font-mono text-[11px] text-[#594E78] dark:text-purple-300">
                         {layoutMode === 'detailed_1col' ? '1列・詳細' : '2列・コンパクト'} /{' '}
                         {density === 'compact' ? 'コンパクト' : density === 'relaxed' ? 'ゆったり' : '標準'}
                       </span>
                     </div>
 
-                    <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-slate-100 dark:bg-[#120D1D] p-3 sm:p-4 max-h-[210px] overflow-y-auto">
+                    <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-slate-100 dark:bg-[#141026] p-3 sm:p-4 max-h-[210px] overflow-y-auto">
                       {targetWords.length === 0 ? (
                         <div className="py-8 text-center text-xs text-slate-500">
                           選択された範囲に単語がありません。
@@ -1711,7 +1710,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               ) : (
                 /* LEAP MODE B: MINI-QUIZ PDF GENERATOR */
                 <div key="leap-quiz" className="animate-view-slide-in space-y-5">
-                  <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                  <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                     <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>3. 小テストの出題形式を選択</span>
@@ -1726,7 +1725,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                             quizFormat === fmt.id
                               ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                              : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#241738] dark:text-purple-100 hover:border-purple-400'
+                              : 'bg-purple-50/40 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#1E1638] dark:text-purple-100 hover:border-purple-400'
                           }`}
                         >
                           <div className="text-xs font-extrabold leading-tight">{fmt.label}</div>
@@ -1734,7 +1733,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`text-[10px] mt-1 leading-snug ${
                               quizFormat === fmt.id
                                 ? 'text-purple-100'
-                                : 'text-[#5D4B7A] dark:text-purple-300/75'
+                                : 'text-[#594E78] dark:text-purple-300/75'
                             }`}
                           >
                             {fmt.desc}
@@ -1744,7 +1743,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     </div>
 
                     {quizFormat === 'comprehensive' && (
-                      <div className="mt-2 p-3 rounded-xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700/70 space-y-2">
+                      <div className="mt-2 p-3 rounded-xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-700/70 space-y-2">
                         <div className="text-[11px] font-bold text-purple-800 dark:text-purple-200">
                           総合小テストに組み合わせる形式（複数選択可）:
                         </div>
@@ -1759,7 +1758,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                 className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
                                   active
                                     ? 'bg-purple-600 border-purple-600 text-white'
-                                    : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
+                                    : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
                                 }`}
                               >
                                 {active && <Check className="w-3 h-3" />}
@@ -1773,7 +1772,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         4. 問題設定 & 穴埋めヒント設定
                       </div>
@@ -1802,7 +1801,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               max={Math.max(1, targetWords.length)}
                               value={quizCountInput}
                               onChange={e => setQuizCountInput(Math.max(1, Number(e.target.value) || 1))}
-                              className="w-16 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-[#161024] text-xs font-mono font-bold text-center"
+                              className="w-16 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-[#16122B] text-xs font-mono font-bold text-center"
                             />
                           </div>
                         </div>
@@ -1814,7 +1813,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
                               shuffleQuestions
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             <span className="flex items-center gap-1.5">
@@ -1830,7 +1829,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
                               showNameHeader
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             <span>クラス・氏名・得点欄</span>
@@ -1841,14 +1840,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setQuizShowWordNumbers(v => !v)}
-                          className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                          className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                         >
                           <span>問題文に単語帳の番号 (No.) を表示する</span>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               quizShowWordNumbers
                                 ? 'bg-purple-600 text-white'
-                                : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             {quizShowWordNumbers ? 'ON' : 'OFF'}
@@ -1857,7 +1856,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       </div>
 
                       {isClozeActive && (
-                        <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 space-y-1.5">
+                        <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 space-y-1.5">
                           <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                             <HelpCircle className="w-3.5 h-3.5" />
                             <span>例文穴埋めテストのヒント設定</span>
@@ -1883,14 +1882,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               key={i}
                               type="button"
                               onClick={h.toggle}
-                              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                              className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                             >
                               <span className="text-left">{h.label}</span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                   h.checked
                                     ? 'bg-purple-600 text-white'
-                                    : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                    : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                                 }`}
                               >
                                 {h.checked ? 'あり' : 'なし'}
@@ -1901,7 +1900,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       )}
                     </div>
 
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         5. 解答用紙ページの出力・工夫
                       </div>
@@ -1912,7 +1911,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-xs font-bold cursor-pointer transition ${
                           includeAnswerPage
                             ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                            : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                            : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                         }`}
                       >
                         <span>問題用紙と別の独立した解答用紙ページを出力</span>
@@ -1932,7 +1931,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setAnswerRedSheet(v => !v)}
-                            className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                           >
                             <span className="flex items-center gap-1.5">
                               <EyeOff className="w-3.5 h-3.5 text-rose-500" />
@@ -1942,7 +1941,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 answerRedSheet
                                   ? 'bg-rose-600 text-white'
-                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                               }`}
                             >
                               {answerRedSheet ? 'ON' : 'OFF'}
@@ -1952,14 +1951,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setAnswerIncludeExamples(v => !v)}
-                            className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                           >
                             <span>解答ページに例文・和訳・覚え方補足をつける</span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 answerIncludeExamples
                                   ? 'bg-purple-600 text-white'
-                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                               }`}
                             >
                               {answerIncludeExamples ? 'ON' : 'OFF'}
@@ -1969,8 +1968,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       )}
 
                       {sampleWord && (
-                        <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 space-y-1.5">
-                          <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                        <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 space-y-1.5">
+                          <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                             出題イメージ（先頭単語サンプル）:
                           </div>
                           <div className="p-3 rounded-xl border border-gray-300 bg-white text-gray-900 text-xs space-y-1">
@@ -2016,13 +2015,13 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
             <div key="dataset-grammar" className="space-y-5 animate-view-slide-in">
               {/* 1. Grammar Scope & 3-Stage Layout Density */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-8 space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211838]/60">
+                <div className="lg:col-span-8 space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#211838]/60">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <label className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>1. 対象の論表例文範囲</span>
                     </label>
-                    <span className="text-[11px] font-mono font-bold text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+                    <span className="text-[11px] font-mono font-bold text-[#594E78] dark:text-purple-300 tabular-nums">
                       対象 {targetGrammarItems.length} 文 / 全 {fallbackGrammarItems.length} 文
                     </span>
                   </div>
@@ -2046,7 +2045,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`px-2 py-2 rounded-xl border text-[11px] font-bold transition cursor-pointer disabled:opacity-40 whitespace-nowrap ${
                           grammarScopeMode === opt.id
                             ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                            : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                            : 'bg-white dark:bg-[#16122B] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
                         {opt.label}
@@ -2060,7 +2059,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         value={grammarTopicId}
                         onChange={e => setGrammarTopicId(e.target.value as GrammarTopicId)}
                         disabled={isGeneratingPdf}
-                        className="w-full sm:w-auto px-3 py-2 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs font-bold cursor-pointer"
+                        className="w-full sm:w-auto px-3 py-2 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-xs font-bold cursor-pointer"
                       >
                         {GRAMMAR_TOPICS.map(t => (
                           <option key={t.id} value={t.id}>
@@ -2081,7 +2080,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         disabled={isGeneratingPdf}
                         value={grammarRangeStart}
                         onChange={e => setGrammarRangeStart(e.target.value)}
-                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
+                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
                       />
                       <span className="text-xs font-bold">〜 No.</span>
                       <input
@@ -2091,14 +2090,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         disabled={isGeneratingPdf}
                         value={grammarRangeEnd}
                         onChange={e => setGrammarRangeEnd(e.target.value)}
-                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
+                        className="w-24 px-3 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-sm font-mono font-bold tabular-nums"
                       />
                     </div>
                   )}
                 </div>
 
                 {/* 3-Stage Layout Density Control */}
-                <div className="lg:col-span-4 space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#211838]/60">
+                <div className="lg:col-span-4 space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#211838]/60">
                   <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5" />
                     <span>2. 文字サイズ・余白バランス</span>
@@ -2119,7 +2118,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`p-2 rounded-xl border text-center transition cursor-pointer flex flex-col items-center gap-0.5 ${
                           density === d.id
                             ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
-                            : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                            : 'bg-white dark:bg-[#16122B] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                         }`}
                       >
                         <d.Icon className="w-3.5 h-3.5 mb-0.5" />
@@ -2128,7 +2127,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`text-[9px] ${
                             density === d.id
                               ? 'text-purple-100'
-                              : 'text-[#6D5B8A] dark:text-purple-300/70'
+                              : 'text-[#645785] dark:text-purple-300/70'
                           }`}
                         >
                           {d.sub}
@@ -2144,7 +2143,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                 <div key="grammar-list" className="animate-view-slide-in space-y-5">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Layout & Red-Sheet */}
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         3. 列レイアウト & 赤シート連動
                       </div>
@@ -2156,14 +2155,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                             grammarLayoutMode === 'detailed_1col'
                               ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500'
-                              : 'border-purple-200 dark:border-purple-800/60'
+                              : 'border-purple-200/65 dark:border-purple-400/18'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 text-xs font-bold">
                             <FileText className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                             <span>1列・標準版</span>
                           </div>
-                          <p className="text-[10px] text-[#5D4B7A] dark:text-purple-300/75 mt-1">
+                          <p className="text-[10px] text-[#594E78] dark:text-purple-300/75 mt-1">
                             英文・和訳・構文を読みやすく配置
                           </p>
                         </button>
@@ -2174,14 +2173,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                             grammarLayoutMode === 'compact_2col'
                               ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500'
-                              : 'border-purple-200 dark:border-purple-800/60'
+                              : 'border-purple-200/65 dark:border-purple-400/18'
                           }`}
                         >
                           <div className="flex items-center gap-1.5 text-xs font-bold">
                             <Columns2 className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                             <span>2列・コンパクト</span>
                           </div>
-                          <p className="text-[10px] text-[#5D4B7A] dark:text-purple-300/75 mt-1">
+                          <p className="text-[10px] text-[#594E78] dark:text-purple-300/75 mt-1">
                             多くの例文を1枚に並べて確認
                           </p>
                         </button>
@@ -2211,7 +2210,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                   ? rm.id === 'off'
                                     ? 'bg-purple-600 border-purple-600 text-white'
                                     : 'bg-rose-600 border-rose-600 text-white shadow-xs'
-                                  : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#3D2B5A] dark:text-purple-200'
+                                  : 'bg-purple-50/40 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#3D2B5A] dark:text-purple-200'
                               }`}
                             >
                               <div className="text-[11px] font-extrabold leading-tight">
@@ -2221,7 +2220,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                 className={`text-[9px] mt-0.5 ${
                                   grammarRedSheetMode === rm.id
                                     ? 'text-white/85'
-                                    : 'text-[#6D5B8A] dark:text-purple-300/70'
+                                    : 'text-[#645785] dark:text-purple-300/70'
                                 }`}
                               >
                                 {rm.sub}
@@ -2233,7 +2232,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     </div>
 
                     {/* Toggleable Grammar List Fields */}
-                    <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         4. 出力する項目を選択
                       </div>
@@ -2255,7 +2254,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2.5 rounded-xl border text-[11px] font-bold flex items-center justify-between gap-1 cursor-pointer transition ${
                               opt.checked
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'bg-white dark:bg-[#161024] border-purple-200/80 dark:border-purple-800/60 text-[#6D5B8A] dark:text-purple-300/70'
+                                : 'bg-white dark:bg-[#16122B] border-purple-200/60 dark:border-purple-400/16 text-[#645785] dark:text-purple-300/70'
                             }`}
                           >
                             <span className="truncate">{opt.label}</span>
@@ -2277,16 +2276,16 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   {/* Grammar List Sample Preview */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-[#241738] dark:text-white">
+                      <span className="font-bold text-[#1E1638] dark:text-white">
                         論表例文シート プレビュー（**太字**マーカーと赤シート連動イメージ）
                       </span>
-                      <span className="font-mono text-[11px] text-[#5D4B7A] dark:text-purple-300">
+                      <span className="font-mono text-[11px] text-[#594E78] dark:text-purple-300">
                         {grammarLayoutMode === 'detailed_1col' ? '1列' : '2列'} /{' '}
                         {density === 'compact' ? 'コンパクト' : density === 'relaxed' ? 'ゆったり' : '標準'}
                       </span>
                     </div>
 
-                    <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-slate-100 dark:bg-[#120D1D] p-3 sm:p-4 max-h-[210px] overflow-y-auto">
+                    <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-slate-100 dark:bg-[#141026] p-3 sm:p-4 max-h-[210px] overflow-y-auto">
                       {targetGrammarItems.length === 0 ? (
                         <div className="py-8 text-center text-xs text-slate-500">
                           選択された範囲に例文がありません。
@@ -2400,7 +2399,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
               ) : (
                 /* GRAMMAR MODE B: GRAMMAR MINI-QUIZ PDF GENERATOR */
                 <div key="grammar-quiz" className="animate-view-slide-in space-y-5">
-                  <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                  <div className="space-y-2.5 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                     <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>3. 文法小テストの出題形式を選択</span>
@@ -2415,7 +2414,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
                             grammarQuizFormat === fmt.id
                               ? 'bg-purple-600 border-purple-600 text-white shadow-sm'
-                              : 'bg-purple-50/40 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 text-[#241738] dark:text-purple-100 hover:border-purple-400'
+                              : 'bg-purple-50/40 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 text-[#1E1638] dark:text-purple-100 hover:border-purple-400'
                           }`}
                         >
                           <div className="text-xs font-extrabold leading-tight">{fmt.label}</div>
@@ -2423,7 +2422,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`text-[10px] mt-1 leading-snug ${
                               grammarQuizFormat === fmt.id
                                 ? 'text-purple-100'
-                                : 'text-[#5D4B7A] dark:text-purple-300/75'
+                                : 'text-[#594E78] dark:text-purple-300/75'
                             }`}
                           >
                             {fmt.desc}
@@ -2433,7 +2432,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                     </div>
 
                     {grammarQuizFormat === 'grammar_comprehensive' && (
-                      <div className="mt-2 p-3 rounded-xl bg-purple-50/80 dark:bg-[#23193A] border border-purple-200 dark:border-purple-700/70 space-y-2">
+                      <div className="mt-2 p-3 rounded-xl bg-purple-50/80 dark:bg-[#261F47] border border-purple-200 dark:border-purple-700/70 space-y-2">
                         <div className="text-[11px] font-bold text-purple-800 dark:text-purple-200">
                           総合文法テストに組み合わせる形式（複数選択可）:
                         </div>
@@ -2448,7 +2447,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                                 className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition ${
                                   active
                                     ? 'bg-purple-600 border-purple-600 text-white'
-                                    : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
+                                    : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-800 text-[#4B386B] dark:text-purple-200'
                                 }`}
                               >
                                 {active && <Check className="w-3 h-3" />}
@@ -2462,7 +2461,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         4. 問題設定 & 空欄補充ヒント設定
                       </div>
@@ -2495,7 +2494,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               onChange={e =>
                                 setGrammarQuizCount(Math.max(1, Number(e.target.value) || 1))
                               }
-                              className="w-16 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-[#161024] text-xs font-mono font-bold text-center"
+                              className="w-16 px-2 py-1 rounded-lg border border-purple-200 dark:border-purple-700 bg-purple-50 dark:bg-[#16122B] text-xs font-mono font-bold text-center"
                             />
                           </div>
                         </div>
@@ -2507,7 +2506,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
                               grammarShuffle
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             <span className="flex items-center gap-1.5">
@@ -2523,7 +2522,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                             className={`px-2.5 py-2 rounded-xl border text-[11px] font-bold flex items-center justify-between cursor-pointer ${
                               grammarShowNameHeader
                                 ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                                : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             <span>クラス・氏名・得点欄</span>
@@ -2534,14 +2533,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setGrammarShowSentenceNumbers(v => !v)}
-                          className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                          className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                         >
                           <span>問題文に例文番号 (No.) を表示する</span>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               grammarShowSentenceNumbers
                                 ? 'bg-purple-600 text-white'
-                                : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                             }`}
                           >
                             {grammarShowSentenceNumbers ? 'ON' : 'OFF'}
@@ -2550,7 +2549,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       </div>
 
                       {isGrammarClozeActive && (
-                        <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 space-y-1.5">
+                        <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 space-y-1.5">
                           <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                             <HelpCircle className="w-3.5 h-3.5" />
                             <span>空欄補充テストのヒント設定</span>
@@ -2576,14 +2575,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               key={i}
                               type="button"
                               onClick={h.toggle}
-                              className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                              className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                             >
                               <span className="text-left">{h.label}</span>
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
                                   h.checked
                                     ? 'bg-purple-600 text-white'
-                                    : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                    : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                                 }`}
                               >
                                 {h.checked ? 'あり' : 'なし'}
@@ -2594,7 +2593,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       )}
                     </div>
 
-                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/85 dark:border-purple-800/60 bg-white dark:bg-[#181128]">
+                    <div className="space-y-3 p-4 rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#181128]">
                       <div className="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
                         5. 解答用紙ページの出力・工夫
                       </div>
@@ -2605,7 +2604,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                         className={`w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between text-xs font-bold cursor-pointer transition ${
                           grammarIncludeAnswerPage
                             ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-500 text-purple-900 dark:text-purple-100'
-                            : 'border-purple-200 dark:border-purple-800/60 text-[#5D4B7A] dark:text-purple-300'
+                            : 'border-purple-200/65 dark:border-purple-400/18 text-[#594E78] dark:text-purple-300'
                         }`}
                       >
                         <span>問題用紙と別の独立した解答用紙ページを出力</span>
@@ -2625,7 +2624,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setGrammarAnswerRedSheet(v => !v)}
-                            className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                           >
                             <span className="flex items-center gap-1.5">
                               <EyeOff className="w-3.5 h-3.5 text-rose-500" />
@@ -2635,7 +2634,7 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 grammarAnswerRedSheet
                                   ? 'bg-rose-600 text-white'
-                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                               }`}
                             >
                               {grammarAnswerRedSheet ? 'ON' : 'OFF'}
@@ -2645,14 +2644,14 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                           <button
                             type="button"
                             onClick={() => setGrammarAnswerIncludeNotes(v => !v)}
-                            className="w-full px-3 py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/40 dark:bg-[#23193A] flex items-center justify-between text-xs font-semibold cursor-pointer"
+                            className="w-full px-3 py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50/40 dark:bg-[#261F47] flex items-center justify-between text-xs font-semibold cursor-pointer"
                           >
                             <span>解答ページに全文・和訳・構文解説をつける</span>
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 grammarAnswerIncludeNotes
                                   ? 'bg-purple-600 text-white'
-                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#5D4B7A] dark:text-purple-300'
+                                  : 'bg-purple-200/70 dark:bg-purple-900/60 text-[#594E78] dark:text-purple-300'
                               }`}
                             >
                               {grammarAnswerIncludeNotes ? 'ON' : 'OFF'}
@@ -2662,8 +2661,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
                       )}
 
                       {sampleGrammar && (
-                        <div className="pt-2 border-t border-purple-100 dark:border-purple-900/50 space-y-1.5">
-                          <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                        <div className="pt-2 border-t border-purple-100 dark:border-purple-400/15 space-y-1.5">
+                          <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                             出題イメージ（先頭例文サンプル）:
                           </div>
                           <div className="p-3 rounded-xl border border-gray-300 bg-white text-gray-900 text-xs space-y-1">
@@ -2685,8 +2684,8 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-purple-100 dark:border-purple-900/50 bg-purple-50/50 dark:bg-[#161024] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="text-[11px] text-[#5D4B7A] dark:text-purple-300/80">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-purple-100 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#16122B] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="text-[11px] text-[#594E78] dark:text-purple-300/80">
             {pdfProgress
               ? `${pdfProgress.stage || 'PDFを作成中'}... (${pdfProgress.current} / ${pdfProgress.total} ページ)`
               : isVocabTab
@@ -2800,7 +2799,6 @@ export const WordbookPrintModal: React.FC<WordbookPrintModalProps> = ({
         onReshuffleQuiz={() => setQuizSeedVersion(v => v + 1)}
         onDownloadPdf={handleDownloadFromPreview}
       />
-    </div>,
-    document.body
+    </div>
   );
 };

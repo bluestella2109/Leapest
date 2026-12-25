@@ -149,15 +149,15 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
     : 'unmemorized';
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>戻る</span>
@@ -166,7 +166,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
               <h1 className="text-sm sm:text-lg font-extrabold tracking-tight truncate">
                 似た意味・似た綴りの比較帳
               </h1>
-              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">
                 CONFUSABLE WORDS & SYNONYMS
               </p>
             </div>
@@ -179,7 +179,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
               className={`px-3 py-1.5 sm:py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
                 concealDetails
                   ? 'bg-rose-600 border-rose-500 text-white shadow-xs'
-                  : 'border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-purple-400'
+                  : 'border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-200 hover:border-purple-400'
               }`}
               title="意味と違いのポイントを隠してセルフチェック"
             >
@@ -192,7 +192,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -201,7 +201,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -214,17 +214,17 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 pb-24 md:pb-10 space-y-5">
         {/* Intro & Toolbar */}
-        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-4">
+        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
                 <ArrowLeftRight className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+                <h2 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white">
                   紛らわしい単語を横並びで整理
                 </h2>
-                <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
+                <p className="text-xs text-[#594E78] dark:text-purple-200/80 mt-0.5 leading-relaxed">
                   スペルがそっくりな単語と、日本語訳は同じでも使い分けが違う類義語を横に並べて比較できます。「意味を隠す」で暗記チェックも可能です。
                 </p>
               </div>
@@ -243,7 +243,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="単語（例: adapt, borrow）・意味・使い分けで検索..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-xs sm:text-sm text-[#1E1638] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
               />
               {searchQuery && (
                 <button
@@ -257,7 +257,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-3 sm:flex items-center gap-1.5 bg-purple-50/80 dark:bg-[#23193A] p-1 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
+            <div className="grid grid-cols-3 sm:flex items-center gap-1.5 bg-purple-50/80 dark:bg-[#261F47] p-1 rounded-xl border border-purple-200/60 dark:border-purple-400/16">
               {(
                 [
                   { id: 'all', label: 'すべて' },
@@ -274,7 +274,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap tabular-nums ${
                       active
                         ? 'bg-purple-600 text-white shadow-xs'
-                        : 'text-[#4B386B] dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#1B142B]'
+                        : 'text-[#4B386B] dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#1F183B]'
                     }`}
                   >
                     {tab.label} ({counts[tab.id]})
@@ -287,12 +287,12 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
 
         {/* Groups List */}
         {filteredGroups.length === 0 ? (
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-white/90 dark:bg-[#1B142B]/90 p-10 text-center space-y-2">
+          <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md p-10 text-center space-y-2">
             <Search className="w-8 h-8 text-purple-400 mx-auto" />
-            <div className="text-sm font-bold text-[#241738] dark:text-white">
+            <div className="text-sm font-bold text-[#1E1638] dark:text-white">
               一致する比較グループがありません
             </div>
-            <p className="text-xs text-[#6D5B8A] dark:text-purple-300/75">
+            <p className="text-xs text-[#645785] dark:text-purple-300/75">
               別のキーワードまたはタブをお試しください。
             </p>
           </div>
@@ -310,10 +310,10 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
               return (
                 <article
                   key={group.id}
-                  className="rounded-2xl sm:rounded-3xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 shadow-sm overflow-hidden"
+                  className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md shadow-sm overflow-hidden"
                 >
                   {/* Group Header */}
-                  <div className="px-4 sm:px-5 py-3.5 border-b border-purple-100 dark:border-purple-900/50 bg-purple-50/50 dark:bg-[#221838]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="px-4 sm:px-5 py-3.5 border-b border-purple-100 dark:border-purple-400/15 bg-purple-50/50 dark:bg-[#221838]/75 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
@@ -325,11 +325,11 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                         >
                           {group.category === 'spelling' ? '似た綴り' : '似た意味'}
                         </span>
-                        <h3 className="text-base sm:text-lg font-black text-[#241738] dark:text-white tracking-tight">
+                        <h3 className="text-base sm:text-lg font-black text-[#1E1638] dark:text-white tracking-tight">
                           {group.title}
                         </h3>
                       </div>
-                      <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80">
+                      <p className="text-xs text-[#594E78] dark:text-purple-200/80">
                         {group.subtitle}
                       </p>
                     </div>
@@ -338,7 +338,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => toggleRevealGroup(group.id)}
-                        className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1.5 self-start sm:self-center shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1.5 self-start sm:self-center shrink-0 cursor-pointer"
                       >
                         {isHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                         <span>{isHidden ? '答えを表示' : '再び隠す'}</span>
@@ -354,7 +354,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                         return (
                           <div
                             key={item.word}
-                            className="rounded-2xl border border-purple-200/80 dark:border-purple-800/55 bg-purple-50/40 dark:bg-[#23193A]/85 p-3.5 flex flex-col justify-between gap-2.5"
+                            className="rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/40 dark:bg-[#261F47]/85 p-3.5 flex flex-col justify-between gap-2.5"
                           >
                             <div className="space-y-2">
                               {/* Word Title + Audio + Link */}
@@ -371,11 +371,11 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                                         <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                                       </button>
                                     ) : (
-                                      <span className="text-base sm:text-lg font-black text-[#241738] dark:text-white">
+                                      <span className="text-base sm:text-lg font-black text-[#1E1638] dark:text-white">
                                         {item.word}
                                       </span>
                                     )}
-                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300">
+                                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white dark:bg-[#1F183B] border border-purple-200/60 dark:border-purple-400/16 text-purple-700 dark:text-purple-300">
                                       {item.pos}
                                     </span>
                                   </div>
@@ -389,7 +389,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => speakWord(item.word)}
-                                  className="p-2 rounded-xl bg-white dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
+                                  className="p-2 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
                                   title={`${item.word} を発音`}
                                 >
                                   <Volume2 className="w-4 h-4" />
@@ -408,7 +408,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                                 </button>
                               ) : (
                                 <div className="space-y-1.5">
-                                  <div className="text-sm font-extrabold text-[#241738] dark:text-white leading-snug">
+                                  <div className="text-sm font-extrabold text-[#1E1638] dark:text-white leading-snug">
                                     {item.meaning}
                                   </div>
                                   <p className="text-xs text-[#4B386B] dark:text-purple-200/85 leading-relaxed">
@@ -420,7 +420,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
 
                             {/* Collocation */}
                             {!isHidden && (
-                              <div className="pt-2 border-t border-purple-200/70 dark:border-purple-800/50 flex items-center justify-between gap-2">
+                              <div className="pt-2 border-t border-purple-200/55 dark:border-purple-400/15 flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-mono font-semibold text-purple-800 dark:text-purple-200/90 truncate">
                                   {item.collocation}
                                 </span>
@@ -440,7 +440,7 @@ export const ConfusableWordsScreen: React.FC<ConfusableWordsScreenProps> = ({
                     </div>
 
                     {/* Distinction Summary Callout */}
-                    <div className="rounded-xl bg-purple-50/90 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/60 px-3.5 py-2.5 flex items-start gap-2.5">
+                    <div className="rounded-xl bg-purple-50/90 dark:bg-[#261F47] border border-purple-200/60 dark:border-purple-400/16 px-3.5 py-2.5 flex items-start gap-2.5">
                       <Lightbulb className="w-4 h-4 text-[#B89042] dark:text-[#E4C988] shrink-0 mt-0.5" />
                       <div className="text-xs text-[#362552] dark:text-purple-100 leading-relaxed flex-1">
                         <span className="font-extrabold text-purple-800 dark:text-purple-200 mr-1.5">

@@ -234,7 +234,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
           isLeftHanded
             ? 'md:grid-cols-[1fr_minmax(250px,36%)]'
             : 'md:grid-cols-[minmax(250px,36%)_1fr]'
-        } border-b border-[#C9A45C]/35 dark:border-purple-900/60 bg-white/95 dark:bg-[#191228]/95 last:border-b-0`}
+        } border-b border-[#C9A45C]/35 dark:border-purple-400/16 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md last:border-b-0`}
       >
         {/* Word + Meaning Notebook Page */}
         <div
@@ -247,7 +247,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
           <div className="space-y-1.5 min-w-0">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <span className="font-mono text-[11px] font-bold text-[#8C6D32] dark:text-[#E4C988] tabular-nums">
+                <span className="font-mono text-[11px] font-bold text-purple-700 dark:text-purple-300 tabular-nums">
                   #{item.id}
                 </span>
               </div>
@@ -280,7 +280,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
                   onClick={() => onFocusItem(item)}
                   title="1語集中モードで大きく書く"
                   aria-label="1語集中モードで開く"
-                  className="p-1.5 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
                 </button>
@@ -296,7 +296,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
               <div
                 className={`text-lg sm:text-xl font-extrabold tracking-tight leading-snug break-words transition ${
                   showWordText
-                    ? 'text-[#241738] dark:text-white'
+                    ? 'text-[#1E1638] dark:text-white'
                     : 'bg-purple-200/85 dark:bg-purple-900/60 text-transparent rounded-lg px-2 py-0.5 select-none'
                 }`}
               >
@@ -330,7 +330,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
 
           {/* Bottom row controls: Status + Read */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="inline-flex items-center rounded-lg border border-purple-200/80 dark:border-purple-800/60 overflow-hidden bg-purple-50/40 dark:bg-[#221836]">
+            <div className="inline-flex items-center rounded-lg border border-purple-200/60 dark:border-purple-400/16 overflow-hidden bg-purple-50/40 dark:bg-[#221836]">
               {(
                 [
                   { id: 'unmemorized', icon: X, activeCls: 'bg-rose-600 text-white', label: '未暗記' },
@@ -350,7 +350,7 @@ const NotebookSpreadRow: React.FC<NotebookRowProps> = React.memo(
                     className={`p-1.5 transition cursor-pointer ${
                       active
                         ? btn.activeCls
-                        : 'text-[#6D5B8A] dark:text-purple-300/70 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
+                        : 'text-[#645785] dark:text-purple-300/70 hover:bg-purple-100/70 dark:hover:bg-purple-900/40'
                     }`}
                   >
                     <Icon className="w-3 h-3" />
@@ -663,15 +663,15 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
   );
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col relative z-10 transition-colors duration-200">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col relative z-10 transition-colors duration-200">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[#C9A45C]/50 dark:border-purple-900/50 bg-[#FAF7FF]/94 dark:bg-[#120D1D]/94 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
               title="ホームに戻る"
               aria-label="ホームに戻る"
             >
@@ -682,10 +682,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 <NotebookPen className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-[#241738] dark:text-white truncate">
+                <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
                   英語4本線 手書きノート
                 </h1>
-                <div className="text-[10px] text-[#6D5B8A] dark:text-purple-300/75 truncate hidden sm:block">
+                <div className="text-[10px] text-[#645785] dark:text-purple-300/75 truncate hidden sm:block">
                   {isLeftHanded
                     ? '左に4本線ノート欄、右に英単語・意味 · 自動保存'
                     : '左に英単語・意味、右に4本線ノート欄 · 自動保存'}
@@ -697,7 +697,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
             {/* Layout Switcher */}
-            <div className="inline-flex items-center rounded-xl border border-[#C9A45C]/55 bg-white dark:bg-[#1E1535] p-0.5">
+            <div className="inline-flex items-center rounded-xl border border-[#C9A45C]/55 bg-white dark:bg-[#211A40] p-0.5">
               <button
                 type="button"
                 onClick={() => setLayout('list')}
@@ -727,7 +727,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1535] text-purple-700 dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#211A40] text-purple-700 dark:text-purple-300 transition cursor-pointer"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -737,7 +737,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] text-white transition cursor-pointer"
+                className="p-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] text-white transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -749,7 +749,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
       <main className="max-w-7xl mx-auto w-full flex-1 px-3 sm:px-6 py-4 sm:py-5 space-y-4 pb-24">
         {/* Dataset, Filter & Hide Controls */}
-        <section className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-900/60 bg-white/92 dark:bg-[#1B142B]/92 p-3 sm:p-4 shadow-sm space-y-3">
+        <section className="rounded-2xl border border-[#C9A45C]/45 dark:border-purple-400/16 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md p-3 sm:p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             {/* Dataset Switcher */}
             <div className="inline-flex items-center gap-1 rounded-xl bg-purple-100/75 dark:bg-[#241A3B] p-1">
@@ -779,7 +779,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   >
                     <Icon className="w-3.5 h-3.5" />
                     <span>{ds.label}</span>
-                    <span className={`text-[10px] font-mono ${active ? 'text-purple-100' : 'text-[#6D5B8A] dark:text-purple-300/75'}`}>
+                    <span className={`text-[10px] font-mono ${active ? 'text-purple-100' : 'text-[#645785] dark:text-purple-300/75'}`}>
                       {ds.count}
                     </span>
                   </button>
@@ -796,8 +796,8 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 title="左利き・右利きに合わせて手書き欄の左右位置を切り替えます"
                 className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
                   isLeftHanded
-                    ? 'bg-[#2D1F4B] dark:bg-[#C9A45C] border-[#2D1F4B] dark:border-[#C9A45C] text-white dark:text-[#1A1228]'
-                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
+                    ? 'bg-[#2F2657] dark:bg-[#C9A45C] border-[#2F2657] dark:border-[#C9A45C] text-white dark:text-[#1A1228]'
+                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#261F47] text-[#3D2B5A] dark:text-purple-200 hover:border-purple-400'
                 }`}
               >
                 <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
@@ -810,7 +810,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
                   hideWord
                     ? 'bg-purple-600 border-purple-600 text-white'
-                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200'
+                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#261F47] text-[#3D2B5A] dark:text-purple-200'
                 }`}
               >
                 {hideWord ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -822,7 +822,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
                   hideMeaning
                     ? 'bg-rose-600 border-rose-600 text-white'
-                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] text-[#3D2B5A] dark:text-purple-200'
+                    : 'border-purple-200 dark:border-purple-800 bg-white dark:bg-[#261F47] text-[#3D2B5A] dark:text-purple-200'
                 }`}
               >
                 {hideMeaning ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -845,7 +845,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                     <button
                       type="button"
                       onClick={() => setConfirmClearAll(false)}
-                      className="px-2 py-0.5 rounded-md text-[#5D4B7A] dark:text-purple-200 text-[10px] font-bold cursor-pointer"
+                      className="px-2 py-0.5 rounded-md text-[#594E78] dark:text-purple-200 text-[10px] font-bold cursor-pointer"
                     >
                       戻る
                     </button>
@@ -877,7 +877,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   setPage(0);
                 }}
                 placeholder="番号・英語・意味で検索..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/70 text-xs font-medium text-[#241738] dark:text-white outline-none focus:border-purple-500"
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/20 text-xs font-medium text-[#1E1638] dark:text-white outline-none focus:border-purple-500"
               />
             </div>
 
@@ -889,7 +889,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 setPage(0);
               }}
               aria-label="範囲選択"
-              className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200 dark:border-purple-800/70 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 outline-none focus:border-purple-500 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/65 dark:border-purple-400/20 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 outline-none focus:border-purple-500 cursor-pointer"
             >
               <option value="all">全範囲 ({activeItems.length})</option>
               {parts.map(p => (
@@ -919,8 +919,8 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                   }}
                   className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
                     filter === f.id
-                      ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#160F24]'
-                      : 'bg-purple-50/75 dark:bg-[#23193A] text-[#5D4B7A] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-[#2F214C]'
+                      ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#16122B]'
+                      : 'bg-purple-50/75 dark:bg-[#261F47] text-[#594E78] dark:text-purple-200 hover:bg-purple-100 dark:hover:bg-[#2F214C]'
                   }`}
                 >
                   {f.label}
@@ -947,7 +947,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
         {/* Empty State */}
         {filteredItems.length === 0 ? (
-          <div className="rounded-3xl border border-purple-200 dark:border-purple-900/60 bg-white/90 dark:bg-[#1B142B]/90 p-10 text-center space-y-2">
+          <div className="rounded-3xl border border-purple-200/60 dark:border-purple-400/16 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md p-10 text-center space-y-2">
             <div className="text-sm font-bold text-[#3D2B5A] dark:text-purple-100">
               条件に一致する項目がありません
             </div>
@@ -965,7 +965,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           </div>
         ) : layout === 'list' ? (
           /* ===================== OPEN NOTEBOOK SPREAD LIST VIEW ===================== */
-          <section className="rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 overflow-hidden shadow-xl bg-white dark:bg-[#191228]">
+          <section className="rounded-3xl border border-purple-200/75 dark:border-purple-400/22 overflow-hidden shadow-xl bg-white dark:bg-[#1F183B]">
             {/* Notebook Column Header */}
             <div
               className={`hidden md:grid ${
@@ -1030,7 +1030,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 <span>前のページ</span>
               </button>
 
-              <span className="text-xs font-mono font-bold text-[#5D4B7A] dark:text-purple-200 tabular-nums">
+              <span className="text-xs font-mono font-bold text-[#594E78] dark:text-purple-200 tabular-nums">
                 {safePage + 1} / {totalPages} ページ ({safePage * ITEMS_PER_PAGE + 1}〜
                 {Math.min(filteredItems.length, (safePage + 1) * ITEMS_PER_PAGE)})
               </span>
@@ -1053,7 +1053,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
           /* ===================== 1-WORD FOCUSED NOTEBOOK SPREAD ===================== */
           focusItem && (
             <section
-              className={`rounded-3xl border-2 border-[#C9A45C]/65 dark:border-[#C9A45C]/35 overflow-hidden shadow-xl bg-white dark:bg-[#191228] grid grid-cols-1 ${
+              className={`rounded-3xl border border-purple-200/75 dark:border-purple-400/22 overflow-hidden shadow-xl bg-white dark:bg-[#1F183B] grid grid-cols-1 ${
                 isLeftHanded
                   ? 'lg:grid-cols-[1fr_minmax(300px,38%)]'
                   : 'lg:grid-cols-[minmax(300px,38%)_1fr]'
@@ -1069,7 +1069,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-bold text-[#8C6D32] dark:text-[#E4C988]">
+                    <span className="font-mono text-xs font-bold text-purple-700 dark:text-purple-300">
                       #{focusItem.id} · {focusIndex + 1} / {filteredItems.length}
                     </span>
                     <div className="flex items-center gap-1">
@@ -1104,7 +1104,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                       className={`text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight break-words ${
                         hideWord
                           ? 'bg-purple-200/80 dark:bg-purple-900/60 text-transparent rounded-xl px-2 py-1 select-none'
-                          : 'text-[#241738] dark:text-white'
+                          : 'text-[#1E1638] dark:text-white'
                       }`}
                     >
                       {stripWordMarkup(focusItem.word)}
@@ -1118,10 +1118,10 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
 
                   {/* Meanings */}
                   <div
-                    className={`p-3.5 rounded-2xl border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/50 dark:bg-[#23193A] text-sm sm:text-base font-bold leading-relaxed ${
+                    className={`p-3.5 rounded-2xl border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/50 dark:bg-[#261F47] text-sm sm:text-base font-bold leading-relaxed ${
                       hideMeaning
                         ? 'text-transparent select-none'
-                        : 'text-[#2D1F4B] dark:text-purple-100'
+                        : 'text-[#2F2657] dark:text-purple-100'
                     }`}
                   >
                     {getAllMeaningsShort(focusItem)}
@@ -1138,12 +1138,12 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                         {showFocusExample ? '例文を閉じる' : '例文を表示'}
                       </button>
                       {showFocusExample && (
-                        <div className="p-3 rounded-xl bg-white dark:bg-[#161024] border border-purple-200/70 dark:border-purple-900/60 space-y-1 text-xs leading-relaxed">
-                          <div className="font-medium text-[#241738] dark:text-purple-100">
+                        <div className="p-3 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200/70 dark:border-purple-400/16 space-y-1 text-xs leading-relaxed">
+                          <div className="font-medium text-[#1E1638] dark:text-purple-100">
                             {stripWordMarkup(focusEntries.find(e => e.exampleEn)?.exampleEn || '')}
                           </div>
                           {focusEntries.find(e => e.exampleEn)?.exampleJp && (
-                            <div className="text-[#6D5B8A] dark:text-purple-300/80">
+                            <div className="text-[#645785] dark:text-purple-300/80">
                               {stripWordMarkup(focusEntries.find(e => e.exampleEn)?.exampleJp || '')}
                             </div>
                           )}
@@ -1155,7 +1155,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                 </div>
 
                 {/* Left Footer: Status + Prev/Next */}
-                <div className="space-y-3 pt-3 border-t border-purple-100 dark:border-purple-900/50">
+                <div className="space-y-3 pt-3 border-t border-purple-100 dark:border-purple-400/15">
                   <div className="grid grid-cols-3 gap-1.5">
                     {(
                       [
@@ -1187,7 +1187,7 @@ export const HandwritingNotebookScreen: React.FC<HandwritingNotebookScreenProps>
                       type="button"
                       disabled={focusIndex <= 0}
                       onClick={() => setFocusItemId(filteredItems[focusIndex - 1].id)}
-                      className="flex-1 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#23193A] disabled:opacity-40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center justify-center gap-1 cursor-pointer"
+                      className="flex-1 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-white dark:bg-[#261F47] disabled:opacity-40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
                       <span>前の語</span>

@@ -151,7 +151,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#241738]/65 dark:bg-black/80 backdrop-blur-md animate-backdrop-fade"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#1E1638]/45 dark:bg-[#0B0816]/72 backdrop-blur-md animate-backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="マイ学習プロフィール"
@@ -159,20 +159,20 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
     >
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[90vh] bg-[#FAF7FF] dark:bg-[#161024] border border-purple-200 dark:border-purple-800/60 rounded-3xl shadow-2xl flex flex-col overflow-hidden animate-modal-enter"
+        className="w-full max-w-3xl max-h-[90vh] leapest-modal rounded-[28px] flex flex-col overflow-hidden animate-modal-enter"
       >
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/80 dark:border-purple-900/50 bg-purple-50/75 dark:bg-[#23193A]/75">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <UserCircle2 className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-            <h2 className="text-base sm:text-lg font-extrabold text-[#241738] dark:text-white">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#1E1638] dark:text-white">
               マイ学習プロフィール
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+            className="p-1.5 rounded-xl text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
@@ -182,7 +182,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
         {/* Scrollable Content */}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
           {/* Identity & Rank Card */}
-          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
+          <section className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex items-center gap-3.5">
               <RpgHeraldicCrest level={rankInfo.level} />
               <div className="min-w-0 space-y-1">
@@ -199,7 +199,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                           }}
                           maxLength={20}
                           placeholder="固有ユーザー名"
-                          className="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#140E22] border border-purple-400 text-sm font-bold text-[#241738] dark:text-white outline-none w-36"
+                          className="px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#141026] border border-purple-400 text-sm font-bold text-[#1E1638] dark:text-white outline-none w-36"
                           autoFocus
                         />
                         <button
@@ -217,7 +217,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                     </div>
                   ) : (
                     <>
-                      <span className="text-lg sm:text-xl font-extrabold text-[#241738] dark:text-white">
+                      <span className="text-lg sm:text-xl font-extrabold text-[#1E1638] dark:text-white">
                         {username || '未登録'}
                       </span>
                       {username && isUsernameLocked() ? (
@@ -235,7 +235,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                             setNameDraft(username);
                             setIsEditingName(true);
                           }}
-                          className="p-1 rounded-lg text-[#5D4B7A] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
+                          className="p-1 rounded-lg text-[#594E78] dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/40 cursor-pointer"
                           title="ユーザー名を登録"
                         >
                           <PenLine className="w-3.5 h-3.5" />
@@ -253,24 +253,24 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                   <Crown className="w-3.5 h-3.5 text-[#B89042] dark:text-[#E4C988]" />
                   <span>{rankInfo.title}</span>
                 </div>
-                <div className="text-[11px] font-mono text-[#5D4B7A] dark:text-purple-200/75 tabular-nums">
+                <div className="text-[11px] font-mono text-[#594E78] dark:text-purple-200/75 tabular-nums">
                   ID: {profile.userId} · {(profile.xp || 0).toLocaleString()} XP
                 </div>
               </div>
             </div>
 
-            <div className="flex-1 space-y-1.5 sm:pl-4 sm:border-l border-purple-100 dark:border-purple-900/50">
+            <div className="flex-1 space-y-1.5 sm:pl-4 sm:border-l border-purple-100 dark:border-purple-400/15">
               <div className="flex items-center justify-between text-xs font-bold text-[#4B386B] dark:text-purple-200">
                 <span>次のランクまで</span>
                 <span className="font-mono tabular-nums">あと {xpToNext.toLocaleString()} XP</span>
               </div>
-              <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden">
+              <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#141026] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-purple-600 dark:bg-purple-400 transition-all duration-500"
                   style={{ width: `${Math.max(4, rankInfo.progressPct)}%` }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-[#5D4B7A] dark:text-purple-300/75">
+              <div className="flex items-center justify-between text-[11px] text-[#594E78] dark:text-purple-300/75">
                 <span>クエスト最高点: <strong className="font-mono">{profile.quizBestScore || 0}点</strong></span>
                 <span>ストリーク: <strong className="font-mono">{profile.streakDays}日</strong></span>
               </div>
@@ -278,7 +278,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           </section>
 
           {/* Exam Goal Countdown Row */}
-          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-purple-50 dark:bg-[#23193A] p-4 flex flex-wrap items-center justify-between gap-3">
+          <section className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-purple-50 dark:bg-[#261F47] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div className="p-2.5 rounded-xl bg-purple-600 text-white shrink-0">
                 <Calendar className="w-5 h-5" />
@@ -288,11 +288,11 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                   目標試験カウントダウン
                 </div>
                 {examGoal ? (
-                  <div className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white truncate">
+                  <div className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white truncate">
                     {examGoal.title} ({examGoal.targetDate})
                   </div>
                 ) : (
-                  <div className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+                  <div className="text-xs text-[#594E78] dark:text-purple-200/75">
                     試験日を設定すると残り日数が表示されます
                   </div>
                 )}
@@ -310,7 +310,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenExamCountdown}
-                className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#161024] border border-purple-300 dark:border-purple-700 text-xs font-bold text-purple-700 dark:text-purple-200 hover:border-purple-500 cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#16122B] border border-purple-300 dark:border-purple-700 text-xs font-bold text-purple-700 dark:text-purple-200 hover:border-purple-500 cursor-pointer"
               >
                 {examGoal ? '変更' : '試験日を設定'}
               </button>
@@ -319,34 +319,34 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
 
           {/* Study Time & Quiz KPIs */}
           <section className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-3.5 space-y-1">
               <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1 whitespace-nowrap">
                 <Clock className="w-3.5 h-3.5 shrink-0" />
                 <span>合計学習時間</span>
               </div>
-              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+              <div className="text-base sm:text-lg font-black font-mono text-[#1E1638] dark:text-white tabular-nums">
                 {formatDurationHuman(Math.max(profile.totalStudySeconds, weeklyStats.weeklyStudySeconds))}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+            <div className="rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-3.5 space-y-1">
               <div className="text-[11px] font-bold text-orange-600 dark:text-orange-400 flex items-center gap-1 whitespace-nowrap">
                 <Flame className="w-3.5 h-3.5 shrink-0" />
                 <span>連続学習日数</span>
               </div>
-              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums">
+              <div className="text-base sm:text-lg font-black font-mono text-[#1E1638] dark:text-white tabular-nums">
                 {weeklyStats.streakDays}日
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-800/50 p-3.5 space-y-1">
+            <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/95 dark:bg-[#1E1533] border border-purple-200/80 dark:border-purple-400/15 p-3.5 space-y-1">
               <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1 whitespace-nowrap">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>テスト正答率</span>
               </div>
-              <div className="text-base sm:text-lg font-black font-mono text-[#241738] dark:text-white tabular-nums flex items-baseline gap-2 flex-wrap">
+              <div className="text-base sm:text-lg font-black font-mono text-[#1E1638] dark:text-white tabular-nums flex items-baseline gap-2 flex-wrap">
                 <span>{answerStats.accuracyPct !== null ? `${answerStats.accuracyPct}%` : '—'}</span>
-                <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#5D4B7A] dark:text-purple-300/75">
+                <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#594E78] dark:text-purple-300/75">
                   <span className="inline-flex items-center gap-0.5 text-emerald-700 dark:text-emerald-400">
                     <Circle className="w-3 h-3" />
                     <span>{answerStats.totalCorrect}</span>
@@ -361,9 +361,9 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           </section>
 
           {/* Vocabulary Mastery Breakdown */}
-          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
+          <section className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/95 dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+              <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                 語彙習得ステータス ({totalCount.toLocaleString()}語中)
               </h3>
               <span className="text-xs font-mono font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -371,7 +371,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
               </span>
             </div>
 
-            <div className="w-full h-3 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden flex">
+            <div className="w-full h-3 rounded-full bg-purple-100 dark:bg-[#141026] overflow-hidden flex">
               <div
                 className="h-full bg-emerald-500 transition-all duration-500"
                 style={{ width: `${(mastered.size / totalCount) * 100}%` }}
@@ -404,16 +404,16 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
             </div>
 
             {idioms.length > 0 && (
-              <div className="pt-3 mt-1 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+              <div className="pt-3 mt-1 border-t border-purple-100 dark:border-purple-400/15 space-y-2">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="text-[#241738] dark:text-white">
+                  <span className="text-[#1E1638] dark:text-white">
                     英熟語ステータス ({idioms.length}熟語中)
                   </span>
                   <span className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                     習得率 {Math.round((idiomMastered.size / idioms.length) * 100)}%
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden flex">
+                <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#141026] overflow-hidden flex">
                   <div
                     className="h-full bg-emerald-500 transition-all duration-500"
                     style={{ width: `${(idiomMastered.size / idioms.length) * 100}%` }}
@@ -423,7 +423,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                     style={{ width: `${(idiomVague.size / idioms.length) * 100}%` }}
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 tabular-nums">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#594E78] dark:text-purple-200/80 tabular-nums">
                   <span>習得 {idiomMastered.size}</span>
                   <span>微妙 {idiomVague.size}</span>
                   <span>スター {idiomBookmarks.size}</span>
@@ -432,16 +432,16 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
             )}
 
             {syntaxItems.length > 0 && (
-              <div className="pt-3 mt-1 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+              <div className="pt-3 mt-1 border-t border-purple-100 dark:border-purple-400/15 space-y-2">
                 <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="text-[#241738] dark:text-white">
+                  <span className="text-[#1E1638] dark:text-white">
                     英語構文ステータス ({syntaxItems.length}構文中)
                   </span>
                   <span className="font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                     習得率 {Math.round((syntaxMastered.size / syntaxItems.length) * 100)}%
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#120D1D] overflow-hidden flex">
+                <div className="w-full h-2.5 rounded-full bg-purple-100 dark:bg-[#141026] overflow-hidden flex">
                   <div
                     className="h-full bg-emerald-500 transition-all duration-500"
                     style={{ width: `${(syntaxMastered.size / syntaxItems.length) * 100}%` }}
@@ -451,7 +451,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                     style={{ width: `${(syntaxVague.size / syntaxItems.length) * 100}%` }}
                   />
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#5D4B7A] dark:text-purple-200/80 tabular-nums">
+                <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-[#594E78] dark:text-purple-200/80 tabular-nums">
                   <span>習得 {syntaxMastered.size}</span>
                   <span>微妙 {syntaxVague.size}</span>
                   <span>スター {syntaxBookmarks.size}</span>
@@ -465,7 +465,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                   要注意・よく間違える単語
                 </h3>
                 {answerStats.repeatedlyMissedCount > 0 && (
@@ -491,7 +491,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
             </div>
 
             {topWeakWords.length === 0 ? (
-              <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+              <p className="text-xs text-[#594E78] dark:text-purple-200/75">
                 まだ複数回間違えた単語はありません。クイズ・模試・タイマーで学習すると自動で記録されます。
               </p>
             ) : (
@@ -509,11 +509,11 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                           <span className="text-[11px] font-mono font-bold text-purple-700 dark:text-purple-400">
                             No.{w.id}
                           </span>
-                          <span className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                          <span className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
                             {stripWordMarkup(w.word)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 truncate">
+                        <div className="text-[11px] text-[#594E78] dark:text-purple-200/75 truncate">
                           {stripWordMarkup(w.meaning)}
                         </div>
                       </div>
@@ -535,13 +535,13 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
           </section>
 
           {/* Backup & Restore across devices */}
-          <section className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
+          <section className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-extrabold text-[#241738] dark:text-white">
+                <h3 className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                   学習データのバックアップ・引き継ぎ
                 </h3>
-                <p className="text-[11px] text-[#5D4B7A] dark:text-purple-200/75 mt-0.5">
+                <p className="text-[11px] text-[#594E78] dark:text-purple-200/75 mt-0.5">
                   暗記状況・メモ・マイリスト・XPをQRコードやファイルでPC・iPad・スマホ間に引き継げます。
                 </p>
               </div>
@@ -550,7 +550,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                   <button
                     type="button"
                     onClick={onOpenTransfer}
-                    className="px-3.5 py-2 rounded-xl bg-[#2D1F4B] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white dark:text-[#160F24] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                    className="px-3.5 py-2 rounded-xl bg-[#2F2657] hover:bg-[#3A2860] dark:bg-purple-500 dark:hover:bg-purple-400 text-white dark:text-[#16122B] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
                   >
                     <QrCode className="w-3.5 h-3.5" />
                     <span>QR・コードで引き継ぐ</span>
@@ -610,7 +610,7 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-t border-purple-200/80 dark:border-purple-900/50 bg-purple-50/70 dark:bg-[#23193A]/70">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3 border-t border-purple-200/55 dark:border-purple-400/15 bg-purple-50/70 dark:bg-[#261F47]/70">
           <button
             type="button"
             onClick={() => {

@@ -228,15 +228,15 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
   };
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/95 dark:bg-[#120D1D]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+              className="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] hover:bg-purple-50 dark:hover:bg-purple-900/40 text-xs font-bold text-[#3D2B5A] dark:text-purple-100 flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4 text-purple-600 dark:text-purple-400" />
               <span>戻る</span>
@@ -245,7 +245,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
               <h1 className="text-sm sm:text-lg font-extrabold tracking-tight truncate">
                 語源・接頭辞・接尾辞一覧
               </h1>
-              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-[#8C6D32] dark:text-[#E4C988]">
+              <p className="hidden sm:block text-[10px] font-mono font-bold uppercase tracking-[0.18em] text-purple-700 dark:text-purple-300">
                 ETYMOLOGY & AFFIX CODEX
               </p>
             </div>
@@ -255,7 +255,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-purple-700 dark:text-purple-300 hover:border-purple-400 transition cursor-pointer shrink-0"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -264,7 +264,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -277,17 +277,17 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
 
       <main className="flex-1 max-w-6xl mx-auto w-full px-3.5 sm:px-6 py-4 sm:py-7 pb-24 md:pb-10 space-y-5">
         {/* Intro & Search / Filter Toolbar */}
-        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/85 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 p-4 sm:p-5 shadow-sm space-y-4">
+        <section className="rounded-2xl sm:rounded-3xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md p-4 sm:p-5 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center shrink-0">
                 <Puzzle className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-sm sm:text-base font-extrabold text-[#241738] dark:text-white">
+                <h2 className="text-sm sm:text-base font-extrabold text-[#1E1638] dark:text-white">
                   パーツから意味を組み立てる語彙マップ
                 </h2>
-                <p className="text-xs text-[#5D4B7A] dark:text-purple-200/80 mt-0.5 leading-relaxed">
+                <p className="text-xs text-[#594E78] dark:text-purple-200/80 mt-0.5 leading-relaxed">
                   接頭辞（方向・否定）・語根（核のイメージ）・接尾辞（品詞）を関連単語とまとめて確認できます。収録単語をタップすると詳細カードが開きます。
                 </p>
               </div>
@@ -308,7 +308,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="接辞（例: re-, spect, -able）・意味・関連単語で検索..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200 dark:border-purple-800/60 focus:border-purple-500 text-xs sm:text-sm text-[#241738] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-purple-50/75 dark:bg-[#241A3B] border border-purple-200/65 dark:border-purple-400/18 focus:border-purple-500 text-xs sm:text-sm text-[#1E1638] dark:text-white placeholder-[#7D6B99] dark:placeholder-purple-200/45 outline-none transition"
               />
               {searchQuery && (
                 <button
@@ -323,7 +323,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
             </div>
 
             {/* Category Tabs */}
-            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 bg-purple-50/80 dark:bg-[#23193A] p-1 rounded-xl border border-purple-200/80 dark:border-purple-800/60">
+            <div className="grid grid-cols-2 sm:flex items-center gap-1.5 bg-purple-50/80 dark:bg-[#261F47] p-1 rounded-xl border border-purple-200/60 dark:border-purple-400/16">
               {(['all', 'prefix', 'root', 'suffix'] as const).map(cat => {
                 const active = categoryFilter === cat;
                 return (
@@ -334,7 +334,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap tabular-nums ${
                       active
                         ? 'bg-purple-600 text-white shadow-xs'
-                        : 'text-[#4B386B] dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#1B142B]'
+                        : 'text-[#4B386B] dark:text-purple-200 hover:bg-white/70 dark:hover:bg-[#1F183B]'
                     }`}
                   >
                     {CATEGORY_LABELS[cat]} ({categoryCounts[cat]})
@@ -347,12 +347,12 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
 
         {/* Entries List */}
         {filteredEntries.length === 0 ? (
-          <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-white/90 dark:bg-[#1B142B]/90 p-10 text-center space-y-2">
+          <div className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/88 dark:bg-[#1F183B]/88 backdrop-blur-md p-10 text-center space-y-2">
             <Search className="w-8 h-8 text-purple-400 mx-auto" />
-            <div className="text-sm font-bold text-[#241738] dark:text-white">
+            <div className="text-sm font-bold text-[#1E1638] dark:text-white">
               条件に一致する語源・接辞が見つかりませんでした
             </div>
-            <p className="text-xs text-[#6D5B8A] dark:text-purple-300/75">
+            <p className="text-xs text-[#645785] dark:text-purple-300/75">
               検索キーワードやカテゴリフィルタを変更してお試しください。
             </p>
           </div>
@@ -367,7 +367,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
               return (
                 <article
                   key={entry.id}
-                  className="rounded-2xl border border-purple-200/90 dark:border-purple-800/60 bg-white/95 dark:bg-[#1B142B]/95 shadow-sm overflow-hidden transition"
+                  className="rounded-2xl border border-purple-200/65 dark:border-purple-400/18 bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md shadow-sm overflow-hidden transition"
                 >
                   {/* Entry Header */}
                   <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -384,11 +384,11 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                             ? '語根'
                             : '接尾辞'}
                         </span>
-                        <h3 className="font-mono text-lg sm:text-xl font-black text-[#241738] dark:text-white tracking-tight">
+                        <h3 className="font-mono text-lg sm:text-xl font-black text-[#1E1638] dark:text-white tracking-tight">
                           {entry.displayToken}
                         </h3>
                         {entry.posEffect && (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-purple-50 dark:bg-[#261B3E] text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60">
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-purple-50 dark:bg-[#261B3E] text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-400/18">
                             {entry.posEffect}
                           </span>
                         )}
@@ -398,19 +398,19 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                         {entry.coreMeaning}
                       </div>
 
-                      <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/80 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[#594E78] dark:text-purple-200/80 leading-relaxed">
                         {entry.imageHint}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                      <span className="text-xs font-mono font-bold text-[#6D5B8A] dark:text-purple-300/80 tabular-nums px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#241A3B] border border-purple-200/70 dark:border-purple-800/50">
+                      <span className="text-xs font-mono font-bold text-[#645785] dark:text-purple-300/80 tabular-nums px-2.5 py-1 rounded-lg bg-purple-50 dark:bg-[#241A3B] border border-purple-200/55 dark:border-purple-400/15">
                         関連語 {matchedWords.length}件
                       </span>
                       <button
                         type="button"
                         onClick={() => toggleExpand(entry.id)}
-                        className="px-3 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:border-purple-400 text-xs font-bold text-purple-700 dark:text-purple-200 flex items-center gap-1 transition cursor-pointer"
                       >
                         <span>{isExpanded ? '閉じる' : '関連語を見る'}</span>
                         {isExpanded ? (
@@ -430,7 +430,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                         return (
                           <div
                             key={ex.word}
-                            className="rounded-xl border border-purple-200/75 dark:border-purple-800/50 bg-purple-50/55 dark:bg-[#23193A]/85 p-3 flex flex-col justify-between gap-2"
+                            className="rounded-xl border border-purple-200/75 dark:border-purple-400/15 bg-purple-50/55 dark:bg-[#261F47]/85 p-3 flex flex-col justify-between gap-2"
                           >
                             <div className="space-y-1">
                               <div className="flex items-center justify-between gap-1.5">
@@ -444,14 +444,14 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                                     <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
                                   </button>
                                 ) : (
-                                  <span className="text-sm font-extrabold text-[#241738] dark:text-white">
+                                  <span className="text-sm font-extrabold text-[#1E1638] dark:text-white">
                                     {ex.word}
                                   </span>
                                 )}
                                 <button
                                   type="button"
                                   onClick={() => speakWord(ex.word)}
-                                  className="p-1.5 rounded-lg bg-white dark:bg-[#1B142B] border border-purple-200/80 dark:border-purple-800/60 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
+                                  className="p-1.5 rounded-lg bg-white dark:bg-[#1F183B] border border-purple-200/60 dark:border-purple-400/16 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
                                   title={`${ex.word} を発音`}
                                 >
                                   <Volume2 className="w-3.5 h-3.5" />
@@ -464,7 +464,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                                     {pIdx > 0 && (
                                       <Plus className="w-3 h-3 text-purple-400 shrink-0" />
                                     )}
-                                    <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1B142B] border border-purple-200/70 dark:border-purple-800/60">
+                                    <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#1F183B] border border-purple-200/70 dark:border-purple-400/18">
                                       {part}
                                     </span>
                                   </React.Fragment>
@@ -472,7 +472,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                               </div>
                             </div>
 
-                            <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 leading-snug">
+                            <div className="text-xs text-[#594E78] dark:text-purple-200/80 leading-snug">
                               {ex.meaning}
                             </div>
                           </div>
@@ -483,19 +483,19 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
 
                   {/* Expanded Dataset Matches */}
                   {isExpanded && (
-                    <div className="border-t border-purple-100 dark:border-purple-900/50 bg-purple-50/40 dark:bg-[#150F24]/70 px-4 sm:px-5 py-4 space-y-3">
+                    <div className="border-t border-purple-100 dark:border-purple-400/15 bg-purple-50/40 dark:bg-[#150F24]/70 px-4 sm:px-5 py-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 text-xs font-extrabold text-purple-800 dark:text-purple-200">
                           <BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                           <span>収録単語データからの関連語抽出（タップで詳細表示）</span>
                         </div>
-                        <span className="text-[11px] font-mono text-[#6D5B8A] dark:text-purple-300/75 tabular-nums">
+                        <span className="text-[11px] font-mono text-[#645785] dark:text-purple-300/75 tabular-nums">
                           {matchedWords.length}語ヒット
                         </span>
                       </div>
 
                       {matchedWords.length === 0 ? (
-                        <p className="text-xs text-[#6D5B8A] dark:text-purple-300/75">
+                        <p className="text-xs text-[#645785] dark:text-purple-300/75">
                           現在の単語データ内に一致する見出し語はありません。
                         </p>
                       ) : (
@@ -508,7 +508,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                               return (
                                 <div
                                   key={w.id}
-                                  className="rounded-xl border border-purple-200/80 dark:border-purple-800/50 bg-white dark:bg-[#1E1533] px-3 py-2.5 flex items-center justify-between gap-2 hover:border-purple-400 transition"
+                                  className="rounded-xl border border-purple-200/80 dark:border-purple-400/15 bg-white dark:bg-[#1E1533] px-3 py-2.5 flex items-center justify-between gap-2 hover:border-purple-400 transition"
                                 >
                                   <button
                                     type="button"
@@ -519,7 +519,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                                       <span className="text-[10px] font-mono font-bold text-purple-500 dark:text-purple-400 tabular-nums shrink-0">
                                         No.{w.id}
                                       </span>
-                                      <span className="text-sm font-extrabold text-[#241738] dark:text-white truncate">
+                                      <span className="text-sm font-extrabold text-[#1E1638] dark:text-white truncate">
                                         {plainWord}
                                       </span>
                                       {isMastered && (
@@ -528,7 +528,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate mt-0.5">
+                                    <div className="text-xs text-[#594E78] dark:text-purple-200/80 truncate mt-0.5">
                                       {plainMeaning}
                                     </div>
                                   </button>
@@ -536,7 +536,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                                   <button
                                     type="button"
                                     onClick={() => speakWord(plainWord)}
-                                    className="p-1.5 rounded-lg border border-purple-200/80 dark:border-purple-800/60 bg-purple-50/70 dark:bg-[#261B3E] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
+                                    className="p-1.5 rounded-lg border border-purple-200/60 dark:border-purple-400/16 bg-purple-50/70 dark:bg-[#261B3E] text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition cursor-pointer shrink-0"
                                     title={`${plainWord} を発音`}
                                   >
                                     <Volume2 className="w-3.5 h-3.5" />
@@ -551,7 +551,7 @@ export const EtymologyReferenceScreen: React.FC<EtymologyReferenceScreenProps> =
                               <button
                                 type="button"
                                 onClick={() => toggleShowAllMatches(entry.id)}
-                                className="px-4 py-1.5 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-200 hover:border-purple-400 transition cursor-pointer inline-flex items-center gap-1.5 tabular-nums"
+                                className="px-4 py-1.5 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#1E1533] text-xs font-bold text-purple-700 dark:text-purple-200 hover:border-purple-400 transition cursor-pointer inline-flex items-center gap-1.5 tabular-nums"
                               >
                                 <Sparkles className="w-3.5 h-3.5" />
                                 <span>

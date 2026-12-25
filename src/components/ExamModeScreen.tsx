@@ -624,9 +624,9 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
   }, [questions, answers, isIdiom, isSyntax]);
 
   return (
-    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#241738] dark:text-[#F7F3FF] flex flex-col transition-colors duration-200 relative z-10">
+    <div className="min-h-screen warm-canvas-bg rpg-grid-backdrop text-[#1E1638] dark:text-[#F5F3FF] flex flex-col transition-colors duration-200 relative z-10">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-purple-200/80 dark:border-purple-900/50 bg-[#FAF7FF]/92 dark:bg-[#120D1D]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-purple-200/55 dark:border-purple-400/15 bg-white/85 dark:bg-[#191330]/88 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -638,7 +638,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   onBackToHome();
                 }
               }}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] hover:bg-purple-50 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] hover:bg-purple-50 text-[#3D2B5A] dark:text-purple-100 transition cursor-pointer shrink-0"
               title={stage === 'testing' ? '採点・提出確認' : 'ホームに戻る'}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -648,7 +648,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-[#241738] dark:text-white truncate">
+                <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-[#1E1638] dark:text-white truncate">
                   本番形式 模擬テスト
                 </h1>
               </div>
@@ -663,7 +663,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     ? 'bg-rose-600 border-rose-500 text-white animate-pulse'
                     : timeLimitMinutes > 0 && remainingSeconds <= 120
                     ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 text-amber-700 dark:text-amber-300'
-                    : 'bg-white dark:bg-[#23193A] border-purple-200 dark:border-purple-800 text-[#241738] dark:text-white'
+                    : 'bg-white dark:bg-[#261F47] border-purple-200 dark:border-purple-800 text-[#1E1638] dark:text-white'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
@@ -676,7 +676,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="p-2 rounded-xl border border-purple-200 dark:border-purple-800/60 bg-white dark:bg-[#23193A] text-purple-600 dark:text-purple-300 transition cursor-pointer"
+              className="p-2 rounded-xl border border-purple-200/65 dark:border-purple-400/18 bg-white dark:bg-[#261F47] text-purple-600 dark:text-purple-300 transition cursor-pointer"
               aria-label="テーマ切替"
             >
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -685,7 +685,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenMenu}
-                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2D1F4B] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+                className="p-2 sm:px-3 sm:py-2 rounded-xl border border-[#C9A45C]/70 bg-[#2F2657] hover:bg-[#3A2860] text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
                 aria-label="メニューを開く"
               >
                 <Menu className="w-4 h-4 text-[#E4C988]" />
@@ -703,10 +703,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             <div className="text-[11px] font-mono font-bold uppercase tracking-[0.2em] text-purple-600 dark:text-purple-400">
               MOCK EXAMINATION MODE
             </div>
-            <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#241738] dark:text-white">
+            <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-[#1E1638] dark:text-white">
               まとまった範囲で本番形式テスト
             </h2>
-            <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-200/75">
+            <p className="text-xs sm:text-sm text-[#594E78] dark:text-purple-200/75">
               解答中は正誤を表示せず、見直しフラグ・問題番号パレットで行き来しながら制限時間内に解き切る実践モードです。
             </p>
           </div>
@@ -718,7 +718,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   <RotateCcw className="w-4 h-4 shrink-0" />
                   <span>前回の誤答 {lastWrongWords.length} {itemUnit}が記録されています</span>
                 </div>
-                <div className="text-xs text-[#5D4B7A] dark:text-purple-200/80 truncate">
+                <div className="text-xs text-[#594E78] dark:text-purple-200/80 truncate">
                   出典: {lastWrongInfo?.sourceLabel || '前回の演習'} · 間違えた問題だけで即再テストできます
                 </div>
               </div>
@@ -740,7 +740,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     setLastWrongInfo(null);
                     if (scopePreset === 'last_wrong') setScopePreset(activeParts[0]?.id || 'all');
                   }}
-                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1B142B] text-[11px] font-bold text-[#6D5B8A] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-2 rounded-xl border border-purple-200 dark:border-purple-800 bg-white/80 dark:bg-[#1F183B] text-[11px] font-bold text-[#645785] dark:text-purple-300 hover:text-rose-600 transition cursor-pointer whitespace-nowrap"
                 >
                   クリア
                 </button>
@@ -748,20 +748,20 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             </div>
           )}
 
-          <section className="bg-white/95 dark:bg-[#1B142B]/95 border border-purple-200/90 dark:border-purple-800/50 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
+          <section className="bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/90 dark:border-purple-400/15 rounded-3xl p-4 sm:p-6 space-y-5 shadow-sm">
             {(idioms.length > 0 || syntaxItems.length > 0) && (
-              <div className="space-y-2 pb-4 border-b border-purple-100 dark:border-purple-900/50">
-                <div className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+              <div className="space-y-2 pb-4 border-b border-purple-100 dark:border-purple-400/15">
+                <div className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
                   出題する教材
                 </div>
-                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/80 dark:border-purple-800/60 w-full sm:w-auto">
+                <div className="inline-flex flex-wrap p-1 rounded-2xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/60 dark:border-purple-400/16 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => handleSwitchDataset('words')}
                     className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                       dataset === 'words'
-                        ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
-                        : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                        ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                        : 'text-[#594E78] dark:text-purple-200 hover:text-purple-700'
                     }`}
                   >
                     英単語 ({words.length})
@@ -772,8 +772,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       onClick={() => handleSwitchDataset('idioms')}
                       className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                         dataset === 'idioms'
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
-                          : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                          : 'text-[#594E78] dark:text-purple-200 hover:text-purple-700'
                       }`}
                     >
                       英熟語 ({idioms.length})
@@ -785,8 +785,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       onClick={() => handleSwitchDataset('syntax')}
                       className={`flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                         dataset === 'syntax'
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
-                          : 'text-[#5D4B7A] dark:text-purple-200 hover:text-purple-700'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] shadow-sm'
+                          : 'text-[#594E78] dark:text-purple-200 hover:text-purple-700'
                       }`}
                     >
                       英語構文 ({syntaxItems.length})
@@ -799,7 +799,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             {/* Scope */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h3 className="text-xs sm:text-sm font-bold text-[#241738] dark:text-white">
+                <h3 className="text-xs sm:text-sm font-bold text-[#1E1638] dark:text-white">
                   1. 出題範囲（まとまった範囲を指定）
                 </h3>
                 <span className="text-xs font-mono font-bold text-purple-700 dark:text-purple-300 tabular-nums">
@@ -828,10 +828,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                         active
                           ? isAlertScope
                             ? 'bg-rose-600 text-white border-rose-500 shadow-sm'
-                            : 'bg-[#2D1F4B] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-transparent shadow-sm'
+                            : 'bg-[#2F2657] dark:bg-purple-400 text-purple-50 dark:text-[#170F29] border-transparent shadow-sm'
                           : isAlertScope
                           ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 hover:border-rose-400'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/60 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200/65 dark:border-purple-400/18 text-[#4B386B] dark:text-purple-200 hover:border-purple-400'
                       }`}
                     >
                       {opt.label}
@@ -842,7 +842,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
               {customLists.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300">
+                  <span className="text-[11px] font-bold text-[#594E78] dark:text-purple-300">
                     マイリスト:
                   </span>
                   {customLists.map(list => {
@@ -858,7 +858,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                         className={`px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer ${
                           active
                             ? 'bg-purple-600 border-purple-500 text-white'
-                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50 text-[#4B386B] dark:text-purple-200'
+                            : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15 text-[#4B386B] dark:text-purple-200'
                         }`}
                       >
                         {list.name} ({list.wordIds.length})
@@ -869,7 +869,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               )}
 
               {/* Custom Numeric Range Inputs */}
-              <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 flex flex-wrap items-center gap-2.5">
+              <div className="p-3 rounded-2xl bg-purple-50/60 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 flex flex-wrap items-center gap-2.5">
                 <span className="text-xs font-bold flex items-center gap-1 text-[#3D2B5A] dark:text-purple-200">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-purple-500" />
                   <span>番号指定:</span>
@@ -883,7 +883,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     setScopePreset('custom');
                     setRangeStartInput(e.target.value);
                   }}
-                  className="w-24 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold tabular-nums"
+                  className="w-24 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold tabular-nums"
                 />
                 <span className="text-xs font-bold">〜</span>
                 <input
@@ -895,7 +895,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     setScopePreset('custom');
                     setRangeEndInput(e.target.value);
                   }}
-                  className="w-24 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold tabular-nums"
+                  className="w-24 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-xs sm:text-sm font-mono font-bold tabular-nums"
                 />
 
                 <button
@@ -904,7 +904,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   className={`ml-auto px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer inline-flex items-center gap-1 ${
                     onlyUnmemorized
                       ? 'bg-purple-600 border-purple-500 text-white'
-                      : 'bg-white dark:bg-[#161024] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
+                      : 'bg-white dark:bg-[#16122B] border-purple-200 dark:border-purple-700 text-[#4B386B] dark:text-purple-200'
                   }`}
                 >
                   {onlyUnmemorized ? (
@@ -920,9 +920,9 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             </div>
 
             {/* Count / Time / Format */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-purple-100 dark:border-purple-900/50">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-purple-100 dark:border-purple-400/15">
               <div className="space-y-2">
-                <div className="text-xs font-bold text-[#241738] dark:text-white">2. 出題数</div>
+                <div className="text-xs font-bold text-[#1E1638] dark:text-white">2. 出題数</div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {[20, 30, 50, 100].map(cnt => (
                     <button
@@ -931,8 +931,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       onClick={() => setQuestionCount(cnt)}
                       className={`py-2 rounded-xl border text-xs font-mono font-bold tabular-nums cursor-pointer ${
                         questionCount === cnt
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15'
                       }`}
                     >
                       {cnt}
@@ -942,7 +942,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-bold text-[#241738] dark:text-white">3. 制限時間</div>
+                <div className="text-xs font-bold text-[#1E1638] dark:text-white">3. 制限時間</div>
                 <div className="grid grid-cols-3 gap-1.5">
                   {[
                     { min: 5, label: '5分' },
@@ -958,8 +958,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       onClick={() => setTimeLimitMinutes(opt.min)}
                       className={`py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                         timeLimitMinutes === opt.min
-                          ? 'bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50'
+                          ? 'bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] border-transparent'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15'
                       }`}
                     >
                       {opt.label}
@@ -969,7 +969,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-bold text-[#241738] dark:text-white">4. 出題形式</div>
+                <div className="text-xs font-bold text-[#1E1638] dark:text-white">4. 出題形式</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(
                     [
@@ -986,7 +986,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       className={`py-2 px-2 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-center gap-1 ${
                         formatType === opt.id
                           ? 'bg-purple-600 border-purple-500 text-white'
-                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-800/50'
+                          : 'bg-purple-50/70 dark:bg-[#251B3D] border-purple-200 dark:border-purple-400/15'
                       }`}
                     >
                       {'from' in opt ? (
@@ -1030,12 +1030,12 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       {stage === 'testing' && currentQuestion && (
         <main key="exam-testing" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
           {/* Exam Progress & Controls Bar */}
-          <div className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div className="bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="font-mono text-xs sm:text-sm font-extrabold text-[#241738] dark:text-white tabular-nums">
+              <span className="font-mono text-xs sm:text-sm font-extrabold text-[#1E1638] dark:text-white tabular-nums">
                 第 {currentIdx + 1} 問 / {questions.length}
               </span>
-              <span className="text-xs font-mono text-[#5D4B7A] dark:text-purple-300 tabular-nums">
+              <span className="text-xs font-mono text-[#594E78] dark:text-purple-300 tabular-nums">
                 解答済 {answeredCount}/{questions.length}
               </span>
               {flagged.size > 0 && (
@@ -1072,10 +1072,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <div className="space-y-1 text-xs sm:text-sm">
-                  <div className="font-extrabold text-[#241738] dark:text-white">
+                  <div className="font-extrabold text-[#1E1638] dark:text-white">
                     解答を提出して採点しますか？
                   </div>
-                  <div className="text-[#5D4B7A] dark:text-purple-200/80 tabular-nums">
+                  <div className="text-[#594E78] dark:text-purple-200/80 tabular-nums">
                     解答済み: <strong>{answeredCount}</strong> / {questions.length}問 · 未解答:{' '}
                     <strong>{questions.length - answeredCount}</strong>問 · 見直しフラグ:{' '}
                     <strong>{flagged.size}</strong>件
@@ -1086,7 +1086,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmSubmitOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1B142B] text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-purple-300 dark:border-purple-700 bg-white dark:bg-[#1F183B] text-xs font-bold cursor-pointer"
                 >
                   テストに戻る
                 </button>
@@ -1103,8 +1103,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
           {/* Question Navigation Grid Palette */}
           {showGridPalette && (
-            <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 space-y-2.5 shadow-sm">
-              <div className="text-[11px] font-bold text-[#5D4B7A] dark:text-purple-300 flex flex-wrap gap-3">
+            <div className="p-3.5 rounded-2xl bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 space-y-2.5 shadow-sm">
+              <div className="text-[11px] font-bold text-[#594E78] dark:text-purple-300 flex flex-wrap gap-3">
                 <span>紫: 解答済み</span>
                 <span>白: 未解答</span>
                 <span className="text-amber-600 dark:text-amber-400 inline-flex items-center gap-1">
@@ -1128,7 +1128,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       className={`h-9 rounded-lg border font-mono text-xs font-bold relative cursor-pointer tabular-nums ${
                         isCurrent
                           ? 'ring-2 ring-purple-500 border-purple-600'
-                          : 'border-purple-200 dark:border-purple-800/60'
+                          : 'border-purple-200/65 dark:border-purple-400/18'
                       } ${
                         isAnswered
                           ? 'bg-purple-600 text-white border-purple-500'
@@ -1148,7 +1148,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
           {/* Question Card */}
           <div className="flex-1 flex flex-col justify-center">
-            <div className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800/60 rounded-3xl p-5 sm:p-8 shadow-lg space-y-6">
+            <div className="bg-white/95 dark:bg-[#1F183B] border border-purple-200/65 dark:border-purple-400/18 rounded-3xl p-5 sm:p-8 shadow-lg space-y-6">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-mono font-bold text-purple-600 dark:text-purple-400">
                   <span>Q{currentIdx + 1}</span>
@@ -1178,7 +1178,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                     flagged.has(currentQuestion.index)
                       ? 'bg-amber-500 border-amber-500 text-white'
-                      : 'border-purple-200 dark:border-purple-800 text-[#5D4B7A] dark:text-purple-200'
+                      : 'border-purple-200 dark:border-purple-800 text-[#594E78] dark:text-purple-200'
                   }`}
                 >
                   <Flag className="w-3.5 h-3.5" />
@@ -1190,10 +1190,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
               <div className="text-center space-y-2 py-2">
                 {currentQuestion.format === 'en_to_jp' && (
                   <>
-                    <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
+                    <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/80">
                       次の{itemLabel}の意味として最も適切なものを選んでください
                     </div>
-                    <h3 className={`font-editorial font-bold text-[#241738] dark:text-white break-words ${isIdiom || isSyntax ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>
+                    <h3 className={`font-editorial font-bold text-[#1E1638] dark:text-white break-words ${isIdiom || isSyntax ? 'text-2xl sm:text-4xl' : 'text-3xl sm:text-5xl'}`}>
                       <RichBoldText text={currentQuestion.target.word} />
                     </h3>
                   </>
@@ -1201,10 +1201,10 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
                 {currentQuestion.format === 'jp_to_en' && (
                   <>
-                    <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
+                    <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/80">
                       次の意味を表す{itemLabel}を選んでください
                     </div>
-                    <h3 className="text-xl sm:text-3xl font-bold text-[#241738] dark:text-white leading-snug">
+                    <h3 className="text-xl sm:text-3xl font-bold text-[#1E1638] dark:text-white leading-snug">
                       {currentQuestion.primaryMeaning}
                     </h3>
                   </>
@@ -1212,14 +1212,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
                 {currentQuestion.format === 'example_fill' && (
                   <>
-                    <div className="text-xs font-semibold text-[#5D4B7A] dark:text-purple-300/80">
+                    <div className="text-xs font-semibold text-[#594E78] dark:text-purple-300/80">
                       空欄に入る最も適切な{itemLabel}を選んでください
                     </div>
-                    <p className="text-lg sm:text-2xl font-bold text-[#241738] dark:text-white leading-relaxed">
+                    <p className="text-lg sm:text-2xl font-bold text-[#1E1638] dark:text-white leading-relaxed">
                       {currentQuestion.blankedSentence}
                     </p>
                     {currentQuestion.jpHint && (
-                      <p className="text-xs sm:text-sm text-[#5D4B7A] dark:text-purple-300/80">
+                      <p className="text-xs sm:text-sm text-[#594E78] dark:text-purple-300/80">
                         {currentQuestion.jpHint}
                       </p>
                     )}
@@ -1247,14 +1247,14 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                       className={`p-3.5 sm:p-4 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer min-h-[56px] ${
                         isSelected
                           ? 'bg-purple-600 border-purple-500 text-white shadow-md'
-                          : 'bg-purple-50/50 dark:bg-[#23193A] border-purple-200 dark:border-purple-800/60 hover:border-purple-400 text-[#241738] dark:text-white'
+                          : 'bg-purple-50/50 dark:bg-[#261F47] border-purple-200/65 dark:border-purple-400/18 hover:border-purple-400 text-[#1E1638] dark:text-white'
                       }`}
                     >
                       <span
                         className={`w-7 h-7 rounded-lg font-mono text-xs font-bold flex items-center justify-center shrink-0 ${
                           isSelected
                             ? 'bg-white/20 text-white'
-                            : 'bg-white dark:bg-[#161024] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-300'
+                            : 'bg-white dark:bg-[#16122B] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-300'
                         }`}
                       >
                         {oIdx + 1}
@@ -1283,7 +1283,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setCurrentIdx(i => Math.min(questions.length - 1, i + 1))}
-                    className="px-5 py-2.5 rounded-xl bg-[#2D1F4B] dark:bg-purple-400 text-white dark:text-[#170F29] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#2F2657] dark:bg-purple-400 text-white dark:text-[#170F29] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
                   >
                     <span>次の問題</span>
                     <ChevronRight className="w-4 h-4" />
@@ -1308,16 +1308,16 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
       {stage === 'result' && examReport && (
         <main key="exam-result" className="animate-view-slide-in flex-1 max-w-4xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-24 md:pb-10 space-y-6">
           {/* Score Card */}
-          <section className="bg-white/95 dark:bg-[#1B142B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 shadow-xl space-y-6">
+          <section className="bg-white/95 dark:bg-[#1F183B] border border-purple-200 dark:border-purple-800 rounded-3xl p-5 sm:p-8 shadow-xl space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-purple-600 dark:text-purple-400">
                   OFFICIAL SCORE REPORT
                 </div>
-                <h2 className="font-editorial text-2xl sm:text-3xl font-extrabold text-[#241738] dark:text-white">
+                <h2 className="font-editorial text-2xl sm:text-3xl font-extrabold text-[#1E1638] dark:text-white">
                   模擬テスト 成績表
                 </h2>
-                <p className="text-xs text-[#5D4B7A] dark:text-purple-200/75">
+                <p className="text-xs text-[#594E78] dark:text-purple-200/75">
                   各{itemLabel}の正解数と誤答数が学習記録に反映されました。
                 </p>
                 {autoMasteredCount > 0 && (
@@ -1338,7 +1338,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     {examReport.score100}
                     <span className="text-base font-bold opacity-75 ml-0.5">点</span>
                   </div>
-                  <div className="text-xs font-mono text-[#5D4B7A] dark:text-purple-300 mt-1 tabular-nums">
+                  <div className="text-xs font-mono text-[#594E78] dark:text-purple-300 mt-1 tabular-nums">
                     {examReport.rightCount} / {examReport.total} 正解 · 所要 {formatClock(elapsedSeconds)}
                   </div>
                 </div>
@@ -1347,8 +1347,8 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
 
             {/* Part Breakdown Bars */}
             {examReport.partBreakdown.length > 0 && (
-              <div className="space-y-2.5 pt-4 border-t border-purple-100 dark:border-purple-900/50">
-                <div className="text-xs font-bold text-[#241738] dark:text-white">
+              <div className="space-y-2.5 pt-4 border-t border-purple-100 dark:border-purple-400/15">
+                <div className="text-xs font-bold text-[#1E1638] dark:text-white">
                   セクション別正答率
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1357,7 +1357,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     return (
                       <div
                         key={pb.label}
-                        className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#23193A] border border-purple-200/80 dark:border-purple-800/50 space-y-1.5"
+                        className="p-3 rounded-2xl bg-purple-50/70 dark:bg-[#261F47] border border-purple-200/80 dark:border-purple-400/15 space-y-1.5"
                       >
                         <div className="flex items-center justify-between text-xs font-bold tabular-nums">
                           <span>{pb.label}</span>
@@ -1408,7 +1408,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
             </div>
 
             {examReport.wrongOrSkipped.length > 0 && (
-              <div className="pt-3 border-t border-purple-100 dark:border-purple-900/50 space-y-2">
+              <div className="pt-3 border-t border-purple-100 dark:border-purple-400/15 space-y-2">
                 <div className="text-[11px] font-bold text-rose-700 dark:text-rose-300">
                   形式を切り替えて誤答 {examReport.wrongOrSkipped.length} {itemUnit}を再テスト
                 </div>
@@ -1443,17 +1443,17 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
           {/* Question-by-Question Review */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h3 className="text-sm font-bold text-[#241738] dark:text-white">
+              <h3 className="text-sm font-bold text-[#1E1638] dark:text-white">
                 解答・解説レビュー
               </h3>
-              <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200 dark:border-purple-800/60">
+              <div className="inline-flex p-0.5 rounded-xl bg-purple-100/80 dark:bg-[#251B3D] border border-purple-200/65 dark:border-purple-400/18">
                 <button
                   type="button"
                   onClick={() => setReviewFilter('wrong_only')}
                   className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
                     reviewFilter === 'wrong_only'
                       ? 'bg-rose-600 text-white'
-                      : 'text-[#5D4B7A] dark:text-purple-200'
+                      : 'text-[#594E78] dark:text-purple-200'
                   }`}
                 >
                   誤答・未解答 ({examReport.wrongOrSkipped.length})
@@ -1464,7 +1464,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                   className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
                     reviewFilter === 'all'
                       ? 'bg-purple-600 text-white'
-                      : 'text-[#5D4B7A] dark:text-purple-200'
+                      : 'text-[#594E78] dark:text-purple-200'
                   }`}
                 >
                   全問 ({questions.length})
@@ -1487,7 +1487,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     className={`rounded-2xl border p-4 space-y-2.5 shadow-sm ${
                       isHighMiss
                         ? 'bg-rose-50/50 dark:bg-[#2A1320]/80 border-rose-400/90 dark:border-rose-700'
-                        : 'bg-white/95 dark:bg-[#1B142B] border-purple-200 dark:border-purple-800/50'
+                        : 'bg-white/95 dark:bg-[#1F183B] border-purple-200 dark:border-purple-400/15'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1543,7 +1543,7 @@ export const ExamModeScreen: React.FC<ExamModeScreenProps> = ({
                     </div>
 
                     <div className="flex items-baseline gap-2.5 flex-wrap">
-                      <span className="font-editorial text-xl font-bold text-[#241738] dark:text-white">
+                      <span className="font-editorial text-xl font-bold text-[#1E1638] dark:text-white">
                         <RichBoldText text={q.target.word} />
                       </span>
                       {!isIdiom && !isSyntax && (
