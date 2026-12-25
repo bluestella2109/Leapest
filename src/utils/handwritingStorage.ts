@@ -82,7 +82,6 @@ export interface PenSettings {
   showGhostGuide: boolean;
   showCharGuides: boolean;
   rulingSpacing: RulingSpacing;
-  autoRecognize: boolean;
   /** Palm rejection mode: 'auto' locks out touch automatically when Apple Pencil is detected */
   palmRejection: PalmRejectionMode;
   /** Remembers whether a stylus/Apple Pencil has been detected on this device */
@@ -96,7 +95,6 @@ export const DEFAULT_PEN_SETTINGS: PenSettings = {
   showGhostGuide: false,
   showCharGuides: false,
   rulingSpacing: 'normal',
-  autoRecognize: true,
   palmRejection: 'auto',
   stylusDetected: false,
 };
