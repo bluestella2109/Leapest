@@ -1,9 +1,34 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Load optional .env / .env.local without overriding existing platform Secrets
+for (const envFile of ['.env', '.env.local']) {
+  const fullPath = path.join(__dirname, envFile);
+  if (!fs.existsSync(fullPath)) continue;
+  try {
+    const content = fs.readFileSync(fullPath, 'utf8');
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eqIdx = line.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).trim();
+      if (!key || process.env[key] !== undefined) continue;
+      let val = line.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      process.env[key] = val;
+    }
+  } catch {
+    // ignore unreadable optional env file
+  }
+}
 
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -248,35 +273,23 @@ async function fetchSchoolCalendarEvents(forceRefresh = false): Promise<Calendar
 
   // Mode 1: Explicit server-side Google Calendar ICS URL (validated against calendar.google.com)
   if (customIcalUrl) {
-    if (!isAllowedGoogleIcalUrl(customIcalUrl)) {
-      calendarCache = {
-        fetchedAt: Date.now(),
-        ok: false,
-        reason: 'invalid_config',
-        events: [],
-      };
-      return calendarCache;
-    }
-    try {
-      const resp = await fetch(customIcalUrl, {
-        signal: AbortSignal.timeout(8000),
-        headers: { 'User-Agent': 'LeapestCalendarProxy/1.0' },
-      });
-      if (!resp.ok) {
-        calendarCache = {
-          fetchedAt: Date.now(),
-          ok: false,
-          reason: resp.status === 403 || resp.status === 404 ? 'not_public' : 'network_error',
-          events: [],
-        };
-        return calendarCache;
+    if (isAllowedGoogleIcalUrl(customIcalUrl)) {
+      try {
+        const resp = await fetch(customIcalUrl, {
+          signal: AbortSignal.timeout(8000),
+          headers: { 'User-Agent': 'LeapestCalendarProxy/1.0' },
+        });
+        if (resp.ok) {
+          const text = (await resp.text()).slice(0, MAX_ICS_BYTES);
+          if (text.includes('BEGIN:VCALENDAR')) {
+            calendarCache = { fetchedAt: Date.now(), ok: true, events: parseIcsFeed(text) };
+            return calendarCache;
+          }
+        }
+        // Fall through cleanly to public ICS / API fallback if custom URL is invalid or revoked
+      } catch {
+        // Fall through cleanly to public ICS / API fallback
       }
-      const text = (await resp.text()).slice(0, MAX_ICS_BYTES);
-      calendarCache = { fetchedAt: Date.now(), ok: true, events: parseIcsFeed(text) };
-      return calendarCache;
-    } catch {
-      calendarCache = { fetchedAt: Date.now(), ok: false, reason: 'network_error', events: [] };
-      return calendarCache;
     }
   }
 
@@ -335,33 +348,43 @@ async function fetchSchoolCalendarEvents(forceRefresh = false): Promise<Calendar
     }
   }
 
-  // Mode 3: Public Google Calendar ICS feed for the configured shared calendar ID
-  const icsUrl = `https://calendar.google.com/calendar/ical/${encodeURIComponent(calendarId)}/public/basic.ics`;
-  try {
-    const resp = await fetch(icsUrl, {
-      signal: AbortSignal.timeout(8000),
-      headers: { 'User-Agent': 'LeapestCalendarProxy/1.0' },
-    });
-    if (!resp.ok) {
-      calendarCache = {
-        fetchedAt: Date.now(),
-        ok: false,
-        reason: resp.status === 403 || resp.status === 404 ? 'not_public' : 'network_error',
-        events: [],
-      };
-      return calendarCache;
+  // Mode 3: Public Google Calendar ICS feed (deduplicated & safe against pre-encoded %40)
+  const normalizeCalId = (raw: string): string => {
+    try {
+      return decodeURIComponent(raw.trim());
+    } catch {
+      return raw.trim();
     }
-    const text = (await resp.text()).slice(0, MAX_ICS_BYTES);
-    if (!text.includes('BEGIN:VCALENDAR')) {
-      calendarCache = { fetchedAt: Date.now(), ok: false, reason: 'not_public', events: [] };
+  };
+  const candidateIds = Array.from(
+    new Set([normalizeCalId(calendarId), DEFAULT_SCHOOL_CALENDAR_ID].filter(Boolean))
+  );
+
+  let lastReason: 'not_public' | 'network_error' = 'network_error';
+  for (const targetId of candidateIds) {
+    const icsUrl = `https://calendar.google.com/calendar/ical/${encodeURIComponent(targetId)}/public/basic.ics`;
+    try {
+      const resp = await fetch(icsUrl, {
+        signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'LeapestCalendarProxy/1.0' },
+      });
+      if (!resp.ok) {
+        lastReason = resp.status === 403 || resp.status === 404 ? 'not_public' : 'network_error';
+        continue;
+      }
+      const text = (await resp.text()).slice(0, MAX_ICS_BYTES);
+      if (!text.includes('BEGIN:VCALENDAR')) {
+        lastReason = 'not_public';
+        continue;
+      }
+      calendarCache = { fetchedAt: Date.now(), ok: true, events: parseIcsFeed(text) };
       return calendarCache;
+    } catch {
+      lastReason = 'network_error';
     }
-    calendarCache = { fetchedAt: Date.now(), ok: true, events: parseIcsFeed(text) };
-    return calendarCache;
-  } catch {
-    calendarCache = { fetchedAt: Date.now(), ok: false, reason: 'network_error', events: [] };
-    return calendarCache;
   }
+  calendarCache = { fetchedAt: Date.now(), ok: false, reason: lastReason, events: [] };
+  return calendarCache;
 }
 
 async function startServer() {
