@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { Home, Play, BookOpen, BookOpenCheck, ClipboardCheck } from 'lucide-react';
+import { RubyLabel } from './RubyLabel';
 
 export type MobileNavTab = 'home' | 'wordbook' | 'grammar' | 'timer_setup' | 'exam';
 
@@ -24,13 +25,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   if (typeof document === 'undefined') return null;
 
   const sideLeft = [
-    { id: 'home' as MobileNavTab, label: 'Home', icon: Home, onClick: onSelectHome },
-    { id: 'wordbook' as MobileNavTab, label: 'Vocab', icon: BookOpen, onClick: onSelectWordbook },
+    { id: 'home' as MobileNavTab, label: 'ホーム', en: 'Home', icon: Home, onClick: onSelectHome },
+    { id: 'wordbook' as MobileNavTab, label: '単語帳', en: 'Vocab', icon: BookOpen, onClick: onSelectWordbook },
   ];
 
   const sideRight = [
-    { id: 'grammar' as MobileNavTab, label: 'Grammar', icon: BookOpenCheck, onClick: onSelectGrammar },
-    { id: 'exam' as MobileNavTab, label: 'Exam', icon: ClipboardCheck, onClick: onSelectExam },
+    { id: 'grammar' as MobileNavTab, label: '英文法', en: 'Grammar', icon: BookOpenCheck, onClick: onSelectGrammar },
+    { id: 'exam' as MobileNavTab, label: 'テスト', en: 'Exam', icon: ClipboardCheck, onClick: onSelectExam },
   ];
 
   const isTimerActive = activeTab === 'timer_setup';
@@ -38,6 +39,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const renderTab = (item: {
     id: MobileNavTab;
     label: string;
+    en: string;
     icon: React.ComponentType<{ className?: string }>;
     onClick: () => void;
   }) => {
@@ -49,20 +51,23 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         type="button"
         onClick={item.onClick}
         aria-current={isActive ? 'page' : undefined}
-        className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 py-1.5 rounded-2xl transition-all cursor-pointer select-none touch-manipulation active:scale-95 ${
+        className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] px-1 py-1 rounded-2xl transition-all cursor-pointer select-none touch-manipulation active:scale-95 ${
           isActive
             ? 'text-purple-700 dark:text-[#FFE9B0]'
             : 'text-[#6F628B] dark:text-[#DDD3F6]/80 hover:text-purple-700 dark:hover:text-white'
         }`}
       >
-        <Icon className={`w-[20px] h-[20px] shrink-0 ${isActive ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
-        <span
-          className={`text-[10px] tracking-[0.02em] leading-none whitespace-nowrap ${
-            isActive ? 'font-bold' : 'font-medium'
+        <Icon className={`w-[19px] h-[19px] shrink-0 ${isActive ? 'stroke-[2.3]' : 'stroke-[1.8]'}`} />
+        <RubyLabel
+          jp={item.label}
+          en={item.en}
+          align="center"
+          className="leapest-ruby-nav"
+          jpClassName={`text-[10px] leading-none whitespace-nowrap ${
+            isActive ? 'font-extrabold' : 'font-semibold'
           }`}
-        >
-          {item.label}
-        </span>
+          enClassName="text-[7px] opacity-65"
+        />
       </button>
     );
   };
@@ -76,10 +81,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       }}
     >
       <nav
-        aria-label="Mobile navigation"
+        aria-label="モバイルナビゲーション"
         className="pointer-events-auto relative mx-auto max-w-md rounded-[28px] bg-white/95 dark:bg-[#231747]/95 backdrop-blur-xl border border-purple-200/75 dark:border-[#F3D58A]/25 shadow-[0_14px_34px_-10px_rgba(109,82,188,0.22)] dark:shadow-[0_14px_34px_-10px_rgba(20,11,48,0.55)]"
       >
-        <div className="grid grid-cols-5 items-center h-[64px] px-2">
+        <div className="grid grid-cols-5 items-center h-[66px] px-2">
           {sideLeft.map(renderTab)}
 
           {/* Elevated Center Primary FAB — Timer Drill */}
@@ -87,7 +92,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             <button
               type="button"
               onClick={onSelectTimer}
-              aria-label="Start Timer Drill"
+              aria-label="タイマー演習をスタート"
               aria-current={isTimerActive ? 'page' : undefined}
               className={`-mt-7 w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-br from-[#A78BFA] via-[#7C56E8] to-[#653ED0] text-white shadow-[0_10px_24px_-6px_rgba(124,86,232,0.55)] ring-[4px] ring-[#FAF9FF] dark:ring-[#141026] transition-transform active:scale-95 cursor-pointer touch-manipulation ${
                 isTimerActive ? 'scale-105' : 'hover:scale-105'

@@ -57,6 +57,7 @@ import { speakWord } from '../utils/audio';
 import { PublishedWordTip, WORD_TIP_CATEGORY_LABELS } from '../utils/wordTipsService';
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
 import { HomeCalendarWidget } from './HomeCalendarWidget';
+import { RubyLabel } from './RubyLabel';
 
 interface HomeScreenProps {
   settings: TimerSettings;
@@ -265,30 +266,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const focusQuest = useMemo(() => {
     if (examGoal && examDaysLeft !== null && examDaysLeft >= 0) {
       return {
-        label: 'Exam Quest',
-        title: examDaysLeft === 0 ? 'Final Day!' : `${examDaysLeft} days left`,
+        label: '試験対策クエスト',
+        labelEn: 'Exam Quest',
+        title: examDaysLeft === 0 ? 'いよいよ本番！' : `あと ${examDaysLeft} 日`,
+        titleEn: examDaysLeft === 0 ? 'Final Day!' : `${examDaysLeft} days left`,
         desc:
           dailyExamWords !== null
-            ? `${examGoal.title}に向けて、1日 ${dailyExamWords.toLocaleString()} words ペースで進めよう。`
+            ? `${examGoal.title}に向けて、1日 ${dailyExamWords.toLocaleString()} 語ペースで進めよう。`
             : `${examGoal.title}に向けて、今日の復習クエストに挑戦しましょう。`,
-        cta: 'Start Quest',
+        cta: 'クエストを始める',
         onClick: onStart,
       };
     }
     if (weakWordsCount > 0) {
       return {
-        label: 'Focus Quest',
-        title: 'Keep going!',
+        label: '弱点攻略クエスト',
+        labelEn: 'Focus Quest',
+        title: 'あと少し！',
+        titleEn: 'Keep going!',
         desc: `要復習 ${weakWordsCount.toLocaleString()} 語を中心に、弱点をひとつずつ攻略しましょう。`,
-        cta: 'Review Weak',
+        cta: '弱点を復習する',
         onClick: onOpenSpeedReview || onOpenQuiz,
       };
     }
     return {
-      label: 'Daily Chapter',
-      title: 'Keep going!',
-      desc: 'Your effort today brings you closer to your goal.',
-      cta: 'Start Drill',
+      label: '今日のチャプター',
+      labelEn: 'Daily Chapter',
+      title: 'この調子！',
+      titleEn: 'Keep going!',
+      desc: '今日の積み重ねが、目標達成への確かな一歩になります。',
+      cta: '演習を始める',
       onClick: onStart,
     };
   }, [examGoal, examDaysLeft, dailyExamWords, weakWordsCount, onStart, onOpenSpeedReview, onOpenQuiz]);
@@ -316,8 +323,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 alt="LEAPEST"
                 className="w-7 h-7 rounded-full object-cover ring-1 ring-[#E4C988]/60 shrink-0"
               />
-              <span className="font-display-serif text-xl font-bold tracking-[0.06em] text-[#261B45] dark:text-white truncate">
-                Leapest
+              <span className="font-bold text-lg tracking-[0.06em] text-[#261B45] dark:text-white truncate">
+                <RubyLabel
+                  jp="リーペスト"
+                  en="Leapest"
+                  jpClassName="text-[17px] font-extrabold leading-none"
+                  enClassName="text-[8px] text-purple-500/80"
+                />
               </span>
             </div>
           </div>
@@ -331,11 +343,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuickSearch}
-                aria-label="Quick search"
+                aria-label="クイック検索"
                 className="h-10 px-3 sm:w-60 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/70 transition flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-xs"
               >
                 <Search className="w-4 h-4 shrink-0 text-purple-700/80 dark:text-purple-300" />
-                <span className="hidden sm:inline truncate">Search anything...</span>
+                <span className="hidden sm:inline truncate">キーワードで検索...</span>
                 <span className="hidden sm:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-100/85 dark:bg-white/10 text-purple-700/80 dark:text-purple-200">
                   Ctrl+K
                 </span>
@@ -347,8 +359,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                aria-label="Sync vocabulary"
-                title={isSyncingSheet ? 'Syncing...' : 'Sync Deck'}
+                aria-label="単語データを同期"
+                title={isSyncingSheet ? '同期中...' : '単語データを同期'}
                 className="hidden sm:flex w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer disabled:opacity-50 shadow-xs"
               >
                 <RefreshCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
@@ -358,7 +370,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={isDark ? 'ライトモードに切替' : 'ダークモードに切替'}
               className="w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#F6E4B0] hover:border-purple-400/70 flex items-center justify-center transition cursor-pointer shadow-xs"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -368,7 +380,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenWordTips}
-                aria-label="Academy notes"
+                aria-label="覚え方ノート"
                 className="hidden sm:flex relative w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer shadow-xs"
               >
                 <Bell className="w-4 h-4" />
@@ -381,7 +393,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenProfile}
-              aria-label="Open profile"
+              aria-label="プロフィールを開く"
               className="w-10 h-10 rounded-full bg-[#2F2358] dark:bg-purple-500/40 border border-[#E4C988]/55 text-[#F6E4B0] flex items-center justify-center hover:scale-105 transition cursor-pointer shadow-sm"
             >
               <UserCircle2 className="w-5 h-5" />
@@ -395,30 +407,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="max-w-[1240px] mx-auto space-y-5 sm:space-y-6">
           {/* Editorial Fantasy Hero Header */}
           <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1 sm:pt-3 pb-1">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <div className="flex items-center gap-2.5">
-                <p className="font-display-serif italic text-sm sm:text-base text-[#4B3978] dark:text-purple-200/90">
-                  A new chapter of your learning journey.
-                </p>
+                <RubyLabel
+                  jp="学びの新しい章をはじめよう。"
+                  en="A new chapter of your learning journey."
+                  jpClassName="text-xs sm:text-sm font-semibold text-[#4B3978] dark:text-purple-200/90"
+                  enClassName="text-[10.5px] text-purple-600/75 dark:text-purple-200/65"
+                />
                 <span className="hidden sm:block h-[1px] w-16 bg-gradient-to-r from-[#C9A45C]/70 to-transparent" />
               </div>
 
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <h1 className="font-display-serif italic text-5xl sm:text-[66px] font-bold tracking-[-0.02em] text-[#241748] dark:text-white leading-[0.95] drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)] dark:drop-shadow-none">
-                  Leapest
+                <h1 className="text-4xl sm:text-[54px] font-extrabold tracking-[0.04em] text-[#241748] dark:text-white leading-none drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)] dark:drop-shadow-none">
+                  <RubyLabel
+                    jp="リーペスト"
+                    en="Leapest"
+                    jpClassName="text-4xl sm:text-[54px] font-extrabold leading-none"
+                    enClassName="text-base sm:text-xl font-bold text-purple-600/80 dark:text-[#D8C5FF] tracking-[0.08em]"
+                  />
                 </h1>
-                <span className="font-display-serif italic text-xl sm:text-[28px] font-semibold text-purple-600/90 dark:text-[#D8C5FF] leading-none">
-                  Study. Grow. Leap.
+                <span className="text-sm sm:text-lg font-bold text-purple-600/90 dark:text-[#D8C5FF] leading-none">
+                  <RubyLabel
+                    jp="学ぶ・伸びる・飛躍する"
+                    en="Study. Grow. Leap."
+                    jpClassName="text-sm sm:text-base font-bold"
+                    enClassName="text-[11px] sm:text-xs text-purple-500/80"
+                  />
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs font-semibold text-[#5A4E7A] dark:text-[#C5BBE0]">
-                <span className="font-display-serif italic text-sm text-[#4C3B78] dark:text-purple-200">
-                  Royal Academy of Learning
-                </span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold text-[#5A4E7A] dark:text-[#C5BBE0]">
+                <span className="text-[#4C3B78] dark:text-purple-200">英語学習アカデミー</span>
                 <span className="text-[#C9A45C]">✦</span>
                 <span className="tabular-nums">
-                  Welcome, <strong className="text-[#241748] dark:text-white">{displayName}</strong> · Lv.{rankInfo.level} {rankInfo.title}
+                  おかえり、<strong className="text-[#241748] dark:text-white">{displayName}</strong> さん · Lv.{rankInfo.level} {rankInfo.title}
                 </span>
               </div>
             </div>
@@ -454,7 +477,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="flex items-center gap-2">
                   <StarGlyph className="w-4 h-4 text-[#C9A45C]" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white tracking-wide">
-                    Today’s Progress
+                    <RubyLabel jp="今日の進捗" en="Today’s Progress" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
                   </h2>
                 </div>
                 <span className="w-7 h-7 rounded-full border border-purple-200/80 dark:border-purple-400/25 flex items-center justify-center text-[#5A4E7A] dark:text-purple-200 group-hover:translate-x-0.5 transition">
@@ -471,7 +494,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     %
                   </span>
                   <span className="ml-auto text-[11px] font-semibold text-[#6E608D] dark:text-purple-200/75">
-                    Mastery
+                    習得率
                   </span>
                 </div>
 
@@ -489,7 +512,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {todayDisplay}
                   </div>
                   <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    Study Time
+                    学習時間
                   </div>
                 </div>
                 <div>
@@ -497,15 +520,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {masteredIds.size.toLocaleString()}
                   </div>
                   <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    Words
+                    習得語数
                   </div>
                 </div>
                 <div>
                   <div className="text-base sm:text-lg font-extrabold text-[#241748] dark:text-white leading-tight">
-                    {streakInfo.currentStreak}d
+                    {streakInfo.currentStreak}日
                   </div>
                   <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    Streak
+                    連続記録
                   </div>
                 </div>
               </div>
@@ -527,15 +550,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <StarGlyph className="absolute bottom-4 left-4 w-2.5 h-2.5 text-purple-300 dark:text-white/75" />
               </div>
 
-              <div className="relative z-10 flex flex-col justify-between h-full gap-4 max-w-[66%] sm:max-w-[64%]">
+              <div className="relative z-10 flex flex-col justify-between h-full gap-3.5 max-w-[68%] sm:max-w-[66%]">
                 <div className="flex items-center gap-2 text-xs font-bold text-purple-600 dark:text-[#F6E4B0]">
-                  <StarGlyph className="w-3.5 h-3.5" />
-                  <span className="tracking-wide">{focusQuest.label}</span>
+                  <StarGlyph className="w-3.5 h-3.5 shrink-0" />
+                  <RubyLabel jp={focusQuest.label} en={focusQuest.labelEn} jpClassName="text-xs font-bold" enClassName="text-[9.5px]" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <h2 className="font-display-serif italic text-3xl sm:text-[36px] font-bold leading-none text-[#241748] dark:text-white">
-                    {focusQuest.title}
+                  <h2 className="text-2xl sm:text-[30px] font-extrabold leading-tight text-[#241748] dark:text-white">
+                    <RubyLabel jp={focusQuest.title} en={focusQuest.titleEn} jpClassName="text-2xl sm:text-[30px] font-extrabold leading-tight" enClassName="text-xs text-purple-500/80 dark:text-purple-200/75" />
                   </h2>
                   <p className="text-xs font-medium text-[#5A4B80] dark:text-purple-100/85 leading-relaxed">
                     {focusQuest.desc}
@@ -575,7 +598,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="flex items-center gap-1.5">
                   <StarGlyph className="w-3.5 h-3.5 text-[#C9A45C]" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    Quick Access
+                    <RubyLabel jp="クイックアクセス" en="Quick Access" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
                   </h2>
                 </div>
                 <button
@@ -583,7 +606,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   onClick={() => setIsMoreLibraryOpen(true)}
                   className="text-[10px] font-bold text-purple-700 dark:text-purple-300 hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
                 >
-                  Explore
+                  もっと見る
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
@@ -595,9 +618,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
                 >
                   <BookOpen className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <span className="text-[11px] font-bold text-[#2A1F49] dark:text-white">
-                    Vocabulary
-                  </span>
+                  <RubyLabel jp="単語帳" en="Vocabulary" align="center" jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white" enClassName="text-[8.5px]" />
                 </button>
 
                 <button
@@ -606,9 +627,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
                 >
                   <BookOpenCheck className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <span className="text-[11px] font-bold text-[#2A1F49] dark:text-white">
-                    {onOpenGrammar ? 'Grammar' : 'Quiz'}
-                  </span>
+                  <RubyLabel
+                    jp={onOpenGrammar ? '英文法' : 'クイズ'}
+                    en={onOpenGrammar ? 'Grammar' : 'Quiz'}
+                    align="center"
+                    jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white"
+                    enClassName="text-[8.5px]"
+                  />
                 </button>
 
                 <button
@@ -621,9 +646,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   ) : (
                     <Headphones className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
                   )}
-                  <span className="text-[11px] font-bold text-[#2A1F49] dark:text-white">
-                    {onOpenNotebook ? 'Handwriting' : 'Listening'}
-                  </span>
+                  <RubyLabel
+                    jp={onOpenNotebook ? '手書きノート' : 'リスニング'}
+                    en={onOpenNotebook ? 'Handwriting' : 'Listening'}
+                    align="center"
+                    jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white"
+                    enClassName="text-[8.5px]"
+                  />
                 </button>
 
                 <button
@@ -632,9 +661,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
                 >
                   <Trophy className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <span className="text-[11px] font-bold text-[#2A1F49] dark:text-white">
-                    Mock Exam
-                  </span>
+                  <RubyLabel jp="模擬テスト" en="Mock Exam" align="center" jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white" enClassName="text-[8.5px]" />
                 </button>
               </div>
             </div>
@@ -656,14 +683,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-purple-700 dark:text-purple-300" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    Learning Analytics
+                    <RubyLabel jp="学習分析" en="Learning Analytics" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
                   </h2>
                 </div>
                 <div className="flex items-center gap-2.5 text-[10px] font-bold tabular-nums">
-                  <span className="text-purple-700 dark:text-purple-300">Words {masteryPct}%</span>
-                  <span className="text-sky-600 dark:text-sky-300">Idioms {idiomPct}%</span>
+                  <span className="text-purple-700 dark:text-purple-300">単語 {masteryPct}%</span>
+                  <span className="text-sky-600 dark:text-sky-300">熟語 {idiomPct}%</span>
                   <span className="hidden sm:inline text-emerald-600 dark:text-emerald-300">
-                    Syntax {syntaxPct}%
+                    構文 {syntaxPct}%
                   </span>
                 </div>
               </div>
@@ -730,11 +757,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <div className="flex items-center justify-between pt-1 text-xs font-bold text-[#3D2E64] dark:text-purple-100">
                 <span className="inline-flex items-center gap-1">
-                  Your growth is steady
+                  順調に伸びています
                   <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 dark:text-[#F6E4B0]" />
                 </span>
                 <span className="text-[11px] font-semibold text-[#6E608D] dark:text-purple-300/80 tabular-nums">
-                  Peak {Math.round(maxMins)}m / day
+                  最大 {Math.round(maxMins)}分 / 日
                 </span>
               </div>
             </div>
@@ -745,13 +772,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="flex items-center gap-2">
                   <Crown className="w-4 h-4 text-[#C9A45C] fill-[#E4C988]/40" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    Next Quest
+                    <RubyLabel jp="次のクエスト" en="Next Quest" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={onOpenQuiz}
-                  aria-label="Open quests"
+                  aria-label="クエストを開く"
                   className="w-7 h-7 rounded-full border border-purple-200/80 dark:border-purple-400/25 flex items-center justify-center text-[#5A4E7A] dark:text-purple-200 hover:translate-x-0.5 transition cursor-pointer"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -815,7 +842,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <div className="pt-2.5 border-t border-purple-200/50 dark:border-purple-400/15 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-bold text-[#6F628B] dark:text-[#A99DC9]">
-                  Last 7 Days
+                  直近7日間
                 </span>
                 <div className="flex items-center gap-1" aria-label="7-day activity stamps">
                   {streakInfo.last7Days.map(day => (
@@ -852,10 +879,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#241748] dark:text-white">
-                    Academy Library
+                    <RubyLabel jp="教材ライブラリ" en="Academy Library" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
                   </div>
                   <div className="text-[11px] font-medium text-[#6F628B] dark:text-[#A99DC9] truncate">
-                    Idioms · Syntax · Grammar · Textbook · Etymology · Confusable · Irregular Verbs · Pronouns
+                    英熟語 · 英語構文 · 英文法 · 教科書 · 語源 · 紛らわしい語 · 不規則動詞 · 代名詞
                   </div>
                 </div>
               </div>
@@ -876,7 +903,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Zap className="w-4 h-4 text-amber-500 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">Idioms</div>
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
+                        <RubyLabel jp="英熟語" en="Idioms" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
+                      </div>
                       <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
                         {idiomMasteredCount}/{idiomsCount}
                       </div>
@@ -892,7 +921,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">Syntax</div>
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
+                        <RubyLabel jp="英語構文" en="Syntax" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
+                      </div>
                       <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
                         {syntaxMasteredCount}/{syntaxCount}
                       </div>
@@ -908,9 +939,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <BookOpenCheck className="w-4 h-4 text-emerald-500 shrink-0" />
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">Grammar</div>
+                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
+                        <RubyLabel jp="英文法" en="Grammar" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
+                      </div>
                       <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
-                        {grammarCount.toLocaleString()} items
+                        {grammarCount.toLocaleString()} 項目
                       </div>
                     </div>
                   </button>
@@ -924,7 +957,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <FileText className="w-4 h-4 text-amber-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Textbook
+                      <RubyLabel jp="教科書リーダー" en="Textbook" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -937,7 +970,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <ClipboardCheck className="w-4 h-4 text-sky-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Speed Review
+                      <RubyLabel jp="高速復習" en="Speed Review" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -950,7 +983,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Puzzle className="w-4 h-4 text-purple-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Etymology
+                      <RubyLabel jp="語源マップ" en="Etymology" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -963,7 +996,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <ArrowLeftRight className="w-4 h-4 text-purple-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Confusable
+                      <RubyLabel jp="紛らわしい語" en="Confusable" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -976,7 +1009,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Table2 className="w-4 h-4 text-purple-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Irregular Verbs
+                      <RubyLabel jp="不規則動詞" en="Irregular Verbs" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -989,7 +1022,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <Users className="w-4 h-4 text-purple-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Pronouns
+                      <RubyLabel jp="代名詞表" en="Pronouns" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -1002,7 +1035,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   >
                     <BookMarked className="w-4 h-4 text-purple-500 shrink-0" />
                     <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      Academy Notes
+                      <RubyLabel jp="覚え方ノート" en="Academy Notes" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
                     </div>
                   </button>
                 )}
@@ -1022,8 +1055,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {latestTip?.pinned && <Pin className="w-3 h-3 text-[#C9A45C] shrink-0" />}
                     <span className="truncate">
                       {latestTip
-                        ? `Academy Note · ${latestTip.word} (${latestTip.meaning})`
-                        : 'Academy Notice'}
+                        ? `覚え方ノート · ${latestTip.word} (${latestTip.meaning})`
+                        : 'お知らせ'}
                     </span>
                     {latestTip && (
                       <span className="hidden sm:inline text-[10px] font-semibold text-purple-600 dark:text-purple-300">
@@ -1034,7 +1067,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <p className="text-[11px] font-medium text-[#645785] dark:text-[#BFB5DB] truncate mt-0.5">
                     {latestTip
                       ? latestTip.tip
-                      : noticeText || 'Every small step builds mastery.'}
+                      : noticeText || '毎日の小さな一歩が、確かな習得につながります。'}
                   </p>
                 </div>
               </div>
@@ -1044,7 +1077,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => speakWord(latestTip.word)}
-                    aria-label={`Play ${latestTip.word}`}
+                    aria-label={`${latestTip.word} を再生`}
                     className="hidden sm:flex w-8 h-8 rounded-full hover:bg-purple-100/80 dark:hover:bg-white/10 text-purple-700 dark:text-purple-300 items-center justify-center cursor-pointer transition"
                   >
                     <Volume2 className="w-4 h-4" />
@@ -1056,7 +1089,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     onClick={onOpenWordTips}
                     className="px-4 py-2 rounded-full bg-white/80 dark:bg-white/10 hover:bg-purple-100/90 dark:hover:bg-white/18 border border-purple-200/80 dark:border-purple-400/25 text-[#241748] dark:text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
                   >
-                    <span>Learn More</span>
+                    <span>詳しく見る</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1064,9 +1097,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div className="hidden xl:flex items-center gap-2.5 px-2 whitespace-nowrap shrink-0">
-              <p className="font-display-serif italic text-[17px] text-[#4C3B78] dark:text-purple-200/85">
-                Step by step, toward your dreams.
-              </p>
+              <RubyLabel
+                jp="一歩ずつ、目標のその先へ。"
+                en="Step by step, toward your dreams."
+                jpClassName="text-[13px] font-bold text-[#4C3B78] dark:text-purple-200/85"
+                enClassName="text-[12px] text-purple-500/80 dark:text-purple-200/70"
+              />
               <StarGlyph className="w-3.5 h-3.5 text-[#C9A45C]" />
             </div>
           </section>

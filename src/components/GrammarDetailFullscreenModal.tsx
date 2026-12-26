@@ -417,7 +417,7 @@ export const GrammarDetailFullscreenModal: React.FC<GrammarDetailFullscreenModal
             </div>
           </section>
 
-          <RpgSigilDivider label="GRAMMAR BREAKDOWN · CHECKPOINTS · PERSONAL MEMO" />
+          <RpgSigilDivider label="文法解説 · ポイント · マイメモ" />
 
           {/* Two-Column Fullscreen Detail Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

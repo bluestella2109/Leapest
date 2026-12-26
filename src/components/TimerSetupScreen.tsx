@@ -335,7 +335,7 @@ export const TimerSetupScreen: React.FC<TimerSetupScreenProps> = ({
           </h2>
         </div>
 
-        <RpgSigilDivider label="CONFIGURE SESSION" />
+        <RpgSigilDivider label="学習セッションの設定" />
 
         {savedTimerResume && onResumeTimer && (
           <section className="rounded-3xl border border-purple-200/75 dark:border-purple-400/22 bg-purple-50/90 dark:bg-[#211A40] p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-card-enter">

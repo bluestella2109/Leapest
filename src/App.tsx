@@ -39,6 +39,7 @@ import {
   fetchRealtimeSyntaxItems,
 } from './utils/syntaxSheets';
 import { HomeScreen } from './components/HomeScreen';
+import { RubyLabel } from './components/RubyLabel';
 import { LeapestSidebar, AppPageView } from './components/LeapestSidebar';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
@@ -74,19 +75,19 @@ const PAGE_MODAL_VIEWS = new Set<AppPageView>([
   'guide',
 ]);
 
-const PAGE_VIEW_TITLES: Partial<Record<AppPageView, string>> = {
-  dashboard: 'Analytics',
-  history: 'Study Log',
-  leaderboard: 'Ranking',
-  profile: 'Profile',
-  calendar: 'Schedule',
-  settings: 'Settings',
-  admin: 'Admin',
-  exam_countdown: 'Exam Goal',
-  quick_search: 'Quick Search',
-  pdf_print: 'PDF & Quiz',
-  word_tips: 'Academy Notes',
-  guide: 'Help & Guide',
+const PAGE_VIEW_TITLES: Partial<Record<AppPageView, { jp: string; en: string }>> = {
+  dashboard: { jp: '学習分析', en: 'Analytics' },
+  history: { jp: '学習履歴', en: 'Study Log' },
+  leaderboard: { jp: 'ランキング', en: 'Ranking' },
+  profile: { jp: 'プロフィール', en: 'Profile' },
+  calendar: { jp: '予定表', en: 'Schedule' },
+  settings: { jp: '設定', en: 'Settings' },
+  admin: { jp: '管理画面', en: 'Admin' },
+  exam_countdown: { jp: '試験目標', en: 'Exam Goal' },
+  quick_search: { jp: 'クイック検索', en: 'Quick Search' },
+  pdf_print: { jp: 'PDF・印刷', en: 'PDF & Quiz' },
+  word_tips: { jp: '覚え方ノート', en: 'Academy Notes' },
+  guide: { jp: 'ヘルプ・使い方', en: 'Help & Guide' },
 };
 
 const TimerSetupScreen = lazy(() =>
@@ -926,7 +927,11 @@ export default function App() {
       )}
       <FallingAlphabetOverlay enabled={settings.fallingAlphabetEnabled !== false} />
 
-      <div className="min-h-screen w-full overflow-x-clip warm-canvas-bg text-[#1E1638] dark:text-[#F5F3FF] flex">
+      <div
+        className={`w-full overflow-x-clip warm-canvas-bg text-[#1E1638] dark:text-[#F5F3FF] flex ${
+          view === 'quiz' && isQuizActive ? 'h-dvh max-h-dvh overflow-hidden' : 'min-h-screen'
+        }`}
+      >
         {/* Persistent Desktop Left Sidebar across the entire app */}
         <LeapestSidebar
           activeView={view}
@@ -938,7 +943,11 @@ export default function App() {
         />
 
         {/* Shared Workspace Column with Atmospheric Castle Sky Backdrop */}
-        <div className="flex-1 min-w-0 relative flex flex-col">
+        <div
+          className={`flex-1 min-w-0 relative flex flex-col ${
+            view === 'quiz' && isQuizActive ? 'h-dvh max-h-dvh overflow-hidden' : ''
+          }`}
+        >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute top-0 right-0 left-0 h-[350px] sm:h-[410px] overflow-hidden z-0"
@@ -955,6 +964,8 @@ export default function App() {
           <div
             key={view}
             className={`relative z-10 flex-1 min-w-0 leapest-workspace-main animate-view-slide-in ${
+              view === 'quiz' && isQuizActive ? 'h-full min-h-0 flex flex-col overflow-hidden' : ''
+            } ${
               showMobileBottomNav ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
             }`}
           >
@@ -1027,11 +1038,20 @@ export default function App() {
                     >
                       <ArrowLeft className="w-4 h-4 shrink-0" />
                       <span className="hidden sm:inline">
-                        {returnView === 'home' ? 'Home' : 'Back'}
+                        {returnView === 'home' ? 'ホーム' : '戻る'}
                       </span>
                     </button>
-                    <h1 className="font-display-serif text-xl sm:text-2xl font-bold text-[#241748] dark:text-white tracking-wide truncate">
-                      {PAGE_VIEW_TITLES[view] || 'Leapest'}
+                    <h1 className="text-lg sm:text-xl font-extrabold text-[#241748] dark:text-white tracking-wide truncate leading-none">
+                      {PAGE_VIEW_TITLES[view] ? (
+                        <RubyLabel
+                          jp={PAGE_VIEW_TITLES[view]!.jp}
+                          en={PAGE_VIEW_TITLES[view]!.en}
+                          jpClassName="text-lg sm:text-xl font-extrabold leading-tight"
+                          enClassName="text-[9.5px] text-purple-500/80 dark:text-[#E4C988]/80 font-sans not-italic tracking-[0.1em]"
+                        />
+                      ) : (
+                        'リーペスト'
+                      )}
                     </h1>
                   </div>
 
@@ -1040,11 +1060,11 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => navigateToView('quick_search')}
-                        aria-label="Quick search"
+                        aria-label="クイック検索"
                         className="h-10 px-3 sm:w-52 rounded-full bg-white/85 dark:bg-[#231B42]/85 backdrop-blur-md border border-purple-200/75 dark:border-purple-400/20 text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/60 transition flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-xs"
                       >
                         <Search className="w-4 h-4 shrink-0 text-purple-600/80 dark:text-purple-300" />
-                        <span className="hidden sm:inline truncate">Search anything...</span>
+                        <span className="hidden sm:inline truncate">キーワードで検索...</span>
                         <span className="hidden md:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-100/80 dark:bg-white/10 text-purple-700/80 dark:text-purple-200">
                           ⌘K
                         </span>

@@ -177,12 +177,14 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({ theme, onToggleT
             />
           </div>
           <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold tracking-[0.12em] text-[#281C4A] dark:text-white">
-              LEAPEST
+            <h1 className="flex flex-col items-center leading-none text-[#281C4A] dark:text-white">
+              <span className="text-[10px] font-bold tracking-[0.22em] text-purple-500 dark:text-purple-300/85 mb-0.5">
+                LEAPEST
+              </span>
+              <span className="text-2xl font-extrabold tracking-[0.08em]">
+                リーペスト
+              </span>
             </h1>
-            <p className="text-[11px] italic font-medium text-purple-600/85 dark:text-purple-300/80 tracking-wide">
-              Royal Academy of Learning
-            </p>
             <p className="text-xs font-semibold text-[#645785] dark:text-[#BFB5DB] pt-0.5">
               必修英単語2300 タイマー＆英語学習スタジオ
             </p>

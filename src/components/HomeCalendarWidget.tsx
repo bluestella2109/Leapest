@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Star } from 'lucide-react';
 import { ExamGoal } from '../types';
+import { RubyLabel } from './RubyLabel';
 import {
   CALENDAR_UPDATED_EVENT,
   CalendarEventCategory,
@@ -26,7 +27,7 @@ interface HomeCalendarWidgetProps {
   onOpenCalendar: () => void;
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 const MONTH_NAMES = [
   'January',
   'February',
@@ -142,7 +143,7 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
           onOpenCalendar();
         }
       }}
-      aria-label="Open study schedule"
+      aria-label="学習予定表を開く"
       className="leapest-card rounded-[26px] p-4 sm:p-5 h-full flex flex-col justify-between cursor-pointer group hover:border-purple-400/50 dark:hover:border-purple-400/40 transition-all"
     >
       {/* Month Header */}
@@ -151,15 +152,20 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
           <span className="w-7 h-7 rounded-lg bg-purple-100/90 dark:bg-purple-500/20 text-purple-700 dark:text-purple-200 flex items-center justify-center shrink-0">
             <CalendarIcon className="w-4 h-4" />
           </span>
-          <h3 className="font-display-serif text-[20px] font-bold text-[#241748] dark:text-white leading-none truncate tabular-nums">
-            {MONTH_NAMES[viewMonth]} {viewYear}
+          <h3 className="font-bold text-[19px] text-[#241748] dark:text-white leading-none truncate tabular-nums">
+            <RubyLabel
+              jp={`${viewYear}年${viewMonth + 1}月`}
+              en={`${MONTH_NAMES[viewMonth]} ${viewYear}`}
+              jpClassName="text-[18px] font-extrabold leading-tight"
+              enClassName="text-[9.5px] text-purple-500/75"
+            />
           </h3>
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
             onClick={handlePrevMonth}
-            aria-label="Previous month"
+            aria-label="前の月"
             className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -167,7 +173,7 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
           <button
             type="button"
             onClick={handleNextMonth}
-            aria-label="Next month"
+            aria-label="次の月"
             className="w-7 h-7 rounded-lg flex items-center justify-center text-[#6F628B] dark:text-[#B8AED6] hover:bg-purple-100/80 dark:hover:bg-purple-500/20 transition cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
@@ -239,21 +245,21 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              Test
+              試験
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-              School
+              学校
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
-              Study
+              学習
             </span>
           </div>
           {testTarget && (
             <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-300 font-bold tabular-nums whitespace-nowrap">
               <Star className="w-3 h-3 fill-current" />
-              {testTarget.wordsPerDay} w/day
+              {testTarget.wordsPerDay} 語/日
             </span>
           )}
         </div>
@@ -276,7 +282,7 @@ export const HomeCalendarWidget: React.FC<HomeCalendarWidgetProps> = ({
               {testTarget.title}
             </span>
             <span className="font-extrabold text-[#1E1638] dark:text-white shrink-0 tabular-nums">
-              {testTarget.daysLeft === 0 ? 'Today' : `${testTarget.daysLeft}d left`}
+              {testTarget.daysLeft === 0 ? '今日' : `あと${testTarget.daysLeft}日`}
             </span>
           </div>
         )}

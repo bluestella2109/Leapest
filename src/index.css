@@ -1259,4 +1259,55 @@ html[data-style='stylish'] .rounded-3xl {
   );
 }
 
+/* Japanese-first label with subtle English ruby above */
+.leapest-ruby {
+  display: inline-flex;
+  flex-direction: column-reverse;
+  line-height: 1.12;
+  vertical-align: middle;
+  ruby-position: over;
+}
 
+.leapest-ruby-start {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.leapest-ruby-center {
+  align-items: center;
+  text-align: center;
+}
+
+.leapest-ruby-end {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.leapest-rb {
+  display: block;
+  line-height: 1.18;
+}
+
+.leapest-rt {
+  display: block;
+  font-size: 0.58em;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  opacity: 0.68;
+  text-transform: none;
+  white-space: nowrap;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  margin-bottom: 1px;
+}
+
+/* Tighter single-line spacing when inside compact nav buttons */
+.leapest-ruby-nav .leapest-rt {
+  font-size: 8.5px;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-style: normal;
+  margin-bottom: 1px;
+}

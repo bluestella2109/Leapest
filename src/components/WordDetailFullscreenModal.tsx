@@ -411,7 +411,7 @@ export const WordDetailFullscreenModal: React.FC<WordDetailFullscreenModalProps>
             </div>
           </section>
 
-          <RpgSigilDivider label="MEANING · EXAMPLES · GRIMOIRE INSIGHTS" />
+          <RpgSigilDivider label="意味 · 例文 · 解説ノート" />
 
           {/* Two-Column Fullscreen Detail Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
