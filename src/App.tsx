@@ -43,6 +43,7 @@ import { RubyLabel } from './components/RubyLabel';
 import { LeapestSidebar, AppPageView } from './components/LeapestSidebar';
 import { MobileBottomNav, MobileNavTab } from './components/MobileBottomNav';
 import { FallingAlphabetOverlay } from './components/FallingAlphabetOverlay';
+import { ParallaxLayer } from './components/EditorialMotion';
 import { HamburgerMenuDrawer } from './components/HamburgerMenuDrawer';
 import { AuthGateScreen } from './components/AuthGateScreen';
 import heroLightImg from './assets/images/leapest_academy_hero_light_1798199899794.jpg';
@@ -950,21 +951,34 @@ export default function App() {
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 right-0 left-0 h-[350px] sm:h-[410px] overflow-hidden z-0"
+            className="pointer-events-none absolute top-0 right-0 left-0 h-[360px] sm:h-[420px] overflow-hidden z-0"
           >
-            <img
-              src={theme === 'dark' ? heroDarkImg : heroLightImg}
-              alt=""
-              className="w-full h-full object-cover object-right opacity-95 dark:opacity-90"
-            />
+            <ParallaxLayer speed={0.22} maxOffset={90} className="w-full h-full">
+              <img
+                src={theme === 'dark' ? heroDarkImg : heroLightImg}
+                alt=""
+                className="w-full h-full object-cover object-right scale-[1.12] -translate-y-4 opacity-95 dark:opacity-90"
+              />
+            </ParallaxLayer>
             <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#F4F2FA] dark:to-[#141026]" />
             <div className="absolute inset-0 bg-gradient-to-r from-[#F4F2FA] via-[#F4F2FA]/75 to-transparent sm:via-[#F4F2FA]/35 dark:from-[#141026] dark:via-[#141026]/80 dark:to-transparent sm:dark:via-[#141026]/40" />
           </div>
 
+          {/* Crisp editorial transition sweep line when navigating between views */}
+          {!(view === 'quiz' && isQuizActive) && (
+            <div
+              key={`sweep-${view}`}
+              aria-hidden="true"
+              className="pointer-events-none fixed top-0 left-0 right-0 h-[2px] z-[60] bg-gradient-to-r from-purple-400 via-violet-600 to-purple-300 animate-page-sweep"
+            />
+          )}
+
           <div
             key={view}
-            className={`relative z-10 flex-1 min-w-0 leapest-workspace-main animate-view-slide-in ${
-              view === 'quiz' && isQuizActive ? 'h-full min-h-0 flex flex-col overflow-hidden' : ''
+            className={`relative z-10 flex-1 min-w-0 leapest-workspace-main ${
+              view === 'quiz' && isQuizActive
+                ? 'h-full min-h-0 flex flex-col overflow-hidden'
+                : 'animate-page-transition'
             } ${
               showMobileBottomNav ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
             }`}

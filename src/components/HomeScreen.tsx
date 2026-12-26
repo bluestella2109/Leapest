@@ -56,6 +56,16 @@ import { PublishedWordTip, WORD_TIP_CATEGORY_LABELS } from '../utils/wordTipsSer
 import { HamburgerMenuDrawer } from './HamburgerMenuDrawer';
 import { HomeCalendarWidget } from './HomeCalendarWidget';
 import { RubyLabel } from './RubyLabel';
+import {
+  KineticTypography,
+  ParallaxLayer,
+  TextReveal,
+  MagneticButton,
+  ImageMaskReveal,
+  CountUpNumber,
+} from './EditorialMotion';
+import heroLightImg from '../assets/images/leapest_academy_hero_light_1798199899794.jpg';
+import heroDarkImg from '../assets/images/leapest_academy_hero_dark_1798199899217.jpg';
 
 interface HomeScreenProps {
   settings: TimerSettings;
@@ -309,7 +319,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
   }, [examGoal, examDaysLeft, dailyExamWords, weakWordsCount, onStart, onOpenSpeedReview, onOpenQuiz]);
 
-  const todayDisplay = formatCompactDuration(todayStudySeconds);
 
   const libraryItems = [
     onOpenIdioms
@@ -600,11 +609,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             {/* Full-width Ruled Headline Block */}
-            <div className="border-t editorial-ruled">
-              {/* Line 1: Shippori Mincho Display Headline */}
+            <div className="border-t editorial-ruled overflow-hidden">
+              {/* Line 1: Shippori Mincho Display Headline with Character Text Reveal */}
               <div className="border-b editorial-ruled py-3 sm:py-4 flex items-end justify-between gap-4">
                 <h1 className="font-mincho font-semibold text-[32px] sm:text-[52px] lg:text-[66px] leading-[1.08] tracking-[0.04em] text-[#1F153B] dark:text-white">
-                  言葉の力を、確かな翼に。
+                  <TextReveal text="言葉の力を、確かな翼に。" delayMs={40} stepMs={38} />
                 </h1>
                 <span
                   aria-hidden="true"
@@ -614,28 +623,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               </div>
 
-              {/* Line 2: Outlined + Solid Dual-Tone English Brand Wordmark */}
+              {/* Line 2: Kinetic Dual-Tone English Wordmark + Opposing Scroll Drift */}
               <div className="border-b editorial-ruled py-2.5 sm:py-3.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <div className="flex items-baseline gap-0 font-geo-display font-bold text-[44px] sm:text-[68px] lg:text-[88px] leading-[0.94] tracking-[-0.03em] select-none">
-                  <span className="editorial-outline-word">Leap</span>
-                  <span className="text-[#26184D] dark:text-white">est</span>
-                  <span className="ml-2 sm:ml-3 inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-purple-500/80 dark:bg-purple-300" />
-                </div>
+                <KineticTypography direction="right" speed={0.14} maxShift={72}>
+                  <div className="flex items-baseline gap-0 font-geo-display font-bold text-[44px] sm:text-[68px] lg:text-[88px] leading-[0.94] tracking-[-0.03em] select-none">
+                    <span className="editorial-outline-word">Leap</span>
+                    <span className="text-[#26184D] dark:text-white">est</span>
+                    <span className="ml-2 sm:ml-3 inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-purple-500/80 dark:bg-purple-300" />
+                  </div>
+                </KineticTypography>
 
-                <div className="flex flex-col sm:items-end pb-1">
-                  <span className="font-display-serif italic text-xl sm:text-2xl lg:text-[28px] text-purple-700/85 dark:text-purple-200/90 leading-none tracking-[0.02em]">
-                    Study. Grow. Leap.
-                  </span>
-                  <span className="mt-1 text-[11px] font-medium tracking-[0.08em] text-[#7A6C99] dark:text-purple-200/65">
-                    学ぶ・伸びる・飛躍する
-                  </span>
-                </div>
+                <KineticTypography direction="left" speed={0.1} maxShift={54}>
+                  <div className="flex flex-col sm:items-end pb-1">
+                    <span className="font-display-serif italic text-xl sm:text-2xl lg:text-[28px] text-purple-700/85 dark:text-purple-200/90 leading-none tracking-[0.02em]">
+                      Study. Grow. Leap.
+                    </span>
+                    <span className="mt-1 text-[11px] font-medium tracking-[0.08em] text-[#7A6C99] dark:text-purple-200/65">
+                      学ぶ・伸びる・飛躍する
+                    </span>
+                  </div>
+                </KineticTypography>
               </div>
             </div>
 
             {/* Asymmetric 2-Column Mission & Hairline KPI Row */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 pt-6 sm:pt-8 items-start">
-              {/* Left: Vertical label + Intro + Crisp Capsule CTA */}
+              {/* Left: Vertical label + Intro + Magnetic Capsule CTA */}
               <div className="lg:col-span-5 flex items-start gap-4 sm:gap-5">
                 <div
                   aria-hidden="true"
@@ -656,14 +669,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-0.5">
-                    <button
-                      type="button"
+                    <MagneticButton
                       onClick={focusQuest.onClick}
                       className="editorial-capsule inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-white/85 dark:bg-[#231B42]/75 text-[12px] font-bold tracking-[0.04em] text-[#241748] dark:text-white cursor-pointer active:scale-[0.98]"
                     >
                       <span>{focusQuest.cta}</span>
                       <ArrowRight className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
-                    </button>
+                    </MagneticButton>
 
                     <button
                       type="button"
@@ -677,18 +689,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               </div>
 
-              {/* Right: Poetic Mincho Quote + Clean Hairline KPI Strip */}
+              {/* Right: Poetic Mincho Quote + Smooth Count-Up Hairline KPI Strip */}
               <div className="lg:col-span-7 flex flex-col lg:items-end gap-5">
                 <div className="lg:text-right">
                   <p className="font-mincho text-lg sm:text-[22px] tracking-[0.08em] text-[#26184D] dark:text-white/95">
-                    “学びが、もっと楽しくなる。”
+                    <TextReveal text="“学びが、もっと楽しくなる。”" delayMs={260} stepMs={30} />
                   </p>
                   <p className="font-display-serif italic text-[13.5px] text-purple-600/80 dark:text-purple-200/75 mt-0.5">
                     Learning is more fun.
                   </p>
                 </div>
 
-                {/* Hairline-Divided 4-Column Numeric KPI Strip */}
+                {/* Hairline-Divided 4-Column Numeric KPI Strip with Count-Up */}
                 <button
                   type="button"
                   onClick={onOpenHistory}
@@ -699,9 +711,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       習得率
                     </div>
                     <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
-                      <span className="font-mincho text-[28px] sm:text-[32px] font-semibold leading-none text-[#1F153B] dark:text-white">
-                        {masteryPct}
-                      </span>
+                      <CountUpNumber
+                        value={masteryPct}
+                        duration={950}
+                        className="font-mincho text-[28px] sm:text-[32px] font-semibold leading-none text-[#1F153B] dark:text-white"
+                      />
                       <span className="text-xs font-semibold text-purple-600 dark:text-purple-300">
                         %
                       </span>
@@ -713,7 +727,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       今日の学習
                     </div>
                     <div className="mt-1 font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white tabular-nums pt-0.5">
-                      {todayDisplay}
+                      <CountUpNumber
+                        value={todayStudySeconds}
+                        duration={950}
+                        format={formatCompactDuration}
+                      />
                     </div>
                   </div>
 
@@ -722,7 +740,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       習得語数
                     </div>
                     <div className="mt-1 font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white tabular-nums pt-0.5">
-                      {masteredIds.size.toLocaleString()}
+                      <CountUpNumber value={masteredIds.size} duration={1100} />
                     </div>
                   </div>
 
@@ -732,9 +750,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         連続記録
                       </div>
                       <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
-                        <span className="font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white">
-                          {streakInfo.currentStreak}
-                        </span>
+                        <CountUpNumber
+                          value={streakInfo.currentStreak}
+                          duration={850}
+                          className="font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white"
+                        />
                         <span className="text-xs font-semibold text-[#6E608D] dark:text-purple-200/75">
                           日
                         </span>
@@ -745,27 +765,54 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Subtle Kinetic English Typography Scroll Ribbon */}
+            <div
+              aria-hidden="true"
+              className="mt-8 sm:mt-10 py-2.5 border-y editorial-ruled overflow-hidden select-none"
+            >
+              <KineticTypography
+                direction="left"
+                speed={0.26}
+                maxShift={180}
+                className="flex items-center gap-7 whitespace-nowrap font-geo-display text-[11px] sm:text-[12px] font-semibold tracking-[0.26em] text-purple-500/75 dark:text-purple-300/60 uppercase"
+              >
+                <span>Vocabulary</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span className="font-display-serif italic tracking-[0.14em] text-[14px] normal-case text-purple-700/80 dark:text-purple-200/80">
+                  Study. Grow. Leap.
+                </span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Idioms</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Syntax</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Grammar</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Listening</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Leapest</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Handwriting</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Mock Exam</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Vocabulary</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Idioms</span>
+                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
+                <span>Grammar</span>
+              </KineticTypography>
+            </div>
           </section>
 
           {/* Row 1: Editorial 01 Focus & Analytics (8) + 02 Calendar (4) */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
             {/* 01 Today's Focus + Learning Analytics Combined Architectural Panel */}
             <div className="xl:col-span-8 editorial-card rounded-[20px] overflow-hidden flex flex-col">
-              {/* Top Section: Focus Quest Spotlight */}
-              <div className="editorial-card-tint border-0 border-b editorial-ruled p-6 sm:p-8 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                {/* Delicate Geometric Lavender Crystal Accent */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none hidden sm:flex absolute right-8 top-1/2 -translate-y-1/2 w-40 h-40 items-center justify-center opacity-90"
-                >
-                  <div className="absolute w-36 h-36 rounded-full border border-purple-300/60 dark:border-purple-300/25" />
-                  <div className="absolute w-24 h-24 rounded-full border border-dashed border-purple-400/50 dark:border-[#E4C988]/30" />
-                  <div className="relative w-16 h-16 rotate-45 rounded-2xl bg-gradient-to-br from-white via-purple-100/90 to-purple-300/70 dark:from-white/35 dark:via-purple-300/25 dark:to-violet-700/40 border border-white dark:border-white/35 shadow-[0_12px_28px_-10px_rgba(109,40,217,0.28)] flex items-center justify-center">
-                    <StarGlyph className="w-6 h-6 -rotate-45 text-purple-600 dark:text-[#F6E4B0]" />
-                  </div>
-                </div>
-
-                <div className="relative z-10 space-y-3 max-w-lg">
+              {/* Top Section: Focus Quest Spotlight with Image Mask + Parallax */}
+              <div className="editorial-card-tint border-0 border-b editorial-ruled p-6 sm:p-8 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="relative z-10 space-y-3 max-w-md flex-1">
                   <div className="flex items-center gap-3">
                     <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
                       01
@@ -781,7 +828,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                   <div className="space-y-1.5">
                     <h2 className="font-mincho text-2xl sm:text-[32px] font-semibold tracking-[0.04em] text-[#1F153B] dark:text-white leading-tight">
-                      {focusQuest.title}
+                      <TextReveal text={focusQuest.title} delayMs={160} stepMs={36} />
                     </h2>
                     <p className="text-[12.5px] sm:text-[13px] font-medium text-[#544678] dark:text-purple-100/85 leading-relaxed">
                       {focusQuest.desc}
@@ -789,16 +836,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
 
                   <div className="pt-1">
-                    <button
-                      type="button"
+                    <MagneticButton
                       onClick={focusQuest.onClick}
                       className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#2F2157] hover:bg-[#3F2D73] dark:bg-purple-500/35 dark:hover:bg-purple-500/50 border border-transparent dark:border-[#E4C988]/40 text-white text-xs font-bold tracking-[0.04em] transition cursor-pointer active:scale-[0.98]"
                     >
                       <span>{focusQuest.cta}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
+                    </MagneticButton>
                   </div>
                 </div>
+
+                {/* Image Mask Reveal + Counter-Parallax Feature Artwork Frame */}
+                <ParallaxLayer
+                  speed={-0.06}
+                  maxOffset={22}
+                  className="relative w-full md:w-[230px] lg:w-[260px] shrink-0"
+                >
+                  <ImageMaskReveal
+                    src={isDark ? heroDarkImg : heroLightImg}
+                    alt="Leapest Royal Academy"
+                    className="h-[142px] sm:h-[158px] rounded-[16px] border border-white/80 dark:border-purple-300/25 shadow-[0_14px_30px_-14px_rgba(91,33,182,0.3)]"
+                    imgClassName="object-center"
+                    parallaxSpeed={0.07}
+                    delayMs={180}
+                  />
+                  <div className="pointer-events-none absolute bottom-2.5 left-3 flex items-center gap-1.5 text-white drop-shadow-[0_1px_6px_rgba(24,14,52,0.65)]">
+                    <StarGlyph className="w-3 h-3 text-[#F6E4B0]" />
+                    <span className="font-mono-tech text-[9.5px] tracking-[0.2em] uppercase">
+                      Academy
+                    </span>
+                  </div>
+                </ParallaxLayer>
               </div>
 
               {/* Bottom Section: Learning Analytics Trend */}
@@ -915,7 +983,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 dark:text-[#F6E4B0]" />
                   </span>
                   <span className="font-mono-tech text-[10.5px] text-[#6E608D] dark:text-purple-300/80 tabular-nums">
-                    MAX {Math.round(maxMins)} MIN / DAY
+                    MAX <CountUpNumber value={Math.round(maxMins)} duration={850} /> MIN / DAY
                   </span>
                 </div>
               </div>
@@ -1099,14 +1167,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </h2>
                 </div>
 
-                <button
-                  type="button"
+                <MagneticButton
                   onClick={onOpenQuiz}
+                  strength={0.2}
                   className="editorial-capsule px-3.5 py-1.5 rounded-full text-[10.5px] font-bold tracking-[0.06em] text-[#2F2157] dark:text-purple-100 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>挑戦する</span>
                   <ArrowRight className="w-3 h-3" />
-                </button>
+                </MagneticButton>
               </div>
 
               <div className="border-t editorial-ruled divide-y divide-purple-200/70 dark:divide-purple-400/15 flex-1 flex flex-col justify-center">

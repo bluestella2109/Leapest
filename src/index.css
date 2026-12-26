@@ -1391,3 +1391,98 @@ html[data-style='stylish'] .rounded-3xl {
   border-color: rgba(216, 180, 254, 0.6);
 }
 
+/* Editorial Motion Suite — Text Reveal, Image Mask, Magnetic Button, Page Transition */
+@keyframes motionCharReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 108%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-char-reveal {
+  animation: motionCharReveal 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.motion-image-mask-initial {
+  clip-path: inset(0 100% 0 0 round 16px);
+  opacity: 0.2;
+}
+
+@keyframes motionImageMaskIn {
+  0% {
+    clip-path: inset(0 100% 0 0 round 16px);
+    opacity: 0.2;
+  }
+  100% {
+    clip-path: inset(0 0% 0 0 round 16px);
+    opacity: 1;
+  }
+}
+
+.motion-image-mask-in {
+  animation: motionImageMaskIn 920ms cubic-bezier(0.77, 0, 0.175, 1) both;
+  will-change: clip-path, opacity;
+}
+
+.magnetic-btn {
+  will-change: transform;
+}
+
+/* Upgraded Smooth Editorial Page Transition */
+@keyframes leapestPageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.992);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes leapestPageSweep {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left center;
+    opacity: 0.95;
+  }
+  58% {
+    transform: scaleX(1);
+    transform-origin: left center;
+    opacity: 0.85;
+  }
+  100% {
+    transform: scaleX(1);
+    transform-origin: right center;
+    opacity: 0;
+  }
+}
+
+.animate-page-transition {
+  animation: leapestPageEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-sweep {
+  animation: leapestPageSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-char-reveal,
+  .motion-image-mask-in,
+  .animate-page-transition,
+  .animate-page-sweep {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    clip-path: none !important;
+    filter: none !important;
+  }
+}
+
+
