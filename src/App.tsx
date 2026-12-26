@@ -303,12 +303,32 @@ export default function App() {
   const navigateToView = useCallback((next: AppPageView) => {
     const current = viewRef.current;
     if (next === current) return;
+    const primaryOrder: Partial<Record<AppPageView, number>> = {
+      home: 0,
+      wordbook: 1,
+      grammar: 2,
+      textbook: 3,
+      notebook: 4,
+      etymology: 5,
+      confusable: 6,
+      irregular_verbs: 7,
+      pronouns: 8,
+      timer_setup: 9,
+      timer: 10,
+      quiz: 11,
+      exam: 12,
+    };
     if (next === 'home' || next === returnViewRef.current) {
       setNavDirection('back');
     } else if (current === 'home') {
       setNavDirection('forward');
     } else if (PAGE_MODAL_VIEWS.has(current) && !PAGE_MODAL_VIEWS.has(next)) {
       setNavDirection('back');
+    } else if (
+      primaryOrder[current] !== undefined &&
+      primaryOrder[next] !== undefined
+    ) {
+      setNavDirection(primaryOrder[next]! >= primaryOrder[current]! ? 'forward' : 'back');
     } else {
       setNavDirection('forward');
     }
@@ -383,8 +403,8 @@ export default function App() {
     const latest = getStoredUsername();
     if (latest && latest !== registeredUsername) setRegisteredUsername(latest);
     const target = PAGE_MODAL_VIEWS.has(returnViewRef.current) ? 'home' : returnViewRef.current;
-    setView(target);
-  }, [registeredUsername]);
+    navigateToView(target);
+  }, [registeredUsername, navigateToView]);
 
   const [sessionShuffleSeed, setSessionShuffleSeed] = useState(0);
   const [savedTimerResume, setSavedTimerResume] = useState<SavedTimerSnapshot | null>(() =>
@@ -512,14 +532,14 @@ export default function App() {
   const handleOpenWordbook = useCallback((dataset: StudyDataset = 'words') => {
     setPendingWordbookDetailId(null);
     setWordbookDataset(dataset);
-    setView('wordbook');
-  }, []);
+    navigateToView('wordbook');
+  }, [navigateToView]);
 
   const handleJumpToDeckItem = useCallback((dataset: StudyDataset, itemId: number) => {
     setWordbookDataset(dataset);
     setPendingWordbookDetailId(itemId);
-    setView('wordbook');
-  }, []);
+    navigateToView('wordbook');
+  }, [navigateToView]);
 
   const handleConsumePendingDetail = useCallback(() => {
     setPendingWordbookDetailId(null);
@@ -541,9 +561,9 @@ export default function App() {
         onlyUnmemorized: onlyUnmem !== undefined ? onlyUnmem : prev.onlyUnmemorized,
         customListId: customListId || undefined,
       }));
-      setView('timer_setup');
+      navigateToView('timer_setup');
     },
-    []
+    [navigateToView]
   );
 
   const handleOpenQuiz = useCallback(
@@ -574,20 +594,20 @@ export default function App() {
       } else {
         setQuizRange(dataset ? { start: 1, end: defaultEnd, dataset: ds } : null);
       }
-      setView('quiz');
+      navigateToView('quiz');
     },
-    [idiomWords.length, syntaxWords.length]
+    [idiomWords.length, syntaxWords.length, navigateToView]
   );
 
   const handleOpenExam = useCallback((scope?: ExamScopeInitial | null) => {
     setExamScope(scope || null);
-    setView('exam');
-  }, []);
+    navigateToView('exam');
+  }, [navigateToView]);
 
   const handleOpenSpeedReview = useCallback(() => {
     setQuizRange({ start: 1, end: 2300, onlyUnmemorized: true });
-    setView('quiz');
-  }, []);
+    navigateToView('quiz');
+  }, [navigateToView]);
 
   useEffect(() => {
     try {
@@ -719,13 +739,13 @@ export default function App() {
   }, [activeTimerResume, masterWords, idiomWords, syntaxWords, sessionWords]);
 
   const handleStart = useCallback(() => {
-    setView('timer_setup');
-  }, []);
+    navigateToView('timer_setup');
+  }, [navigateToView]);
 
   const handleExit = useCallback(() => {
     setActiveTimerResume(null);
-    setView('home');
-  }, []);
+    navigateToView('home');
+  }, [navigateToView]);
 
   const handleQuickIntervalChange = useCallback((sec: number) => {
     setSettings(prev => ({
@@ -799,10 +819,10 @@ export default function App() {
         handleOpenSettings('display');
       } else if (e.code === 'KeyW') {
         e.preventDefault();
-        setView('wordbook');
+        navigateToView('wordbook');
       } else if (e.code === 'KeyG') {
         e.preventDefault();
-        setView('grammar');
+        navigateToView('grammar');
       } else if (e.code === 'KeyH') {
         e.preventDefault();
         navigateToView('history');
@@ -1015,14 +1035,14 @@ export default function App() {
                 idiomsCount={idiomWords.length}
                 onOpenSyntax={() => handleOpenWordbook('syntax')}
                 syntaxCount={syntaxWords.length}
-                onOpenEtymology={() => setView('etymology')}
-                onOpenConfusable={() => setView('confusable')}
-                onOpenIrregularVerbs={() => setView('irregular_verbs')}
-                onOpenPronouns={() => setView('pronouns')}
-                onOpenGrammar={() => setView('grammar')}
+                onOpenEtymology={() => navigateToView('etymology')}
+                onOpenConfusable={() => navigateToView('confusable')}
+                onOpenIrregularVerbs={() => navigateToView('irregular_verbs')}
+                onOpenPronouns={() => navigateToView('pronouns')}
+                onOpenGrammar={() => navigateToView('grammar')}
                 grammarCount={grammarItems.length}
-                onOpenTextbook={() => setView('textbook')}
-                onOpenNotebook={() => setView('notebook')}
+                onOpenTextbook={() => navigateToView('textbook')}
+                onOpenNotebook={() => navigateToView('notebook')}
                 onOpenAdmin={() => navigateToView('admin')}
                 onOpenGuide={() => navigateToView('guide')}
                 onOpenMenu={() => setIsMenuOpen(true)}
@@ -1134,7 +1154,7 @@ export default function App() {
                   onResumeTimer={snapshot => {
                     setSettings(snapshot.settings);
                     setActiveTimerResume(snapshot);
-                    setView('timer');
+                    navigateToView('timer');
                   }}
                   onDiscardTimerResume={() => {
                     clearSavedTimerSnapshot();
@@ -1147,7 +1167,7 @@ export default function App() {
                     setActiveTimerResume(null);
                     setSettings(newSettings);
                     setSessionShuffleSeed(s => s + 1);
-                    setView('timer');
+                    navigateToView('timer');
                   }}
                 />
               )}
@@ -1168,7 +1188,7 @@ export default function App() {
                       weakWordsOnly: false,
                       customListId: undefined,
                     }));
-                    setView('home');
+                    navigateToView('home');
                   }}
                   onOpenHistory={() => navigateToView('history')}
                   onOpenDashboard={() => navigateToView('dashboard')}
@@ -1191,9 +1211,9 @@ export default function App() {
                   settings={settings}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
-                  onOpenGrammar={() => setView('grammar')}
+                  onOpenGrammar={() => navigateToView('grammar')}
                   onStartWithRange={handleStartWithRange}
                   onStartQuizWithWords={handleOpenQuiz}
                   onOpenExamWithScope={scope => handleOpenExam(scope)}
@@ -1216,7 +1236,7 @@ export default function App() {
                   settings={settings}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onOpenDashboard={() => navigateToView('dashboard')}
                   onQuizComplete={bumpMasteryVersion}
@@ -1238,7 +1258,7 @@ export default function App() {
                   theme={theme}
                   soundVolume={settings.soundVolume}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onExamComplete={bumpMasteryVersion}
                   onMasteryChanged={bumpMasteryVersion}
@@ -1252,7 +1272,7 @@ export default function App() {
                   words={masterWords}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onMasteryChanged={bumpMasteryVersion}
                 />
@@ -1263,7 +1283,7 @@ export default function App() {
                   words={masterWords}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onMasteryChanged={bumpMasteryVersion}
                 />
@@ -1274,7 +1294,7 @@ export default function App() {
                   words={masterWords}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onMasteryChanged={bumpMasteryVersion}
                 />
@@ -1285,7 +1305,7 @@ export default function App() {
                   words={masterWords}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onMasteryChanged={bumpMasteryVersion}
                 />
@@ -1299,8 +1319,8 @@ export default function App() {
                   theme={theme}
                   soundVolume={settings.soundVolume}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
-                  onOpenWordbook={() => setView('wordbook')}
+                  onBackToHome={() => navigateToView('home')}
+                  onOpenWordbook={() => navigateToView('wordbook')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   isSyncingSheet={isSyncingSheet}
                   lastSyncedTime={grammarLastSyncedTime}
@@ -1318,7 +1338,7 @@ export default function App() {
                   initialDataset={wordbookDataset}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onMasteryChanged={bumpMasteryVersion}
                 />
@@ -1331,7 +1351,7 @@ export default function App() {
                   syntaxItems={syntaxWords}
                   theme={theme}
                   onToggleTheme={handleToggleTheme}
-                  onBackToHome={() => setView('home')}
+                  onBackToHome={() => navigateToView('home')}
                   onOpenMenu={() => setIsMenuOpen(true)}
                   onJumpToDeckItem={handleJumpToDeckItem}
                   onMasteryChanged={bumpMasteryVersion}
@@ -1431,7 +1451,7 @@ export default function App() {
                           customListId: undefined,
                         }));
                         setSessionShuffleSeed(s => s + 1);
-                        setView('timer');
+                        navigateToView('timer');
                       }}
                     />
                   )}
@@ -1461,7 +1481,7 @@ export default function App() {
                     <OnboardingGuideModal
                       isOpen={true}
                       onClose={handleClosePage}
-                      onStartTimer={() => setView('timer_setup')}
+                      onStartTimer={() => navigateToView('timer_setup')}
                       onOpenQuiz={() => handleOpenQuiz()}
                     />
                   )}
@@ -1511,10 +1531,10 @@ export default function App() {
       {showMobileBottomNav && (
         <MobileBottomNav
           activeTab={mobileNavActiveTab}
-          onSelectHome={() => setView('home')}
-          onSelectWordbook={() => setView('wordbook')}
-          onSelectGrammar={() => setView('grammar')}
-          onSelectTimer={() => setView('timer_setup')}
+          onSelectHome={() => navigateToView('home')}
+          onSelectWordbook={() => navigateToView('wordbook')}
+          onSelectGrammar={() => navigateToView('grammar')}
+          onSelectTimer={() => navigateToView('timer_setup')}
           onSelectExam={() => handleOpenExam()}
         />
       )}
@@ -1549,11 +1569,11 @@ export default function App() {
         activeView={view}
         onSelectHome={() => {
           setIsMenuOpen(false);
-          setView('home');
+          navigateToView('home');
         }}
         onStartTimer={() => {
           setIsMenuOpen(false);
-          setView('timer_setup');
+          navigateToView('timer_setup');
         }}
         onOpenWordbook={() => {
           setIsMenuOpen(false);
@@ -1581,31 +1601,31 @@ export default function App() {
         }}
         onOpenEtymology={() => {
           setIsMenuOpen(false);
-          setView('etymology');
+          navigateToView('etymology');
         }}
         onOpenConfusable={() => {
           setIsMenuOpen(false);
-          setView('confusable');
+          navigateToView('confusable');
         }}
         onOpenIrregularVerbs={() => {
           setIsMenuOpen(false);
-          setView('irregular_verbs');
+          navigateToView('irregular_verbs');
         }}
         onOpenPronouns={() => {
           setIsMenuOpen(false);
-          setView('pronouns');
+          navigateToView('pronouns');
         }}
         onOpenGrammar={() => {
           setIsMenuOpen(false);
-          setView('grammar');
+          navigateToView('grammar');
         }}
         onOpenTextbook={() => {
           setIsMenuOpen(false);
-          setView('textbook');
+          navigateToView('textbook');
         }}
         onOpenNotebook={() => {
           setIsMenuOpen(false);
-          setView('notebook');
+          navigateToView('notebook');
         }}
         onOpenQuiz={() => {
           setIsMenuOpen(false);

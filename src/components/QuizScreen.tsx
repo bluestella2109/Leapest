@@ -37,6 +37,7 @@ import {
   Triangle,
   Menu,
   PenTool,
+  Mic,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
@@ -139,6 +140,7 @@ export type QuizMode =
   | 'example_fill'
   | 'spelling'
   | 'handwriting'
+  | 'pronunciation'
   | 'survival';
 
 const CHOICE_BASED_MODES: QuizMode[] = [
@@ -904,6 +906,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const deckTransitionTimerRef = useRef<number | null>(null);
   const [spellingInput, setSpellingInput] = useState('');
   const [spellingSubmitted, setSpellingSubmitted] = useState<boolean>(false);
+  const [pronounceSubmitted, setPronounceSubmitted] = useState<boolean>(false);
+  const [pronounceEval, setPronounceEval] = useState<SpeechEvaluationResult | null>(null);
+  const [pronounceInterim, setPronounceInterim] = useState('');
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
   const [autoMasteredWordId, setAutoMasteredWordId] = useState<number | null>(null);
 
@@ -1540,6 +1545,10 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setPendingChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setPronounceSubmitted(false);
+    setPronounceEval(null);
+    setPronounceInterim('');
+    setSpeechFeedback(null);
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
     setHwJudgedLetters(null);
@@ -1783,6 +1792,54 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       playQuizSound('wrong', settings.soundVolume);
     }
   };
+
+  // Pronunciation quest handlers
+  const handlePronounceResult = useCallback(
+    (res: SpeechEvaluationResult) => {
+      if (!currentQuestion || pronounceSubmitted) return;
+      setPronounceEval(res);
+      setPronounceInterim('');
+
+      if (res.matched) {
+        setPronounceSubmitted(true);
+        setIsCorrectAnswer(true);
+        const { autoMastered } = incrementWordCorrectWithAutoMaster(currentQuestion.target.id, dataset);
+        if (autoMastered) {
+          setAutoMasteredWordId(currentQuestion.target.id);
+        }
+        refreshWordStates();
+        const nextCombo = combo + 1;
+        const earned = Math.round((140 + nextCombo * 25) * DIFFICULTY_CONFIG[difficulty].scoreMult);
+        setCombo(nextCombo);
+        setMaxCombo(prev => Math.max(prev, nextCombo));
+        setScore(prev => prev + earned);
+        setCorrectCount(prev => prev + 1);
+        playQuizSound('correct', settings.soundVolume);
+        triggerArcadeCelebration(nextCombo);
+      } else {
+        playQuizSound('wrong', settings.soundVolume);
+      }
+    },
+    [
+      currentQuestion,
+      pronounceSubmitted,
+      dataset,
+      refreshWordStates,
+      combo,
+      difficulty,
+      settings.soundVolume,
+      triggerArcadeCelebration,
+    ]
+  );
+
+  const handlePronounceSkip = useCallback(() => {
+    if (!currentQuestion || pronounceSubmitted) return;
+    setPronounceSubmitted(true);
+    setIsCorrectAnswer(false);
+    setCombo(0);
+    recordWordMiss(currentQuestion.target);
+    playQuizSound('wrong', settings.soundVolume);
+  }, [currentQuestion, pronounceSubmitted, recordWordMiss, settings.soundVolume]);
 
   const getHwTargetClean = (q: QuizQuestion) =>
     stripWordMarkup(q.target.word)
@@ -2201,7 +2258,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const nextIdx = currentIdx + 1;
     if (
       currentQuestion &&
-      (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening' || mode === 'jp_to_en')
+      (mode === 'en_to_jp' ||
+        mode === 'survival' ||
+        mode === 'listening' ||
+        mode === 'jp_to_en' ||
+        mode === 'pronunciation')
     ) {
       triggerDeckAdvance({
         kind:
@@ -2227,6 +2288,9 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setPendingChoiceKey(null);
     setSpellingInput('');
     setSpellingSubmitted(false);
+    setPronounceSubmitted(false);
+    setPronounceEval(null);
+    setPronounceInterim('');
     hwSubmittedRef.current = false;
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
@@ -2303,6 +2367,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const hasAnsweredCurrent =
     selectedChoiceKey !== null ||
     spellingSubmitted ||
+    pronounceSubmitted ||
     hwSubmitted ||
     scrambleSubmitted ||
     sentenceSubmitted;
@@ -2377,6 +2442,13 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       desc: '1文字ひと枠に手書きでスペルを記入し、書き終えるとすぐ自動判定します。',
       icon: PenTool,
       badge: '自動判定',
+    },
+    {
+      id: 'pronunciation' as QuizMode,
+      title: '発音チャレンジ',
+      desc: 'マイクで英単語・熟語・構文を発音し、リアルタイム音声認識で自動判定。',
+      icon: Mic,
+      badge: '発音',
     },
     {
       id: 'survival' as QuizMode,
@@ -3550,6 +3622,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             ? '文字を並べて完成させてください'
             : mode === 'handwriting'
             ? 'スペルを手書きしてください'
+            : mode === 'pronunciation'
+            ? 'マイクに向かって発音してください'
             : '正しい英単語を入力してください';
 
         const modeKicker: { jp: string; en: string } =
@@ -3571,6 +3645,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             ? { jp: 'スペル並び替え', en: 'Word Scramble' }
             : mode === 'handwriting'
             ? { jp: '手書きスペル', en: 'Handwriting' }
+            : mode === 'pronunciation'
+            ? { jp: '発音チェック', en: 'Speaking' }
             : { jp: 'スペル入力', en: 'Spelling' };
 
         const onTapChoiceCard = (key: string, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -3632,6 +3708,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
           ? spellingInput.trim().length === 0
           : mode === 'handwriting'
           ? filledHwCount === 0 || hwIsJudging
+          : mode === 'pronunciation'
+          ? false
           : true;
 
         const handleStickySubmit = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -3648,6 +3726,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             handleSpellingSubmit(synthetic);
           } else if (mode === 'handwriting') {
             handleHandwritingJudge(e);
+          } else if (mode === 'pronunciation') {
+            handlePronounceSkip();
           }
         };
 
@@ -3789,6 +3869,140 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   </div>
                 </div>
               )}
+
+              {/* 1b) PRONUNCIATION: Stacked Speaking Card Deck */}
+              {mode === 'pronunciation' && (() => {
+                const rawTarget = stripWordMarkup(currentQuestion.target.word);
+                const displayWords = rawTarget.split(/\s+/).filter(Boolean);
+                const matchedPool = pronounceEval ? [...pronounceEval.matchedWords] : [];
+                const cleanTok = (w: string) =>
+                  w
+                    .toLowerCase()
+                    .replace(/^[“"'(\[]+|[”"')\].,!?;:]+$/g, '')
+                    .replace(/[^a-z0-9']/g, '');
+
+                return (
+                  <div className="my-auto py-1 overflow-x-clip shrink-0">
+                    <div
+                      className="quest-deck-stack max-w-md mx-auto pt-3"
+                      data-deck-depth={Math.min(2, Math.max(0, questions.length - 1 - currentIdx))}
+                      data-deck-advancing={exitingDeckCard?.kind === 'word' ? 'true' : undefined}
+                    >
+                      {exitingDeckCard?.kind === 'word' && (
+                        <div
+                          key={`exit-pron-${exitingDeckCard.uid}`}
+                          aria-hidden="true"
+                          className={`quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-3xl px-5 py-6 bg-white dark:bg-[#231B42] border-2 border-b-[5px] text-center flex flex-col items-center justify-center space-y-1.5 shadow-xl ${
+                            exitingDeckCard.borderTone === 'correct'
+                              ? 'border-emerald-400 border-b-emerald-500'
+                              : exitingDeckCard.borderTone === 'wrong'
+                              ? 'border-rose-400 border-b-rose-500'
+                              : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                          }`}
+                        >
+                          <div className="w-11 h-11 rounded-2xl bg-sky-100/90 dark:bg-sky-900/50 text-sky-600 dark:text-sky-200 flex items-center justify-center">
+                            <Mic className="w-5 h-5" />
+                          </div>
+                          <div className="text-2xl sm:text-3xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words">
+                            {stripWordMarkup(exitingDeckCard.word)}
+                          </div>
+                        </div>
+                      )}
+
+                      <div
+                        key={`pron-card-${currentIdx}-${currentQuestion.target.id}`}
+                        className={`relative z-10 rounded-3xl px-5 py-6 sm:py-7 border-2 border-b-[5px] text-center space-y-3 transition-colors ${
+                          exitingDeckCard?.kind === 'word' ? 'quest-deck-promote' : ''
+                        } ${
+                          hasAnsweredCurrent && isCorrectAnswer
+                            ? 'quest-correct-sheen bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-400 border-b-emerald-500'
+                            : hasAnsweredCurrent && isCorrectAnswer === false
+                            ? 'bg-rose-50/85 dark:bg-rose-950/40 border-rose-400 border-b-rose-500 animate-shake-gentle'
+                            : 'bg-white dark:bg-[#231B42] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => speakWord(currentQuestion.target.word)}
+                            className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-2xl bg-sky-100/90 dark:bg-sky-900/45 text-sky-700 dark:text-sky-200 hover:bg-sky-200/80 active:scale-95 transition cursor-pointer text-xs font-extrabold"
+                            aria-label="お手本音声を聞く"
+                          >
+                            <Volume2 className="w-4 h-4" />
+                            <span>お手本を聞く</span>
+                          </button>
+                          <ListeningSpeedToggle />
+                        </div>
+
+                        <div className="text-2xl sm:text-4xl font-extrabold text-[#1E1638] dark:text-white tracking-tight break-words leading-snug pt-1">
+                          {pronounceEval ? (
+                            <span className="inline-flex flex-wrap justify-center gap-x-2 gap-y-1">
+                              {displayWords.map((tok, idx) => {
+                                const norm = cleanTok(tok);
+                                const mIdx = norm
+                                  ? matchedPool.findIndex(m => cleanTok(m) === norm)
+                                  : -1;
+                                const isHit = mIdx !== -1;
+                                if (isHit) matchedPool.splice(mIdx, 1);
+                                return (
+                                  <span
+                                    key={`${tok}-${idx}`}
+                                    className={
+                                      isHit
+                                        ? 'text-emerald-600 dark:text-emerald-300'
+                                        : 'text-rose-500 dark:text-rose-300 underline decoration-wavy decoration-rose-400 underline-offset-4'
+                                    }
+                                  >
+                                    {tok}
+                                  </span>
+                                );
+                              })}
+                            </span>
+                          ) : (
+                            <RichBoldText
+                              text={currentQuestion.target.word}
+                              boldClassName="text-purple-700 dark:text-purple-300 quest-dotted-word"
+                            />
+                          )}
+                        </div>
+
+                        {!isIdiom && !isSyntax && (
+                          <div className="font-ipa text-sm font-medium text-[#7D6B99] dark:text-purple-300/85">
+                            {getWordPhonetic(currentQuestion.target)}
+                          </div>
+                        )}
+
+                        <div className="text-sm font-bold text-[#594E78] dark:text-purple-200/90 border-t border-[#EFE9FC] dark:border-[#392B68] pt-2.5">
+                          {currentQuestion.primaryMeaning}
+                        </div>
+
+                        {pronounceInterim && !pronounceSubmitted && (
+                          <div className="text-xs font-bold text-sky-700 dark:text-sky-200 bg-sky-50/90 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-xl px-3 py-1.5">
+                            認識中: 「{pronounceInterim}」
+                          </div>
+                        )}
+
+                        {pronounceEval && !pronounceSubmitted && (
+                          <div className="text-xs font-bold text-amber-800 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 rounded-xl px-3 py-2 space-y-0.5">
+                            <div>一致度 {pronounceEval.score}% — もう一度発音してみよう！</div>
+                            {pronounceEval.transcript && (
+                              <div className="font-medium opacity-85">
+                                認識結果: 「{pronounceEval.transcript}」
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {pronounceEval && pronounceSubmitted && isCorrectAnswer && (
+                          <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-900/45 border border-emerald-300 dark:border-emerald-700/70 rounded-xl px-3 py-1.5">
+                            発音クリア！ 一致度 {pronounceEval.score}% 「{pronounceEval.transcript}」
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* 2) LISTENING: Stacked Audio Card Deck */}
               {mode === 'listening' && (
@@ -4515,7 +4729,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
               <div className="max-w-xl sm:max-w-2xl mx-auto space-y-2.5">
                 {!hasAnsweredCurrent ? (
                   <div className="space-y-2">
-                    {speechFeedback && (
+                    {speechFeedback && mode !== 'pronunciation' && (
                       <div
                         className={`text-center text-xs font-bold py-1.5 px-3 rounded-xl border ${
                           speechFeedback.matched
@@ -4536,8 +4750,17 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                             : stripWordMarkup(currentQuestion.target.word)
                         }
                         size="bar"
-                        label="マイクで英語発音チェック"
+                        label={mode === 'pronunciation' ? 'タップして発音する' : 'マイクで英語発音チェック'}
+                        onInterimChange={text => {
+                          if (mode === 'pronunciation') {
+                            setPronounceInterim(text);
+                          }
+                        }}
                         onResult={(res: SpeechEvaluationResult) => {
+                          if (mode === 'pronunciation') {
+                            handlePronounceResult(res);
+                            return;
+                          }
                           setSpeechFeedback({
                             matched: res.matched,
                             score: res.score,
@@ -4574,6 +4797,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           ? hwIsJudging
                             ? '判定中...'
                             : '判定する'
+                          : mode === 'pronunciation'
+                          ? 'スキップ'
                           : '送信する'}
                       </button>
                     </div>
@@ -4762,6 +4987,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                       { mode: 'jp_to_en', label: '5択 (日→英)' },
                       { mode: 'spelling', label: 'スペル記述' },
                       { mode: 'handwriting', label: '手書き4本線' },
+                      { mode: 'pronunciation', label: '発音' },
                       { mode: 'example_fill', label: '例文穴埋め' },
                       { mode: 'flashcard', label: 'フラッシュカード' },
                     ] as Array<{ mode: QuizMode; label: string }>

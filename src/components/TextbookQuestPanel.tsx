@@ -6,6 +6,7 @@ import {
   Flame,
   HelpCircle,
   Languages,
+  Mic,
   PenLine,
   Play,
   RotateCcw,
@@ -29,6 +30,11 @@ import {
   RetroArcadeConfettiOverlay,
   VerdictFlashEvent,
 } from './RetroArcadeConfettiOverlay';
+import { MicSpeechCheckButton } from './MicSpeechCheckButton';
+import {
+  SpeechEvaluationResult,
+  normalizeEnglishSpeech,
+} from '../utils/speechRecognition';
 
 const ARCADE_CONFETTI_COLORS = [
   '#fbbf24',
@@ -40,7 +46,7 @@ const ARCADE_CONFETTI_COLORS = [
   '#fde047',
 ];
 
-export type TextbookQuestMode = 'mix' | 'vocab' | 'translate' | 'cloze' | 'verb_form';
+export type TextbookQuestMode = 'mix' | 'vocab' | 'translate' | 'cloze' | 'verb_form' | 'pronounce';
 
 interface QuestQuestion {
   id: string;
@@ -121,12 +127,15 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
   const [selectedMode, setSelectedMode] = useState<TextbookQuestMode | null>(null);
   const [verbInputStyle, setVerbInputStyle] = useState<'choice' | 'typing'>('choice');
   const [translateDir, setTranslateDir] = useState<'en_to_jp' | 'jp_to_en'>('en_to_jp');
+  const [pronounceScope, setPronounceScope] = useState<'words' | 'sentences'>('words');
   const [questions, setQuestions] = useState<QuestQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [chosenAnswer, setChosenAnswer] = useState<string | null>(null);
   const [typedAnswer, setTypedAnswer] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [selfRevealed, setSelfRevealed] = useState(false);
+  const [speechEval, setSpeechEval] = useState<SpeechEvaluationResult | null>(null);
+  const [speechInterim, setSpeechInterim] = useState('');
   const [results, setResults] = useState<Array<{ q: QuestQuestion; correct: boolean }>>([]);
   const [isFinished, setIsFinished] = useState(false);
   const [bestScores, setBestScores] = useState<Record<string, number>>(() => loadBestScores());
@@ -134,6 +143,13 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
   const [maxCombo, setMaxCombo] = useState(0);
   const [earnedXp, setEarnedXp] = useState(0);
   const [wrongShake, setWrongShake] = useState(false);
+  const [exitingQuestCard, setExitingQuestCard] = useState<{
+    key: string;
+    prompt: string;
+    badge: string;
+    correct?: boolean;
+  } | null>(null);
+  const exitQuestTimerRef = useRef<number | null>(null);
 
   // Arcade celebration overlay state (matching QuizScreen)
   const [arcadeParticles, setArcadeParticles] = useState<ConfettiParticle[]>([]);
@@ -147,6 +163,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
   useEffect(() => {
     return () => {
       if (verdictTimerRef.current) window.clearTimeout(verdictTimerRef.current);
+      if (exitQuestTimerRef.current) window.clearTimeout(exitQuestTimerRef.current);
     };
   }, []);
 
@@ -365,17 +382,57 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       audioText: v.fullSentence,
     }));
 
+    // Pronunciation bank (words/phrases OR full textbook sentences)
+    const pronounceWordBank: QuestQuestion[] = [
+      ...lesson.newWords.map(nw => ({
+        id: `pron_w_${nw.word}`,
+        type: 'pronounce' as const,
+        badge: '発音・新出語',
+        prompt: nw.word,
+        subPrompt: [nw.phonetic, nw.pos ? `[${nw.pos}]` : '', nw.meaning || ''].filter(Boolean).join(' · '),
+        answer: nw.word,
+        jp: nw.meaning,
+        audioText: nw.word,
+      })),
+      ...keyPhrases.map(kp => ({
+        id: `pron_p_${kp.phrase}`,
+        type: 'pronounce' as const,
+        badge: '発音・熟語',
+        prompt: kp.phrase.replace(/~/g, '').replace(/\s+/g, ' ').trim(),
+        subPrompt: kp.meaning,
+        answer: kp.phrase.replace(/~/g, '').replace(/\s+/g, ' ').trim(),
+        jp: kp.meaning,
+        audioText: kp.exampleEn,
+      })),
+    ];
+
+    const pronounceSentenceBank: QuestQuestion[] = allSentences.map(s => ({
+      id: `pron_s_${s.id}`,
+      type: 'pronounce' as const,
+      badge: '発音・本文音読',
+      prompt: s.en,
+      jp: s.jp,
+      answer: s.en,
+      audioText: s.en,
+      explanation: s.note || s.slashEn || undefined,
+    }));
+
     if (mode === 'vocab') return shuffle(vocabBank).slice(0, 12);
     if (mode === 'translate') return shuffle(translateBank).slice(0, 8);
     if (mode === 'cloze') return shuffle(clozeBank).slice(0, 10);
     if (mode === 'verb_form') return shuffle(verbBank);
+    if (mode === 'pronounce') {
+      const pool = pronounceScope === 'sentences' ? pronounceSentenceBank : pronounceWordBank;
+      return shuffle(pool).slice(0, pronounceScope === 'sentences' ? 8 : 12);
+    }
 
-    // MIX: balanced combo
+    // MIX: balanced combo (including pronunciation check!)
     return shuffle([
-      ...shuffle(vocabBank).slice(0, 4),
-      ...shuffle(clozeBank).slice(0, 3),
+      ...shuffle(vocabBank).slice(0, 3),
+      ...shuffle(clozeBank).slice(0, 2),
       ...shuffle(verbBank).slice(0, 3),
       ...shuffle(translateBank).slice(0, 2),
+      ...shuffle(pronounceWordBank).slice(0, 2),
     ]);
   };
 
@@ -389,12 +446,15 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
     setTypedAnswer('');
     setShowHint(false);
     setSelfRevealed(false);
+    setSpeechEval(null);
+    setSpeechInterim('');
     setResults([]);
     setIsFinished(false);
     setCombo(0);
     setMaxCombo(0);
     setEarnedXp(0);
     setWrongShake(false);
+    setExitingQuestCard(null);
     startedAtRef.current = Date.now();
   };
 
@@ -462,11 +522,26 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       playQuizSound('fanfare', 0.4);
       return;
     }
+    if (currentQ) {
+      if (exitQuestTimerRef.current) window.clearTimeout(exitQuestTimerRef.current);
+      const lastRes = results[results.length - 1];
+      setExitingQuestCard({
+        key: `${currentQ.id}_${currentIdx}_${Date.now()}`,
+        prompt: currentQ.prompt,
+        badge: currentQ.badge,
+        correct: lastRes?.q.id === currentQ.id ? lastRes.correct : undefined,
+      });
+      exitQuestTimerRef.current = window.setTimeout(() => {
+        setExitingQuestCard(null);
+      }, 460);
+    }
     setCurrentIdx(i => i + 1);
     setChosenAnswer(null);
     setTypedAnswer('');
     setShowHint(false);
     setSelfRevealed(false);
+    setSpeechEval(null);
+    setSpeechInterim('');
   };
 
   const resetToMenu = () => {
@@ -478,6 +553,9 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
     setTypedAnswer('');
     setShowHint(false);
     setSelfRevealed(false);
+    setSpeechEval(null);
+    setSpeechInterim('');
+    setExitingQuestCard(null);
   };
 
   const modeCards: Array<{
@@ -533,6 +611,18 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       accentClass: 'bg-indigo-100 dark:bg-indigo-900/45 text-indigo-800 dark:text-indigo-200',
       disabled: allSentences.filter(s => s.jp.trim()).length < 2,
     },
+    {
+      id: 'pronounce',
+      title: '発音クエスト',
+      desc: 'マイクで英語を読み上げて自動発音判定・音読練習',
+      countLabel:
+        pronounceScope === 'sentences'
+          ? `${allSentences.length}文`
+          : `${lesson.newWords.length + keyPhrases.length}語句`,
+      icon: Mic,
+      accentClass: 'bg-cyan-100 dark:bg-cyan-900/45 text-cyan-800 dark:text-cyan-200',
+      disabled: lesson.newWords.length + keyPhrases.length + allSentences.length === 0,
+    },
   ];
 
   // Mode selection view
@@ -565,6 +655,13 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                 className="px-2.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 font-bold cursor-pointer"
               >
                 翻訳: {translateDir === 'en_to_jp' ? '英→日(4択)' : '日→英(自己採点)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPronounceScope(s => (s === 'words' ? 'sentences' : 'words'))}
+                className="px-2.5 py-1.5 rounded-xl border border-cyan-200 dark:border-cyan-800 bg-cyan-50/80 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-200 font-bold cursor-pointer"
+              >
+                発音: {pronounceScope === 'words' ? '語句・熟語' : '本文音読'}
               </button>
             </div>
           </div>
@@ -747,65 +844,194 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
         />
       </div>
 
-      {/* Question Card */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 dark:bg-[#261F47]/75 border border-purple-200/70 dark:border-purple-400/16 space-y-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-base sm:text-lg font-bold leading-relaxed text-[#1E1638] dark:text-white flex-1 font-serif">
-            {currentQ.prompt}
-          </p>
-          {currentQ.audioText && (isAnswered || currentQ.type === 'vocab' || (currentQ.type === 'translate' && !currentQ.isSelfGrade)) && (
-            <button
-              type="button"
-              onClick={() => speakWord(currentQ.audioText!)}
-              className="p-2 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-100 cursor-pointer shrink-0"
-              aria-label="音声を再生"
-            >
-              <Volume2 className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {currentQ.baseHint && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-900 dark:text-sky-100 text-xs font-extrabold">
-            <span>原形:</span>
-            <span className="font-mono">{currentQ.baseHint}</span>
+      {/* Stacked Question Card (matches video peeking deck + right-slide advance + green sheen on correct) */}
+      <div
+        className="quest-deck-stack pt-3"
+        data-deck-depth={Math.max(0, Math.min(2, questions.length - currentIdx - 1))}
+        data-deck-advancing={exitingQuestCard ? 'true' : undefined}
+      >
+        {exitingQuestCard && (
+          <div
+            key={exitingQuestCard.key}
+            aria-hidden="true"
+            className={`quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-center gap-1.5 shadow-lg ${
+              exitingQuestCard.correct
+                ? 'bg-emerald-50/95 dark:bg-emerald-950/75 border-emerald-400'
+                : 'bg-white/95 dark:bg-[#261F47]/95 border-purple-200/80 dark:border-purple-400/25'
+            }`}
+          >
+            <div className="text-[10px] font-extrabold opacity-70">{exitingQuestCard.badge}</div>
+            <p className="text-base sm:text-lg font-bold leading-relaxed text-[#1E1638] dark:text-white font-serif line-clamp-3">
+              {exitingQuestCard.prompt}
+            </p>
           </div>
         )}
-
-        {currentQ.subPrompt && (
-          <p className="text-xs text-[#645785] dark:text-purple-300/85 leading-relaxed">
-            {currentQ.subPrompt}
-          </p>
-        )}
-
-        {currentQ.jp && (currentQ.type === 'cloze' || currentQ.type === 'verb_form') && (
-          <p className="text-xs text-[#51406D] dark:text-purple-200/90 pt-1.5 border-t border-purple-200/60 dark:border-purple-800/40">
-            訳: {currentQ.jp}
-          </p>
-        )}
-
-        {currentQ.hint && !isAnswered && (
-          <div>
-            {showHint ? (
-              <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                ヒント: {currentQ.hint}
-              </div>
-            ) : (
+        <div
+          key={`qcard-${currentQ.id}-${currentIdx}`}
+          className={`relative z-10 p-4 sm:p-5 rounded-2xl border-2 space-y-2.5 transition-colors ${
+            exitingQuestCard ? 'quest-deck-promote' : ''
+          } ${
+            isAnswered && results[results.length - 1]?.correct
+              ? 'quest-correct-sheen bg-emerald-50/90 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-600'
+              : isAnswered && !results[results.length - 1]?.correct
+              ? 'bg-rose-50/80 dark:bg-rose-950/40 border-rose-300 dark:border-rose-700'
+              : 'bg-purple-50/70 dark:bg-[#261F47]/75 border-purple-200/70 dark:border-purple-400/16'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-base sm:text-lg font-bold leading-relaxed text-[#1E1638] dark:text-white flex-1 font-serif">
+              {currentQ.prompt}
+            </p>
+            {currentQ.audioText && (isAnswered || currentQ.type === 'vocab' || currentQ.type === 'pronounce' || (currentQ.type === 'translate' && !currentQ.isSelfGrade)) && (
               <button
                 type="button"
-                onClick={() => setShowHint(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F628B] dark:text-purple-300 hover:underline cursor-pointer"
+                onClick={() => speakWord(currentQ.audioText!)}
+                className="p-2 rounded-xl bg-white dark:bg-[#1F183B] border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-200 hover:bg-purple-100 cursor-pointer shrink-0"
+                aria-label="音声を再生"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>ヒントを見る</span>
+                <Volume2 className="w-4 h-4" />
               </button>
             )}
           </div>
-        )}
+
+          {currentQ.baseHint && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-900 dark:text-sky-100 text-xs font-extrabold">
+              <span>原形:</span>
+              <span className="font-mono">{currentQ.baseHint}</span>
+            </div>
+          )}
+
+          {currentQ.subPrompt && (
+            <p className="text-xs text-[#645785] dark:text-purple-300/85 leading-relaxed">
+              {currentQ.subPrompt}
+            </p>
+          )}
+
+          {currentQ.jp && (currentQ.type === 'cloze' || currentQ.type === 'verb_form' || currentQ.type === 'pronounce') && (
+            <p className="text-xs text-[#51406D] dark:text-purple-200/90 pt-1.5 border-t border-purple-200/60 dark:border-purple-800/40">
+              訳: {currentQ.jp}
+            </p>
+          )}
+
+          {currentQ.hint && !isAnswered && (
+            <div>
+              {showHint ? (
+                <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                  ヒント: {currentQ.hint}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowHint(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6F628B] dark:text-purple-300 hover:underline cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>ヒントを見る</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Interaction area */}
-      {currentQ.isSelfGrade ? (
+      {currentQ.type === 'pronounce' ? (
+        <div className="space-y-3">
+          {speechInterim && !isAnswered && (
+            <div className="p-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 text-xs font-semibold text-sky-900 dark:text-sky-100 text-center">
+              認識中: 「{speechInterim}」
+            </div>
+          )}
+
+          {speechEval && (
+            <div
+              className={`p-3.5 rounded-2xl border space-y-2 ${
+                speechEval.matched
+                  ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
+                  : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs font-black">
+                <span
+                  className={
+                    speechEval.matched
+                      ? 'text-emerald-800 dark:text-emerald-200'
+                      : 'text-amber-800 dark:text-amber-200'
+                  }
+                >
+                  {speechEval.matched ? 'クリア！きれいな発音です' : 'おしい！もう一度読んでみよう'}
+                </span>
+                <span className="font-mono tabular-nums px-2 py-0.5 rounded-md bg-white/80 dark:bg-black/20 text-[#1E1638] dark:text-white">
+                  {speechEval.score}%
+                </span>
+              </div>
+              {speechEval.transcript && (
+                <div className="text-[11px] text-[#51406D] dark:text-purple-200/90">
+                  聞き取り: 「{speechEval.transcript}」
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {currentQ.answer
+                  .split(/\s+/)
+                  .filter(Boolean)
+                  .map((w, wi) => {
+                    const normW = normalizeEnglishSpeech(w);
+                    const hit = !normW || speechEval.matchedWords.includes(normW);
+                    return (
+                      <span
+                        key={`${w}_${wi}`}
+                        className={`px-1.5 py-0.5 rounded-md text-xs font-bold font-serif ${
+                          hit
+                            ? 'bg-emerald-200/80 dark:bg-emerald-800/60 text-emerald-950 dark:text-emerald-100'
+                            : 'bg-rose-200/80 dark:bg-rose-800/60 text-rose-950 dark:text-rose-100 underline decoration-wavy decoration-rose-500'
+                        }`}
+                      >
+                        {w}
+                      </span>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {!isAnswered && (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <MicSpeechCheckButton
+                targetText={currentQ.answer}
+                size="bar"
+                label="マイクを押して発音"
+                onInterimChange={setSpeechInterim}
+                onResult={(res: SpeechEvaluationResult) => {
+                  setSpeechInterim('');
+                  setSpeechEval(res);
+                  if (res.matched) {
+                    commitAnswer(true, res.transcript);
+                  } else {
+                    playQuizSound('wrong', 0.35);
+                  }
+                }}
+              />
+              {currentQ.audioText && (
+                <button
+                  type="button"
+                  onClick={() => speakWord(currentQ.audioText!)}
+                  className="inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl border border-purple-200 dark:border-purple-700 bg-white dark:bg-[#211A40] text-xs font-extrabold text-purple-800 dark:text-purple-100 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>お手本を聞く</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={e => commitAnswer(false, 'スキップ', e)}
+                className="ml-auto px-3.5 py-3 rounded-2xl border border-purple-200 dark:border-purple-700 text-xs font-bold text-[#645785] dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-900/40 cursor-pointer"
+              >
+                スキップ
+              </button>
+            </div>
+          )}
+        </div>
+      ) : currentQ.isSelfGrade ? (
         <div className="space-y-3">
           {!selfRevealed ? (
             <button

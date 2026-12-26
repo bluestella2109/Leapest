@@ -138,38 +138,60 @@ interface FlattenedSentence {
   svocmNote?: string;
 }
 
-const SVOCM_STYLES: Record<SvocmRole, { badge: string; box: string; label: string }> = {
+const SVOCM_STYLES: Record<
+  SvocmRole,
+  { badge: string; underline: string; roleText: string; textTint: string; label: string }
+> = {
   S: {
     badge: 'bg-sky-600 text-white',
-    box: 'bg-sky-50/90 border-sky-300/90 text-sky-950 dark:bg-sky-950/45 dark:border-sky-600/60 dark:text-sky-100',
+    underline: 'border-sky-500 dark:border-sky-400',
+    roleText: 'text-sky-700 dark:text-sky-300',
+    textTint: 'text-sky-950 dark:text-sky-100',
     label: '主語',
   },
   V: {
     badge: 'bg-rose-600 text-white',
-    box: 'bg-rose-50/90 border-rose-300/90 text-rose-950 dark:bg-rose-950/45 dark:border-rose-600/60 dark:text-rose-100',
+    underline: 'border-rose-500 dark:border-rose-400',
+    roleText: 'text-rose-700 dark:text-rose-300',
+    textTint: 'text-rose-950 dark:text-rose-100',
     label: '述語',
   },
   O: {
     badge: 'bg-emerald-600 text-white',
-    box: 'bg-emerald-50/90 border-emerald-300/90 text-emerald-950 dark:bg-emerald-950/45 dark:border-emerald-600/60 dark:text-emerald-100',
+    underline: 'border-emerald-500 dark:border-emerald-400',
+    roleText: 'text-emerald-700 dark:text-emerald-300',
+    textTint: 'text-emerald-950 dark:text-emerald-100',
     label: '目的語',
   },
   C: {
     badge: 'bg-amber-600 text-white',
-    box: 'bg-amber-50/90 border-amber-300/90 text-amber-950 dark:bg-amber-950/45 dark:border-amber-600/60 dark:text-amber-100',
+    underline: 'border-amber-500 dark:border-amber-400',
+    roleText: 'text-amber-700 dark:text-amber-300',
+    textTint: 'text-amber-950 dark:text-amber-100',
     label: '補語',
   },
   M: {
-    badge: 'bg-slate-500 text-white',
-    box: 'bg-purple-50/75 border-purple-200/90 text-[#3F3166] dark:bg-[#2A224B]/65 dark:border-purple-400/25 dark:text-purple-100',
+    badge: 'bg-violet-500 text-white',
+    underline: 'border-violet-400/90 dark:border-violet-400/75',
+    roleText: 'text-violet-700 dark:text-violet-300',
+    textTint: 'text-[#3F3166] dark:text-purple-100',
     label: '修飾語',
   },
   Conj: {
-    badge: 'bg-violet-600 text-white',
-    box: 'bg-violet-50/90 border-violet-300/90 text-violet-950 dark:bg-violet-950/45 dark:border-violet-600/60 dark:text-violet-100',
+    badge: 'bg-slate-600 text-white',
+    underline: 'border-slate-400 dark:border-slate-400/80 border-dashed',
+    roleText: 'text-slate-600 dark:text-slate-300',
+    textTint: 'text-slate-800 dark:text-slate-100',
     label: '接続詞',
   },
 };
+
+const PAGE_TAB_ORDER: Array<'detail' | 'plain' | 'summary' | 'quest'> = [
+  'detail',
+  'plain',
+  'summary',
+  'quest',
+];
 
 const FONT_SCALE_CLASS: Record<TextbookReaderPrefs['fontScale'], string> = {
   sm: 'text-[15px] sm:text-base leading-[2.05]',
@@ -239,6 +261,13 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
   });
   const [prefs, setPrefs] = useState<TextbookReaderPrefs>(() => loadTextbookPrefs());
   const [pageTab, setPageTab] = useState<'detail' | 'plain' | 'summary' | 'quest'>('detail');
+  const [tabDirection, setTabDirection] = useState<'forward' | 'back'>('forward');
+  const handleSelectPageTab = (next: 'detail' | 'plain' | 'summary' | 'quest') => {
+    if (next === pageTab) return;
+    setTabDirection(PAGE_TAB_ORDER.indexOf(next) >= PAGE_TAB_ORDER.indexOf(pageTab) ? 'forward' : 'back');
+    if (next !== 'detail' && next !== 'plain') setSelectedRef(null);
+    setPageTab(next);
+  };
   const [isToolbarExpanded, setIsToolbarExpanded] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('leapest_textbook_toolbar_open_v1') === '1';
@@ -1369,10 +1398,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => {
-                      if (tab.id !== 'detail' && tab.id !== 'plain') setSelectedRef(null);
-                      setPageTab(tab.id);
-                    }}
+                    onClick={() => handleSelectPageTab(tab.id)}
                     className={`inline-flex items-center justify-center gap-1 py-1.5 px-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-purple-700 text-white shadow-xs'
@@ -1689,7 +1715,10 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           </div>
         ) : pageTab === 'plain' ? (
           /* ② Clean Plain English + Line-by-Line JP + Clickable Words/Phrases + Freehand Pen/Highlighter */
-          <div className="space-y-3">
+          <div
+            key="tb-tab-plain"
+            className={`space-y-3 ${tabDirection === 'back' ? 'animate-page-slide-back' : 'animate-page-slide-forward'}`}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
               <div className="text-xs font-bold text-[#645785] dark:text-purple-300/85">
                 {inkTool === 'select'
@@ -1797,7 +1826,10 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           </div>
         ) : pageTab === 'summary' ? (
           /* ③ Summary Page */
-          <div className="space-y-4">
+          <div
+            key="tb-tab-summary"
+            className={`space-y-4 ${tabDirection === 'back' ? 'animate-page-slide-back' : 'animate-page-slide-forward'}`}
+          >
             {activeBuiltInMeta?.summary ? (
               <div className="rounded-3xl bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border border-purple-200/60 dark:border-purple-400/16 shadow-sm p-5 sm:p-8 space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-purple-100 dark:border-purple-400/15">
@@ -1875,30 +1907,56 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           </div>
         ) : pageTab === 'quest' ? (
           /* ④ Lesson-Specific Quest Panel (with arcade celebrations + global XP sync) */
-          <TextbookQuestPanel
-            lesson={activeLesson}
-            builtInMeta={activeBuiltInMeta}
-            onXpEarned={() => onMasteryChanged()}
-          />
+          <div
+            key="tb-tab-quest"
+            className={tabDirection === 'back' ? 'animate-page-slide-back' : 'animate-page-slide-forward'}
+          >
+            <TextbookQuestPanel
+              lesson={activeLesson}
+              builtInMeta={activeBuiltInMeta}
+              onXpEarned={() => onMasteryChanged()}
+            />
+          </div>
         ) : (
-          <div className="space-y-5">
+          <div
+            key="tb-tab-detail"
+            className={`space-y-5 ${tabDirection === 'back' ? 'animate-page-slide-back' : 'animate-page-slide-forward'}`}
+          >
             {/* Compact legend & progress strip */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#645785] dark:text-purple-300/85">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3.5 h-3 rounded-xs bg-amber-200/90 dark:bg-amber-500/40 border border-amber-400/50" />
-                  <span>新出語・マーカー</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3.5 border-b-2 border-dotted border-purple-500" />
-                  <span>単語帳一致</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3.5 border-b-2 border-dashed border-emerald-600 dark:border-emerald-400" />
-                  <span>熟語・構文</span>
-                </span>
-              </div>
-              <span className="font-semibold">単語をタップすると下に詳細が開きます</span>
+              {prefs.showSvocm ? (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  {(['S', 'V', 'O', 'C', 'M', 'Conj'] as SvocmRole[]).map(role => (
+                    <span key={role} className="inline-flex items-center gap-1 font-bold">
+                      <span
+                        className={`inline-block w-4 border-b-[3px] ${SVOCM_STYLES[role].underline}`}
+                      />
+                      <span className={`font-mono font-black ${SVOCM_STYLES[role].roleText}`}>
+                        {role}
+                      </span>
+                      <span className="text-[10px] opacity-85">{SVOCM_STYLES[role].label}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3.5 h-3 rounded-xs bg-amber-200/90 dark:bg-amber-500/40 border border-amber-400/50" />
+                    <span>新出語・マーカー</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3.5 border-b-2 border-dotted border-purple-500" />
+                    <span>単語帳一致</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3.5 border-b-2 border-dashed border-emerald-600 dark:border-emerald-400" />
+                    <span>熟語・構文</span>
+                  </span>
+                </div>
+              )}
+              <span className="font-semibold">
+                {prefs.showSvocm ? '色分け下線で文構造を表示中' : '単語をタップすると下に詳細が開きます'}
+              </span>
             </div>
 
             {/* Reading paragraphs */}
@@ -1992,52 +2050,49 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                             {/* Sentence English + SVOCM + Japanese */}
                             <div className="flex-1 min-w-0 space-y-2.5">
                               {prefs.showSvocm && flat.svocm && flat.svocm.length > 0 ? (
-                                <div className="space-y-2">
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
-                                    <div className="flex flex-wrap items-center gap-1">
-                                      {(['S', 'V', 'O', 'C', 'M', 'Conj'] as SvocmRole[]).map(role => (
-                                        <span
-                                          key={role}
-                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold ${SVOCM_STYLES[role].badge}`}
-                                        >
-                                          <span>{role}</span>
-                                          <span className="opacity-90 font-normal text-[9px]">
-                                            {SVOCM_STYLES[role].label}
-                                          </span>
-                                        </span>
-                                      ))}
-                                    </div>
-                                    {flat.svocmPattern && (
-                                      <span className="font-mono font-bold text-[#4A3B73] dark:text-purple-200 bg-purple-100/80 dark:bg-purple-900/40 px-2 py-0.5 rounded-md">
+                                <div className="space-y-2.5">
+                                  {flat.svocmPattern && (
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                      <span className="font-mono font-bold text-[#4A3B73] dark:text-purple-200 bg-purple-100/85 dark:bg-purple-900/45 border border-purple-200/70 dark:border-purple-700/50 px-2 py-0.5 rounded-md">
                                         {flat.svocmPattern}
                                       </span>
-                                    )}
-                                  </div>
+                                    </div>
+                                  )}
 
-                                  <div className="flex flex-wrap items-stretch gap-1.5">
+                                  <div
+                                    className={`font-serif tracking-[0.005em] flex flex-wrap items-start gap-x-2 gap-y-3 leading-snug ${
+                                      prefs.fontScale === 'sm'
+                                        ? 'text-[15px] sm:text-base'
+                                        : prefs.fontScale === 'lg'
+                                        ? 'text-[19px] sm:text-[21px]'
+                                        : 'text-[16.5px] sm:text-[18.5px]'
+                                    }`}
+                                  >
                                     {flat.svocm.map((seg, segIdx) => {
                                       const st = SVOCM_STYLES[seg.role];
                                       return (
-                                        <div
+                                        <span
                                           key={`${s.id}-sv-${segIdx}`}
-                                          className={`rounded-lg border px-2 py-1 flex flex-col justify-between gap-0.5 ${st.box}`}
+                                          className="inline-flex flex-col items-start max-w-full"
                                         >
-                                          <div className="flex items-center gap-1.5">
+                                          <span
+                                            className={`border-b-[3px] pb-[2px] font-medium ${st.underline} ${st.textTint}`}
+                                          >
+                                            {seg.text}
+                                          </span>
+                                          <span className="mt-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-sans leading-none">
                                             <span
-                                              className={`inline-block px-1.5 py-[1px] rounded text-[9px] font-black leading-tight tracking-wide shrink-0 ${st.badge}`}
+                                              className={`text-[10px] font-black tracking-wide ${st.roleText}`}
                                             >
                                               {seg.role}
                                             </span>
-                                            <span className="font-serif text-[14px] sm:text-[15.5px] font-semibold leading-snug">
-                                              {seg.text}
-                                            </span>
-                                          </div>
-                                          {seg.sub && (
-                                            <span className="text-[10px] leading-tight opacity-80 pl-0.5">
-                                              {seg.sub}
-                                            </span>
-                                          )}
-                                        </div>
+                                            {seg.sub && (
+                                              <span className="text-[9.5px] font-medium text-[#645785] dark:text-purple-300/80">
+                                                {seg.sub}
+                                              </span>
+                                            )}
+                                          </span>
+                                        </span>
                                       );
                                     })}
                                   </div>
@@ -2194,6 +2249,12 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                               <Volume2 className="w-3.5 h-3.5" />
                               <span>発音</span>
                             </button>
+                            <MicSpeechCheckButton
+                              targetText={p.text}
+                              size="sm"
+                              label="この表現を発音チェック"
+                              showInlineStatus
+                            />
                             <span className="inline-flex items-center px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200 text-[11px] font-bold">
                               {phraseBadge}
                             </span>
@@ -2300,6 +2361,12 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                               <Volume2 className="w-3.5 h-3.5" />
                               <span>発音</span>
                             </button>
+                            <MicSpeechCheckButton
+                              targetText={tok.clean}
+                              size="sm"
+                              label="この単語を発音チェック"
+                              showInlineStatus
+                            />
 
                             <button
                               type="button"

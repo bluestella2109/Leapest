@@ -66,6 +66,10 @@ import { WordEntriesCard } from './WordEntriesCard';
 import { WordStatusButtons } from './WordStatusButtons';
 import { WordPriorityControl } from './WordPriorityControl';
 import { RpgArcaneRing } from './RpgDecorations';
+import { MicSpeechCheckButton } from './MicSpeechCheckButton';
+import type { SpeechEvaluationResult } from '../utils/speechRecognition';
+import { stripWordMarkup } from '../utils/wordFormat';
+import { playQuizSound } from '../utils/audio';
 
 function shuffleWordArray(arr: WordItem[]): WordItem[] {
   const copy = [...arr];
@@ -173,6 +177,32 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const [priorities, setPriorities] = useState<Record<number, WordPriority>>(() => getWordPriorities(dataset));
   const [masteryFlashId, setMasteryFlashId] = useState<number | null>(null);
   const [xpPopupWordId, setXpPopupWordId] = useState<number | null>(null);
+  const [exitingCard, setExitingCard] = useState<{ key: string; word: string; meaning: string } | null>(null);
+  const exitTimerRef = useRef<number | null>(null);
+  const [speechFeedback, setSpeechFeedback] = useState<{
+    matched: boolean;
+    score: number;
+    transcript: string;
+  } | null>(null);
+
+  const triggerDeckSlideOut = useCallback((wordItem: WordItem | null | undefined, idx: number) => {
+    if (!wordItem) return;
+    if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    setExitingCard({
+      key: `${wordItem.id}_${idx}_${Date.now()}`,
+      word: stripWordMarkup(wordItem.word),
+      meaning: stripWordMarkup(wordItem.meaning),
+    });
+    exitTimerRef.current = window.setTimeout(() => {
+      setExitingCard(null);
+    }, 460);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) window.clearTimeout(exitTimerRef.current);
+    };
+  }, []);
 
   const [isSoundMuted, setIsSoundMuted] = useState(!settings.soundEnabled);
   const [sessionWordsDone, setSessionWordsDone] = useState(
@@ -321,6 +351,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   useEffect(() => {
     manualRevealRef.current = false;
     setManualReveal(false);
+    setSpeechFeedback(null);
     spokenEnKeyRef.current = '';
     spokenJpKeyRef.current = '';
   }, [currentIndex, currentWord?.id, studyDirection]);
@@ -472,6 +503,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             } catch {}
           }
         } else {
+          triggerDeckSlideOut(sessionListRef.current[currentIndexRef.current], currentIndexRef.current);
           const wordMs = Math.round(settings.intervalSeconds * 1000);
           currentIndexRef.current = nextIdx;
           phaseRef.current = 'word';
@@ -495,6 +527,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     settings.shuffle,
     totalWords,
     saveCompletedSession,
+    triggerDeckSlideOut,
   ]);
 
   const handleSelectWordStatus = useCallback(
@@ -565,6 +598,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       }
       return;
     }
+    triggerDeckSlideOut(sessionList[currentIndex], currentIndex);
     const nextIdx = currentIndex + 1;
     const wordMs = Math.round(settings.intervalSeconds * 1000);
     currentIndexRef.current = nextIdx;
@@ -574,7 +608,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setSessionWordsDone(d => d + 1);
     setPhase('word');
     setTimeLeftMs(wordMs);
-  }, [currentIndex, totalWords, settings.loop, settings.shuffle, settings.intervalSeconds, saveCompletedSession]);
+  }, [currentIndex, totalWords, settings.loop, settings.shuffle, settings.intervalSeconds, saveCompletedSession, sessionList, triggerDeckSlideOut]);
 
   const handleRestartSession = () => {
     clearSavedTimerSnapshot();
@@ -977,17 +1011,40 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       ) : (
         /* Active Study Arena — Single-Screen Fit Layout */
         <main className="flex-1 min-h-0 max-w-6xl w-full mx-auto px-3 sm:px-5 py-2.5 sm:py-4 flex flex-col lg:grid lg:grid-cols-12 gap-2.5 sm:gap-4 items-stretch overflow-hidden">
-          {/* Left: Timer + Word Stage */}
-          <section
-            key={`timer-card-${currentWord.id}-${currentIndex}`}
-            className={`flex-1 min-h-0 relative lg:col-span-8 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col justify-between gap-2 sm:gap-3 animate-card-enter overflow-hidden border ${
-              isCurrentRepeatedMiss
-                ? 'bg-rose-50/45 dark:bg-[#231420]/95 border-rose-300 dark:border-rose-700/80'
-                : 'bg-white/90 dark:bg-[#1F183B]/90 backdrop-blur-md border-purple-200/65 dark:border-purple-400/18'
-            }`}
+          {/* Left: Stacked Timer + Word Stage (matches video right-slide deck advance) */}
+          <div
+            className="quest-deck-stack flex-1 min-h-0 lg:col-span-8 flex flex-col pt-3"
+            data-deck-depth={Math.max(0, Math.min(2, totalWords - currentIndex - 1))}
+            data-deck-advancing={exitingCard ? 'true' : undefined}
           >
-            {/* Word No. + Direct Memorized Toggle Header */}
-            <div className="relative z-10 shrink-0 flex items-center justify-between gap-2">
+            {exitingCard && (
+              <div
+                key={exitingCard.key}
+                aria-hidden="true"
+                className="quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-3xl bg-white/95 dark:bg-[#1F183B]/95 border border-purple-200/80 dark:border-purple-400/25 shadow-xl p-6 flex flex-col items-center justify-center text-center gap-2"
+              >
+                <div className="text-2xl sm:text-3xl font-extrabold text-[#1E1638] dark:text-white">
+                  {exitingCard.word}
+                </div>
+                <div className="text-xs sm:text-sm font-bold text-[#645785] dark:text-purple-200/80 line-clamp-2">
+                  {exitingCard.meaning}
+                </div>
+              </div>
+            )}
+            <section
+              key={`timer-card-${currentWord.id}-${currentIndex}`}
+              className={`relative z-10 flex-1 min-h-0 rounded-3xl p-3.5 sm:p-5 shadow-xl flex flex-col justify-between gap-2 sm:gap-3 overflow-hidden border ${
+                exitingCard ? 'quest-deck-promote' : ''
+              } ${
+                masteryFlashId === currentWord.id ? 'quest-correct-sheen ' : ''
+              }${
+                isCurrentRepeatedMiss
+                  ? 'bg-rose-50/45 dark:bg-[#231420]/95 border-rose-300 dark:border-rose-700/80'
+                  : 'bg-white/92 dark:bg-[#1F183B]/92 backdrop-blur-md border-purple-200/65 dark:border-purple-400/18'
+              }`}
+            >
+              {/* Word No. + Direct Memorized Toggle Header */}
+              <div className="relative z-10 shrink-0 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono text-xs sm:text-sm font-extrabold text-purple-700 dark:text-purple-300">
                   No. {currentWord.id}
@@ -1067,6 +1124,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       <span className="hidden sm:inline">英</span>
                     </button>
 
+                    <MicSpeechCheckButton
+                      targetText={stripWordMarkup(currentWord.word)}
+                      size="sm"
+                      label="英語を発音チェック"
+                      onResult={(res: SpeechEvaluationResult) => {
+                        setSpeechFeedback({
+                          matched: res.matched,
+                          score: res.score,
+                          transcript: res.transcript,
+                        });
+                        if (res.matched) {
+                          playQuizSound('correct', settings.soundVolume);
+                        }
+                      }}
+                    />
+
                     {jpSpeechMode !== 'off' && (
                       <button
                         type="button"
@@ -1125,6 +1198,19 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Speech Pronunciation Feedback Strip */}
+            {speechFeedback && (
+              <div
+                className={`relative z-10 shrink-0 text-center text-xs font-bold py-1.5 px-3 rounded-xl border ${
+                  speechFeedback.matched
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-200'
+                    : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-200'
+                }`}
+              >
+                {speechFeedback.matched ? '発音OK！' : 'もう一度発音してみよう'} ({speechFeedback.score}%) 「{speechFeedback.transcript}」
+              </div>
+            )}
 
             {/* Countdown Timer (respects displayPrefs.clockStyle) */}
             {displayPrefs.clockStyle !== 'hidden' && (
@@ -1310,7 +1396,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 )}
               </div>
             )}
-          </section>
+            </section>
+          </div>
 
           {/* Right / Bottom: Ergonomic Single-Screen RPG Command Deck */}
           <aside className="shrink-0 lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col justify-between gap-2.5">
