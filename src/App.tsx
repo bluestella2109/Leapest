@@ -293,6 +293,7 @@ export default function App() {
 
   const [view, setView] = useState<AppPageView>('home');
   const [returnView, setReturnView] = useState<AppPageView>('home');
+  const [navDirection, setNavDirection] = useState<'forward' | 'back'>('forward');
   const viewRef = useRef<AppPageView>('home');
   const returnViewRef = useRef<AppPageView>('home');
   useEffect(() => {
@@ -301,6 +302,16 @@ export default function App() {
 
   const navigateToView = useCallback((next: AppPageView) => {
     const current = viewRef.current;
+    if (next === current) return;
+    if (next === 'home' || next === returnViewRef.current) {
+      setNavDirection('back');
+    } else if (current === 'home') {
+      setNavDirection('forward');
+    } else if (PAGE_MODAL_VIEWS.has(current) && !PAGE_MODAL_VIEWS.has(next)) {
+      setNavDirection('back');
+    } else {
+      setNavDirection('forward');
+    }
     if (PAGE_MODAL_VIEWS.has(next) && !PAGE_MODAL_VIEWS.has(current)) {
       returnViewRef.current = current;
       setReturnView(current);
@@ -978,7 +989,9 @@ export default function App() {
             className={`relative z-10 flex-1 min-w-0 leapest-workspace-main ${
               view === 'quiz' && isQuizActive
                 ? 'h-full min-h-0 flex flex-col overflow-hidden'
-                : 'animate-page-transition'
+                : navDirection === 'back'
+                ? 'animate-page-slide-back'
+                : 'animate-page-slide-forward'
             } ${
               showMobileBottomNav ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-0' : ''
             }`}

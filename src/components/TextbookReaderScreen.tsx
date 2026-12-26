@@ -41,6 +41,8 @@ import {
 import { StudyDataset, ThemeMode, WordItem, WordStatus } from '../types';
 import {
   BuiltInLessonProgress,
+  SvocmRole,
+  SvocmSegment,
   TextbookLesson,
   TextbookNewWord,
   TextbookReaderPrefs,
@@ -56,6 +58,7 @@ import {
   saveTextbookLessons,
   saveTextbookPrefs,
 } from '../utils/textbookStorage';
+import { MicSpeechCheckButton } from './MicSpeechCheckButton';
 import {
   BUILT_IN_TEXTBOOK_LESSONS,
   BuiltInTextbookLesson,
@@ -130,7 +133,43 @@ interface FlattenedSentence {
   jp: string;
   slashEn?: string;
   note?: string;
+  svocm?: SvocmSegment[];
+  svocmPattern?: string;
+  svocmNote?: string;
 }
+
+const SVOCM_STYLES: Record<SvocmRole, { badge: string; box: string; label: string }> = {
+  S: {
+    badge: 'bg-sky-600 text-white',
+    box: 'bg-sky-50/90 border-sky-300/90 text-sky-950 dark:bg-sky-950/45 dark:border-sky-600/60 dark:text-sky-100',
+    label: '主語',
+  },
+  V: {
+    badge: 'bg-rose-600 text-white',
+    box: 'bg-rose-50/90 border-rose-300/90 text-rose-950 dark:bg-rose-950/45 dark:border-rose-600/60 dark:text-rose-100',
+    label: '述語',
+  },
+  O: {
+    badge: 'bg-emerald-600 text-white',
+    box: 'bg-emerald-50/90 border-emerald-300/90 text-emerald-950 dark:bg-emerald-950/45 dark:border-emerald-600/60 dark:text-emerald-100',
+    label: '目的語',
+  },
+  C: {
+    badge: 'bg-amber-600 text-white',
+    box: 'bg-amber-50/90 border-amber-300/90 text-amber-950 dark:bg-amber-950/45 dark:border-amber-600/60 dark:text-amber-100',
+    label: '補語',
+  },
+  M: {
+    badge: 'bg-slate-500 text-white',
+    box: 'bg-purple-50/75 border-purple-200/90 text-[#3F3166] dark:bg-[#2A224B]/65 dark:border-purple-400/25 dark:text-purple-100',
+    label: '修飾語',
+  },
+  Conj: {
+    badge: 'bg-violet-600 text-white',
+    box: 'bg-violet-50/90 border-violet-300/90 text-violet-950 dark:bg-violet-950/45 dark:border-violet-600/60 dark:text-violet-100',
+    label: '接続詞',
+  },
+};
 
 const FONT_SCALE_CLASS: Record<TextbookReaderPrefs['fontScale'], string> = {
   sm: 'text-[15px] sm:text-base leading-[2.05]',
@@ -383,6 +422,9 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
           jp: s.jp,
           slashEn: s.slashEn,
           note: s.note,
+          svocm: s.svocm,
+          svocmPattern: s.svocmPattern,
+          svocmNote: s.svocmNote,
         });
       }
     }
@@ -1500,6 +1542,20 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
 
                       <button
                         type="button"
+                        onClick={() => togglePref('showSvocm')}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-nowrap ${
+                          prefs.showSvocm
+                            ? 'bg-sky-100 dark:bg-sky-900/55 text-sky-950 dark:text-sky-100 border-sky-300 dark:border-sky-600'
+                            : 'bg-transparent text-[#645785] dark:text-purple-300/80 border-purple-200/70 dark:border-purple-400/18 hover:bg-purple-50 dark:hover:bg-purple-900/30'
+                        }`}
+                        title="SVOCM文構造分析を表示"
+                      >
+                        <span className="font-mono font-black text-[10px]">S/V</span>
+                        <span>SVOCM</span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => {
                           setRevealedClozeKeys(new Set());
                           togglePref('clozeMode');
@@ -1913,6 +1969,11 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                   <Volume2 className="w-3.5 h-3.5" />
                                 )}
                               </button>
+                              <MicSpeechCheckButton
+                                targetText={s.en}
+                                size="sm"
+                                label="この文を発音チェック"
+                              />
                               <button
                                 type="button"
                                 onClick={() => handleToggleSentenceComplete(s.id)}
@@ -1928,11 +1989,73 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                               </button>
                             </div>
 
-                            {/* Sentence English + Japanese */}
+                            {/* Sentence English + SVOCM + Japanese */}
                             <div className="flex-1 min-w-0 space-y-2.5">
-                              <p className={`font-serif tracking-[0.005em] ${FONT_SCALE_CLASS[prefs.fontScale]}`}>
-                                {renderSentenceTokens(flat)}
-                              </p>
+                              {prefs.showSvocm && flat.svocm && flat.svocm.length > 0 ? (
+                                <div className="space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                                    <div className="flex flex-wrap items-center gap-1">
+                                      {(['S', 'V', 'O', 'C', 'M', 'Conj'] as SvocmRole[]).map(role => (
+                                        <span
+                                          key={role}
+                                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-bold ${SVOCM_STYLES[role].badge}`}
+                                        >
+                                          <span>{role}</span>
+                                          <span className="opacity-90 font-normal text-[9px]">
+                                            {SVOCM_STYLES[role].label}
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </div>
+                                    {flat.svocmPattern && (
+                                      <span className="font-mono font-bold text-[#4A3B73] dark:text-purple-200 bg-purple-100/80 dark:bg-purple-900/40 px-2 py-0.5 rounded-md">
+                                        {flat.svocmPattern}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex flex-wrap items-stretch gap-1.5">
+                                    {flat.svocm.map((seg, segIdx) => {
+                                      const st = SVOCM_STYLES[seg.role];
+                                      return (
+                                        <div
+                                          key={`${s.id}-sv-${segIdx}`}
+                                          className={`rounded-lg border px-2 py-1 flex flex-col justify-between gap-0.5 ${st.box}`}
+                                        >
+                                          <div className="flex items-center gap-1.5">
+                                            <span
+                                              className={`inline-block px-1.5 py-[1px] rounded text-[9px] font-black leading-tight tracking-wide shrink-0 ${st.badge}`}
+                                            >
+                                              {seg.role}
+                                            </span>
+                                            <span className="font-serif text-[14px] sm:text-[15.5px] font-semibold leading-snug">
+                                              {seg.text}
+                                            </span>
+                                          </div>
+                                          {seg.sub && (
+                                            <span className="text-[10px] leading-tight opacity-80 pl-0.5">
+                                              {seg.sub}
+                                            </span>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {flat.svocmNote && (
+                                    <p className="text-[11px] sm:text-xs leading-relaxed text-[#4E3E72] dark:text-purple-200/90 bg-purple-50/75 dark:bg-purple-950/35 border border-purple-200/60 dark:border-purple-400/18 rounded-lg px-2.5 py-1.5">
+                                      <strong className="text-purple-700 dark:text-purple-300 mr-1">
+                                        構造メモ:
+                                      </strong>
+                                      {flat.svocmNote}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <p className={`font-serif tracking-[0.005em] ${FONT_SCALE_CLASS[prefs.fontScale]}`}>
+                                  {renderSentenceTokens(flat)}
+                                </p>
+                              )}
 
                               {/* Japanese translation row */}
                               {s.jp.trim() && (

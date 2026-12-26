@@ -1,9 +1,21 @@
+export type SvocmRole = 'S' | 'V' | 'O' | 'C' | 'M' | 'Conj';
+
+export interface SvocmSegment {
+  text: string;
+  role: SvocmRole;
+  /** Optional concise Japanese clause/phrase annotation shown under the role tag */
+  sub?: string;
+}
+
 export interface TextbookSentence {
   id: string;
   en: string;
   jp: string;
   slashEn?: string;
   note?: string;
+  svocm?: SvocmSegment[];
+  svocmPattern?: string;
+  svocmNote?: string;
 }
 
 export interface TextbookParagraph {
@@ -38,6 +50,7 @@ export interface TextbookReaderPrefs {
   showMarkers: boolean;
   showDeckLinks: boolean;
   showSlash: boolean;
+  showSvocm: boolean;
   clozeMode: boolean;
   focusMode: boolean;
   speakJpAfterEn: boolean;
@@ -51,6 +64,7 @@ export const DEFAULT_TEXTBOOK_PREFS: TextbookReaderPrefs = {
   showMarkers: true,
   showDeckLinks: true,
   showSlash: false,
+  showSvocm: false,
   clozeMode: false,
   focusMode: false,
   speakJpAfterEn: false,

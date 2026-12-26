@@ -113,6 +113,8 @@ import {
 import { getWordPhonetic } from '../utils/phonetics';
 import { RpgArcaneRing, RpgSigilDivider } from './RpgDecorations';
 import { RubyLabel } from './RubyLabel';
+import { MicSpeechCheckButton } from './MicSpeechCheckButton';
+import type { SpeechEvaluationResult } from '../utils/speechRecognition';
 import {
   getLastWrongWordsInfo,
   saveLastWrongWords,
@@ -883,7 +885,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [pendingChoiceKey, setPendingChoiceKey] = useState<string | null>(null);
   const [exitingDeckCard, setExitingDeckCard] = useState<{
     uid: number;
-    kind: 'flashcard' | 'word' | 'listening';
+    kind: 'flashcard' | 'word' | 'listening' | 'jp_to_en';
     word: string;
     wordId: number;
     phonetic: string;
@@ -892,6 +894,11 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     borderTone: 'default' | 'correct' | 'wrong';
     correctCount: number;
     missCount: number;
+  } | null>(null);
+  const [speechFeedback, setSpeechFeedback] = useState<{
+    matched: boolean;
+    score: number;
+    transcript: string;
   } | null>(null);
   const deckTransitionUidRef = useRef(0);
   const deckTransitionTimerRef = useRef<number | null>(null);
@@ -1625,7 +1632,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
   const triggerDeckAdvance = useCallback(
     (payload: {
-      kind: 'flashcard' | 'word' | 'listening';
+      kind: 'flashcard' | 'word' | 'listening' | 'jp_to_en';
       word: string;
       wordId: number;
       phonetic: string;
@@ -1643,7 +1650,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       deckTransitionTimerRef.current = window.setTimeout(() => {
         setExitingDeckCard(null);
         deckTransitionTimerRef.current = null;
-      }, 430);
+      }, 470);
     },
     []
   );
@@ -2081,6 +2088,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       });
       setCurrentIdx(nextIdx);
       setIsCardFlipped(false);
+      setSpeechFeedback(null);
       if (questions[nextIdx]) {
         speakWord(questions[nextIdx].target.word);
       }
@@ -2193,10 +2201,15 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     const nextIdx = currentIdx + 1;
     if (
       currentQuestion &&
-      (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening')
+      (mode === 'en_to_jp' || mode === 'survival' || mode === 'listening' || mode === 'jp_to_en')
     ) {
       triggerDeckAdvance({
-        kind: mode === 'listening' ? 'listening' : 'word',
+        kind:
+          mode === 'listening'
+            ? 'listening'
+            : mode === 'jp_to_en'
+            ? 'jp_to_en'
+            : 'word',
         word: currentQuestion.target.word,
         wordId: currentQuestion.target.id,
         phonetic: !isIdiom && !isSyntax ? getWordPhonetic(currentQuestion.target) : '',
@@ -2209,6 +2222,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       });
     }
     setCurrentIdx(nextIdx);
+    setSpeechFeedback(null);
     setSelectedChoiceKey(null);
     setPendingChoiceKey(null);
     setSpellingInput('');
@@ -3333,33 +3347,72 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             </div>
           </div>
 
-          {/* Fixed Bottom 3-State Verdict Bar */}
+          {/* Fixed Bottom 3-State Verdict Bar with Mic Pronunciation Check */}
           <div className="shrink-0 z-20 bg-white/95 dark:bg-[#191330]/95 backdrop-blur-xl border-t border-purple-200/55 dark:border-purple-400/15 px-3.5 sm:px-4 pt-2.5 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
-            <div className="max-w-xl mx-auto grid grid-cols-3 gap-2 sm:gap-3">
-              <button
-                type="button"
-                onClick={e => handleFlashcardVerdict('unmemorized', e)}
-                className="quest-tile min-h-[52px] rounded-2xl bg-white dark:bg-[#2A1A2C] border-rose-300 border-b-rose-400 dark:border-rose-700/80 dark:border-b-rose-900 text-rose-600 dark:text-rose-300 font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-                <span>未暗記</span>
-              </button>
-              <button
-                type="button"
-                onClick={e => handleFlashcardVerdict('vague', e)}
-                className="quest-tile min-h-[52px] rounded-2xl bg-white dark:bg-[#2D241C] border-amber-300 border-b-amber-400 dark:border-amber-700/80 dark:border-b-amber-900 text-amber-700 dark:text-amber-300 font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Triangle className="w-4 h-4" />
-                <span>微妙</span>
-              </button>
-              <button
-                type="button"
-                onClick={e => handleFlashcardVerdict('mastered', e)}
-                className="quest-cta quest-cta-emerald min-h-[52px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Circle className="w-4 h-4" />
-                <span>習得</span>
-              </button>
+            <div className="max-w-xl mx-auto space-y-2">
+              {speechFeedback && (
+                <div
+                  className={`text-center text-xs font-bold py-1.5 px-3 rounded-xl border ${
+                    speechFeedback.matched
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-200'
+                      : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-200'
+                  }`}
+                >
+                  {speechFeedback.matched ? '発音OK！' : 'もう一度発音してみよう'} ({speechFeedback.score}%) 「{speechFeedback.transcript}」
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <MicSpeechCheckButton
+                  targetText={stripWordMarkup(currentQuestion.target.word)}
+                  size="bar"
+                  label="英語を発音チェック"
+                  onResult={(res: SpeechEvaluationResult) => {
+                    setSpeechFeedback({
+                      matched: res.matched,
+                      score: res.score,
+                      transcript: res.transcript,
+                    });
+                    if (res.matched) {
+                      playQuizSound('correct', settings.soundVolume);
+                    }
+                  }}
+                />
+                <div className="flex-1 grid grid-cols-3 gap-2 sm:gap-2.5">
+                  <button
+                    type="button"
+                    onClick={e => {
+                      setSpeechFeedback(null);
+                      handleFlashcardVerdict('unmemorized', e);
+                    }}
+                    className="quest-tile min-h-[48px] rounded-2xl bg-white dark:bg-[#2A1A2C] border-rose-300 border-b-rose-400 dark:border-rose-700/80 dark:border-b-rose-900 text-rose-600 dark:text-rose-300 font-extrabold text-sm flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                    <span>未暗記</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      setSpeechFeedback(null);
+                      handleFlashcardVerdict('vague', e);
+                    }}
+                    className="quest-tile min-h-[48px] rounded-2xl bg-white dark:bg-[#2D241C] border-amber-300 border-b-amber-400 dark:border-amber-700/80 dark:border-b-amber-900 text-amber-700 dark:text-amber-300 font-extrabold text-sm flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Triangle className="w-4 h-4" />
+                    <span>微妙</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      setSpeechFeedback(null);
+                      handleFlashcardVerdict('mastered', e);
+                    }}
+                    className="quest-cta quest-cta-emerald min-h-[48px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Circle className="w-4 h-4" />
+                    <span>習得</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </main>
@@ -3702,14 +3755,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                     <div
                       key={`word-card-${currentIdx}-${currentQuestion.target.id}`}
-                      className={`relative z-10 rounded-3xl px-4 py-4 sm:py-6 bg-white dark:bg-[#231B42] border-2 border-b-[5px] text-center space-y-1.5 transition-colors ${
+                      className={`relative z-10 rounded-3xl px-4 py-4 sm:py-6 border-2 border-b-[5px] text-center space-y-1.5 transition-colors ${
                         exitingDeckCard?.kind === 'word' ? 'quest-deck-promote' : ''
                       } ${
                         hasAnsweredCurrent && isCorrectAnswer
-                          ? 'border-emerald-400 border-b-emerald-500'
+                          ? 'quest-correct-sheen bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-400 border-b-emerald-500'
                           : hasAnsweredCurrent && isCorrectAnswer === false
-                          ? 'border-rose-400 border-b-rose-500 animate-shake-gentle'
-                          : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                          ? 'bg-rose-50/85 dark:bg-rose-950/40 border-rose-400 border-b-rose-500 animate-shake-gentle'
+                          : 'bg-white dark:bg-[#231B42] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
                       }`}
                     >
                       <button
@@ -3768,14 +3821,14 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
 
                     <div
                       key={`listen-card-${currentIdx}-${currentQuestion.target.id}`}
-                      className={`relative z-10 rounded-3xl px-4 py-4 sm:py-6 bg-white dark:bg-[#231B42] border-2 border-b-[5px] flex flex-col items-center gap-3 transition-colors ${
+                      className={`relative z-10 rounded-3xl px-4 py-4 sm:py-6 border-2 border-b-[5px] flex flex-col items-center gap-3 transition-colors ${
                         exitingDeckCard?.kind === 'listening' ? 'quest-deck-promote' : ''
                       } ${
                         hasAnsweredCurrent && isCorrectAnswer
-                          ? 'border-emerald-400 border-b-emerald-500'
+                          ? 'quest-correct-sheen bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-400 border-b-emerald-500'
                           : hasAnsweredCurrent && isCorrectAnswer === false
-                          ? 'border-rose-400 border-b-rose-500 animate-shake-gentle'
-                          : 'border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
+                          ? 'bg-rose-50/85 dark:bg-rose-950/40 border-rose-400 border-b-rose-500 animate-shake-gentle'
+                          : 'bg-white dark:bg-[#231B42] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C]'
                       }`}
                     >
                       <div className="flex items-center justify-center gap-3">
@@ -3805,23 +3858,56 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                 </div>
               )}
 
-              {/* 3) JP → EN: Academy Crest + Speech Bubble */}
+              {/* 3) JP → EN: Stacked Layered Deck Card (matching attached video) */}
               {mode === 'jp_to_en' && (
-                <div className="flex items-center gap-3 sm:gap-4 my-auto shrink-0">
-                  <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-0.5 sm:p-1 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0">
-                    <img
-                      src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                      alt="Leapest"
-                      className="w-full h-full rounded-[14px] sm:rounded-[20px] object-cover"
-                    />
-                  </div>
-                  <div className="relative flex-1 min-w-0 rounded-2xl bg-white dark:bg-[#231B42] border-2 border-[#E4DDF7] dark:border-[#493882] px-3.5 py-2.5 sm:px-5 sm:py-3.5 shadow-xs">
+                <div className="my-auto py-1 overflow-x-clip shrink-0">
+                  <div
+                    className="quest-deck-stack max-w-sm mx-auto pt-3"
+                    data-deck-depth={Math.min(2, Math.max(0, questions.length - 1 - currentIdx))}
+                    data-deck-advancing={exitingDeckCard?.kind === 'jp_to_en' ? 'true' : undefined}
+                  >
+                    {exitingDeckCard?.kind === 'jp_to_en' && (
+                      <div
+                        key={`exit-jp-${exitingDeckCard.uid}`}
+                        aria-hidden="true"
+                        className={`quest-deck-exit-right absolute inset-x-0 top-3 bottom-0 z-20 pointer-events-none rounded-3xl px-5 py-7 sm:py-9 border-2 border-b-[5px] text-center flex flex-col items-center justify-center shadow-xl ${
+                          exitingDeckCard.borderTone === 'correct'
+                            ? 'bg-emerald-100/95 dark:bg-emerald-950/75 border-emerald-400 border-b-emerald-500 text-emerald-700 dark:text-emerald-200'
+                            : exitingDeckCard.borderTone === 'wrong'
+                            ? 'bg-rose-100/90 dark:bg-rose-950/70 border-rose-400 border-b-rose-500 text-rose-700 dark:text-rose-200'
+                            : 'bg-white dark:bg-[#231B42] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C] text-[#1E1638] dark:text-white'
+                        }`}
+                      >
+                        <div className="text-2xl sm:text-3xl font-extrabold tracking-tight break-words">
+                          {exitingDeckCard.borderTone === 'correct'
+                            ? stripWordMarkup(exitingDeckCard.word)
+                            : exitingDeckCard.meaning}
+                        </div>
+                      </div>
+                    )}
+
                     <div
-                      aria-hidden="true"
-                      className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-white dark:bg-[#231B42] border-l-2 border-b-2 border-[#E4DDF7] dark:border-[#493882]"
-                    />
-                    <div className="relative text-lg sm:text-xl font-extrabold text-[#1E1638] dark:text-white leading-snug break-words">
-                      {currentQuestion.primaryMeaning}
+                      key={`jp-card-${currentIdx}-${currentQuestion.target.id}`}
+                      className={`relative z-10 min-h-[120px] sm:min-h-[146px] rounded-3xl px-5 py-7 sm:py-9 border-2 border-b-[5px] text-center flex flex-col items-center justify-center gap-1.5 transition-colors ${
+                        exitingDeckCard?.kind === 'jp_to_en' ? 'quest-deck-promote' : ''
+                      } ${
+                        hasAnsweredCurrent && isCorrectAnswer
+                          ? 'quest-correct-sheen bg-emerald-100/90 dark:bg-emerald-950/60 border-emerald-400 border-b-emerald-500 text-emerald-700 dark:text-emerald-200'
+                          : hasAnsweredCurrent && isCorrectAnswer === false
+                          ? 'bg-rose-50/90 dark:bg-rose-950/45 border-rose-400 border-b-rose-500 text-rose-700 dark:text-rose-200 animate-shake-gentle'
+                          : 'bg-white dark:bg-[#231B42] border-[#E4DDF7] border-b-[#D2C6EF] dark:border-[#493882] dark:border-b-[#32245C] text-[#1E1638] dark:text-white'
+                      }`}
+                    >
+                      <div className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-snug break-words">
+                        {hasAnsweredCurrent && isCorrectAnswer
+                          ? stripWordMarkup(currentQuestion.target.word)
+                          : currentQuestion.primaryMeaning}
+                      </div>
+                      {hasAnsweredCurrent && isCorrectAnswer && (
+                        <div className="text-xs sm:text-sm font-semibold opacity-80">
+                          {currentQuestion.primaryMeaning}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -4303,7 +4389,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     let tileState = 'quest-tile-default';
                     if (hasAnsweredCurrent) {
                       if (isTarget) {
-                        tileState = 'quest-tile-correct';
+                        tileState = 'quest-tile-correct quest-correct-sheen';
                       } else if (isChosen) {
                         tileState = 'quest-tile-wrong animate-shake-gentle';
                       } else {
@@ -4428,29 +4514,69 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
             >
               <div className="max-w-xl sm:max-w-2xl mx-auto space-y-2.5">
                 {!hasAnsweredCurrent ? (
-                  <div className="flex items-center gap-2.5">
-                    {isChoiceMode && (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival') && (
+                  <div className="space-y-2">
+                    {speechFeedback && (
+                      <div
+                        className={`text-center text-xs font-bold py-1.5 px-3 rounded-xl border ${
+                          speechFeedback.matched
+                            ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-200'
+                            : 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-200'
+                        }`}
+                      >
+                        {speechFeedback.matched ? '発音OK！' : 'もう一度発音してみよう'} ({speechFeedback.score}%) 「{speechFeedback.transcript}」
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2.5">
+                      <MicSpeechCheckButton
+                        targetText={
+                          mode === 'sentence_order' && currentQuestion.orderedWords
+                            ? `${currentQuestion.orderedWords.join(' ')}${currentQuestion.sentencePunctuation || ''}`
+                            : mode === 'example_fill' && currentQuestion.exampleSentenceEn
+                            ? currentQuestion.exampleSentenceEn
+                            : stripWordMarkup(currentQuestion.target.word)
+                        }
+                        size="bar"
+                        label="マイクで英語発音チェック"
+                        onResult={(res: SpeechEvaluationResult) => {
+                          setSpeechFeedback({
+                            matched: res.matched,
+                            score: res.score,
+                            transcript: res.transcript,
+                          });
+                          if (res.matched) {
+                            playQuizSound('correct', settings.soundVolume);
+                            if (
+                              (mode === 'jp_to_en' || mode === 'listening' || mode === 'en_to_jp' || mode === 'survival') &&
+                              !currentQuestion.isNoneCorrect
+                            ) {
+                              setPendingChoiceKey(String(currentQuestion.target.id));
+                            }
+                          }
+                        }}
+                      />
+                      {isChoiceMode && (mode === 'en_to_jp' || mode === 'listening' || mode === 'survival') && (
+                        <button
+                          type="button"
+                          onClick={() => speakWord(currentQuestion.target.word)}
+                          className="quest-tile quest-tile-default w-[50px] h-[48px] rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-300 shrink-0 cursor-pointer"
+                          aria-label="音声を聴く"
+                        >
+                          <Volume2 className="w-5 h-5" />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => speakWord(currentQuestion.target.word)}
-                        className="quest-tile quest-tile-default w-[50px] h-[48px] rounded-2xl flex items-center justify-center text-purple-600 dark:text-purple-300 shrink-0 cursor-pointer"
-                        aria-label="音声を聴く"
+                        disabled={stickySubmitDisabled}
+                        onClick={handleStickySubmit}
+                        className="quest-cta quest-cta-primary flex-1 min-h-[48px] rounded-2xl font-extrabold text-base tracking-wide cursor-pointer"
                       >
-                        <Volume2 className="w-5 h-5" />
+                        {mode === 'handwriting'
+                          ? hwIsJudging
+                            ? '判定中...'
+                            : '判定する'
+                          : '送信する'}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={stickySubmitDisabled}
-                      onClick={handleStickySubmit}
-                      className="quest-cta quest-cta-primary flex-1 min-h-[48px] rounded-2xl font-extrabold text-base tracking-wide cursor-pointer"
-                    >
-                      {mode === 'handwriting'
-                        ? hwIsJudging
-                          ? '判定中...'
-                          : '判定する'
-                        : '送信する'}
-                    </button>
+                    </div>
                   </div>
                 ) : (
                   <>

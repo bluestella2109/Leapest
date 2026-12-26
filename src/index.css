@@ -1154,18 +1154,20 @@ html[data-style='stylish'] .rounded-3xl {
 }
 
 .quest-deck-stack::before {
-  top: -8px;
-  width: 90%;
-  height: calc(100% - 4px);
+  top: -9px;
+  width: 91%;
+  height: calc(100% - 2px);
   z-index: 0;
+  box-shadow: 0 4px 12px -6px rgba(91, 33, 182, 0.14);
 }
 
 .quest-deck-stack::after {
-  top: -16px;
-  width: 81%;
-  height: calc(100% - 4px);
+  top: -17px;
+  width: 82%;
+  height: calc(100% - 2px);
   z-index: -1;
-  opacity: 0.65;
+  opacity: 0.72;
+  box-shadow: 0 4px 12px -8px rgba(91, 33, 182, 0.12);
 }
 
 .quest-deck-stack[data-deck-depth='1']::after {
@@ -1179,8 +1181,8 @@ html[data-style='stylish'] .rounded-3xl {
 
 .dark .quest-deck-stack::before,
 .dark .quest-deck-stack::after {
-  border-color: rgba(139, 92, 246, 0.28);
-  background: rgba(31, 24, 59, 0.85);
+  border-color: rgba(139, 92, 246, 0.3);
+  background: rgba(31, 24, 59, 0.88);
 }
 
 @keyframes questDeckExitRight {
@@ -1189,15 +1191,15 @@ html[data-style='stylish'] .rounded-3xl {
     opacity: 1;
   }
   100% {
-    transform: translate3d(105%, 18px, 0) rotate(10deg) scale(0.96);
+    transform: translate3d(118%, 16px, 0) rotate(11deg) scale(0.95);
     opacity: 0;
   }
 }
 
 @keyframes questDeckPromote {
   0% {
-    transform: translate3d(0, -14px, 0) scale(0.92);
-    opacity: 0.72;
+    transform: translate3d(0, -10px, 0) scale(0.91);
+    opacity: 0.76;
   }
   100% {
     transform: translate3d(0, 0, 0) scale(1);
@@ -1207,7 +1209,7 @@ html[data-style='stylish'] .rounded-3xl {
 
 @keyframes questDeckBackStep {
   0% {
-    transform: translateX(-50%) translate3d(0, -7px, 0) scale(0.9);
+    transform: translateX(-50%) translate3d(0, -8px, 0) scale(0.9);
     opacity: 0.65;
   }
   100% {
@@ -1216,24 +1218,59 @@ html[data-style='stylish'] .rounded-3xl {
   }
 }
 
+@keyframes questCorrectSheen {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(240%) skewX(-24deg);
+    opacity: 0;
+  }
+}
+
+.quest-correct-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.quest-correct-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -10% auto -10% 0;
+  width: 44%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.58) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: questCorrectSheen 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .quest-deck-exit-right {
-  animation: questDeckExitRight 420ms cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: questDeckExitRight 460ms cubic-bezier(0.3, 0.06, 0.22, 1) forwards;
   will-change: transform, opacity;
 }
 
 .quest-deck-promote {
-  animation: questDeckPromote 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questDeckPromote 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .quest-deck-stack[data-deck-advancing='true']::before {
-  animation: questDeckBackStep 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questDeckBackStep 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .quest-deck-exit-right,
   .quest-deck-promote,
-  .quest-deck-stack[data-deck-advancing='true']::before {
+  .quest-deck-stack[data-deck-advancing='true']::before,
+  .quest-correct-sheen::after {
     animation-duration: 1ms;
   }
 }
@@ -1465,8 +1502,41 @@ html[data-style='stylish'] .rounded-3xl {
   }
 }
 
+/* Smooth Directional Horizontal Slide Page Transitions */
+@keyframes leapestSlideForward {
+  0% {
+    opacity: 0;
+    transform: translate3d(40px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes leapestSlideBack {
+  0% {
+    opacity: 0;
+    transform: translate3d(-40px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-page-transition {
   animation: leapestPageEnter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-page-slide-forward {
+  animation: leapestSlideForward 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-page-slide-back {
+  animation: leapestSlideBack 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .animate-page-sweep {
@@ -1477,6 +1547,8 @@ html[data-style='stylish'] .rounded-3xl {
   .motion-char-reveal,
   .motion-image-mask-in,
   .animate-page-transition,
+  .animate-page-slide-forward,
+  .animate-page-slide-back,
   .animate-page-sweep {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
