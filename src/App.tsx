@@ -1050,7 +1050,7 @@ export default function App() {
                           enClassName="text-[9.5px] text-purple-500/80 dark:text-[#E4C988]/80 font-sans not-italic tracking-[0.1em]"
                         />
                       ) : (
-                        'リーペスト'
+                        'Leapest'
                       )}
                     </h1>
                   </div>

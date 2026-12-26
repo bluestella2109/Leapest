@@ -321,17 +321,14 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
               <div className="w-9 h-9 rounded-full overflow-hidden shadow-[0_6px_16px_-6px_rgba(124,90,224,0.3)] ring-2 ring-purple-200 dark:ring-[#E4C988]/60 bg-white dark:bg-[#231B42] p-0.5 shrink-0">
                 <img
                   src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                  alt="リーペスト"
+                  alt="Leapest"
                   className="w-full h-full object-cover rounded-full"
                 />
               </div>
               <div className="min-w-0 leading-tight">
-                <RubyLabel
-                  jp="リーペスト"
-                  en="LEAPEST"
-                  jpClassName="text-lg font-extrabold tracking-[0.06em] text-[#2B1F4A] dark:text-white"
-                  enClassName="text-[8.5px] tracking-[0.18em] not-italic font-sans font-bold text-purple-500 dark:text-[#E4C988]/85"
-                />
+                <div className="font-display-serif text-[21px] font-bold tracking-[0.1em] text-[#2B1F4A] dark:text-white truncate">
+                  Leapest
+                </div>
                 <div className="text-[10px] font-semibold text-purple-500 dark:text-[#E4C988]/85 truncate tabular-nums mt-0.5">
                   Lv.{level} · 習得 {masteredCount}/{totalWordsCount}
                 </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   BookOpen,
   Gamepad2,
@@ -8,7 +8,6 @@ import {
   Sun,
   Moon,
   Menu,
-  ChevronRight,
   ChevronDown,
   ClipboardCheck,
   Puzzle,
@@ -26,14 +25,13 @@ import {
   RefreshCw,
   FileText,
   UserCircle2,
-  Crown,
   Diamond,
   Check,
   Headphones,
   Megaphone,
-  Library,
   ArrowUpRight,
   ArrowRight,
+  ChevronRight,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, ThemeMode, ExamGoal } from '../types';
 import {
@@ -169,6 +167,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [syntaxMasteredCount, setSyntaxMasteredCount] = useState<number>(
     () => getMasteredWords('syntax').size
   );
+  const libraryRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setMasteredIds(getMasteredWords());
@@ -222,11 +221,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const latestTip = publishedTips[0] || null;
   const isDark = theme === 'dark';
 
+  const now = new Date();
+  const todaySlash = `${now.getMonth() + 1}/${now.getDate()}`;
+  const todayWeekday = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][now.getDay()];
+
   // Smooth 7-day trend chart
-  const chartW = 280;
-  const chartH = 98;
+  const chartW = 320;
+  const chartH = 96;
   const chartPadX = 14;
-  const chartPadY = 16;
+  const chartPadY = 14;
   const maxMins = Math.max(15, ...weeklySeries.map(d => d.durationMinutes));
   const chartPoints = weeklySeries.map((d, i) => {
     const x =
@@ -238,7 +241,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return { x, y, ...d };
   });
 
-  // Smooth cubic bezier curve path
   const linePath = useMemo(() => {
     if (chartPoints.length === 0) return '';
     if (chartPoints.length === 1) return `M ${chartPoints[0].x} ${chartPoints[0].y}`;
@@ -262,14 +264,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     else setIsMenuOpen(true);
   };
 
-  // Focus Quest Spotlight (100% real data, zero AI copy)
+  const openLibraryAndScroll = () => {
+    setIsMoreLibraryOpen(true);
+    requestAnimationFrame(() => {
+      libraryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
+  // Focus Quest Spotlight (100% real data)
   const focusQuest = useMemo(() => {
     if (examGoal && examDaysLeft !== null && examDaysLeft >= 0) {
       return {
         label: '試験対策クエスト',
         labelEn: 'Exam Quest',
-        title: examDaysLeft === 0 ? 'いよいよ本番！' : `あと ${examDaysLeft} 日`,
-        titleEn: examDaysLeft === 0 ? 'Final Day!' : `${examDaysLeft} days left`,
+        title: examDaysLeft === 0 ? 'いよいよ本番。' : `あと ${examDaysLeft} 日。`,
+        titleEn: examDaysLeft === 0 ? 'Final Day' : `${examDaysLeft} days left`,
         desc:
           dailyExamWords !== null
             ? `${examGoal.title}に向けて、1日 ${dailyExamWords.toLocaleString()} 語ペースで進めよう。`
@@ -282,8 +291,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       return {
         label: '弱点攻略クエスト',
         labelEn: 'Focus Quest',
-        title: 'あと少し！',
-        titleEn: 'Keep going!',
+        title: 'あと、もう少し。',
+        titleEn: 'Keep going',
         desc: `要復習 ${weakWordsCount.toLocaleString()} 語を中心に、弱点をひとつずつ攻略しましょう。`,
         cta: '弱点を復習する',
         onClick: onOpenSpeedReview || onOpenQuiz,
@@ -292,8 +301,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return {
       label: '今日のチャプター',
       labelEn: 'Daily Chapter',
-      title: 'この調子！',
-      titleEn: 'Keep going!',
+      title: 'この調子で。',
+      titleEn: 'On track',
       desc: '今日の積み重ねが、目標達成への確かな一歩になります。',
       cta: '演習を始める',
       onClick: onStart,
@@ -302,53 +311,159 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const todayDisplay = formatCompactDuration(todayStudySeconds);
 
+  const libraryItems = [
+    onOpenIdioms
+      ? {
+          key: 'idioms',
+          jp: '英熟語',
+          en: 'Idioms',
+          meta: `${idiomMasteredCount}/${idiomsCount}`,
+          icon: Zap,
+          onClick: onOpenIdioms,
+        }
+      : null,
+    onOpenSyntax
+      ? {
+          key: 'syntax',
+          jp: '英語構文',
+          en: 'Syntax',
+          meta: `${syntaxMasteredCount}/${syntaxCount}`,
+          icon: Layers,
+          onClick: onOpenSyntax,
+        }
+      : null,
+    onOpenGrammar
+      ? {
+          key: 'grammar',
+          jp: '英文法',
+          en: 'Grammar',
+          meta: `${grammarCount.toLocaleString()} 項目`,
+          icon: BookOpenCheck,
+          onClick: onOpenGrammar,
+        }
+      : null,
+    onOpenTextbook
+      ? {
+          key: 'textbook',
+          jp: '教科書リーダー',
+          en: 'Textbook',
+          meta: 'Reader',
+          icon: FileText,
+          onClick: onOpenTextbook,
+        }
+      : null,
+    onOpenSpeedReview
+      ? {
+          key: 'speed',
+          jp: '高速復習',
+          en: 'Speed Review',
+          meta: weakWordsCount > 0 ? `要復習 ${weakWordsCount}` : 'Ready',
+          icon: ClipboardCheck,
+          onClick: onOpenSpeedReview,
+        }
+      : null,
+    onOpenEtymology
+      ? {
+          key: 'etymology',
+          jp: '語源マップ',
+          en: 'Etymology',
+          meta: 'Roots',
+          icon: Puzzle,
+          onClick: onOpenEtymology,
+        }
+      : null,
+    onOpenConfusable
+      ? {
+          key: 'confusable',
+          jp: '紛らわしい語',
+          en: 'Confusable',
+          meta: 'Compare',
+          icon: ArrowLeftRight,
+          onClick: onOpenConfusable,
+        }
+      : null,
+    onOpenIrregularVerbs
+      ? {
+          key: 'irregular',
+          jp: '不規則動詞',
+          en: 'Irregular Verbs',
+          meta: 'Table',
+          icon: Table2,
+          onClick: onOpenIrregularVerbs,
+        }
+      : null,
+    onOpenPronouns
+      ? {
+          key: 'pronouns',
+          jp: '代名詞表',
+          en: 'Pronouns',
+          meta: 'Chart',
+          icon: Users,
+          onClick: onOpenPronouns,
+        }
+      : null,
+    onOpenWordTips
+      ? {
+          key: 'tips',
+          jp: '覚え方ノート',
+          en: 'Academy Notes',
+          meta: publishedTips.length > 0 ? `${publishedTips.length} 件` : 'Notes',
+          icon: BookMarked,
+          onClick: onOpenWordTips,
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => item !== null);
+
   return (
     <div className="w-full text-[#1E1638] dark:text-[#F5F3FF]">
       {/* Top Utility Header */}
-      <header className="relative z-20 px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-1">
-        <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-3">
+      <header className="relative z-20 px-4 sm:px-6 lg:px-10 pt-4 sm:pt-5 pb-3 border-b editorial-ruled bg-white/60 dark:bg-[#191330]/55 backdrop-blur-md">
+        <div className="max-w-[1260px] mx-auto flex items-center justify-between gap-3">
           {/* Mobile Brand Lockup (left hamburger) */}
-          <div className="flex items-center gap-2 lg:hidden min-w-0">
+          <div className="flex items-center gap-2.5 lg:hidden min-w-0">
             <button
               type="button"
               onClick={openMenu}
               aria-label="Open menu"
-              className="w-10 h-10 rounded-xl bg-white/85 dark:bg-[#231B42]/85 backdrop-blur-md border border-purple-200/70 dark:border-purple-400/20 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 shrink-0 cursor-pointer"
+              className="w-9 h-9 rounded-full border editorial-ruled bg-white/85 dark:bg-[#231B42]/85 flex items-center justify-center text-[#3A2D5C] dark:text-purple-100 shrink-0 cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <img
                 src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                alt="LEAPEST"
-                className="w-7 h-7 rounded-full object-cover ring-1 ring-[#E4C988]/60 shrink-0"
+                alt="Leapest"
+                className="w-7 h-7 rounded-full object-cover ring-1 ring-purple-300/70 dark:ring-[#E4C988]/50 shrink-0"
               />
-              <span className="font-bold text-lg tracking-[0.06em] text-[#261B45] dark:text-white truncate">
-                <RubyLabel
-                  jp="リーペスト"
-                  en="Leapest"
-                  jpClassName="text-[17px] font-extrabold leading-none"
-                  enClassName="text-[8px] text-purple-500/80"
-                />
+              <span className="font-display-serif text-[22px] font-semibold tracking-[0.04em] text-[#241748] dark:text-white leading-none truncate">
+                Leapest
               </span>
             </div>
           </div>
 
-          {/* Desktop Spacer */}
-          <div className="hidden lg:block" />
+          {/* Desktop Subtle Editorial Masthead Mark */}
+          <div className="hidden lg:flex items-center gap-3 text-[11px] tracking-[0.16em] text-[#6E608D] dark:text-purple-200/75 uppercase">
+            <span className="font-display-serif italic text-sm tracking-[0.06em] normal-case text-[#2E2054] dark:text-white">
+              Leapest
+            </span>
+            <span className="w-6 h-[1px] bg-purple-400/50 dark:bg-purple-300/40" />
+            <span className="font-medium tracking-[0.14em] text-[10px]">
+              英語学習アカデミー
+            </span>
+          </div>
 
           {/* Right Utility Cluster */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {onOpenQuickSearch && (
               <button
                 type="button"
                 onClick={onOpenQuickSearch}
                 aria-label="クイック検索"
-                className="h-10 px-3 sm:w-60 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/70 transition flex items-center gap-2 text-xs font-semibold cursor-pointer shadow-xs"
+                className="h-9 px-3 sm:w-56 rounded-full bg-white/85 dark:bg-[#231B42]/80 border editorial-ruled text-[#6F628B] dark:text-[#BFB5DB] hover:border-purple-400/70 transition flex items-center gap-2 text-xs font-medium cursor-pointer"
               >
-                <Search className="w-4 h-4 shrink-0 text-purple-700/80 dark:text-purple-300" />
+                <Search className="w-3.5 h-3.5 shrink-0 text-purple-700/80 dark:text-purple-300" />
                 <span className="hidden sm:inline truncate">キーワードで検索...</span>
-                <span className="hidden sm:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-100/85 dark:bg-white/10 text-purple-700/80 dark:text-purple-200">
+                <span className="hidden sm:inline ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-100/80 dark:bg-white/10 text-purple-700/80 dark:text-purple-200">
                   Ctrl+K
                 </span>
               </button>
@@ -361,9 +476,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 disabled={isSyncingSheet}
                 aria-label="単語データを同期"
                 title={isSyncingSheet ? '同期中...' : '単語データを同期'}
-                className="hidden sm:flex w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer disabled:opacity-50 shadow-xs"
+                className="hidden sm:flex w-9 h-9 rounded-full bg-white/85 dark:bg-[#231B42]/80 border editorial-ruled text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer disabled:opacity-50"
               >
-                <RefreshCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
               </button>
             )}
 
@@ -371,9 +486,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               type="button"
               onClick={onToggleTheme}
               aria-label={isDark ? 'ライトモードに切替' : 'ダークモードに切替'}
-              className="w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#F6E4B0] hover:border-purple-400/70 flex items-center justify-center transition cursor-pointer shadow-xs"
+              className="w-9 h-9 rounded-full bg-white/85 dark:bg-[#231B42]/80 border editorial-ruled text-[#594E78] dark:text-[#F6E4B0] hover:border-purple-400/70 flex items-center justify-center transition cursor-pointer"
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
 
             {onOpenWordTips && (
@@ -381,11 +496,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onOpenWordTips}
                 aria-label="覚え方ノート"
-                className="hidden sm:flex relative w-10 h-10 rounded-full bg-white/82 dark:bg-[#231B42]/82 backdrop-blur-md border border-purple-200/80 dark:border-purple-400/20 text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer shadow-xs"
+                className="hidden sm:flex relative w-9 h-9 rounded-full bg-white/85 dark:bg-[#231B42]/80 border editorial-ruled text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-3.5 h-3.5" />
                 {publishedTips.length > 0 && (
-                  <span className="absolute top-2.5 right-2.5 w-1.5 h-1.5 rounded-full bg-rose-500" />
+                  <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-rose-500" />
                 )}
               </button>
             )}
@@ -394,399 +509,608 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               type="button"
               onClick={onOpenProfile}
               aria-label="プロフィールを開く"
-              className="w-10 h-10 rounded-full bg-[#2F2358] dark:bg-purple-500/40 border border-[#E4C988]/55 text-[#F6E4B0] flex items-center justify-center hover:scale-105 transition cursor-pointer shadow-sm"
+              className="w-9 h-9 rounded-full bg-[#2F2358] dark:bg-purple-500/40 border border-purple-300/60 dark:border-[#E4C988]/50 text-[#F6E4B0] flex items-center justify-center hover:scale-105 transition cursor-pointer"
             >
-              <UserCircle2 className="w-5 h-5" />
+              <UserCircle2 className="w-4 h-4" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main RPG Bento Canvas */}
-      <main className="relative z-10 px-4 sm:px-6 lg:px-8 pt-2 sm:pt-3 pb-8 md:pb-12">
-        <div className="max-w-[1240px] mx-auto space-y-5 sm:space-y-6">
-          {/* Editorial Fantasy Hero Header */}
-          <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1 sm:pt-3 pb-1">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2.5">
-                <RubyLabel
-                  jp="学びの新しい章をはじめよう。"
-                  en="A new chapter of your learning journey."
-                  jpClassName="text-xs sm:text-sm font-semibold text-[#4B3978] dark:text-purple-200/90"
-                  enClassName="text-[10.5px] text-purple-600/75 dark:text-purple-200/65"
-                />
-                <span className="hidden sm:block h-[1px] w-16 bg-gradient-to-r from-[#C9A45C]/70 to-transparent" />
-              </div>
-
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <h1 className="text-4xl sm:text-[54px] font-extrabold tracking-[0.04em] text-[#241748] dark:text-white leading-none drop-shadow-[0_2px_10px_rgba(255,255,255,0.45)] dark:drop-shadow-none">
-                  <RubyLabel
-                    jp="リーペスト"
-                    en="Leapest"
-                    jpClassName="text-4xl sm:text-[54px] font-extrabold leading-none"
-                    enClassName="text-base sm:text-xl font-bold text-purple-600/80 dark:text-[#D8C5FF] tracking-[0.08em]"
-                  />
-                </h1>
-                <span className="text-sm sm:text-lg font-bold text-purple-600/90 dark:text-[#D8C5FF] leading-none">
-                  <RubyLabel
-                    jp="学ぶ・伸びる・飛躍する"
-                    en="Study. Grow. Leap."
-                    jpClassName="text-sm sm:text-base font-bold"
-                    enClassName="text-[11px] sm:text-xs text-purple-500/80"
-                  />
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs font-semibold text-[#5A4E7A] dark:text-[#C5BBE0]">
-                <span className="text-[#4C3B78] dark:text-purple-200">英語学習アカデミー</span>
-                <span className="text-[#C9A45C]">✦</span>
-                <span className="tabular-nums">
-                  おかえり、<strong className="text-[#241748] dark:text-white">{displayName}</strong> さん · Lv.{rankInfo.level} {rankInfo.title}
-                </span>
-              </div>
-            </div>
-
-            <div className="hidden lg:flex flex-col items-end text-right pb-1 shrink-0">
-              <p className="text-xl font-bold text-[#2B1D52] dark:text-white/95 tracking-wide drop-shadow-[0_1px_8px_rgba(255,255,255,0.7)] dark:drop-shadow-none">
-                “学びが、もっと楽しくなる。”
-              </p>
-              <p className="font-display-serif italic text-sm text-[#6B5897] dark:text-purple-200/80 mt-0.5">
-                Learning is more fun.
-              </p>
-            </div>
-          </section>
-
-          {/* Bento Row 1: Today's Progress (4) + Velvet Focus Quest Spotlight (4) + Calendar (4) */}
-          <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-            {/* Today's Progress */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={onOpenHistory}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenHistory();
-                }
-              }}
-              className="xl:col-span-4 leapest-card rounded-[26px] p-5 sm:p-6 flex flex-col justify-between gap-4 cursor-pointer group hover:border-purple-400/55 transition-all relative overflow-hidden"
-            >
-              <StarGlyph className="pointer-events-none absolute right-5 bottom-12 w-12 h-12 text-[#C9A45C]/18 dark:text-[#E4C988]/15" />
-
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <StarGlyph className="w-4 h-4 text-[#C9A45C]" />
-                  <h2 className="text-sm font-bold text-[#241748] dark:text-white tracking-wide">
-                    <RubyLabel jp="今日の進捗" en="Today’s Progress" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
-                  </h2>
-                </div>
-                <span className="w-7 h-7 rounded-full border border-purple-200/80 dark:border-purple-400/25 flex items-center justify-center text-[#5A4E7A] dark:text-purple-200 group-hover:translate-x-0.5 transition">
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-baseline gap-1 tabular-nums">
-                  <span className="font-display-serif text-[56px] sm:text-[64px] font-bold leading-none text-[#241748] dark:text-white tracking-tight">
-                    {masteryPct}
+      {/* Slim Editorial Announcement Ticker Bar (inspired by Crisp Salad Works) */}
+      <div className="relative z-10 border-b editorial-ruled bg-[#F3EFFE]/85 dark:bg-[#221A40]/75 backdrop-blur-sm">
+        <div className="max-w-[1260px] mx-auto px-4 sm:px-6 lg:px-10 h-10 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-[0.1em] text-purple-700 dark:text-purple-200 shrink-0">
+              {latestTip?.pinned ? (
+                <Pin className="w-3 h-3 text-purple-600 dark:text-[#F6E4B0]" />
+              ) : (
+                <Megaphone className="w-3 h-3 text-purple-600 dark:text-purple-300" />
+              )}
+              <span>{latestTip ? '覚え方ノート' : 'お知らせ'}</span>
+            </span>
+            <span className="h-3 w-[1px] bg-purple-300/70 dark:bg-purple-400/30 shrink-0" />
+            <p className="text-[11.5px] font-medium text-[#3D2E64] dark:text-purple-100/90 truncate">
+              {latestTip ? (
+                <>
+                  <strong className="font-semibold text-[#241748] dark:text-white">
+                    {latestTip.word}
+                  </strong>
+                  <span className="mx-1.5 text-purple-400">/</span>
+                  <span>{latestTip.meaning}</span>
+                  <span className="hidden md:inline text-[#6E608D] dark:text-purple-200/70">
+                    {' '}
+                    — {latestTip.tip}
                   </span>
-                  <span className="font-display-serif text-2xl font-bold text-[#5A4E7A] dark:text-purple-200">
-                    %
+                  <span className="hidden sm:inline ml-2 text-[10px] text-purple-600 dark:text-purple-300">
+                    [{WORD_TIP_CATEGORY_LABELS[latestTip.category]}]
                   </span>
-                  <span className="ml-auto text-[11px] font-semibold text-[#6E608D] dark:text-purple-200/75">
-                    習得率
-                  </span>
-                </div>
+                </>
+              ) : (
+                noticeText || '毎日の小さな一歩が、確かな習得につながります。'
+              )}
+            </p>
+          </div>
 
-                <div className="h-2 rounded-full bg-purple-100/90 dark:bg-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#9B7EF7] via-[#7C4DFF] to-[#5B21B6] transition-all duration-700"
-                    style={{ width: `${Math.max(masteryPct, 2)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
-                <div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#241748] dark:text-white leading-tight">
-                    {todayDisplay}
-                  </div>
-                  <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    学習時間
-                  </div>
-                </div>
-                <div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#241748] dark:text-white leading-tight">
-                    {masteredIds.size.toLocaleString()}
-                  </div>
-                  <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    習得語数
-                  </div>
-                </div>
-                <div>
-                  <div className="text-base sm:text-lg font-extrabold text-[#241748] dark:text-white leading-tight">
-                    {streakInfo.currentStreak}日
-                  </div>
-                  <div className="text-[10px] font-semibold text-[#756795] dark:text-[#AFA3CC]">
-                    連続記録
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Pale-Lavender Pearl Crystal Spotlight Card (100% Real Data — Zero AI!) */}
-            <div className="xl:col-span-4 leapest-spotlight-card rounded-[26px] p-5 sm:p-6 flex items-center justify-between gap-4 relative overflow-hidden text-[#2B1F4A] dark:text-white">
-              {/* Atmospheric Arcane Crystal Gem + Soft Lavender Ring */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-4 top-1/2 -translate-y-1/2 w-44 h-44 flex items-center justify-center opacity-95"
+          <div className="flex items-center gap-2 shrink-0">
+            {latestTip && (
+              <button
+                type="button"
+                onClick={() => speakWord(latestTip.word)}
+                aria-label={`${latestTip.word} を再生`}
+                className="w-7 h-7 rounded-full hover:bg-purple-200/60 dark:hover:bg-white/10 text-purple-700 dark:text-purple-200 flex items-center justify-center cursor-pointer transition"
               >
-                <div className="absolute w-36 h-16 rounded-full border border-purple-300/70 dark:border-[#E4C988]/40 -rotate-[18deg]" />
-                <div className="absolute w-28 h-28 rounded-full bg-purple-300/35 dark:bg-purple-400/25 blur-2xl" />
-                <div className="relative w-20 h-20 rounded-[26px] rotate-45 bg-gradient-to-br from-white via-purple-100 to-purple-300/75 dark:from-white/50 dark:via-purple-200/35 dark:to-violet-700/45 border border-white dark:border-white/45 shadow-[0_10px_28px_rgba(124,90,224,0.28),inset_0_0_20px_rgba(255,255,255,0.85)] dark:shadow-[0_0_40px_rgba(196,181,253,0.55),inset_0_0_20px_rgba(255,255,255,0.45)] flex items-center justify-center backdrop-blur-sm">
-                  <StarGlyph className="w-8 h-8 -rotate-45 text-purple-600 dark:text-[#F6E4B0] drop-shadow-[0_0_10px_rgba(167,139,250,0.65)] dark:drop-shadow-[0_0_12px_rgba(246,228,176,0.9)]" />
-                </div>
-                <StarGlyph className="absolute top-3 right-6 w-3 h-3 text-purple-400 dark:text-[#F6E4B0]/90" />
-                <StarGlyph className="absolute bottom-4 left-4 w-2.5 h-2.5 text-purple-300 dark:text-white/75" />
+                <Volume2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onOpenWordTips && (
+              <button
+                type="button"
+                onClick={onOpenWordTips}
+                className="inline-flex items-center gap-1 text-[10.5px] font-bold tracking-[0.06em] text-purple-700 dark:text-purple-200 hover:text-purple-900 dark:hover:text-white transition cursor-pointer whitespace-nowrap"
+              >
+                <span>詳しく見る</span>
+                <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Editorial Magazine Canvas */}
+      <main className="relative z-10 px-4 sm:px-6 lg:px-10 pt-7 sm:pt-10 pb-12 md:pb-16">
+        <div className="max-w-[1260px] mx-auto space-y-10 sm:space-y-12">
+          {/* Architectural Hairline-Ruled Editorial Hero (ReeL + honohono + 和乃果 + ジュウニ) */}
+          <section className="relative">
+            {/* Subtle top metadata line */}
+            <div className="flex items-center justify-between gap-4 pb-3 text-[11px] font-medium text-[#6B5D8C] dark:text-purple-200/75">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-semibold text-[#2E2054] dark:text-white">
+                  おかえり、{displayName} さん
+                </span>
+                <span className="text-purple-400">·</span>
+                <span className="tabular-nums">
+                  Lv.{rankInfo.level} {rankInfo.title}
+                </span>
+              </div>
+              <div className="hidden sm:flex items-center gap-2 font-mono-tech text-[10px] tracking-[0.18em] text-[#7A6C99] dark:text-purple-200/65">
+                <span>{todayWeekday}</span>
+                <span>{todaySlash}</span>
+              </div>
+            </div>
+
+            {/* Full-width Ruled Headline Block */}
+            <div className="border-t editorial-ruled">
+              {/* Line 1: Shippori Mincho Display Headline */}
+              <div className="border-b editorial-ruled py-3 sm:py-4 flex items-end justify-between gap-4">
+                <h1 className="font-mincho font-semibold text-[32px] sm:text-[52px] lg:text-[66px] leading-[1.08] tracking-[0.04em] text-[#1F153B] dark:text-white">
+                  言葉の力を、確かな翼に。
+                </h1>
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block writing-vertical font-mono-tech text-[9.5px] tracking-[0.26em] text-purple-500/80 dark:text-purple-300/65 shrink-0 pb-1 select-none"
+                >
+                  CHAPTER
+                </span>
               </div>
 
-              <div className="relative z-10 flex flex-col justify-between h-full gap-3.5 max-w-[68%] sm:max-w-[66%]">
-                <div className="flex items-center gap-2 text-xs font-bold text-purple-600 dark:text-[#F6E4B0]">
-                  <StarGlyph className="w-3.5 h-3.5 shrink-0" />
-                  <RubyLabel jp={focusQuest.label} en={focusQuest.labelEn} jpClassName="text-xs font-bold" enClassName="text-[9.5px]" />
+              {/* Line 2: Outlined + Solid Dual-Tone English Brand Wordmark */}
+              <div className="border-b editorial-ruled py-2.5 sm:py-3.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                <div className="flex items-baseline gap-0 font-geo-display font-bold text-[44px] sm:text-[68px] lg:text-[88px] leading-[0.94] tracking-[-0.03em] select-none">
+                  <span className="editorial-outline-word">Leap</span>
+                  <span className="text-[#26184D] dark:text-white">est</span>
+                  <span className="ml-2 sm:ml-3 inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-purple-500/80 dark:bg-purple-300" />
                 </div>
 
-                <div className="space-y-1.5">
-                  <h2 className="text-2xl sm:text-[30px] font-extrabold leading-tight text-[#241748] dark:text-white">
-                    <RubyLabel jp={focusQuest.title} en={focusQuest.titleEn} jpClassName="text-2xl sm:text-[30px] font-extrabold leading-tight" enClassName="text-xs text-purple-500/80 dark:text-purple-200/75" />
-                  </h2>
-                  <p className="text-xs font-medium text-[#5A4B80] dark:text-purple-100/85 leading-relaxed">
-                    {focusQuest.desc}
+                <div className="flex flex-col sm:items-end pb-1">
+                  <span className="font-display-serif italic text-xl sm:text-2xl lg:text-[28px] text-purple-700/85 dark:text-purple-200/90 leading-none tracking-[0.02em]">
+                    Study. Grow. Leap.
+                  </span>
+                  <span className="mt-1 text-[11px] font-medium tracking-[0.08em] text-[#7A6C99] dark:text-purple-200/65">
+                    学ぶ・伸びる・飛躍する
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Asymmetric 2-Column Mission & Hairline KPI Row */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 pt-6 sm:pt-8 items-start">
+              {/* Left: Vertical label + Intro + Crisp Capsule CTA */}
+              <div className="lg:col-span-5 flex items-start gap-4 sm:gap-5">
+                <div
+                  aria-hidden="true"
+                  className="hidden sm:flex flex-col items-center gap-2 pt-1 shrink-0 select-none"
+                >
+                  <span className="writing-vertical font-mono-tech text-[9.5px] tracking-[0.26em] text-purple-500/80 dark:text-purple-300/65">
+                    TODAY
+                  </span>
+                  <span className="w-[1px] h-10 bg-purple-300/75 dark:bg-purple-400/35" />
+                </div>
+
+                <div className="space-y-4 max-w-md">
+                  <p className="font-mincho text-[15px] sm:text-[16px] leading-[1.9] text-[#352759] dark:text-purple-100/90">
+                    <span className="block font-semibold text-[#1F153B] dark:text-white mb-0.5">
+                      学びの新しい章をはじめよう。
+                    </span>
+                    毎日の積み重ねを美しく整え、語彙・文法・読解をひとつずつ確かな力へ変える学習スタジオです。
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={focusQuest.onClick}
+                      className="editorial-capsule inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-white/85 dark:bg-[#231B42]/75 text-[12px] font-bold tracking-[0.04em] text-[#241748] dark:text-white cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>{focusQuest.cta}</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={onOpenWordbook}
+                      className="inline-flex items-center gap-1.5 px-2 py-2 text-[12px] font-semibold text-[#645588] dark:text-purple-200/85 hover:text-purple-800 dark:hover:text-white transition cursor-pointer"
+                    >
+                      <span>単語帳をひらく</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Poetic Mincho Quote + Clean Hairline KPI Strip */}
+              <div className="lg:col-span-7 flex flex-col lg:items-end gap-5">
+                <div className="lg:text-right">
+                  <p className="font-mincho text-lg sm:text-[22px] tracking-[0.08em] text-[#26184D] dark:text-white/95">
+                    “学びが、もっと楽しくなる。”
+                  </p>
+                  <p className="font-display-serif italic text-[13.5px] text-purple-600/80 dark:text-purple-200/75 mt-0.5">
+                    Learning is more fun.
                   </p>
                 </div>
 
-                <div>
-                  <button
-                    type="button"
-                    onClick={focusQuest.onClick}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 hover:bg-purple-500 dark:bg-white/14 dark:hover:bg-white/24 border border-purple-500/40 dark:border-[#E4C988]/45 text-white text-xs font-bold shadow-sm backdrop-blur-md transition cursor-pointer active:scale-[0.98]"
+                {/* Hairline-Divided 4-Column Numeric KPI Strip */}
+                <button
+                  type="button"
+                  onClick={onOpenHistory}
+                  className="w-full max-w-[600px] border-y editorial-ruled py-4 grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-purple-200/80 dark:divide-purple-400/18 text-left cursor-pointer group hover:bg-purple-50/40 dark:hover:bg-white/[0.03] transition"
+                >
+                  <div className="pb-3 sm:pb-0 sm:pr-4">
+                    <div className="text-[10px] font-semibold tracking-[0.08em] text-[#756795] dark:text-purple-200/70">
+                      習得率
+                    </div>
+                    <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
+                      <span className="font-mincho text-[28px] sm:text-[32px] font-semibold leading-none text-[#1F153B] dark:text-white">
+                        {masteryPct}
+                      </span>
+                      <span className="text-xs font-semibold text-purple-600 dark:text-purple-300">
+                        %
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="pb-3 sm:pb-0 sm:px-4">
+                    <div className="text-[10px] font-semibold tracking-[0.08em] text-[#756795] dark:text-purple-200/70">
+                      今日の学習
+                    </div>
+                    <div className="mt-1 font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white tabular-nums pt-0.5">
+                      {todayDisplay}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 sm:pt-0 sm:px-4">
+                    <div className="text-[10px] font-semibold tracking-[0.08em] text-[#756795] dark:text-purple-200/70">
+                      習得語数
+                    </div>
+                    <div className="mt-1 font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white tabular-nums pt-0.5">
+                      {masteredIds.size.toLocaleString()}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 sm:pt-0 sm:pl-4 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] font-semibold tracking-[0.08em] text-[#756795] dark:text-purple-200/70">
+                        連続記録
+                      </div>
+                      <div className="mt-1 flex items-baseline gap-0.5 tabular-nums">
+                        <span className="font-mincho text-[24px] sm:text-[26px] font-semibold leading-none text-[#1F153B] dark:text-white">
+                          {streakInfo.currentStreak}
+                        </span>
+                        <span className="text-xs font-semibold text-[#6E608D] dark:text-purple-200/75">
+                          日
+                        </span>
+                      </div>
+                    </div>
+                    <ArrowUpRight className="w-4 h-4 text-purple-400 group-hover:text-purple-700 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition shrink-0" />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* Row 1: Editorial 01 Focus & Analytics (8) + 02 Calendar (4) */}
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+            {/* 01 Today's Focus + Learning Analytics Combined Architectural Panel */}
+            <div className="xl:col-span-8 editorial-card rounded-[20px] overflow-hidden flex flex-col">
+              {/* Top Section: Focus Quest Spotlight */}
+              <div className="editorial-card-tint border-0 border-b editorial-ruled p-6 sm:p-8 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                {/* Delicate Geometric Lavender Crystal Accent */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none hidden sm:flex absolute right-8 top-1/2 -translate-y-1/2 w-40 h-40 items-center justify-center opacity-90"
+                >
+                  <div className="absolute w-36 h-36 rounded-full border border-purple-300/60 dark:border-purple-300/25" />
+                  <div className="absolute w-24 h-24 rounded-full border border-dashed border-purple-400/50 dark:border-[#E4C988]/30" />
+                  <div className="relative w-16 h-16 rotate-45 rounded-2xl bg-gradient-to-br from-white via-purple-100/90 to-purple-300/70 dark:from-white/35 dark:via-purple-300/25 dark:to-violet-700/40 border border-white dark:border-white/35 shadow-[0_12px_28px_-10px_rgba(109,40,217,0.28)] flex items-center justify-center">
+                    <StarGlyph className="w-6 h-6 -rotate-45 text-purple-600 dark:text-[#F6E4B0]" />
+                  </div>
+                </div>
+
+                <div className="relative z-10 space-y-3 max-w-lg">
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
+                      01
+                    </span>
+                    <span className="w-6 h-[1px] bg-purple-400/60 dark:bg-purple-300/40" />
+                    <RubyLabel
+                      jp={focusQuest.label}
+                      en={focusQuest.labelEn}
+                      jpClassName="text-xs font-bold tracking-[0.06em] text-[#2D1F52] dark:text-white"
+                      enClassName="text-[9.5px] text-purple-600/80 dark:text-purple-200/75"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <h2 className="font-mincho text-2xl sm:text-[32px] font-semibold tracking-[0.04em] text-[#1F153B] dark:text-white leading-tight">
+                      {focusQuest.title}
+                    </h2>
+                    <p className="text-[12.5px] sm:text-[13px] font-medium text-[#544678] dark:text-purple-100/85 leading-relaxed">
+                      {focusQuest.desc}
+                    </p>
+                  </div>
+
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={focusQuest.onClick}
+                      className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#2F2157] hover:bg-[#3F2D73] dark:bg-purple-500/35 dark:hover:bg-purple-500/50 border border-transparent dark:border-[#E4C988]/40 text-white text-xs font-bold tracking-[0.04em] transition cursor-pointer active:scale-[0.98]"
+                    >
+                      <span>{focusQuest.cta}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Bottom Section: Learning Analytics Trend */}
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={onOpenDashboard}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenDashboard();
+                  }
+                }}
+                className="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-4 cursor-pointer group hover:bg-purple-50/35 dark:hover:bg-white/[0.02] transition"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <BarChart3 className="w-4 h-4 text-purple-600 dark:text-purple-300" />
+                    <h2 className="text-sm font-bold text-[#241748] dark:text-white">
+                      <RubyLabel
+                        jp="学習分析"
+                        en="Learning Analytics"
+                        jpClassName="text-sm font-bold"
+                        enClassName="text-[10px]"
+                      />
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-3 sm:gap-4 text-[11px] font-semibold tabular-nums">
+                    <span className="text-purple-700 dark:text-purple-300">
+                      単語 {masteryPct}%
+                    </span>
+                    <span className="text-sky-600 dark:text-sky-300">
+                      熟語 {idiomPct}%
+                    </span>
+                    <span className="text-emerald-600 dark:text-emerald-300">
+                      構文 {syntaxPct}%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <svg
+                    viewBox={`0 0 ${chartW} ${chartH}`}
+                    className="w-full h-[108px] overflow-visible"
+                    aria-label="7-day study trend"
                   >
-                    <span>{focusQuest.cta}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                    <defs>
+                      <linearGradient id="leapestCurveArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.24" />
+                        <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.01" />
+                      </linearGradient>
+                    </defs>
+                    <line
+                      x1={chartPadX}
+                      y1={chartH - chartPadY}
+                      x2={chartW - chartPadX}
+                      y2={chartH - chartPadY}
+                      className="stroke-purple-200/90 dark:stroke-white/12"
+                      strokeWidth="1"
+                    />
+                    <line
+                      x1={chartPadX}
+                      y1={(chartH - chartPadY) / 2 + 4}
+                      x2={chartW - chartPadX}
+                      y2={(chartH - chartPadY) / 2 + 4}
+                      className="stroke-purple-200/50 dark:stroke-white/6"
+                      strokeDasharray="3 4"
+                      strokeWidth="1"
+                    />
+                    {areaPath && <path d={areaPath} fill="url(#leapestCurveArea)" />}
+                    {linePath && (
+                      <path
+                        d={linePath}
+                        fill="none"
+                        stroke="#6D28D9"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    )}
+                    {chartPoints.map(p => (
+                      <circle
+                        key={p.dateKey}
+                        cx={p.x}
+                        cy={p.y}
+                        r={p.isToday ? 4.2 : 2.6}
+                        className={
+                          p.isToday
+                            ? 'fill-[#241748] dark:fill-[#F6E4B0] stroke-white dark:stroke-[#231B42]'
+                            : 'fill-white dark:fill-[#251E44] stroke-purple-600 dark:stroke-purple-400'
+                        }
+                        strokeWidth="1.8"
+                      />
+                    ))}
+                  </svg>
+
+                  <div className="flex items-center justify-between text-[10px] font-medium text-[#7A6D97] dark:text-[#9E93BF] px-2 -mt-0.5 tabular-nums">
+                    {weeklySeries.map(d => (
+                      <span
+                        key={d.dateKey}
+                        className={
+                          d.isToday ? 'text-purple-700 dark:text-[#F6E4B0] font-bold' : ''
+                        }
+                      >
+                        {d.dayOfWeek}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t editorial-ruled flex items-center justify-between text-[11.5px] font-semibold text-[#45356E] dark:text-purple-100">
+                  <span className="inline-flex items-center gap-1.5 group-hover:text-purple-700 dark:group-hover:text-white transition">
+                    <span>順調に伸びています</span>
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 dark:text-[#F6E4B0]" />
+                  </span>
+                  <span className="font-mono-tech text-[10.5px] text-[#6E608D] dark:text-purple-300/80 tabular-nums">
+                    MAX {Math.round(maxMins)} MIN / DAY
+                  </span>
                 </div>
               </div>
             </div>
 
-            {/* Calendar Widget */}
-            <div className="md:col-span-2 xl:col-span-4">
-              <HomeCalendarWidget
-                examGoal={examGoal}
-                totalWords={words.length}
-                masteredCount={masteredIds.size}
-                weakCount={weakWordsCount}
-                onOpenCalendar={onOpenCalendar || onOpenExamCountdown}
-              />
+            {/* 02 Schedule / Calendar */}
+            <div className="xl:col-span-4 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
+                    02
+                  </span>
+                  <span className="w-5 h-[1px] bg-purple-400/60 dark:bg-purple-300/40" />
+                  <RubyLabel
+                    jp="予定表"
+                    en="Schedule"
+                    jpClassName="text-xs font-bold tracking-[0.06em] text-[#2D1F52] dark:text-white"
+                    enClassName="text-[9.5px] text-purple-600/80 dark:text-purple-200/75"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenCalendar || onOpenExamCountdown}
+                  className="text-[10.5px] font-semibold text-[#6E608D] dark:text-purple-200/80 hover:text-purple-700 dark:hover:text-white inline-flex items-center gap-1 cursor-pointer transition"
+                >
+                  <span>開く</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+              <div className="flex-1">
+                <HomeCalendarWidget
+                  examGoal={examGoal}
+                  totalWords={words.length}
+                  masteredCount={masteredIds.size}
+                  weakCount={weakWordsCount}
+                  onOpenCalendar={onOpenCalendar || onOpenExamCountdown}
+                />
+              </div>
             </div>
           </section>
 
-          {/* Bento Row 2: Quick Access (3) + Learning Analytics (5) + Next Quest (4) */}
-          <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 sm:gap-5 items-stretch">
-            {/* Quick Access 2x2 */}
-            <div className="xl:col-span-3 leapest-card rounded-[26px] p-4 sm:p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <StarGlyph className="w-3.5 h-3.5 text-[#C9A45C]" />
+          {/* Row 2: 03 Quick Access (5) + 04 Next Quest News-Style List (7) */}
+          <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
+            {/* 03 Quick Access — Crisp Hairline 2x2 Grid */}
+            <div className="xl:col-span-5 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
+                    03
+                  </span>
+                  <span className="w-5 h-[1px] bg-purple-400/60 dark:bg-purple-300/40" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    <RubyLabel jp="クイックアクセス" en="Quick Access" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
+                    <RubyLabel
+                      jp="クイックアクセス"
+                      en="Quick Access"
+                      jpClassName="text-sm font-bold"
+                      enClassName="text-[10px]"
+                    />
                   </h2>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsMoreLibraryOpen(true)}
-                  className="text-[10px] font-bold text-purple-700 dark:text-purple-300 hover:underline inline-flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                  onClick={openLibraryAndScroll}
+                  className="text-[11px] font-semibold text-purple-700 dark:text-purple-300 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
-                  もっと見る
+                  <span>もっと見る</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 flex-1">
+              <div className="grid grid-cols-2 border-t border-l editorial-ruled flex-1">
                 <button
                   type="button"
                   onClick={onOpenWordbook}
-                  className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
+                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
                 >
-                  <BookOpen className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <RubyLabel jp="単語帳" en="Vocabulary" align="center" jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white" enClassName="text-[8.5px]" />
+                  <div className="flex items-center justify-between">
+                    <BookOpen className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                  </div>
+                  <div>
+                    <RubyLabel
+                      jp="単語帳"
+                      en="Vocabulary"
+                      jpClassName="text-[14px] font-bold text-[#241748] dark:text-white"
+                      enClassName="text-[9.5px]"
+                    />
+                    <p className="mt-1 text-[10.5px] font-medium text-[#7A6C99] dark:text-purple-200/70 tabular-nums">
+                      {masteredIds.size.toLocaleString()} / {words.length.toLocaleString()}
+                    </p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenGrammar || onOpenQuiz}
-                  className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
+                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
                 >
-                  <BookOpenCheck className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <RubyLabel
-                    jp={onOpenGrammar ? '英文法' : 'クイズ'}
-                    en={onOpenGrammar ? 'Grammar' : 'Quiz'}
-                    align="center"
-                    jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white"
-                    enClassName="text-[8.5px]"
-                  />
+                  <div className="flex items-center justify-between">
+                    <BookOpenCheck className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                  </div>
+                  <div>
+                    <RubyLabel
+                      jp={onOpenGrammar ? '英文法' : 'クイズ'}
+                      en={onOpenGrammar ? 'Grammar' : 'Quiz'}
+                      jpClassName="text-[14px] font-bold text-[#241748] dark:text-white"
+                      enClassName="text-[9.5px]"
+                    />
+                    <p className="mt-1 text-[10.5px] font-medium text-[#7A6C99] dark:text-purple-200/70 tabular-nums">
+                      {onOpenGrammar ? `${grammarCount.toLocaleString()} 項目` : 'Challenge'}
+                    </p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenNotebook || onOpenSpeedReview || onStart}
-                  className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
+                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
                 >
-                  {onOpenNotebook ? (
-                    <NotebookPen className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  ) : (
-                    <Headphones className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  )}
-                  <RubyLabel
-                    jp={onOpenNotebook ? '手書きノート' : 'リスニング'}
-                    en={onOpenNotebook ? 'Handwriting' : 'Listening'}
-                    align="center"
-                    jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white"
-                    enClassName="text-[8.5px]"
-                  />
+                  <div className="flex items-center justify-between">
+                    {onOpenNotebook ? (
+                      <NotebookPen className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                    ) : (
+                      <Headphones className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                    )}
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                  </div>
+                  <div>
+                    <RubyLabel
+                      jp={onOpenNotebook ? '手書きノート' : 'リスニング'}
+                      en={onOpenNotebook ? 'Handwriting' : 'Listening'}
+                      jpClassName="text-[14px] font-bold text-[#241748] dark:text-white"
+                      enClassName="text-[9.5px]"
+                    />
+                    <p className="mt-1 text-[10.5px] font-medium text-[#7A6C99] dark:text-purple-200/70">
+                      {onOpenNotebook ? '書いて覚える' : '耳から定着'}
+                    </p>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   onClick={onOpenExam}
-                  className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#34295C] border border-purple-200/60 dark:border-purple-400/18 p-3 flex flex-col items-center justify-center gap-1.5 transition cursor-pointer group"
+                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
                 >
-                  <Trophy className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
-                  <RubyLabel jp="模擬テスト" en="Mock Exam" align="center" jpClassName="text-[11px] font-bold text-[#2A1F49] dark:text-white" enClassName="text-[8.5px]" />
+                  <div className="flex items-center justify-between">
+                    <Trophy className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                  </div>
+                  <div>
+                    <RubyLabel
+                      jp="模擬テスト"
+                      en="Mock Exam"
+                      jpClassName="text-[14px] font-bold text-[#241748] dark:text-white"
+                      enClassName="text-[9.5px]"
+                    />
+                    <p className="mt-1 text-[10.5px] font-medium text-[#7A6C99] dark:text-purple-200/70">
+                      実力チェック
+                    </p>
+                  </div>
                 </button>
               </div>
             </div>
 
-            {/* Learning Analytics (Smooth 7-day trend + Mastery breakdown) */}
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={onOpenDashboard}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenDashboard();
-                }
-              }}
-              className="md:col-span-2 xl:col-span-5 leapest-card rounded-[26px] p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer group hover:border-purple-400/55 transition-all"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-purple-700 dark:text-purple-300" />
-                  <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    <RubyLabel jp="学習分析" en="Learning Analytics" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2.5 text-[10px] font-bold tabular-nums">
-                  <span className="text-purple-700 dark:text-purple-300">単語 {masteryPct}%</span>
-                  <span className="text-sky-600 dark:text-sky-300">熟語 {idiomPct}%</span>
-                  <span className="hidden sm:inline text-emerald-600 dark:text-emerald-300">
-                    構文 {syntaxPct}%
+            {/* 04 Next Quest — Editorial Hairline List (honohono News vibe) */}
+            <div className="xl:col-span-7 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
+                    04
                   </span>
-                </div>
-              </div>
-
-              <div className="relative pt-1">
-                <svg
-                  viewBox={`0 0 ${chartW} ${chartH}`}
-                  className="w-full h-[108px] overflow-visible"
-                  aria-label="7-day study trend"
-                >
-                  <defs>
-                    <linearGradient id="leapestCurveArea" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#7C3AED" stopOpacity="0.28" />
-                      <stop offset="100%" stopColor="#7C3AED" stopOpacity="0.02" />
-                    </linearGradient>
-                  </defs>
-                  <line
-                    x1={chartPadX}
-                    y1={chartH - chartPadY}
-                    x2={chartW - chartPadX}
-                    y2={chartH - chartPadY}
-                    className="stroke-purple-200/80 dark:stroke-white/10"
-                    strokeWidth="1"
-                  />
-                  {areaPath && <path d={areaPath} fill="url(#leapestCurveArea)" />}
-                  {linePath && (
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="#6D28D9"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    />
-                  )}
-                  {chartPoints.map(p => (
-                    <circle
-                      key={p.dateKey}
-                      cx={p.x}
-                      cy={p.y}
-                      r={p.isToday ? 4.5 : 2.8}
-                      className={
-                        p.isToday
-                          ? 'fill-[#241748] dark:fill-[#F6E4B0] stroke-white dark:stroke-[#231B42]'
-                          : 'fill-white dark:fill-[#251E44] stroke-purple-600 dark:stroke-purple-400'
-                      }
-                      strokeWidth="2"
-                    />
-                  ))}
-                </svg>
-
-                <div className="flex items-center justify-between text-[10px] font-semibold text-[#7A6D97] dark:text-[#9E93BF] px-2 -mt-1 tabular-nums">
-                  {weeklySeries.map(d => (
-                    <span
-                      key={d.dateKey}
-                      className={
-                        d.isToday ? 'text-purple-700 dark:text-[#F6E4B0] font-extrabold' : ''
-                      }
-                    >
-                      {d.dayOfWeek}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-1 text-xs font-bold text-[#3D2E64] dark:text-purple-100">
-                <span className="inline-flex items-center gap-1">
-                  順調に伸びています
-                  <ArrowUpRight className="w-3.5 h-3.5 text-purple-600 dark:text-[#F6E4B0]" />
-                </span>
-                <span className="text-[11px] font-semibold text-[#6E608D] dark:text-purple-300/80 tabular-nums">
-                  最大 {Math.round(maxMins)}分 / 日
-                </span>
-              </div>
-            </div>
-
-            {/* Next Quest (Daily Missions) */}
-            <div className="xl:col-span-4 leapest-card rounded-[26px] p-4 sm:p-5 flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Crown className="w-4 h-4 text-[#C9A45C] fill-[#E4C988]/40" />
+                  <span className="w-5 h-[1px] bg-purple-400/60 dark:bg-purple-300/40" />
                   <h2 className="text-sm font-bold text-[#241748] dark:text-white">
-                    <RubyLabel jp="次のクエスト" en="Next Quest" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
+                    <RubyLabel
+                      jp="次のクエスト"
+                      en="Next Quest"
+                      jpClassName="text-sm font-bold"
+                      enClassName="text-[10px]"
+                    />
                   </h2>
                 </div>
+
                 <button
                   type="button"
                   onClick={onOpenQuiz}
-                  aria-label="クエストを開く"
-                  className="w-7 h-7 rounded-full border border-purple-200/80 dark:border-purple-400/25 flex items-center justify-center text-[#5A4E7A] dark:text-purple-200 hover:translate-x-0.5 transition cursor-pointer"
+                  className="editorial-capsule px-3.5 py-1.5 rounded-full text-[10.5px] font-bold tracking-[0.06em] text-[#2F2157] dark:text-purple-100 inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <span>挑戦する</span>
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
 
-              <div className="space-y-3 flex-1 flex flex-col justify-center">
-                {dailyMissions.map(mission => {
+              <div className="border-t editorial-ruled divide-y divide-purple-200/70 dark:divide-purple-400/15 flex-1 flex flex-col justify-center">
+                {dailyMissions.map((mission, idx) => {
                   const pct = Math.min(100, Math.round((mission.current / mission.target) * 100));
                   const Icon =
                     mission.id === 'quiz'
@@ -795,44 +1119,57 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       ? NotebookPen
                       : Zap;
                   return (
-                    <div key={mission.id} className="flex items-center gap-3">
+                    <div
+                      key={mission.id}
+                      className="py-4 flex items-center gap-3.5 sm:gap-4"
+                    >
+                      <span className="font-mono-tech text-[11px] font-semibold text-purple-400 dark:text-purple-300/70 w-5 shrink-0 tabular-nums">
+                        0{idx + 1}
+                      </span>
+
                       <div
-                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 ${
                           mission.done
-                            ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300'
-                            : 'bg-purple-100/90 dark:bg-purple-500/20 text-purple-700 dark:text-purple-200'
+                            ? 'bg-emerald-50 dark:bg-emerald-500/18 border-emerald-300/80 dark:border-emerald-400/35 text-emerald-600 dark:text-emerald-300'
+                            : 'bg-purple-50/90 dark:bg-purple-500/15 border-purple-200/90 dark:border-purple-400/25 text-purple-700 dark:text-purple-200'
                         }`}
                       >
                         {mission.done ? (
-                          <Check className="w-4 h-4 stroke-[2.8]" />
+                          <Check className="w-3.5 h-3.5 stroke-[2.8]" />
                         ) : (
-                          <Icon className="w-4 h-4" />
+                          <Icon className="w-3.5 h-3.5" />
                         )}
                       </div>
+
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-[#261B45] dark:text-white truncate">
+                          <span className="text-[13px] font-bold text-[#241748] dark:text-white truncate">
                             {mission.label}
                           </span>
-                          <span className="text-[10px] font-bold text-[#7A6D97] dark:text-[#A99DC9] tabular-nums shrink-0">
+                          <span className="text-[11px] font-semibold text-[#7A6D97] dark:text-[#A99DC9] tabular-nums shrink-0">
                             {mission.done ? (
-                              <span className="text-emerald-600 dark:text-emerald-400">Clear!</span>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                                達成
+                              </span>
                             ) : (
-                              `${mission.current}/${mission.target}`
+                              `${mission.current} / ${mission.target}`
                             )}
                           </span>
                         </div>
-                        {!mission.done && (
-                          <div className="mt-1.5 h-1.5 rounded-full bg-purple-100 dark:bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-[#9B7EF7] to-[#6D28D9] transition-all duration-500"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        )}
+                        <div className="mt-2 h-[3px] w-full rounded-full bg-purple-100/90 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              mission.done
+                                ? 'bg-emerald-500'
+                                : 'bg-gradient-to-r from-[#9B7EF7] to-[#6D28D9]'
+                            }`}
+                            style={{ width: `${mission.done ? 100 : pct}%` }}
+                          />
+                        </div>
                       </div>
-                      <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-purple-700 dark:text-[#F6E4B0] tabular-nums shrink-0">
-                        <Diamond className="w-3.5 h-3.5 fill-purple-500/75 text-purple-700 dark:text-[#F6E4B0]" />
+
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 dark:text-[#F6E4B0] tabular-nums shrink-0 pl-1">
+                        <Diamond className="w-3 h-3 fill-purple-500/70 text-purple-700 dark:text-[#F6E4B0]" />
                         +{mission.rewardXp}
                       </span>
                     </div>
@@ -840,21 +1177,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 })}
               </div>
 
-              <div className="pt-2.5 border-t border-purple-200/50 dark:border-purple-400/15 flex items-center justify-between gap-2">
-                <span className="text-[10px] font-bold text-[#6F628B] dark:text-[#A99DC9]">
-                  直近7日間
+              <div className="pt-3 border-t editorial-ruled flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11px] font-semibold tracking-[0.06em] text-[#6F628B] dark:text-[#A99DC9]">
+                  直近7日間の学習スタンプ
                 </span>
-                <div className="flex items-center gap-1" aria-label="7-day activity stamps">
+                <div className="flex items-center gap-1.5" aria-label="7-day activity stamps">
                   {streakInfo.last7Days.map(day => (
                     <div
                       key={day.dateKey}
                       title={`${day.dateKey}${day.active ? ' Done' : ''}`}
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-extrabold transition ${
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold transition ${
                         day.active
-                          ? 'bg-gradient-to-br from-purple-600 to-violet-700 text-white shadow-xs'
+                          ? 'bg-[#2F2157] dark:bg-purple-500/75 text-white'
                           : day.isToday
-                          ? 'border border-dashed border-purple-400 text-purple-700 dark:text-[#F6E4B0] bg-purple-50/70 dark:bg-white/5'
-                          : 'bg-purple-100/65 dark:bg-white/5 text-[#8E81AB] dark:text-[#7E729E]'
+                          ? 'border border-dashed border-purple-500 text-purple-700 dark:text-[#F6E4B0] bg-purple-50/80 dark:bg-white/5'
+                          : 'border editorial-ruled text-[#8E81AB] dark:text-[#7E729E]'
                       }`}
                     >
                       {day.label}
@@ -865,247 +1202,95 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </section>
 
-          {/* Collapsible Academy Library */}
-          <section className="leapest-card rounded-[24px] overflow-hidden">
+          {/* 05 Collapsible Academy Library — Editorial Table of Contents */}
+          <section
+            id="academy-library"
+            ref={libraryRef}
+            className="border-y editorial-ruled"
+          >
             <button
               type="button"
               onClick={() => setIsMoreLibraryOpen(prev => !prev)}
               aria-expanded={isMoreLibraryOpen}
-              className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-purple-50/50 dark:hover:bg-white/5 transition cursor-pointer"
+              className="w-full py-5 px-1 sm:px-2 flex items-center justify-between gap-4 text-left group cursor-pointer"
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-200 flex items-center justify-center shrink-0">
-                  <Library className="w-4 h-4" />
+              <div className="flex items-center gap-3.5 min-w-0">
+                <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300 shrink-0">
+                  05
                 </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-[#241748] dark:text-white">
-                    <RubyLabel jp="教材ライブラリ" en="Academy Library" jpClassName="text-sm font-bold" enClassName="text-[10px]" />
-                  </div>
-                  <div className="text-[11px] font-medium text-[#6F628B] dark:text-[#A99DC9] truncate">
+                <span className="w-6 h-[1px] bg-purple-400/60 dark:bg-purple-300/40 shrink-0" />
+                <div className="min-w-0 flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+                  <RubyLabel
+                    jp="教材ライブラリ"
+                    en="Academy Library"
+                    jpClassName="font-mincho text-lg sm:text-xl font-semibold text-[#1F153B] dark:text-white tracking-[0.04em]"
+                    enClassName="text-[10px]"
+                  />
+                  <span className="text-[11.5px] font-medium text-[#756795] dark:text-[#A99DC9] truncate">
                     英熟語 · 英語構文 · 英文法 · 教科書 · 語源 · 紛らわしい語 · 不規則動詞 · 代名詞
-                  </div>
+                  </span>
                 </div>
               </div>
-              <ChevronDown
-                className={`w-5 h-5 text-[#6F628B] dark:text-[#B4A9D4] shrink-0 transition-transform duration-200 ${
-                  isMoreLibraryOpen ? 'rotate-180' : ''
-                }`}
-              />
+
+              <span className="w-8 h-8 rounded-full border editorial-ruled flex items-center justify-center text-[#5A4B80] dark:text-purple-200 group-hover:bg-purple-100/70 dark:group-hover:bg-white/10 transition shrink-0">
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform duration-200 ${
+                    isMoreLibraryOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </span>
             </button>
 
             {isMoreLibraryOpen && (
-              <div className="px-5 pb-5 pt-2 border-t border-purple-200/45 dark:border-purple-400/15 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                {onOpenIdioms && (
-                  <button
-                    type="button"
-                    onClick={onOpenIdioms}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <Zap className="w-4 h-4 text-amber-500 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                        <RubyLabel jp="英熟語" en="Idioms" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
+              <div className="pb-6 pt-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 border-t border-l editorial-ruled bg-white/60 dark:bg-[#1E1639]/55">
+                {libraryItems.map(item => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={item.onClick}
+                      className="border-r border-b editorial-ruled px-4 py-4 text-left flex items-center justify-between gap-2.5 hover:bg-purple-50/75 dark:hover:bg-white/[0.05] transition cursor-pointer group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon className="w-4 h-4 text-purple-600 dark:text-purple-300 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="truncate">
+                            <RubyLabel
+                              jp={item.jp}
+                              en={item.en}
+                              jpClassName="text-[12.5px] font-bold text-[#1E1638] dark:text-white"
+                              enClassName="text-[9px]"
+                            />
+                          </div>
+                          <div className="text-[10px] font-medium text-[#7A6C99] dark:text-[#A99DC9] tabular-nums mt-0.5">
+                            {item.meta}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
-                        {idiomMasteredCount}/{idiomsCount}
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {onOpenSyntax && (
-                  <button
-                    type="button"
-                    onClick={onOpenSyntax}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <Layers className="w-4 h-4 text-indigo-500 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                        <RubyLabel jp="英語構文" en="Syntax" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                      </div>
-                      <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
-                        {syntaxMasteredCount}/{syntaxCount}
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {onOpenGrammar && (
-                  <button
-                    type="button"
-                    onClick={onOpenGrammar}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <BookOpenCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                        <RubyLabel jp="英文法" en="Grammar" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                      </div>
-                      <div className="text-[10px] font-semibold text-[#6F628B] dark:text-[#A99DC9] tabular-nums">
-                        {grammarCount.toLocaleString()} 項目
-                      </div>
-                    </div>
-                  </button>
-                )}
-
-                {onOpenTextbook && (
-                  <button
-                    type="button"
-                    onClick={onOpenTextbook}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <FileText className="w-4 h-4 text-amber-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="教科書リーダー" en="Textbook" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenSpeedReview && (
-                  <button
-                    type="button"
-                    onClick={onOpenSpeedReview}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <ClipboardCheck className="w-4 h-4 text-sky-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="高速復習" en="Speed Review" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenEtymology && (
-                  <button
-                    type="button"
-                    onClick={onOpenEtymology}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <Puzzle className="w-4 h-4 text-purple-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="語源マップ" en="Etymology" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenConfusable && (
-                  <button
-                    type="button"
-                    onClick={onOpenConfusable}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <ArrowLeftRight className="w-4 h-4 text-purple-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="紛らわしい語" en="Confusable" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenIrregularVerbs && (
-                  <button
-                    type="button"
-                    onClick={onOpenIrregularVerbs}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <Table2 className="w-4 h-4 text-purple-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="不規則動詞" en="Irregular Verbs" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenPronouns && (
-                  <button
-                    type="button"
-                    onClick={onOpenPronouns}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <Users className="w-4 h-4 text-purple-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="代名詞表" en="Pronouns" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
-
-                {onOpenWordTips && (
-                  <button
-                    type="button"
-                    onClick={onOpenWordTips}
-                    className="rounded-2xl bg-white/65 dark:bg-[#2A224B]/70 hover:bg-purple-100/80 dark:hover:bg-[#352B5E] border border-purple-200/50 dark:border-purple-400/15 p-3 text-left flex items-center gap-2.5 transition cursor-pointer"
-                  >
-                    <BookMarked className="w-4 h-4 text-purple-500 shrink-0" />
-                    <div className="min-w-0 text-xs font-bold text-[#1E1638] dark:text-white truncate">
-                      <RubyLabel jp="覚え方ノート" en="Academy Notes" jpClassName="text-xs font-bold" enClassName="text-[8.5px]" />
-                    </div>
-                  </button>
-                )}
+                      <ChevronRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 transition shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </section>
 
-          {/* Bottom Academy Notice Bar + RPG Serif Motto */}
-          <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
-            <div className="flex-1 leapest-card rounded-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-purple-100 dark:bg-purple-500/25 text-purple-700 dark:text-purple-200 flex items-center justify-center shrink-0">
-                  <Megaphone className="w-4 h-4" />
-                </span>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#241748] dark:text-white">
-                    {latestTip?.pinned && <Pin className="w-3 h-3 text-[#C9A45C] shrink-0" />}
-                    <span className="truncate">
-                      {latestTip
-                        ? `覚え方ノート · ${latestTip.word} (${latestTip.meaning})`
-                        : 'お知らせ'}
-                    </span>
-                    {latestTip && (
-                      <span className="hidden sm:inline text-[10px] font-semibold text-purple-600 dark:text-purple-300">
-                        · {WORD_TIP_CATEGORY_LABELS[latestTip.category]}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] font-medium text-[#645785] dark:text-[#BFB5DB] truncate mt-0.5">
-                    {latestTip
-                      ? latestTip.tip
-                      : noticeText || '毎日の小さな一歩が、確かな習得につながります。'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {latestTip && (
-                  <button
-                    type="button"
-                    onClick={() => speakWord(latestTip.word)}
-                    aria-label={`${latestTip.word} を再生`}
-                    className="hidden sm:flex w-8 h-8 rounded-full hover:bg-purple-100/80 dark:hover:bg-white/10 text-purple-700 dark:text-purple-300 items-center justify-center cursor-pointer transition"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-                )}
-                {onOpenWordTips && (
-                  <button
-                    type="button"
-                    onClick={onOpenWordTips}
-                    className="px-4 py-2 rounded-full bg-white/80 dark:bg-white/10 hover:bg-purple-100/90 dark:hover:bg-white/18 border border-purple-200/80 dark:border-purple-400/25 text-[#241748] dark:text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition whitespace-nowrap"
-                  >
-                    <span>詳しく見る</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+          {/* Editorial Footer Motto Line (和乃果 + ReeL) */}
+          <footer className="pt-4 sm:pt-8 pb-2 flex flex-col items-center text-center gap-3">
+            <span className="w-8 h-[1px] bg-purple-400/60 dark:bg-purple-300/40" />
+            <p className="font-mincho text-lg sm:text-[22px] tracking-[0.14em] text-[#26184D] dark:text-white/95">
+              一歩ずつ、目標のその先へ。
+            </p>
+            <p className="font-display-serif italic text-[13.5px] tracking-[0.04em] text-purple-600/80 dark:text-purple-200/75">
+              Step by step, toward your dreams.
+            </p>
+            <div className="pt-3 flex items-center gap-2 text-[10px] font-mono-tech tracking-[0.2em] text-[#8475A3] dark:text-purple-200/55 uppercase">
+              <span>Leapest</span>
+              <span className="w-1 h-1 rounded-full bg-purple-400/70" />
+              <span>Study. Grow. Leap.</span>
             </div>
-
-            <div className="hidden xl:flex items-center gap-2.5 px-2 whitespace-nowrap shrink-0">
-              <RubyLabel
-                jp="一歩ずつ、目標のその先へ。"
-                en="Step by step, toward your dreams."
-                jpClassName="text-[13px] font-bold text-[#4C3B78] dark:text-purple-200/85"
-                enClassName="text-[12px] text-purple-500/80 dark:text-purple-200/70"
-              />
-              <StarGlyph className="w-3.5 h-3.5 text-[#C9A45C]" />
-            </div>
-          </section>
+          </footer>
         </div>
       </main>
 

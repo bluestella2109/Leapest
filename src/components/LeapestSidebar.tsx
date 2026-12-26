@@ -253,7 +253,7 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            title="リーペスト ホーム"
+            title="Leapest ホーム"
             className={`flex items-center gap-2.5 cursor-pointer group min-w-0 ${
               isCollapsed ? 'flex-col justify-center' : 'text-left'
             }`}
@@ -261,18 +261,15 @@ export const LeapestSidebar: React.FC<LeapestSidebarProps> = ({
             <div className="relative w-10 h-10 rounded-full overflow-hidden shadow-[0_6px_16px_-6px_rgba(124,90,224,0.32)] ring-2 ring-purple-200 dark:ring-[#E4C988]/60 bg-white dark:bg-[#231B42] p-0.5 group-hover:scale-[1.04] transition-transform shrink-0">
               <img
                 src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                alt="リーペスト"
+                alt="Leapest"
                 className="w-full h-full object-cover rounded-full"
               />
             </div>
             {!isCollapsed && (
               <div className="leading-none min-w-0">
-                <RubyLabel
-                  jp="リーペスト"
-                  en="LEAPEST"
-                  jpClassName="text-[19px] font-extrabold tracking-[0.06em] text-[#2B1F4A] dark:text-white"
-                  enClassName="text-[9px] tracking-[0.18em] not-italic font-sans font-bold text-purple-500 dark:text-[#E4C988]/85"
-                />
+                <div className="font-display-serif text-[22px] font-bold tracking-[0.12em] text-[#2B1F4A] dark:text-white truncate">
+                  Leapest
+                </div>
                 <div className="text-[9px] font-semibold text-purple-500/85 dark:text-[#E4C988]/75 mt-1 truncate">
                   英語学習アカデミー
                 </div>

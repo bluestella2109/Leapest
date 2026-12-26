@@ -3811,7 +3811,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                   <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-0.5 sm:p-1 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0">
                     <img
                       src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                      alt="リーペスト"
+                      alt="Leapest"
                       className="w-full h-full rounded-[14px] sm:rounded-[20px] object-cover"
                     />
                   </div>
@@ -4031,7 +4031,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                     <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-white via-purple-100 to-purple-200 dark:from-[#3A286E] dark:to-[#653ED0] p-0.5 shadow-sm border border-purple-200/80 dark:border-[#F3D58A]/40 shrink-0">
                       <img
                         src="/assets/aistudio/IMG_0088_76d3f81d.png"
-                        alt="リーペスト"
+                        alt="Leapest"
                         className="w-full h-full rounded-[14px] object-cover"
                       />
                     </div>
