@@ -2060,7 +2060,7 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                   )}
 
                                   <div
-                                    className={`font-serif tracking-[0.005em] flex flex-wrap items-start gap-x-2 gap-y-3 leading-snug ${
+                                    className={`font-serif tracking-[0.005em] flex flex-wrap items-end gap-x-2 gap-y-3.5 leading-snug ${
                                       prefs.fontScale === 'sm'
                                         ? 'text-[15px] sm:text-base'
                                         : prefs.fontScale === 'lg'
@@ -2068,33 +2068,90 @@ export const TextbookReaderScreen: React.FC<TextbookReaderScreenProps> = ({
                                         : 'text-[16.5px] sm:text-[18.5px]'
                                     }`}
                                   >
-                                    {flat.svocm.map((seg, segIdx) => {
-                                      const st = SVOCM_STYLES[seg.role];
-                                      return (
-                                        <span
-                                          key={`${s.id}-sv-${segIdx}`}
-                                          className="inline-flex flex-col items-start max-w-full"
-                                        >
-                                          <span
-                                            className={`border-b-[3px] pb-[2px] font-medium ${st.underline} ${st.textTint}`}
-                                          >
-                                            {seg.text}
-                                          </span>
-                                          <span className="mt-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-sans leading-none">
+                                    {(() => {
+                                      const renderSvocmSeg = (
+                                        seg: SvocmSegment,
+                                        key: string,
+                                        depth: number
+                                      ): React.ReactNode => {
+                                        const st = SVOCM_STYLES[seg.role];
+                                        const displayRole = seg.roleLabel || seg.role;
+                                        const hasChildren =
+                                          Array.isArray(seg.children) && seg.children.length > 0;
+
+                                        if (hasChildren) {
+                                          return (
                                             <span
-                                              className={`text-[10px] font-black tracking-wide ${st.roleText}`}
+                                              key={key}
+                                              className="inline-flex flex-col items-start max-w-full align-bottom"
                                             >
-                                              {seg.role}
-                                            </span>
-                                            {seg.sub && (
-                                              <span className="text-[9.5px] font-medium text-[#645785] dark:text-purple-300/80">
-                                                {seg.sub}
+                                              <span
+                                                className={`inline-flex flex-wrap items-end gap-x-1.5 gap-y-2 rounded-t-md border-x border-b-[3px] px-1.5 pt-1 pb-1.5 ${st.underline} ${
+                                                  depth === 0
+                                                    ? 'bg-purple-50/55 dark:bg-white/[0.03]'
+                                                    : 'bg-white/65 dark:bg-black/20'
+                                                }`}
+                                              >
+                                                {seg.children!.map((child, cIdx) =>
+                                                  renderSvocmSeg(child, `${key}-c${cIdx}`, depth + 1)
+                                                )}
                                               </span>
-                                            )}
+                                              <span className="mt-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-sans leading-none px-0.5">
+                                                <span
+                                                  className={`font-black tracking-wide ${
+                                                    depth === 0 ? 'text-[10.5px]' : 'text-[9.5px]'
+                                                  } ${st.roleText}`}
+                                                >
+                                                  {displayRole}
+                                                </span>
+                                                {seg.sub && (
+                                                  <span className="text-[9.5px] font-medium text-[#645785] dark:text-purple-300/80">
+                                                    {seg.sub}
+                                                  </span>
+                                                )}
+                                              </span>
+                                            </span>
+                                          );
+                                        }
+
+                                        return (
+                                          <span
+                                            key={key}
+                                            className="inline-flex flex-col items-start max-w-full align-bottom"
+                                          >
+                                            <span
+                                              className={`${
+                                                depth === 0
+                                                  ? 'border-b-[3px] pb-[2px]'
+                                                  : depth === 1
+                                                  ? 'border-b-[2px] pb-[1px]'
+                                                  : 'border-b-[2px] border-dotted pb-[1px]'
+                                              } font-medium ${st.underline} ${st.textTint}`}
+                                            >
+                                              {seg.text}
+                                            </span>
+                                            <span className="mt-1 inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-sans leading-none">
+                                              <span
+                                                className={`font-black tracking-wide ${
+                                                  depth === 0 ? 'text-[10px]' : 'text-[9px]'
+                                                } ${st.roleText}`}
+                                              >
+                                                {displayRole}
+                                              </span>
+                                              {seg.sub && (
+                                                <span className="text-[9px] font-medium text-[#645785] dark:text-purple-300/80">
+                                                  {seg.sub}
+                                                </span>
+                                              )}
+                                            </span>
                                           </span>
-                                        </span>
+                                        );
+                                      };
+
+                                      return flat.svocm!.map((seg, segIdx) =>
+                                        renderSvocmSeg(seg, `${s.id}-sv-${segIdx}`, 0)
                                       );
-                                    })}
+                                    })()}
                                   </div>
 
                                   {flat.svocmNote && (

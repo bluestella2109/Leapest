@@ -195,7 +195,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     });
     exitTimerRef.current = window.setTimeout(() => {
       setExitingCard(null);
-    }, 460);
+    }, 940);
   }, []);
 
   useEffect(() => {

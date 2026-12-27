@@ -909,6 +909,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
   const [pronounceSubmitted, setPronounceSubmitted] = useState<boolean>(false);
   const [pronounceEval, setPronounceEval] = useState<SpeechEvaluationResult | null>(null);
   const [pronounceInterim, setPronounceInterim] = useState('');
+  const [pronounceListening, setPronounceListening] = useState(false);
+  const [pronounceError, setPronounceError] = useState('');
   const [isCorrectAnswer, setIsCorrectAnswer] = useState<boolean | null>(null);
   const [autoMasteredWordId, setAutoMasteredWordId] = useState<number | null>(null);
 
@@ -1548,6 +1550,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setPronounceSubmitted(false);
     setPronounceEval(null);
     setPronounceInterim('');
+    setPronounceListening(false);
+    setPronounceError('');
     setSpeechFeedback(null);
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
@@ -1659,7 +1663,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       deckTransitionTimerRef.current = window.setTimeout(() => {
         setExitingDeckCard(null);
         deckTransitionTimerRef.current = null;
-      }, 470);
+      }, 940);
     },
     []
   );
@@ -1799,6 +1803,7 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
       if (!currentQuestion || pronounceSubmitted) return;
       setPronounceEval(res);
       setPronounceInterim('');
+      setPronounceError('');
 
       if (res.matched) {
         setPronounceSubmitted(true);
@@ -2291,6 +2296,8 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
     setPronounceSubmitted(false);
     setPronounceEval(null);
     setPronounceInterim('');
+    setPronounceListening(false);
+    setPronounceError('');
     hwSubmittedRef.current = false;
     setHwBoxStrokes([]);
     setHwBoxVerdicts([]);
@@ -3976,26 +3983,54 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                           {currentQuestion.primaryMeaning}
                         </div>
 
-                        {pronounceInterim && !pronounceSubmitted && (
-                          <div className="text-xs font-bold text-sky-700 dark:text-sky-200 bg-sky-50/90 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 rounded-xl px-3 py-1.5">
-                            認識中: 「{pronounceInterim}」
+                        {pronounceListening && !pronounceSubmitted && (
+                          <div className="rounded-2xl bg-sky-50/95 dark:bg-sky-950/55 border border-sky-300 dark:border-sky-700/70 px-3.5 py-2.5 space-y-0.5">
+                            <div className="text-[10px] font-extrabold text-sky-600 dark:text-sky-300 tracking-wider">
+                              マイク聞き取り中...
+                            </div>
+                            <div className="text-sm font-extrabold text-sky-950 dark:text-sky-50">
+                              {pronounceInterim ? `「${pronounceInterim}」` : '英語で話してください'}
+                            </div>
+                          </div>
+                        )}
+
+                        {pronounceError && !pronounceListening && !pronounceSubmitted && (
+                          <div className="text-xs font-bold text-rose-700 dark:text-rose-200 bg-rose-50/90 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700/70 rounded-xl px-3 py-2">
+                            {pronounceError}
                           </div>
                         )}
 
                         {pronounceEval && !pronounceSubmitted && (
-                          <div className="text-xs font-bold text-amber-800 dark:text-amber-200 bg-amber-50/90 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 rounded-xl px-3 py-2 space-y-0.5">
-                            <div>一致度 {pronounceEval.score}% — もう一度発音してみよう！</div>
-                            {pronounceEval.transcript && (
-                              <div className="font-medium opacity-85">
-                                認識結果: 「{pronounceEval.transcript}」
+                          <div className="rounded-2xl bg-amber-50/95 dark:bg-amber-950/55 border border-amber-300 dark:border-amber-700/70 px-3.5 py-2.5 space-y-2">
+                            <div className="text-xs font-extrabold text-amber-800 dark:text-amber-200">
+                              一致度 {pronounceEval.score}% — もう一度発音してみよう！
+                            </div>
+                            <div className="rounded-xl bg-white/85 dark:bg-black/25 border border-amber-200/80 dark:border-amber-700/40 px-3 py-1.5 space-y-0.5">
+                              <div className="text-[10px] font-bold text-[#645785] dark:text-purple-300">
+                                聞き取った音
                               </div>
-                            )}
+                              <div className="text-sm font-extrabold text-[#1E1638] dark:text-white break-words">
+                                {pronounceEval.transcript
+                                  ? `「${pronounceEval.transcript}」`
+                                  : 'うまく聞き取れませんでした'}
+                              </div>
+                            </div>
                           </div>
                         )}
 
                         {pronounceEval && pronounceSubmitted && isCorrectAnswer && (
-                          <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-900/45 border border-emerald-300 dark:border-emerald-700/70 rounded-xl px-3 py-1.5">
-                            発音クリア！ 一致度 {pronounceEval.score}% 「{pronounceEval.transcript}」
+                          <div className="rounded-2xl bg-emerald-100/85 dark:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-700/70 px-3.5 py-2.5 space-y-1.5">
+                            <div className="text-xs font-extrabold text-emerald-800 dark:text-emerald-200">
+                              発音クリア！ 一致度 {pronounceEval.score}%
+                            </div>
+                            <div className="rounded-xl bg-white/85 dark:bg-black/25 border border-emerald-200/80 dark:border-emerald-700/40 px-3 py-1.5 space-y-0.5">
+                              <div className="text-[10px] font-bold text-emerald-700/85 dark:text-emerald-300">
+                                聞き取った音
+                              </div>
+                              <div className="text-sm font-extrabold text-[#1E1638] dark:text-white break-words">
+                                「{pronounceEval.transcript}」
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>
@@ -4751,8 +4786,19 @@ export const QuizScreen: React.FC<QuizScreenProps> = ({
                         }
                         size="bar"
                         label={mode === 'pronunciation' ? 'タップして発音する' : 'マイクで英語発音チェック'}
+                        onListeningChange={listening => {
+                          if (mode === 'pronunciation') {
+                            setPronounceListening(listening);
+                          }
+                        }}
+                        onError={msg => {
+                          if (mode === 'pronunciation') {
+                            setPronounceError(msg);
+                          }
+                        }}
                         onInterimChange={text => {
                           if (mode === 'pronunciation') {
+                            setPronounceError('');
                             setPronounceInterim(text);
                           }
                         }}

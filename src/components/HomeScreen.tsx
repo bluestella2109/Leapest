@@ -507,7 +507,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 aria-label="覚え方ノート"
                 className="hidden sm:flex relative w-9 h-9 rounded-full bg-white/85 dark:bg-[#231B42]/80 border editorial-ruled text-[#594E78] dark:text-[#D5CCE8] hover:border-purple-400/70 items-center justify-center transition cursor-pointer"
               >
-                <Bell className="w-3.5 h-3.5" />
+                <Bell className={`w-3.5 h-3.5 ${publishedTips.length > 0 ? 'home-bell-ring' : ''}`} />
+                {publishedTips.length > 0 && (
+                  <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                )}
                 {publishedTips.length > 0 && (
                   <span className="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-rose-500" />
                 )}
@@ -591,6 +594,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="max-w-[1260px] mx-auto space-y-10 sm:space-y-12">
           {/* Architectural Hairline-Ruled Editorial Hero (ReeL + honohono + 和乃果 + ジュウニ) */}
           <section className="relative">
+            {/* Vibrant Ambient Floating Orbs & Twinkling Stars */}
+            <div aria-hidden="true" className="pointer-events-none absolute -inset-x-8 -top-12 -bottom-6 overflow-hidden -z-10">
+              <div className="home-orb-a absolute -top-10 left-[8%] w-56 h-56 sm:w-80 sm:h-80 rounded-full bg-purple-400/28 dark:bg-purple-500/24 blur-3xl" />
+              <div className="home-orb-b absolute top-6 right-[6%] w-52 h-52 sm:w-72 sm:h-72 rounded-full bg-fuchsia-400/22 dark:bg-fuchsia-500/18 blur-3xl" />
+              <div className="home-orb-c absolute bottom-4 left-[38%] w-44 h-44 sm:w-64 sm:h-64 rounded-full bg-amber-300/22 dark:bg-amber-400/14 blur-3xl" />
+              <StarGlyph className="home-twinkle absolute top-8 right-[24%] w-4 h-4 text-purple-400/75 dark:text-[#F6E4B0]/80" />
+              <StarGlyph className="home-twinkle absolute top-28 left-[4%] w-3 h-3 text-fuchsia-400/70 dark:text-purple-300/75 [animation-delay:0.9s]" />
+              <StarGlyph className="home-twinkle absolute bottom-16 right-[12%] w-3.5 h-3.5 text-amber-400/75 dark:text-[#F6E4B0]/70 [animation-delay:1.8s]" />
+            </div>
+
             {/* Subtle top metadata line */}
             <div className="flex items-center justify-between gap-4 pb-3 text-[11px] font-medium text-[#6B5D8C] dark:text-purple-200/75">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -623,19 +636,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </span>
               </div>
 
-              {/* Line 2: Kinetic Dual-Tone English Wordmark + Opposing Scroll Drift */}
+              {/* Line 2: Kinetic Dual-Tone English Wordmark + Shimmer Gradient */}
               <div className="border-b editorial-ruled py-2.5 sm:py-3.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
                 <KineticTypography direction="right" speed={0.14} maxShift={72}>
                   <div className="flex items-baseline gap-0 font-geo-display font-bold text-[44px] sm:text-[68px] lg:text-[88px] leading-[0.94] tracking-[-0.03em] select-none">
                     <span className="editorial-outline-word">Leap</span>
-                    <span className="text-[#26184D] dark:text-white">est</span>
-                    <span className="ml-2 sm:ml-3 inline-block w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-purple-500/80 dark:bg-purple-300" />
+                    <span className="home-gradient-text">est</span>
+                    <StarGlyph className="home-twinkle ml-2 sm:ml-3 inline-block w-4 h-4 sm:w-5 sm:h-5 text-fuchsia-500 dark:text-[#F6E4B0] self-center" />
                   </div>
                 </KineticTypography>
 
                 <KineticTypography direction="left" speed={0.1} maxShift={54}>
                   <div className="flex flex-col sm:items-end pb-1">
-                    <span className="font-display-serif italic text-xl sm:text-2xl lg:text-[28px] text-purple-700/85 dark:text-purple-200/90 leading-none tracking-[0.02em]">
+                    <span className="font-display-serif italic text-xl sm:text-2xl lg:text-[28px] text-purple-700/90 dark:text-purple-200/95 leading-none tracking-[0.02em]">
                       Study. Grow. Leap.
                     </span>
                     <span className="mt-1 text-[11px] font-medium tracking-[0.08em] text-[#7A6C99] dark:text-purple-200/65">
@@ -671,10 +684,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <div className="flex flex-wrap items-center gap-3 pt-0.5">
                     <MagneticButton
                       onClick={focusQuest.onClick}
-                      className="editorial-capsule inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-white/85 dark:bg-[#231B42]/75 text-[12px] font-bold tracking-[0.04em] text-[#241748] dark:text-white cursor-pointer active:scale-[0.98]"
+                      className="home-cta-glow inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#A21CAF] text-[12px] font-bold tracking-[0.04em] text-white cursor-pointer active:scale-[0.97] transition"
                     >
                       <span>{focusQuest.cta}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </MagneticButton>
 
                     <button
@@ -766,52 +779,51 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {/* Subtle Kinetic English Typography Scroll Ribbon */}
+            {/* Infinite Smooth Kinetic English Typography Scroll Ribbon */}
             <div
               aria-hidden="true"
-              className="mt-8 sm:mt-10 py-2.5 border-y editorial-ruled overflow-hidden select-none"
+              className="home-ribbon-border mt-8 sm:mt-10 py-2.5 border-y editorial-ruled overflow-hidden select-none"
             >
-              <KineticTypography
-                direction="left"
-                speed={0.26}
-                maxShift={180}
-                className="flex items-center gap-7 whitespace-nowrap font-geo-display text-[11px] sm:text-[12px] font-semibold tracking-[0.26em] text-purple-500/75 dark:text-purple-300/60 uppercase"
-              >
-                <span>Vocabulary</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span className="font-display-serif italic tracking-[0.14em] text-[14px] normal-case text-purple-700/80 dark:text-purple-200/80">
-                  Study. Grow. Leap.
-                </span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Idioms</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Syntax</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Grammar</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Listening</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Leapest</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Handwriting</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Mock Exam</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Vocabulary</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Idioms</span>
-                <span className="text-purple-300 dark:text-purple-500/60">✦</span>
-                <span>Grammar</span>
-              </KineticTypography>
+              <div className="home-marquee-track flex items-center gap-7 whitespace-nowrap font-geo-display text-[11px] sm:text-[12px] font-semibold tracking-[0.26em] text-purple-600/85 dark:text-purple-200/75 uppercase">
+                {[0, 1].map(loopIdx => (
+                  <div key={loopIdx} className="flex items-center gap-7 pr-7 shrink-0">
+                    <span>Vocabulary</span>
+                    <span className="text-fuchsia-400 dark:text-[#F6E4B0]">✦</span>
+                    <span className="font-display-serif italic tracking-[0.14em] text-[14px] normal-case text-purple-800 dark:text-purple-100">
+                      Study. Grow. Leap.
+                    </span>
+                    <span className="text-amber-400 dark:text-purple-300">✦</span>
+                    <span>Idioms</span>
+                    <span className="text-fuchsia-400 dark:text-[#F6E4B0]">✦</span>
+                    <span>Syntax</span>
+                    <span className="text-amber-400 dark:text-purple-300">✦</span>
+                    <span>Grammar</span>
+                    <span className="text-fuchsia-400 dark:text-[#F6E4B0]">✦</span>
+                    <span>Listening</span>
+                    <span className="text-amber-400 dark:text-purple-300">✦</span>
+                    <span>Pronunciation</span>
+                    <span className="text-fuchsia-400 dark:text-[#F6E4B0]">✦</span>
+                    <span>Leapest</span>
+                    <span className="text-amber-400 dark:text-purple-300">✦</span>
+                    <span>Handwriting</span>
+                    <span className="text-fuchsia-400 dark:text-[#F6E4B0]">✦</span>
+                    <span>Mock Exam</span>
+                    <span className="text-amber-400 dark:text-purple-300">✦</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </section>
 
           {/* Row 1: Editorial 01 Focus & Analytics (8) + 02 Calendar (4) */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
             {/* 01 Today's Focus + Learning Analytics Combined Architectural Panel */}
-            <div className="xl:col-span-8 editorial-card rounded-[20px] overflow-hidden flex flex-col">
-              {/* Top Section: Focus Quest Spotlight with Image Mask + Parallax */}
-              <div className="editorial-card-tint border-0 border-b editorial-ruled p-6 sm:p-8 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div
+              className="home-card-pop xl:col-span-8 editorial-card rounded-[20px] overflow-hidden flex flex-col"
+              style={{ animationDelay: '80ms' }}
+            >
+              {/* Top Section: Focus Quest Spotlight with Image Mask + Parallax + Shimmer Sweep */}
+              <div className="home-spotlight-sheen editorial-card-tint border-0 border-b editorial-ruled p-6 sm:p-8 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
                 <div className="relative z-10 space-y-3 max-w-md flex-1">
                   <div className="flex items-center gap-3">
                     <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
@@ -838,7 +850,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <div className="pt-1">
                     <MagneticButton
                       onClick={focusQuest.onClick}
-                      className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[#2F2157] hover:bg-[#3F2D73] dark:bg-purple-500/35 dark:hover:bg-purple-500/50 border border-transparent dark:border-[#E4C988]/40 text-white text-xs font-bold tracking-[0.04em] transition cursor-pointer active:scale-[0.98]"
+                      className="home-cta-glow inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#2F2157] via-[#5B21B6] to-[#7C3AED] hover:brightness-110 border border-transparent dark:border-[#E4C988]/40 text-white text-xs font-bold tracking-[0.04em] transition cursor-pointer active:scale-[0.98]"
                     >
                       <span>{focusQuest.cta}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -846,22 +858,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Image Mask Reveal + Counter-Parallax Feature Artwork Frame */}
+                {/* Image Mask Reveal + Floating Counter-Parallax Feature Artwork Frame */}
                 <ParallaxLayer
                   speed={-0.06}
                   maxOffset={22}
-                  className="relative w-full md:w-[230px] lg:w-[260px] shrink-0"
+                  className="home-float-slow relative w-full md:w-[230px] lg:w-[260px] shrink-0"
                 >
                   <ImageMaskReveal
                     src={isDark ? heroDarkImg : heroLightImg}
                     alt="Leapest Royal Academy"
-                    className="h-[142px] sm:h-[158px] rounded-[16px] border border-white/80 dark:border-purple-300/25 shadow-[0_14px_30px_-14px_rgba(91,33,182,0.3)]"
+                    className="h-[142px] sm:h-[158px] rounded-[16px] border border-white/80 dark:border-purple-300/25 shadow-[0_18px_36px_-14px_rgba(91,33,182,0.42)]"
                     imgClassName="object-center"
                     parallaxSpeed={0.07}
                     delayMs={180}
                   />
                   <div className="pointer-events-none absolute bottom-2.5 left-3 flex items-center gap-1.5 text-white drop-shadow-[0_1px_6px_rgba(24,14,52,0.65)]">
-                    <StarGlyph className="w-3 h-3 text-[#F6E4B0]" />
+                    <StarGlyph className="home-twinkle w-3.5 h-3.5 text-[#F6E4B0]" />
                     <span className="font-mono-tech text-[9.5px] tracking-[0.2em] uppercase">
                       Academy
                     </span>
@@ -943,23 +955,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         d={linePath}
                         fill="none"
                         stroke="#6D28D9"
-                        strokeWidth="2"
+                        strokeWidth="2.4"
                         strokeLinecap="round"
+                        className="home-chart-draw"
                       />
                     )}
                     {chartPoints.map(p => (
-                      <circle
-                        key={p.dateKey}
-                        cx={p.x}
-                        cy={p.y}
-                        r={p.isToday ? 4.2 : 2.6}
-                        className={
-                          p.isToday
-                            ? 'fill-[#241748] dark:fill-[#F6E4B0] stroke-white dark:stroke-[#231B42]'
-                            : 'fill-white dark:fill-[#251E44] stroke-purple-600 dark:stroke-purple-400'
-                        }
-                        strokeWidth="1.8"
-                      />
+                      <g key={p.dateKey}>
+                        {p.isToday && (
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r={6}
+                            className="home-dot-ripple fill-purple-500/45 dark:fill-[#F6E4B0]/50"
+                          />
+                        )}
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={p.isToday ? 4.4 : 2.8}
+                          className={
+                            p.isToday
+                              ? 'fill-[#241748] dark:fill-[#F6E4B0] stroke-white dark:stroke-[#231B42]'
+                              : 'fill-white dark:fill-[#251E44] stroke-purple-600 dark:stroke-purple-400'
+                          }
+                          strokeWidth="1.8"
+                        />
+                      </g>
                     ))}
                   </svg>
 
@@ -990,7 +1012,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             {/* 02 Schedule / Calendar */}
-            <div className="xl:col-span-4 flex flex-col gap-2.5">
+            <div
+              className="home-card-pop xl:col-span-4 flex flex-col gap-2.5"
+              style={{ animationDelay: '180ms' }}
+            >
               <div className="flex items-center justify-between px-1">
                 <div className="flex items-center gap-2.5">
                   <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
@@ -1028,7 +1053,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           {/* Row 2: 03 Quick Access (5) + 04 Next Quest News-Style List (7) */}
           <section className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-stretch">
             {/* 03 Quick Access — Crisp Hairline 2x2 Grid */}
-            <div className="xl:col-span-5 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div
+              className="home-card-pop xl:col-span-5 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5"
+              style={{ animationDelay: '260ms' }}
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
@@ -1058,11 +1086,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenWordbook}
-                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
+                  className="home-tile-interactive border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/75 dark:hover:bg-white/[0.06] cursor-pointer group"
                 >
                   <div className="flex items-center justify-between">
-                    <BookOpen className="w-5 h-5 text-purple-700 dark:text-purple-300" />
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                    <BookOpen className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
                   </div>
                   <div>
                     <RubyLabel
@@ -1080,11 +1108,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenGrammar || onOpenQuiz}
-                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
+                  className="home-tile-interactive border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/75 dark:hover:bg-white/[0.06] cursor-pointer group"
                 >
                   <div className="flex items-center justify-between">
-                    <BookOpenCheck className="w-5 h-5 text-purple-700 dark:text-purple-300" />
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                    <BookOpenCheck className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
                   </div>
                   <div>
                     <RubyLabel
@@ -1102,15 +1130,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenNotebook || onOpenSpeedReview || onStart}
-                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
+                  className="home-tile-interactive border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/75 dark:hover:bg-white/[0.06] cursor-pointer group"
                 >
                   <div className="flex items-center justify-between">
                     {onOpenNotebook ? (
-                      <NotebookPen className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                      <NotebookPen className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
                     ) : (
-                      <Headphones className="w-5 h-5 text-purple-700 dark:text-purple-300" />
+                      <Headphones className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
                     )}
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
                   </div>
                   <div>
                     <RubyLabel
@@ -1128,11 +1156,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={onOpenExam}
-                  className="border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/65 dark:hover:bg-white/[0.04] transition cursor-pointer group"
+                  className="home-tile-interactive border-r border-b editorial-ruled p-5 text-left flex flex-col justify-between gap-4 hover:bg-purple-50/75 dark:hover:bg-white/[0.06] cursor-pointer group"
                 >
                   <div className="flex items-center justify-between">
-                    <Trophy className="w-5 h-5 text-purple-700 dark:text-purple-300" />
-                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 transition" />
+                    <Trophy className="w-5 h-5 text-purple-700 dark:text-purple-300 group-hover:scale-110 transition-transform" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-purple-300 group-hover:text-purple-600 dark:group-hover:text-purple-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition" />
                   </div>
                   <div>
                     <RubyLabel
@@ -1150,7 +1178,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             {/* 04 Next Quest — Editorial Hairline List (honohono News vibe) */}
-            <div className="xl:col-span-7 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div
+              className="home-card-pop xl:col-span-7 editorial-card rounded-[20px] p-6 sm:p-7 flex flex-col justify-between gap-5"
+              style={{ animationDelay: '360ms' }}
+            >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="font-mono-tech text-[11px] font-semibold tracking-[0.14em] text-purple-600 dark:text-purple-300">
@@ -1170,7 +1201,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <MagneticButton
                   onClick={onOpenQuiz}
                   strength={0.2}
-                  className="editorial-capsule px-3.5 py-1.5 rounded-full text-[10.5px] font-bold tracking-[0.06em] text-[#2F2157] dark:text-purple-100 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="home-cta-glow px-4 py-1.5 rounded-full bg-gradient-to-r from-[#5B21B6] to-[#9333EA] text-[10.5px] font-bold tracking-[0.06em] text-white inline-flex items-center gap-1.5 cursor-pointer hover:brightness-110 transition"
                 >
                   <span>挑戦する</span>
                   <ArrowRight className="w-3 h-3" />
@@ -1224,12 +1255,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                             )}
                           </span>
                         </div>
-                        <div className="mt-2 h-[3px] w-full rounded-full bg-purple-100/90 dark:bg-white/10 overflow-hidden">
+                        <div className="mt-2 h-[4px] w-full rounded-full bg-purple-100/90 dark:bg-white/10 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${
+                            className={`home-bar-shimmer h-full rounded-full transition-all duration-700 ${
                               mission.done
-                                ? 'bg-emerald-500'
-                                : 'bg-gradient-to-r from-[#9B7EF7] to-[#6D28D9]'
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-400'
+                                : 'bg-gradient-to-r from-[#7C3AED] via-[#C026D3] to-[#6D28D9]'
                             }`}
                             style={{ width: `${mission.done ? 100 : pct}%` }}
                           />
@@ -1237,7 +1268,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       </div>
 
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 dark:text-[#F6E4B0] tabular-nums shrink-0 pl-1">
-                        <Diamond className="w-3 h-3 fill-purple-500/70 text-purple-700 dark:text-[#F6E4B0]" />
+                        <Diamond className="home-twinkle w-3 h-3 fill-purple-500/70 text-purple-700 dark:text-[#F6E4B0]" />
                         +{mission.rewardXp}
                       </span>
                     </div>
@@ -1274,7 +1305,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <section
             id="academy-library"
             ref={libraryRef}
-            className="border-y editorial-ruled"
+            className="home-card-pop border-y editorial-ruled"
+            style={{ animationDelay: '440ms' }}
           >
             <button
               type="button"

@@ -1249,21 +1249,21 @@ html[data-style='stylish'] .rounded-3xl {
     rgba(255, 255, 255, 0) 100%
   );
   pointer-events: none;
-  animation: questCorrectSheen 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questCorrectSheen 920ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .quest-deck-exit-right {
-  animation: questDeckExitRight 460ms cubic-bezier(0.3, 0.06, 0.22, 1) forwards;
+  animation: questDeckExitRight 920ms cubic-bezier(0.22, 0.78, 0.28, 1) forwards;
   will-change: transform, opacity;
 }
 
 .quest-deck-promote {
-  animation: questDeckPromote 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questDeckPromote 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .quest-deck-stack[data-deck-advancing='true']::before {
-  animation: questDeckBackStep 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: questDeckBackStep 880ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1530,17 +1530,331 @@ html[data-style='stylish'] .rounded-3xl {
 }
 
 .animate-page-slide-forward {
-  animation: leapestSlideForward 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: leapestSlideForward 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .animate-page-slide-back {
-  animation: leapestSlideBack 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: leapestSlideBack 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .animate-page-sweep {
   animation: leapestPageSweep 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Home Screen Vibrant Kinetic Showcase Animations */
+@keyframes homeOrbFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(48px, -28px, 0) scale(1.14);
+  }
+}
+
+@keyframes homeOrbFloatB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-44px, 34px, 0) scale(1.18);
+  }
+}
+
+@keyframes homeOrbFloatC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(26px, 24px, 0) scale(1.12);
+  }
+}
+
+@keyframes homeTwinkle {
+  0%, 100% {
+    transform: scale(0.55) rotate(0deg);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.22) rotate(42deg);
+    opacity: 1;
+  }
+}
+
+@keyframes homeGradientShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes homeFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+
+@keyframes homeMarqueeGlide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes homeCardPopIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 30px, 0) scale(0.955);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes homeSheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  52% {
+    transform: translateX(250%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(250%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes homeCtaGlow {
+  0%, 100% {
+    box-shadow: 0 8px 24px -8px rgba(124, 58, 237, 0.52), 0 0 0 0 rgba(168, 85, 247, 0.25);
+  }
+  50% {
+    box-shadow: 0 12px 30px -6px rgba(147, 51, 234, 0.7), 0 0 0 6px rgba(168, 85, 247, 0);
+  }
+}
+
+@keyframes homeDotRipple {
+  0% {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes homeChartDraw {
+  from {
+    stroke-dashoffset: 620;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes homeBarStripe {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes homeSwingBell {
+  0%, 84%, 100% {
+    transform: rotate(0deg);
+  }
+  88% {
+    transform: rotate(14deg);
+  }
+  92% {
+    transform: rotate(-12deg);
+  }
+  96% {
+    transform: rotate(6deg);
+  }
+}
+
+.home-orb-a {
+  animation: homeOrbFloatA 11s ease-in-out infinite;
+  will-change: transform;
+}
+
+.home-orb-b {
+  animation: homeOrbFloatB 13.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.home-orb-c {
+  animation: homeOrbFloatC 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.home-twinkle {
+  animation: homeTwinkle 3.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.home-gradient-text {
+  background: linear-gradient(105deg, #2b1663 0%, #7c3aed 28%, #d946ef 52%, #f59e0b 74%, #2b1663 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: homeGradientShimmer 6.5s ease-in-out infinite;
+}
+
+.dark .home-gradient-text {
+  background: linear-gradient(105deg, #ffffff 0%, #c4b5fd 26%, #f0abfc 52%, #fde68a 76%, #ffffff 100%);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: homeGradientShimmer 6.5s ease-in-out infinite;
+}
+
+.home-float-slow {
+  animation: homeFloatSlow 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.home-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: homeMarqueeGlide 24s linear infinite;
+  will-change: transform;
+}
+
+.home-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+.home-card-pop {
+  animation: homeCardPopIn 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.home-spotlight-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-spotlight-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -10% auto -10% 0;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 2;
+  animation: homeSheenSweep 5.5s ease-in-out infinite;
+}
+
+.dark .home-spotlight-sheen::after {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(216, 180, 254, 0.2) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.home-cta-glow {
+  animation: homeCtaGlow 2.8s ease-in-out infinite;
+}
+
+.home-tile-interactive {
+  position: relative;
+  overflow: hidden;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease, box-shadow 260ms ease;
+}
+
+.home-tile-interactive::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 25%, rgba(168, 85, 247, 0.16) 50%, transparent 75%);
+  transform: translateX(-120%);
+  transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.home-tile-interactive:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 14px 28px -14px rgba(109, 40, 217, 0.38);
+  z-index: 5;
+}
+
+.home-tile-interactive:hover::before {
+  transform: translateX(120%);
+}
+
+.home-tile-interactive:active {
+  transform: translateY(-1px) scale(0.985);
+}
+
+.home-bar-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-bar-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: homeBarStripe 2.4s ease-in-out infinite;
+}
+
+.home-dot-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: homeDotRipple 1.9s ease-out infinite;
+}
+
+.home-chart-draw {
+  stroke-dasharray: 620;
+  animation: homeChartDraw 1.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.home-bell-ring {
+  animation: homeSwingBell 4.6s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.home-ribbon-border {
+  background: linear-gradient(90deg, rgba(168, 85, 247, 0.08), rgba(236, 72, 153, 0.1), rgba(245, 158, 11, 0.08), rgba(168, 85, 247, 0.08));
+  background-size: 240% 100%;
+  animation: homeGradientShimmer 9s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1549,9 +1863,25 @@ html[data-style='stylish'] .rounded-3xl {
   .animate-page-transition,
   .animate-page-slide-forward,
   .animate-page-slide-back,
-  .animate-page-sweep {
+  .animate-page-sweep,
+  .home-orb-a,
+  .home-orb-b,
+  .home-orb-c,
+  .home-twinkle,
+  .home-gradient-text,
+  .home-float-slow,
+  .home-marquee-track,
+  .home-card-pop,
+  .home-spotlight-sheen::after,
+  .home-cta-glow,
+  .home-bar-shimmer::after,
+  .home-dot-ripple,
+  .home-chart-draw,
+  .home-bell-ring,
+  .home-ribbon-border {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
     clip-path: none !important;
     filter: none !important;
   }

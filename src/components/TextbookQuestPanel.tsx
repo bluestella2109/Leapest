@@ -136,6 +136,8 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
   const [selfRevealed, setSelfRevealed] = useState(false);
   const [speechEval, setSpeechEval] = useState<SpeechEvaluationResult | null>(null);
   const [speechInterim, setSpeechInterim] = useState('');
+  const [speechListening, setSpeechListening] = useState(false);
+  const [speechError, setSpeechError] = useState('');
   const [results, setResults] = useState<Array<{ q: QuestQuestion; correct: boolean }>>([]);
   const [isFinished, setIsFinished] = useState(false);
   const [bestScores, setBestScores] = useState<Record<string, number>>(() => loadBestScores());
@@ -533,7 +535,7 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       });
       exitQuestTimerRef.current = window.setTimeout(() => {
         setExitingQuestCard(null);
-      }, 460);
+      }, 940);
     }
     setCurrentIdx(i => i + 1);
     setChosenAnswer(null);
@@ -542,6 +544,8 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
     setSelfRevealed(false);
     setSpeechEval(null);
     setSpeechInterim('');
+    setSpeechListening(false);
+    setSpeechError('');
   };
 
   const resetToMenu = () => {
@@ -937,15 +941,26 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
       {/* Interaction area */}
       {currentQ.type === 'pronounce' ? (
         <div className="space-y-3">
-          {speechInterim && !isAnswered && (
-            <div className="p-2.5 rounded-xl bg-sky-50/90 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/60 text-xs font-semibold text-sky-900 dark:text-sky-100 text-center">
-              認識中: 「{speechInterim}」
+          {speechListening && !isAnswered && (
+            <div className="p-3 rounded-xl bg-sky-50/95 dark:bg-sky-950/50 border border-sky-300/80 dark:border-sky-700/70 text-center space-y-0.5">
+              <div className="text-[10px] font-extrabold text-sky-600 dark:text-sky-300 uppercase tracking-wider">
+                マイク聞き取り中...
+              </div>
+              <div className="text-sm font-extrabold text-sky-950 dark:text-sky-50">
+                {speechInterim ? `「${speechInterim}」` : '英語で話してください'}
+              </div>
+            </div>
+          )}
+
+          {speechError && !speechListening && !isAnswered && (
+            <div className="p-2.5 rounded-xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700/70 text-xs font-bold text-rose-700 dark:text-rose-200 text-center">
+              {speechError}
             </div>
           )}
 
           {speechEval && (
             <div
-              className={`p-3.5 rounded-2xl border space-y-2 ${
+              className={`p-3.5 rounded-2xl border space-y-2.5 ${
                 speechEval.matched
                   ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-700'
                   : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700'
@@ -965,11 +980,18 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                   {speechEval.score}%
                 </span>
               </div>
-              {speechEval.transcript && (
-                <div className="text-[11px] text-[#51406D] dark:text-purple-200/90">
-                  聞き取り: 「{speechEval.transcript}」
+
+              <div className="p-2.5 rounded-xl bg-white/85 dark:bg-black/25 border border-purple-200/60 dark:border-purple-700/40 space-y-0.5">
+                <div className="text-[10px] font-extrabold text-[#645785] dark:text-purple-300">
+                  聞き取った音
                 </div>
-              )}
+                <div className="text-sm font-extrabold font-serif text-[#1E1638] dark:text-white">
+                  {speechEval.transcript
+                    ? `「${speechEval.transcript}」`
+                    : 'うまく聞き取れませんでした'}
+                </div>
+              </div>
+
               <div className="flex flex-wrap gap-1.5 pt-0.5">
                 {currentQ.answer
                   .split(/\s+/)
@@ -1000,9 +1022,15 @@ export const TextbookQuestPanel: React.FC<TextbookQuestPanelProps> = ({
                 targetText={currentQ.answer}
                 size="bar"
                 label="マイクを押して発音"
-                onInterimChange={setSpeechInterim}
+                onListeningChange={setSpeechListening}
+                onError={msg => setSpeechError(msg)}
+                onInterimChange={text => {
+                  setSpeechError('');
+                  setSpeechInterim(text);
+                }}
                 onResult={(res: SpeechEvaluationResult) => {
                   setSpeechInterim('');
+                  setSpeechError('');
                   setSpeechEval(res);
                   if (res.matched) {
                     commitAnswer(true, res.transcript);

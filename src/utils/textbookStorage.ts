@@ -3,8 +3,12 @@ export type SvocmRole = 'S' | 'V' | 'O' | 'C' | 'M' | 'Conj';
 export interface SvocmSegment {
   text: string;
   role: SvocmRole;
+  /** Optional custom role label such as S', V₁', O'', etc. */
+  roleLabel?: string;
   /** Optional concise Japanese clause/phrase annotation shown under the role tag */
   sub?: string;
+  /** Optional nested clause/phrase breakdown when this segment itself contains a clause */
+  children?: SvocmSegment[];
 }
 
 export interface TextbookSentence {
